@@ -56,8 +56,8 @@ export function resizedLogoUrl(url: string): string {
   return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&output=webp`;
 }
 
-/** The logo for a title's heading, or null while it is looked for and when there is none. */
-export function useTitleLogo(sourceId: string, animeId: string, enabled: boolean): TitleLogo | null {
+/** The logo for a title's heading (null when there is none) and whether it is still being looked for. */
+export function useTitleLogo(sourceId: string, animeId: string, enabled: boolean): { logo: TitleLogo | null; pending: boolean } {
   const key = `${sourceId}\n${animeId}`;
   const query = useQuery({
     queryKey: ["title-logo", sourceId, animeId],
@@ -71,5 +71,5 @@ export function useTitleLogo(sourceId: string, animeId: string, enabled: boolean
       return logo;
     },
   });
-  return query.data ?? null;
+  return { logo: query.data ?? null, pending: query.isLoading };
 }
