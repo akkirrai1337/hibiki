@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { ArrowDown01, ArrowDown10, ArrowLeft, ArrowUpDown, Bell, BellOff, Captions, ChevronRight, Sparkles, LayoutGrid, List, Mic, Play, Bookmark, Check, ChevronDown, Clock, Download, Eraser, ExternalLink, Eye, Heart, Pause, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDown01, ArrowDown10, ArrowLeft, ArrowUpDown, Bell, BellOff, Captions, Sparkles, LayoutGrid, List, Mic, Play, Bookmark, Check, ChevronDown, Clock, Download, Eraser, ExternalLink, Eye, Heart, Pause, Trash2, TriangleAlert, X } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { cloudflareCheckOf } from "@shared/cloudflare";
@@ -392,7 +392,7 @@ function AnimeDetailPage() {
             the source's while a skeleton stands in front of it would change the whole page's tint
             the moment the real one arrives. */}
         {anime?.posterUrl && <>
-          <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover opacity-20 blur-2xl dark:opacity-40" />
+          <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover opacity-30 blur-2xl dark:opacity-60" />
           {/* Reads --color-bg straight off the root element (see globals.css) rather than a
               hardcoded hex, same trick as ContinueWatchingRow's own PAGE_BG - so this scrim keeps
               matching the page's real background through the light/dark toggle instead of staying
@@ -400,7 +400,7 @@ function AnimeDetailPage() {
           <div className="absolute inset-0" style={{ backgroundImage: [
             "linear-gradient(180deg, rgb(var(--color-bg)) 0px, transparent 96px)",
             "linear-gradient(0deg, rgb(var(--color-bg)) 0px, transparent 160px)",
-            "linear-gradient(90deg, rgb(var(--color-bg)) 0%, rgb(var(--color-bg) / .4) 45%, rgb(var(--color-bg) / .75) 100%)",
+            "linear-gradient(90deg, rgb(var(--color-bg) / .7) 0%, rgb(var(--color-bg) / .15) 50%, rgb(var(--color-bg) / .7) 100%)",
           ].join(", ") }} />
         </>}
       </div>
@@ -931,120 +931,155 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
     ? formatNextEpisode(anime.nextEpisodeAt, t, i18n.language)
     : null;
 
-  // Phone: the poster sits small beside the title, half over the artwork above (MobileTitleChrome),
-  // and everything else runs full width below - the desktop's two columns leave a phone's right
-  // one too narrow for a description or a row of buttons. Watching is the pinned button at the
-  // bottom of the page, and the site link floats over the artwork, so neither is repeated here.
+  // Phone: the same composition as the desktop - the franchise's covers in a row to swipe, this title's
+  // large in the middle, over the artwork above (MobileTitleChrome) - and everything else centred
+  // below it at full width. Watching is the pinned button at the bottom of the page, and the site
+  // link floats over the artwork, so neither is repeated here.
   if (isMobile) return <section className="px-4 pb-1 pt-[9.5rem]">
-    <div className="flex items-end gap-4">
-      <button
-        type="button"
-        onClick={onPosterClick}
-        disabled={!anime.posterUrl}
-        className="block aspect-[2/3] w-[104px] shrink-0 overflow-hidden rounded-xl bg-surface shadow-[0_14px_36px_rgba(0,0,0,.55)] ring-1 ring-border"
-      >
-        {anime.posterUrl ? <PosterImage src={anime.posterUrl} alt={title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted">{t("common.noPoster")}</div>}
-      </button>
-      <div className="min-w-0 flex-1 pb-0.5">
-        <h1 className="line-clamp-4 select-text text-[22px] font-bold leading-[1.12] tracking-[-.02em] text-text">{title}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-muted">
-          {anime.year ? <span>{anime.year}</span> : null}
-          {anime.type && <>{anime.year ? <Dot /> : null}<span className="uppercase">{anime.type}</span></>}
-          {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
-          {/* The status belongs with the year and type: a badge on a line of its own read as stranded. */}
-          {statusLabel && <span className={cn("ml-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold", anime.status === "ongoing" ? "bg-accent/15 text-accent-text" : "bg-text/10 text-muted")}>{statusLabel}</span>}
-        </div>
-        {/* The crowd's scores belong with the title's facts, so even a single one reads as part of
-            them - a line of its own below looked stranded on the many sources with no Rate button. */}
-        {(anime.ratings?.length ?? 0) > 0 && <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted">
-          <SourceRatings ratings={anime.ratings ?? []} />
-        </div>}
-        {/* This user's own score (a chip, first so its star panel opens on screen), the next episode. */}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs empty:hidden">
-          {source && <RatingButton source={source} animeId={animeId} />}
-          <TrackerLinkButton sourceId={sourceId} animeId={animeId} searchName={anime.englishName || anime.originalName || title} inLibrary={libraryCategory !== null} />
-          {nextEpisodeLabel && <span className="flex items-center gap-1 rounded-md bg-emerald-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-500 dark:text-emerald-400"><Clock className="h-3 w-3" strokeWidth={2.5} />{nextEpisodeLabel}</span>}
-        </div>
+    <FranchisePosters anime={anime} title={title} related={related} sourceId={sourceId} animeId={animeId} onPosterClick={onPosterClick} />
+    <div className="mt-4 flex flex-col items-center text-center">
+      <h1 className="select-text text-[24px] font-bold leading-[1.12] tracking-[-.02em] text-text">{title}</h1>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs font-medium text-muted">
+        {anime.year ? <span>{anime.year}</span> : null}
+        {anime.type && <>{anime.year ? <Dot /> : null}<span className="uppercase">{anime.type}</span></>}
+        {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
+        {/* The status belongs with the year and type: a badge on a line of its own read as stranded. */}
+        {statusLabel && <span className={cn("ml-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold", anime.status === "ongoing" ? "bg-accent/15 text-accent-text" : "bg-text/10 text-muted")}>{statusLabel}</span>}
+      </div>
+      {/* The crowd's scores belong with the title's facts, so even a single one reads as part of
+          them - a line of its own below looked stranded on the many sources with no Rate button. */}
+      {(anime.ratings?.length ?? 0) > 0 && <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted">
+        <SourceRatings ratings={anime.ratings ?? []} />
+      </div>}
+      {/* This user's own score (a chip, first so its star panel opens on screen), the next episode. */}
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-xs empty:hidden">
+        {source && <RatingButton source={source} animeId={animeId} />}
+        <TrackerLinkButton sourceId={sourceId} animeId={animeId} searchName={anime.englishName || anime.originalName || title} inLibrary={libraryCategory !== null} />
+        {nextEpisodeLabel && <span className="flex items-center gap-1 rounded-md bg-emerald-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-500 dark:text-emerald-400"><Clock className="h-3 w-3" strokeWidth={2.5} />{nextEpisodeLabel}</span>}
       </div>
     </div>
-    {/* One line the thumb scrolls, instead of genres wrapping into a block of chips. */}
-    {anime.genres && anime.genres.length > 0 && <div className="no-scrollbar -mx-4 mt-3.5 flex gap-1.5 overflow-x-auto px-4 [&>*]:shrink-0">{anime.genres.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
-    <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3" />
+    {/* One line the thumb scrolls, instead of genres wrapping into a block of chips; the auto margins on
+        its ends centre it while it fits and let it scroll from the start when it does not. */}
+    {anime.genres && anime.genres.length > 0 && <div className="no-scrollbar -mx-4 mt-3.5 flex gap-1.5 overflow-x-auto px-4 [&>*]:shrink-0 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">{anime.genres.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
+    <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3 justify-center text-left" />
     {anime.description && <div className="mt-3.5 overflow-hidden transition-[max-height] duration-300 ease-in-out" style={{ maxHeight }}>
-      <p ref={descriptionRef} className="select-text text-[13.5px] leading-[1.55] text-muted">{anime.description}</p>
+      <p ref={descriptionRef} className="select-text text-center text-[13.5px] leading-[1.55] text-muted">{anime.description}</p>
     </div>}
-    {anime.description && <button onClick={() => setDescriptionOpen((v) => !v)} className="mt-1 inline-flex items-center gap-1 py-1 text-xs font-semibold text-text/70">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", descriptionOpen && "rotate-180")} strokeWidth={2.5} /></button>}
-    {related.length > 0 && <div className="mt-7">
-      <RelatedList items={related} sourceId={sourceId} currentAnimeId={animeId} />
-    </div>}
+    {anime.description && <button onClick={() => setDescriptionOpen((v) => !v)} className="mx-auto mt-1 flex items-center gap-1 py-1 text-xs font-semibold text-text/70">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", descriptionOpen && "rotate-180")} strokeWidth={2.5} /></button>}
   </section>;
 
   // The blurred backdrop now lives once at the page level (see AnimeDetailPage) so it covers the
   // whole scrollable page, not just this section - this just needs its own border to separate it
   // from the episode list below.
+  // The cover leads, and it is not alone: the franchise stands around it as a row of covers (this
+  // title large, the others small and dimmed), so the way to the previous or next season is the same
+  // gesture as looking at the cover. A title with no franchise is just its one large cover.
   return <section className="border-b border-border px-8 pb-8 pt-8">
-    <div className="flex gap-7">
-      <div className="w-44 shrink-0 sm:w-52">
-        <button
-          type="button"
-          onClick={onPosterClick}
-          disabled={!anime.posterUrl}
-          className="group block aspect-[2/3] w-full overflow-hidden rounded-2xl bg-surface text-left shadow-[0_20px_50px_rgba(0,0,0,.5)] ring-1 ring-border transition-[transform,box-shadow] hover:scale-[1.015] hover:shadow-[0_24px_56px_rgba(0,0,0,.58)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:hover:scale-100"
-        >
-          {anime.posterUrl ? <PosterImage src={anime.posterUrl} alt={title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
-        </button>
+    <FranchisePosters anime={anime} title={title} related={related} sourceId={sourceId} animeId={animeId} onPosterClick={onPosterClick} />
+    <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center text-center">
+      <h1 className="select-text text-3xl font-bold leading-[1.1] tracking-[-.03em] text-text md:text-4xl">
+        {title}
+      </h1>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-muted">
+        {anime.year ? <span>{anime.year}</span> : null}
+        {anime.type && <>{anime.year ? <Dot /> : null}<span className="uppercase">{anime.type}</span></>}
+        {statusLabel && <><Dot /><span className={cn("rounded-md px-1.5 py-0.5 font-semibold", anime.status === "ongoing" ? "bg-accent/15 text-accent-text" : "bg-text/10 text-muted")}>{statusLabel}</span></>}
+        {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
+        {/* Fixed emerald, not the app's own accent color - mirrors Android's "next episode"
+            pill, which is deliberately always green regardless of the current theme. */}
+        {nextEpisodeLabel && <><Dot /><span className="flex items-center gap-1 rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-semibold text-emerald-500 dark:text-emerald-400"><Clock className="h-3 w-3" strokeWidth={2.5} />{nextEpisodeLabel}</span></>}
+        {/* The scores a card in any list already shows - the page that a card leads to was the
+            one place they were missing. */}
+        {(anime.ratings?.length ?? 0) > 0 && <><Dot /><SourceRatings ratings={anime.ratings ?? []} /></>}
       </div>
-      <div className="min-w-0 flex-1 pt-1">
-        <h1 className="max-w-2xl select-text text-3xl font-bold leading-[1.1] tracking-[-.03em] text-text md:text-4xl">{title}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
-          {anime.year ? <span>{anime.year}</span> : null}
-          {anime.type && <>{anime.year ? <Dot /> : null}<span className="uppercase">{anime.type}</span></>}
-          {statusLabel && <><Dot /><span className={cn("rounded-md px-1.5 py-0.5 font-semibold", anime.status === "ongoing" ? "bg-accent/15 text-accent-text" : "bg-text/10 text-muted")}>{statusLabel}</span></>}
-          {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
-          {/* Fixed emerald, not the app's own accent color - mirrors Android's "next episode"
-              pill, which is deliberately always green regardless of the current theme. */}
-          {nextEpisodeLabel && <><Dot /><span className="flex items-center gap-1 rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-semibold text-emerald-500 dark:text-emerald-400"><Clock className="h-3 w-3" strokeWidth={2.5} />{nextEpisodeLabel}</span></>}
-          {/* The scores a card in any list already shows - the page that a card leads to was the
-              one place they were missing. */}
-          {(anime.ratings?.length ?? 0) > 0 && <><Dot /><SourceRatings ratings={anime.ratings ?? []} /></>}
-        </div>
-        {anime.genres && anime.genres.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{anime.genres.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
-        <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3.5" />
-        {anime.description && <div className="mt-4 max-w-2xl overflow-hidden transition-[max-height] duration-300 ease-in-out" style={{ maxHeight }}>
-          <p ref={descriptionRef} className="select-text text-sm leading-6 text-muted">{anime.description}</p>
-        </div>}
-        {anime.description && <button onClick={() => setDescriptionOpen((v) => !v)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-muted transition hover:text-text">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", descriptionOpen && "rotate-180")} strokeWidth={2.5} /></button>}
-        <div className="mt-6 flex items-center gap-3">
-          {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex items-center gap-2 rounded-xl bg-text px-5 py-3 text-sm font-bold text-bg transition-opacity hover:opacity-90"><Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
-            : <span className="inline-flex items-center gap-2 rounded-xl bg-text/10 px-5 py-3 text-sm font-bold text-muted">{t("detail.noEpisodes")}</span>}
-          <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />
-          {source && <RatingButton source={source} animeId={animeId} />}
-          <TrackerLinkButton sourceId={sourceId} animeId={animeId} searchName={anime.englishName || anime.originalName || title} inLibrary={libraryCategory !== null} />
-          {/* This title's own page when the source supplied one (an id here is whatever that site
-              identifies titles by, which is often not what its URLs use, so nothing outside the
-              source can build this) - falling back to the source's own homepage from its manifest
-              so the button is a fixture of every source's page rather than something only some
-              sources happen to show. Opens in the browser - see the window-open handler in
-              main/index.ts. */}
-          {(anime.pageUrl || source?.website) && (
-            <a
-              href={anime.pageUrl || source!.website!}
-              target="_blank"
-              rel="noreferrer"
-              title={t("detail.openOnSite")}
-              aria-label={t("detail.openOnSite")}
-              className="inline-flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-border bg-text/[.05] text-muted transition-colors hover:bg-text/[.09] hover:text-text"
-            >
-              <ExternalLink className="h-[18px] w-[18px]" strokeWidth={2} />
-            </a>
-          )}
-        </div>
+      {anime.genres && anime.genres.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-1.5">{anime.genres.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
+      <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3.5 justify-center text-left" />
+      {anime.description && <div className="mt-4 max-w-2xl overflow-hidden transition-[max-height] duration-300 ease-in-out" style={{ maxHeight }}>
+        <p ref={descriptionRef} className="select-text text-sm leading-6 text-muted">{anime.description}</p>
+      </div>}
+      {anime.description && <button onClick={() => setDescriptionOpen((v) => !v)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-muted transition hover:text-text">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", descriptionOpen && "rotate-180")} strokeWidth={2.5} /></button>}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex items-center gap-2 rounded-xl bg-text px-5 py-3 text-sm font-bold text-bg transition-opacity hover:opacity-90"><Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
+          : <span className="inline-flex items-center gap-2 rounded-xl bg-text/10 px-5 py-3 text-sm font-bold text-muted">{t("detail.noEpisodes")}</span>}
+        <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />
+        {source && <RatingButton source={source} animeId={animeId} />}
+        <TrackerLinkButton sourceId={sourceId} animeId={animeId} searchName={anime.englishName || anime.originalName || title} inLibrary={libraryCategory !== null} />
+        {/* This title's own page when the source supplied one (an id here is whatever that site
+            identifies titles by, which is often not what its URLs use, so nothing outside the
+            source can build this) - falling back to the source's own homepage from its manifest
+            so the button is a fixture of every source's page rather than something only some
+            sources happen to show. Opens in the browser - see the window-open handler in
+            main/index.ts. */}
+        {(anime.pageUrl || source?.website) && (
+          <a
+            href={anime.pageUrl || source!.website!}
+            target="_blank"
+            rel="noreferrer"
+            title={t("detail.openOnSite")}
+            aria-label={t("detail.openOnSite")}
+            className="inline-flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-border bg-text/[.05] text-muted transition-colors hover:bg-text/[.09] hover:text-text"
+          >
+            <ExternalLink className="h-[18px] w-[18px]" strokeWidth={2} />
+          </a>
+        )}
       </div>
     </div>
-    {related.length > 0 && <div className="mt-8">
-      <RelatedList items={related} sourceId={sourceId} currentAnimeId={animeId} />
-    </div>}
   </section>;
+}
+
+// The covers of this title's franchise (seasons, films, spin-offs) in the order the source gives
+// them, the open title larger and in colour, the rest smaller and dimmed with their name and year
+// under them - each one a way to that title. Alone, a title is just its own large cover. A franchise
+// wider than the window scrolls sideways, opening on the current title.
+function FranchisePosters({ anime, title, related, sourceId, animeId, onPosterClick }: { anime: AnimeTitle; title: string; related: RelatedAnimeTitle[]; sourceId: string; animeId: string; onPosterClick: () => void }) {
+  const { t } = useTranslation();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const currentRef = useRef<HTMLDivElement>(null);
+  const others = related.filter((item) => item.id !== animeId);
+  const currentIndex = related.findIndex((item) => item.id === animeId);
+  // Opens on the current title, centred: set by hand, because scrollIntoView would scroll the page too.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const current = currentRef.current;
+    if (!scroller || !current) return;
+    scroller.scrollLeft = current.offsetLeft - (scroller.clientWidth - current.clientWidth) / 2;
+  }, [animeId, related.length]);
+
+  const currentCover = <div ref={currentRef} className={cn("shrink-0", isMobile ? "w-[46vw] max-w-[11rem]" : "w-44 sm:w-52")}>
+    <button
+      type="button"
+      onClick={onPosterClick}
+      disabled={!anime.posterUrl}
+      className="group block aspect-[2/3] w-full overflow-hidden rounded-2xl bg-surface text-left shadow-[0_20px_50px_rgba(0,0,0,.5)] ring-2 ring-accent/70 transition-[transform,box-shadow] hover:scale-[1.015] hover:shadow-[0_24px_56px_rgba(0,0,0,.58)] focus-visible:outline-none focus-visible:ring-accent disabled:cursor-default disabled:hover:scale-100"
+    >
+      {anime.posterUrl ? <PosterImage src={anime.posterUrl} alt={title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
+    </button>
+  </div>;
+  if (others.length === 0) return <div className="flex justify-center">{currentCover}</div>;
+
+  const before = related.slice(0, Math.max(currentIndex, 0));
+  const after = related.slice(Math.max(currentIndex, 0) + 1);
+  const small = (item: RelatedAnimeTitle) => {
+    const status = item.status ? (STATUS_ID_ALIASES[item.status] ?? item.status) : null;
+    const meta = [item.type ? item.type.toUpperCase() : null, item.year ? String(item.year) : null, status === "announced" ? t("detail.status.announced", { defaultValue: status }) : null].filter(Boolean).join(" · ");
+    return <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} title={item.title} className={cn("group block shrink-0 opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none", isMobile ? "w-[72px]" : "w-[88px]")}>
+      <div className="aspect-[2/3] w-full overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-[transform,box-shadow] group-hover:scale-[1.04] group-hover:ring-accent/60">
+        {item.posterUrl ? <SmoothImage lazy src={item.posterUrl} alt={item.title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-muted">{t("common.noPoster")}</div>}
+      </div>
+      <p className="mt-1.5 line-clamp-2 text-center text-[11px] font-medium leading-snug text-text/80">{item.title}</p>
+      {meta && <p className="mt-0.5 line-clamp-1 text-center text-[10px] text-muted">{meta}</p>}
+    </Link>;
+  };
+
+  return <div ref={scrollerRef} className={cn("no-scrollbar relative overflow-x-auto", isMobile ? "-mx-4 px-4" : "-mx-8 px-8")}>
+    {/* mx-auto, not justify-center: centred when it fits, and when it doesn't the margins fall to
+        zero instead of cutting the first cover off. */}
+    <div className="mx-auto flex w-max items-end gap-4 pb-1 pt-1">
+      {before.map(small)}
+      {currentCover}
+      {after.map(small)}
+    </div>
+  </div>;
 }
 
 // Kept in a portal because this page can itself apply backdrop-filter for background themes.
@@ -1548,70 +1583,3 @@ function RecommendationNote({ sourceId, animeId, className }: { sourceId: string
 // Phone: a denser fill and edge, or the chips melted into a background theme (and artwork) behind them.
 const GENRE_CHIP_CLASS = "rounded-full border border-border bg-text/[.03] px-3 py-1 text-xs font-medium text-text/75 hover:border-accent/50 hover:bg-accent/[.06] hover:text-text mobile:border-text/15 mobile:bg-text/[.09] mobile:text-text/85";
 
-// Six fill two rows of the widest layout (three columns) and three of the usual two. A phone's one
-// column shows three, or the list alone would fill the screen above the episodes.
-const RELATED_COLLAPSED_COUNT = isMobile ? 3 : 6;
-
-// The franchise around this title (seasons, films, spin-offs) as a short list of continuations, not a
-// second row of posters: what tells them apart is their type, year and status, which a poster with a
-// near-identical name under it does not say. The current title stays in place - it shows where in the
-// order you are - marked, and not a link.
-function RelatedList({ items, sourceId, currentAnimeId }: { items: RelatedAnimeTitle[]; sourceId: string; currentAnimeId: string }) {
-  const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? items : items.slice(0, RELATED_COLLAPSED_COUNT);
-  // The current title never hides behind the fold: cut off, the list would not say where you are.
-  const currentIndex = items.findIndex((item) => item.id === currentAnimeId);
-  const visible = !expanded && currentIndex >= RELATED_COLLAPSED_COUNT ? [...shown.slice(0, RELATED_COLLAPSED_COUNT - 1), items[currentIndex]] : shown;
-  return (
-    <div>
-      <h2 className="mb-3 flex items-baseline gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
-        {t("detail.relatedTitles")}
-        <span className="text-sm font-semibold tabular-nums text-muted">{items.length}</span>
-      </h2>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-2 mobile:grid-cols-1">
-        {visible.map((item) => {
-          const isCurrent = item.id === currentAnimeId;
-          const status = item.status ? (STATUS_ID_ALIASES[item.status] ?? item.status) : null;
-          const meta = [
-            item.type ? item.type.toUpperCase() : null,
-            item.year ? String(item.year) : null,
-            status ? t(`detail.status.${status}`, { defaultValue: status }) : null,
-          ].filter(Boolean).join(" · ");
-          const body = (
-            <>
-              {isCurrent && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent" />}
-              <div className="h-[72px] w-12 shrink-0 overflow-hidden rounded-md bg-surface ring-1 ring-border">
-                {item.posterUrl && <SmoothImage lazy src={item.posterUrl} alt={item.title} className="h-full w-full object-cover" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className={cn("line-clamp-2 text-sm font-semibold leading-snug", isCurrent ? "text-text" : "text-text/90 group-hover:text-text")}>{item.title}</p>
-                {meta && <p className="mt-1 line-clamp-1 text-xs text-muted">{meta}</p>}
-              </div>
-              {isCurrent ? (
-                <span className="shrink-0 rounded-md bg-accent/15 px-2 py-1 text-[11px] font-semibold text-accent-text">{t("detail.relatedHere")}</span>
-              ) : (
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text" strokeWidth={2.25} />
-              )}
-            </>
-          );
-          const rowClass = "group relative flex items-center gap-3.5 rounded-xl border p-2.5 pl-3.5 transition-colors";
-          return isCurrent ? (
-            <div key={item.id} title={t("detail.relatedCurrentTitle")} className={cn(rowClass, "border-accent/30 bg-accent/[.06]")}>{body}</div>
-          ) : (
-            <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} className={cn(rowClass, "border-border bg-text/[.03] hover:border-accent/40 hover:bg-text/[.06]")}>{body}</Link>
-          );
-        })}
-      </div>
-      {items.length > RELATED_COLLAPSED_COUNT && (
-        <button
-          onClick={() => setExpanded((open) => !open)}
-          className="mt-2 flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:text-text"
-        >
-          {expanded ? t("detail.relatedShowLess") : t("detail.relatedShowMore", { count: items.length - visible.length })}
-          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} strokeWidth={2.5} />
-        </button>
-      )}
-    </div>
-  );
-}
