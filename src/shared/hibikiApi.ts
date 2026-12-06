@@ -31,6 +31,7 @@ import type {
   PlayerLink,
   PlayerLinkPreference,
   SkipTimesResult,
+  TitleLogo,
   EpisodeBell,
   NewEpisodeNotice,
   RepositoryFetchResult,
@@ -112,6 +113,8 @@ export interface HibikiApi {
     resolvePlayerLink(link: PlayerLink, options?: { dataSaver?: boolean }): Promise<PlayerLink[]>;
     /** Opening/ending times from AniSkip for an episode its source marks none in. */
     skipTimes(sourceId: string, animeId: string, episodeNumber: number, durationMs: number, knownMalId?: number | null): Promise<SkipTimesResult>;
+    /** The logo of the title from the public Stremio catalogs (Kitsu anime addon, Cinemeta), or null: none known, or the catalogs unreachable. */
+    titleLogo(sourceId: string, animeId: string): Promise<TitleLogo | null>;
     filterCatalog(sourceId: string): Promise<SearchFilterCatalog>;
     /** What to watch next on this source, from what was watched on it. `sort` is the order its genre
      * searches use - the home screen's own. */

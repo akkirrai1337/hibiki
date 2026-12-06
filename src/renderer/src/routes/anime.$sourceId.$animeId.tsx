@@ -37,6 +37,7 @@ import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFa
 import { useUiStore } from "@/stores/uiStore";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { isCellular } from "@/lib/connectionQuality";
+import { resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
 import type { AnimeTitle, DownloadProgress, Episode, LibraryCategory, PlaybackGroup, PlayerLink, RelatedAnimeTitle, SourceInfo, WatchProgress } from "@shared/types";
 
 // How long a terminal download state (done/error/unsupported) stays shown on the chip before it
@@ -905,6 +906,12 @@ function EpisodeChip({
 function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, sourceId, animeId, source, related }: { anime: AnimeTitle; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[] }) {
   const { t, i18n } = useTranslation();
   const title = animeTitle(anime);
+  // The logo replaces the text heading (see titleHeading); a logo that fails to load gives the text back.
+  const logo = useTitleLogo(sourceId, animeId, true);
+  // The resized logo first, the original if that fails, the text heading if that fails too.
+  const [logoFailure, setLogoFailure] = useState<{ url: string; stage: 1 | 2 } | null>(null);
+  const logoStage = logo && logoFailure?.url === logo.url ? logoFailure.stage : 0;
+  const shownLogo = logo && logoStage < 2 ? logo : null;
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const descriptionRef = useRef<HTMLParagraphElement>(null);
   // Phone: exactly three lines of its 13.5px/1.55 text, so the fold never cuts a line in half.
@@ -931,6 +938,19 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
     ? formatNextEpisode(anime.nextEpisodeAt, t, i18n.language)
     : null;
 
+  // The heading: the title's logo in the dark theme once there is one (logos are made for a dark page,
+  // so the light theme keeps the text), and the title itself for a screen reader either way.
+  const titleHeading = shownLogo ? <>
+    <span className="dark:sr-only">{title}</span>
+    <img
+      src={logoStage === 0 ? resizedLogoUrl(shownLogo.url) : shownLogo.url}
+      alt=""
+      onError={() => setLogoFailure({ url: shownLogo.url, stage: logoStage === 0 ? 1 : 2 })}
+      style={shownLogo.aspect ? { aspectRatio: String(shownLogo.aspect) } : undefined}
+      className={cn("hidden w-auto max-w-[min(100%,28rem)] object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16" : "h-24")}
+    />
+  </> : title;
+
   // Phone: the same composition as the desktop - the franchise's covers in a row to swipe, this title's
   // large in the middle, over the artwork above (MobileTitleChrome) - and everything else centred
   // below it at full width. Watching is the pinned button at the bottom of the page, and the site
@@ -938,7 +958,7 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
   if (isMobile) return <section className="px-4 pb-1 pt-[9.5rem]">
     <FranchisePosters anime={anime} title={title} related={related} sourceId={sourceId} animeId={animeId} onPosterClick={onPosterClick} />
     <div className="mt-4 flex flex-col items-center text-center">
-      <h1 className="select-text text-[24px] font-bold leading-[1.12] tracking-[-.02em] text-text">{title}</h1>
+      <h1 className="select-text text-[24px] font-bold leading-[1.12] tracking-[-.02em] text-text">{titleHeading}</h1>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs font-medium text-muted">
         {anime.year ? <span>{anime.year}</span> : null}
         {anime.type && <>{anime.year ? <Dot /> : null}<span className="uppercase">{anime.type}</span></>}
@@ -978,7 +998,7 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
     <FranchisePosters anime={anime} title={title} related={related} sourceId={sourceId} animeId={animeId} onPosterClick={onPosterClick} />
     <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center text-center">
       <h1 className="select-text text-3xl font-bold leading-[1.1] tracking-[-.03em] text-text md:text-4xl">
-        {title}
+        {titleHeading}
       </h1>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-muted">
         {anime.year ? <span>{anime.year}</span> : null}

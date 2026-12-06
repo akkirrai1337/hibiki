@@ -25,6 +25,7 @@ import type {
   PlayerLink,
   PlayerLinkPreference,
   SkipTimesResult,
+  TitleLogo,
   RepositoryFetchResult,
   SearchFilterCatalog,
   SourceRecommendations,
@@ -77,6 +78,8 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.sourceResolvePlayerLink, link, options),
     skipTimes: (sourceId: string, animeId: string, episodeNumber: number, durationMs: number, knownMalId?: number | null): Promise<SkipTimesResult> =>
       ipcRenderer.invoke(IPC.sourceSkipTimes, sourceId, animeId, episodeNumber, durationMs, knownMalId),
+    titleLogo: (sourceId: string, animeId: string): Promise<TitleLogo | null> =>
+      ipcRenderer.invoke(IPC.sourceTitleLogo, sourceId, animeId),
     filterCatalog: (sourceId: string): Promise<SearchFilterCatalog> =>
       ipcRenderer.invoke(IPC.sourceFilterCatalog, sourceId),
     recommendations: (sourceId: string, sort?: string): Promise<SourceRecommendations> =>

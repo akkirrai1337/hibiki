@@ -5,6 +5,7 @@ import { solveChallenge } from "../extensions/cloudflare";
 import { logger } from "../logger";
 import { recommendationsForSource } from "../recommendations/forSource";
 import { skipTimesFor } from "../skipTimes";
+import { titleLogoFor } from "../titleLogo";
 import { cacheAnime, cachePlaybackGroups, getCachedAnime, getCachedAnimeMany, getCachedPlaybackGroups, getCachedPlaybackGroupsEntry } from "../offlineCache";
 import { forCache, mergeKnownExtras, withExtras } from "../titleParts";
 
@@ -62,6 +63,9 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
     skipTimes: (sourceId, animeId, episodeNumber, durationMs, knownMalId) =>
       skipTimesFor(sourceId, animeId, episodeNumber, durationMs, knownMalId, async () =>
         (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getById(sourceId, animeId).catch(() => null))),
+    // Same source of names as skipTimes: the cache the title page filled.
+    titleLogo: (sourceId, animeId) =>
+      titleLogoFor(sourceId, animeId, async () => (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getById(sourceId, animeId).catch(() => null))),
     cachedPlaybackGroups: (sourceId, titleId) => getCachedPlaybackGroupsEntry(sourceId, titleId),
 
     async playbackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
