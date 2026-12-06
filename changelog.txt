@@ -1,3 +1,11 @@
+## hibiki 3.4.0
+
+**Title pages**
+- The header is redesigned: the cover beside the logo, the facts, the genres, a short description and the buttons, so the episodes are on screen as the page opens. The same on the phone.
+- The title's logo instead of the text heading (dark theme), from public catalogs, with no account or key. A title without one keeps its text, shown only once there is known to be no logo; a logo is about 25 KB and is skipped on mobile data and in data saver.
+- The franchise (seasons, films, spin-offs) is a thin strip of small covers with name and year, the open title highlighted, instead of the list of related titles.
+- A brighter blurred backdrop from the poster.
+
 ## hibiki 3.3.0
 
 **Profile**
