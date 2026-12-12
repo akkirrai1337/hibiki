@@ -3,42 +3,27 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import type Hls from "hls.js";
 import type { MediaPlayerClass } from "dashjs";
-import { clampToDuration, DashErrorPolicy, MAX_NETWORK_RETRIES, stallVerdict, startPosition, StreamErrorPolicy } from "./streamPolicy";
+import { clampToDuration, stallVerdict, startPosition } from "./streamPolicy";
 import {
   ArrowLeft,
-  AudioLines,
-  AudioWaveform,
   Captions,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   Expand,
   FastForward,
-  Gauge,
-  Languages,
   Shrink,
   ListVideo,
   Loader2,
   Maximize,
-  Mic,
   Minimize,
-  MonitorPlay,
-  Moon,
   Pause,
   PictureInPicture2,
   Play,
-  Plus,
-  RotateCwSquare,
   Settings,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
-  Sparkles,
   Timer,
   TriangleAlert,
-  Type,
   Volume1,
   Volume2,
   VolumeX,
@@ -48,44 +33,28 @@ import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLin
 import { playbackUrl } from "@/lib/playbackUrl";
 import { FILL_VIEW, FIT_VIEW, pinchView, viewTransform, type ZoomView } from "@/lib/pinchZoom";
 import { barsCropScale, readBars, type Bars } from "@/lib/letterbox";
-import { audioTrackLabel, matchAudioTrack } from "@/lib/hlsAudio";
-import { proxiedHlsLoader, streamRequestUrl, usesStreamProxy } from "@/lib/streamProxy";
-import { createLoadActivity, type LoadActivity } from "@/lib/loadActivity";
-import { createStreamRebase } from "@/lib/streamRebase";
-import { autoQualityCap, isCellular, playerBufferSeconds, recordThroughput, subscribeConnection } from "@/lib/connectionQuality";
-import { separateAudioMaster, syntheticManifestLoader } from "@/lib/hlsSeparateAudio";
-import { fillMissingCodecs } from "@/lib/dashCodecs";
-import { isGenericDubTitle } from "@/lib/dubTitle";
+import { streamRequestUrl, usesStreamProxy } from "@/lib/streamProxy";
+import { type LoadActivity } from "@/lib/loadActivity";
+import { isCellular } from "@/lib/connectionQuality";
 import { subtitleFormatFromUrl, subtitleTextToVtt, toVtt } from "@/lib/subtitles";
-import {
-  DEFAULT_SUBTITLE_STYLE, SUBTITLE_BACKGROUNDS, SUBTITLE_COLOR_VALUES, SUBTITLE_COLORS, SUBTITLE_FONTS, SUBTITLE_SIZES, subtitleBoxStyle, type SubtitleStyle,
-} from "@/lib/subtitleStyle";
-import { clampSubtitleDelay, formatSubtitleDelay, shiftCues, SUBTITLE_DELAY_STEP_MS, SUBTITLE_DELAY_STEPS_MS } from "@/lib/subtitleDelay";
+import { clampSubtitleDelay, formatSubtitleDelay, shiftCues, SUBTITLE_DELAY_STEP_MS } from "@/lib/subtitleDelay";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
-import { PLAYBACK_SPEEDS, usePlayerPrefsStore, type PlayerOrientation } from "@/stores/playerPrefsStore";
-import { StreakBadge } from "@/components/StreakBadge";
+import { startPlaybackHealthMonitor } from "./playbackHealth";
+import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { isMobile, useBackHandler } from "@/lib/mobile";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
-import { countVideoBytes, countVideoCacheHit } from "@/lib/trafficStats";
-import { videoCache } from "@/lib/videoCache";
 import { hasOwnSkipSegments } from "@/lib/skipTimes";
 import { bufferedEnd, setLoadHold, skipHoldPoint, skipMarginSeconds } from "./loadGate";
-import { minutesLeft, SLEEP_TIMER_CHOICES, sleepTimerTakesEpisodeEnd, useSleepTimerStore, type SleepTimerChoice } from "./sleepTimer";
+import { sleepTimerTakesEpisodeEnd, useSleepTimerStore } from "./sleepTimer";
 import { attachStableVolume } from "./stableVolume";
-import { codecFamily, preferredEfficientCodecs, redundantAvcLevels } from "@/lib/efficientCodecs";
-import { isWebGpuAvailable, startUpscaler, type UpscaleMode, type UpscalerState } from "./upscaler";
-
-// One entry in the subtitle picker, and what actually backs a rendered <track> - `url` is always
-// already a playable WebVTT source (a source's own .vtt passed through as-is, or an SRT/ASS
-// conversion's blob URL, see lib/subtitles.ts), never the raw source/file URL.
-interface SubtitleOption {
-  id: string;
-  url: string;
-  label: string;
-  language?: string;
-}
+import { isWebGpuAvailable, startUpscaler, type UpscalerState } from "./upscaler";
+import type { SubtitleOption } from "./types";
+import { playbackUrlLabel, logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
+import { PlayerSwitchToast, StreakToast, SeekArrowIcon } from "./overlays";
+import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
+import { PlayerSettingsMenu } from "./menu/PlayerSettingsMenu";
 
 interface VideoPlayerProps {
   // Optional, and that is the point: while the parent is still working out *which* link to play
@@ -161,663 +130,6 @@ const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 // What a CDN answers a request whose signed URL has expired.
 let playbackTraceSequence = 0;
 
-function playbackUrlLabel(raw: string): string {
-  try {
-    const url = new URL(raw);
-    const tail = url.pathname.split("/").filter(Boolean).slice(-2).map((part) =>
-      part.length > 24 ? `${part.slice(0, 8)}…` : part,
-    ).join("/");
-    return `${url.host}/${tail || "…"}${url.search ? "?…" : ""}`;
-  } catch {
-    return raw.slice(0, 48);
-  }
-}
-
-function logPlayRequestFailure(origin: string, error: unknown): void {
-  const name = error instanceof DOMException ? error.name : "unknown";
-  const message = error instanceof Error ? error.message : String(error);
-  const write = name === "AbortError" ? log.debug : log.warn;
-  write("player", `video.play() rejected from ${origin}: ${name}: ${message}`);
-}
-
-// A quick overshoot on the way in (it's an accomplishment, it should feel a little bouncy) and a
-// plain ease-in on the way out (it's just tidying up, no reason to draw it out) - same shape as
-// the one-off demo this was designed against, now the real thing.
-const streakToastVariants = {
-  hidden: { y: "-140%", opacity: 0 },
-  visible: { y: 0, opacity: 1, transition: { duration: 0.48, ease: [0.16, 0.9, 0.3, 1.15] } },
-  exit: { y: "-140%", opacity: 0, transition: { duration: 0.42, ease: [0.5, 0, 0.75, 0] } },
-} as const;
-
-// Bottom-right, unlike StreakToast's top-center - a celebration earns the center of attention, an
-// error-recovery notice should read as a quiet aside instead of interrupting the video the same way.
-function PlayerSwitchToast({ toast }: { toast: { fromLabel: string; toLabel: string } | null | undefined }) {
-  const { t } = useTranslation();
-  return (
-    <AnimatePresence>
-      {toast && (
-        <motion.div
-          key={`${toast.fromLabel}->${toast.toLabel}`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12, transition: { duration: 0.2, ease: "easeIn" } }}
-          transition={{ type: "spring", stiffness: 380, damping: 34 }}
-          className="pointer-events-none absolute bottom-20 right-5 z-10 flex max-w-xs items-center gap-2.5 rounded-xl border border-white/10 bg-black/80 px-3.5 py-2.5 shadow-2xl backdrop-blur-sm"
-        >
-          <TriangleAlert className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={2} />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-white">{t("watch.playerSwitchedToast")}</p>
-            <p className="truncate text-[11px] text-zinc-400">{toast.fromLabel} → {toast.toLabel}</p>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function StreakToast({ streak }: { streak: { current: number; best: number } | null | undefined }) {
-  return (
-    <AnimatePresence>
-      {streak && (
-        <motion.div
-          key={streak.current}
-          variants={streakToastVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          className="pointer-events-none absolute inset-x-0 top-5 z-10 flex justify-center"
-        >
-          {/* `playOnMount` because this component only ever mounts as a reaction to the streak
-              just changing - unlike the profile page's badge, there's no "just loading the page"
-              case here to suppress the pop/burst/rotate animation for. */}
-          <StreakBadge current={streak.current} best={streak.best} atRisk={false} playOnMount />
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-// Cheap drop-shadow (a black copy offset one pixel behind a white one) rather than a filter/
-// text-shadow, matching how the Android app draws its own seek arrow.
-function SeekArrowIcon({ direction }: { direction: "back" | "forward" }) {
-  const Icon = direction === "back" ? ChevronLeft : ChevronRight;
-  return (
-    <span className="relative inline-flex h-7 w-7 items-center justify-center">
-      <Icon className="absolute h-7 w-7 translate-x-px translate-y-px text-black/70" strokeWidth={2.5} />
-      <Icon className="absolute h-7 w-7 text-white" strokeWidth={2.5} />
-    </span>
-  );
-}
-
-function segmentKey(segment: VideoSegment): string {
-  return `${segment.type}-${segment.startMs}`;
-}
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const ss = String(s).padStart(2, "0");
-  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${ss}`;
-  return `${m}:${ss}`;
-}
-
-/** The icon in front of a menu row: one size and colour for every row, so the labels line up. */
-function RowIcon({ icon: Icon }: { icon: typeof Gauge }) {
-  return <Icon className="h-[18px] w-[18px] shrink-0 text-zinc-400" strokeWidth={2} />;
-}
-
-function ToggleRow({ icon, label, checked, onChange }: { icon: typeof Gauge; label: string; checked: boolean; onChange: () => void }) {
-  // Same fix as Settings' own Switch (routes/settings.tsx) - a border on the track always (a
-  // white or black custom accent color otherwise blends into this always-dark player UI just as
-  // easily as it does the app's own light/dark surfaces), and bg-accent-fg (not a fixed bg-white)
-  // on the knob once checked, since --color-accent-fg is already this app's "contrasts against
-  // --color-accent" token - a white accent's track gets a dark knob, everything else keeps the
-  // classic white one it always had.
-  return <button onClick={onChange} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[.06] mobile:px-2.5 mobile:py-3">
-    <span className="flex min-w-0 items-center gap-2.5">
-      <RowIcon icon={icon} />
-      <span className="text-sm text-zinc-200 mobile:text-[15px]">{label}</span>
-    </span>
-    {/* Flow layout + padding, not an absolutely-positioned knob: hand-placed `top`/`translate-x`
-        offsets have to be re-derived every time the track's size changes, and the previous pair
-        left the knob a pixel low and flush against the right edge when on. Sized to the track's
-        content box (h-5 minus a 1px border and 2px padding a side = 14px) it lands centered and
-        symmetric on its own - same approach as Settings' own Switch. */}
-    <span className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/[.15] p-0.5 transition-colors", checked ? "bg-accent" : "bg-white/[.15]")}>
-      <span className={cn("h-[14px] w-[14px] rounded-full shadow ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
-    </span>
-  </button>;
-}
-
-// `onClick` omitted entirely (not just disabled) renders this as a plain, non-interactive row -
-// used for the quality row during offline playback, where there's nothing to actually switch to
-// (see PlayerSettingsMenu's `qualityLocked`): shows what quality the file is without inviting a
-// tap into a picker for it.
-function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: string; value: string; onClick?: () => void }) {
-  if (!onClick) {
-    return <div className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-500">
-      <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
-      <span className="max-w-[7rem] truncate text-xs mobile:max-w-[11rem] mobile:text-sm">{value}</span>
-    </div>;
-  }
-  return <button onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
-    <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
-    <span className="flex items-center gap-1 text-zinc-200">
-      <span className="max-w-[7rem] truncate text-xs mobile:max-w-[11rem] mobile:text-sm">{value}</span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
-    </span>
-  </button>;
-}
-
-function ListPage({ title, options, selected, onSelect, onBack }: { title: string; options: string[]; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
-  return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
-      <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-      {title}
-    </button>
-    <div className="max-h-64 overflow-y-auto mobile:max-h-none">
-      {options.map((option) => (
-        <button
-          key={option}
-          onClick={() => onSelect(option)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]"
-        >
-          <span className="truncate">{option}</span>
-          {selected === option && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-        </button>
-      ))}
-    </div>
-  </div>;
-}
-
-// Its own page rather than a plain ListPage: unlike every other picker here, this one needs an
-// "off" entry that isn't just one of the options, plus a trailing action row (add a local file)
-// that doesn't pick anything at all - two shapes ListPage's plain string-in/string-out contract
-// has no room for.
-function SubtitleListPage({
-  title, offLabel, addLabel, styleLabel, delay, options, selectedId, onSelect, onAdd, onStyle, onBack,
-}: {
-  title: string;
-  offLabel: string;
-  addLabel: string;
-  styleLabel: string;
-  /** The row that opens the timing page - only while a track is on, there is nothing to move otherwise. */
-  delay: { label: string; value: string; onOpen: () => void } | null;
-  onStyle: () => void;
-  options: { id: string; label: string }[];
-  selectedId: string | null;
-  onSelect: (id: string | null) => void;
-  onAdd: () => void;
-  onBack: () => void;
-}) {
-  return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
-      <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-      {title}
-    </button>
-    <div className="max-h-64 overflow-y-auto mobile:max-h-none">
-      <button onClick={() => onSelect(null)} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
-        <span className="truncate">{offLabel}</span>
-        {selectedId === null && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-      </button>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          onClick={() => onSelect(option.id)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]"
-        >
-          <span className="truncate">{option.label}</span>
-          {selectedId === option.id && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-        </button>
-      ))}
-    </div>
-    <div className="my-1 border-t border-white/[.08]" />
-    <button onClick={onAdd} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
-      <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-      <span className="truncate">{addLabel}</span>
-    </button>
-    {delay && (
-      <button onClick={delay.onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
-        <span className="flex min-w-0 items-center gap-2"><Timer className="h-4 w-4 shrink-0" strokeWidth={2.5} /><span className="truncate">{delay.label}</span></span>
-        <span className="flex shrink-0 items-center gap-1">
-          <span className="text-xs tabular-nums text-zinc-400 mobile:text-sm">{delay.value}</span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
-        </span>
-      </button>
-    )}
-    <button onClick={onStyle} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
-      <span className="flex min-w-0 items-center gap-2"><Type className="h-4 w-4 shrink-0" strokeWidth={2.5} /><span className="truncate">{styleLabel}</span></span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
-    </button>
-  </div>;
-}
-
-// The selected track's timing: the current shift in large type, buttons to move it either way and
-// what each direction means, since "+" alone doesn't say whether the lines come sooner or later.
-function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, locale }: {
-  title: string;
-  delayMs: number;
-  onChange: (deltaMs: number) => void;
-  onReset: () => void;
-  onBack: () => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
-  locale: string;
-}) {
-  const seconds = t("watch.subtitleDelay.secondsUnit");
-  return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
-      <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-      {title}
-    </button>
-    <p className="py-2 text-center text-2xl font-semibold tabular-nums text-white">{formatSubtitleDelay(delayMs, locale, seconds)}</p>
-    <div className="grid grid-cols-4 gap-1.5 px-2.5">
-      {SUBTITLE_DELAY_STEPS_MS.map((step) => (
-        <button
-          key={step}
-          onClick={() => onChange(step)}
-          className="flex h-9 items-center justify-center rounded-lg text-xs tabular-nums text-zinc-200 ring-1 ring-white/[.08] transition-colors hover:bg-white/[.06] mobile:h-11 mobile:text-sm"
-        >
-          {formatSubtitleDelay(step, locale, seconds)}
-        </button>
-      ))}
-    </div>
-    <div className="mt-2 flex justify-between px-2.5 text-[11px] text-zinc-500">
-      <span>{t("watch.subtitleDelay.earlier")}</span>
-      <span>{t("watch.subtitleDelay.later")}</span>
-    </div>
-    {!isMobile && <p className="mt-2 px-2.5 text-[11px] text-zinc-500">{t("watch.subtitleDelay.keys")}</p>}
-    {delayMs !== 0 && (
-      <>
-        <div className="my-1 border-t border-white/[.08]" />
-        <button onClick={onReset} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/[.06] mobile:py-3 mobile:text-[15px]">
-          {t("watch.subtitleDelay.reset")}
-        </button>
-      </>
-    )}
-  </div>;
-}
-
-/** One labelled row of choices on the subtitle style page. */
-function StyleChoices<T extends string | number>({ label, options, selected, onSelect, render, columns }: {
-  label: string;
-  /** Choices per row, so a row that wraps still lines up. */
-  columns: number;
-  options: readonly T[];
-  selected: T;
-  onSelect: (value: T) => void;
-  render: (value: T) => React.ReactNode;
-}) {
-  return <div className="px-2.5 py-1.5">
-    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{label}</p>
-    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {options.map((option) => (
-        <button
-          key={option}
-          onClick={() => onSelect(option)}
-          aria-pressed={selected === option}
-          className={cn(
-            "flex h-8 min-w-0 items-center justify-center truncate rounded-lg px-1.5 text-xs text-zinc-200 ring-1 transition-colors mobile:h-10 mobile:text-sm",
-            selected === option ? "bg-white/[.12] ring-accent-text" : "ring-white/[.08] hover:bg-white/[.06]",
-          )}
-        >
-          {render(option)}
-        </button>
-      ))}
-    </div>
-  </div>;
-}
-
-// Changes apply at once - the subtitles on the video behind the menu show them too, and a sample
-// at the top shows them when no line happens to be on screen.
-function SubtitleStylePage({ title, onBack, t }: { title: string; onBack: () => void; t: (key: string, options?: Record<string, unknown>) => string }) {
-  const style = usePlayerPrefsStore((s) => s.subtitleStyle);
-  const setStyle = usePlayerPrefsStore((s) => s.setSubtitleStyle);
-  const isDefault = (Object.keys(DEFAULT_SUBTITLE_STYLE) as (keyof SubtitleStyle)[]).every((key) => style[key] === DEFAULT_SUBTITLE_STYLE[key]);
-  const boxStyle = subtitleBoxStyle(style);
-  return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
-      <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
-      {title}
-    </button>
-    <div className="mx-2.5 mb-1.5 flex h-20 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-zinc-500 via-zinc-700 to-zinc-900 px-2">
-      {/* Capped so the largest size still fits the sample's box; the real overlay has no cap. */}
-      <span className="max-w-full truncate rounded-md px-3 py-1 font-medium leading-snug" style={{ ...boxStyle, fontSize: `min(${boxStyle.fontSize}, 1.6rem)` }}>
-        {t("watch.subtitleStyle.sample")}
-      </span>
-    </div>
-    <StyleChoices label={t("watch.subtitleStyle.size")} options={SUBTITLE_SIZES} columns={5} selected={style.size} onSelect={(size) => setStyle({ size })} render={(size) => `${size}%`} />
-    <StyleChoices
-      label={t("watch.subtitleStyle.font")}
-      options={SUBTITLE_FONTS}
-      columns={3}
-      selected={style.font}
-      onSelect={(font) => setStyle({ font })}
-      render={(font) => <span style={{ fontFamily: subtitleBoxStyle({ ...style, font }).fontFamily }}>{t(`watch.subtitleStyle.fonts.${font}`)}</span>}
-    />
-    <StyleChoices
-      label={t("watch.subtitleStyle.color")}
-      options={SUBTITLE_COLORS}
-      columns={5}
-      selected={style.color}
-      onSelect={(color) => setStyle({ color })}
-      render={(color) => <span aria-label={t(`watch.subtitleStyle.colors.${color}`)} title={t(`watch.subtitleStyle.colors.${color}`)} className="h-4 w-4 rounded-full ring-1 ring-black/40" style={{ background: SUBTITLE_COLOR_VALUES[color] }} />}
-    />
-    <StyleChoices label={t("watch.subtitleStyle.background")} options={SUBTITLE_BACKGROUNDS} columns={2} selected={style.background} onSelect={(background) => setStyle({ background })} render={(background) => t(`watch.subtitleStyle.backgrounds.${background}`)} />
-    {!isDefault && (
-      <>
-        <div className="my-1 border-t border-white/[.08]" />
-        <button onClick={() => setStyle(DEFAULT_SUBTITLE_STYLE)} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/[.06] mobile:py-3 mobile:text-[15px]">
-          {t("watch.subtitleStyle.reset")}
-        </button>
-      </>
-    )}
-  </div>;
-}
-
-// The episode picker's own panel - a plain scrollable list rather than the settings menu's
-// drill-down, since there's only ever this one page of it. Numbered rows (not just titles) so a
-// title-less episode ("Episode 7" everywhere) is still distinguishable at a glance.
-function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, t }: {
-  episodes: Episode[];
-  currentEpisodeId: string | undefined;
-  onSelect: (episodeId: string) => void;
-  title: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
-}) {
-  const listRef = useRef<HTMLDivElement>(null);
-  // Opens already scrolled to wherever you actually are, not the top of a list that can run into
-  // the hundreds - this mounts fresh every time the panel opens (see episodeListOpen below), so
-  // there's no stale scroll position to worry about carrying over from a previous open.
-  // useLayoutEffect, not useEffect, so this happens before the panel's first paint instead of as a
-  // visible jump right after it.
-  // Only the list's own vertical scroller moves: scrollIntoView would also scroll every ancestor,
-  // and on the phone the panel mounts still slid off to the right, so it scrolled the whole
-  // (overflow-hidden) player sideways for a moment - the jerk when the episode list opened.
-  useLayoutEffect(() => {
-    const item = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
-    let box = item?.parentElement ?? null;
-    // The first box that actually scrolls: on the phone the list has no height cap of its own and
-    // the whole side panel scrolls instead.
-    while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
-    if (!item || !box) return;
-    const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.scrollTop += offset - (box.clientHeight - item.offsetHeight) / 2;
-  }, []);
-  return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <div className="px-2.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
-    <div ref={listRef} className="max-h-72 overflow-y-auto mobile:max-h-none">
-      {episodes.map((episode) => {
-        const selected = episode.id === currentEpisodeId;
-        return (
-          <button
-            key={episode.id}
-            data-selected={selected}
-            onClick={() => onSelect(episode.id)}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] transition-colors",
-              selected ? "text-white" : "text-zinc-200 hover:bg-white/[.06]",
-            )}
-          >
-            <span className="truncate">{episode.title || t("detail.episodeFallback", { number: episode.number })}</span>
-            {selected && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-          </button>
-        );
-      })}
-    </div>
-  </div>;
-}
-
-function EpisodeListSkeleton({ title }: { title: string }) {
-  return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <div className="px-2.5 py-1.5 text-sm font-semibold text-white">{title}</div>
-    <div className="space-y-1.5 p-1">
-      {Array.from({ length: 7 }, (_, index) => <div key={index} className="h-8 animate-shimmer rounded-lg" />)}
-    </div>
-  </div>;
-}
-
-// A YouTube-style drill-down menu (main list -> tap "Speed" -> its own page with a back arrow)
-// rather than dumping every control flat in one panel - the flat version read as a wall of options
-// with no hierarchy even at just three settings, and this scales worse the more get added (as
-// Player/Quality below just did). "Player"/"Quality" only appear at all once there's more than one
-// value to actually choose between - most episodes only ever resolve to a single stream.
-function PlayerSettingsMenu({
-  playbackSpeed, onSelectSpeed,
-  autoSkipSegments, onToggleAutoSkip,
-  autoPlayNextEpisode, onToggleAutoPlay,
-  dubOptions, selectedDubId, onSelectDub, onOpenDub, dubLoading,
-  translationOptions, selectedTranslation, onSelectTranslation,
-  playerOptions, selectedPlayerName, onSelectPlayerName,
-  qualityOptions, selectedQuality, onSelectQuality, qualityLocked,
-  audioTrackOptions, selectedAudioTrack, onSelectAudioTrack,
-  subtitleOptions, selectedSubtitleId, onSelectSubtitle, onAddSubtitleFile,
-  subtitleDelayMs, onChangeSubtitleDelay, onResetSubtitleDelay,
-  t,
-}: {
-  playbackSpeed: number;
-  onSelectSpeed: (speed: (typeof PLAYBACK_SPEEDS)[number]) => void;
-  autoSkipSegments: boolean;
-  onToggleAutoSkip: () => void;
-  autoPlayNextEpisode: boolean;
-  onToggleAutoPlay: () => void;
-  dubOptions: { id: string; title: string }[];
-  selectedDubId: string | undefined;
-  onSelectDub: (groupId: string) => void;
-  onOpenDub: () => void;
-  dubLoading: boolean;
-  translationOptions: string[];
-  selectedTranslation: string | undefined;
-  onSelectTranslation: (name: string) => void;
-  playerOptions: string[];
-  selectedPlayerName: string | undefined;
-  onSelectPlayerName: (name: string) => void;
-  qualityOptions: string[];
-  selectedQuality: string | undefined;
-  onSelectQuality: (quality: string) => void;
-  // Playing a downloaded copy - see VideoPlayerProps.offlinePlayback. Shows the quality row as a
-  // plain (non-clickable) label reading whatever quality it was downloaded in, instead of the
-  // usual "> tap to pick from other resolutions" row, since there's nothing else to switch to.
-  qualityLocked: boolean;
-  // Streams of this dub that differ only in sound (Alloha serves some episodes so).
-  audioTrackOptions: string[];
-  selectedAudioTrack: string | undefined;
-  onSelectAudioTrack: (audioTrack: string) => void;
-  subtitleOptions: { id: string; label: string }[];
-  selectedSubtitleId: string | null;
-  onSelectSubtitle: (id: string | null) => void;
-  onAddSubtitleFile: () => void;
-  /** The selected track's shift; null with subtitles off. */
-  subtitleDelayMs: number | null;
-  onChangeSubtitleDelay: (deltaMs: number) => void;
-  onResetSubtitleDelay: () => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
-}) {
-  const [page, setPage] = useState<"main" | "speed" | "dub" | "translation" | "player" | "quality" | "audio" | "subtitles" | "orientation" | "upscale" | "sleep" | "subtitleStyle" | "subtitleDelay">("main");
-  const { i18n } = useTranslation();
-  const sleepChoice = useSleepTimerStore((s) => s.choice);
-  const sleepEndsAt = useSleepTimerStore((s) => s.endsAt);
-  const setSleepTimer = useSleepTimerStore((s) => s.set);
-  const sleepLabel = (choice: SleepTimerChoice) =>
-    choice === "off" ? t("watch.settings.sleepOff")
-      : choice === "episode" ? t("watch.settings.sleepEpisode")
-        : choice === 60 ? t("watch.settings.sleepHour")
-          : t("watch.settings.sleepMinutes", { count: choice });
-  const stableVolume = usePlayerPrefsStore((s) => s.stableVolume);
-  const setStableVolume = usePlayerPrefsStore((s) => s.setStableVolume);
-  const selectedDub = dubOptions.find((d) => d.id === selectedDubId);
-  // The phone's screen while watching - chosen here, where it is felt, and applied at once (the root
-  // layout locks the screen from this same preference while the player is open).
-  const playerOrientation = usePlayerPrefsStore((s) => s.playerOrientation);
-  const setPlayerOrientation = usePlayerPrefsStore((s) => s.setPlayerOrientation);
-  const orientationLabels: Record<PlayerOrientation, string> = {
-    landscape: t("watch.settings.orientationLandscape"),
-    any: t("watch.settings.orientationAny"),
-  };
-  // Anime4K (upscaler.ts) - offered only where WebGPU exists.
-  const upscale = usePlayerPrefsStore((s) => s.upscale);
-  const setUpscale = usePlayerPrefsStore((s) => s.setUpscale);
-  const upscaleLabels: Record<UpscaleMode, string> = {
-    off: t("watch.settings.upscaleOff"),
-    light: t("watch.settings.upscaleLight"),
-    strong: t("watch.settings.upscaleStrong"),
-  };
-
-  if (page === "upscale") {
-    return <ListPage
-      title={t("watch.settings.upscale")}
-      options={Object.values(upscaleLabels)}
-      selected={upscaleLabels[upscale]}
-      onSelect={(label) => {
-        const picked = (Object.keys(upscaleLabels) as UpscaleMode[]).find((key) => upscaleLabels[key] === label);
-        if (picked) setUpscale(picked);
-        setPage("main");
-      }}
-      onBack={() => setPage("main")}
-    />;
-  }
-
-  if (page === "sleep") {
-    return <ListPage
-      title={t("watch.settings.sleepTimer")}
-      options={SLEEP_TIMER_CHOICES.map(sleepLabel)}
-      selected={sleepLabel(sleepChoice)}
-      onSelect={(label) => {
-        const picked = SLEEP_TIMER_CHOICES.find((choice) => sleepLabel(choice) === label);
-        if (picked !== undefined) setSleepTimer(picked);
-        setPage("main");
-      }}
-      onBack={() => setPage("main")}
-    />;
-  }
-
-  if (page === "speed") {
-    return <ListPage
-      title={t("watch.settings.speed")}
-      options={PLAYBACK_SPEEDS.map((speed) => `${speed}×`)}
-      selected={`${playbackSpeed}×`}
-      onSelect={(value) => { onSelectSpeed(Number.parseFloat(value) as (typeof PLAYBACK_SPEEDS)[number]); setPage("main"); }}
-      onBack={() => setPage("main")}
-    />;
-  }
-  if (page === "dub") {
-    // Keyed by title, like every other ListPage - two groups sharing a title would be
-    // indistinguishable in the list anyway, so picking the first match loses nothing.
-    if (dubLoading) return <div className="w-56 p-1.5 mobile:w-full mobile:p-2"><div className="mb-1 flex items-center gap-1 px-1.5 py-2 text-sm font-semibold text-white">{t("watch.settings.dub")}</div><div className="space-y-1.5 p-1">{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-8 animate-shimmer rounded-lg" />)}</div></div>;
-    return <ListPage
-      title={t("watch.settings.dub")}
-      options={dubOptions.map((d) => d.title)}
-      selected={selectedDub?.title}
-      onSelect={(v) => { const picked = dubOptions.find((d) => d.title === v); if (picked) onSelectDub(picked.id); setPage("main"); }}
-      onBack={() => setPage("main")}
-    />;
-  }
-  if (page === "translation") {
-    return <ListPage title={t("watch.settings.translation")} options={translationOptions} selected={selectedTranslation} onSelect={(v) => { onSelectTranslation(v); setPage("main"); }} onBack={() => setPage("main")} />;
-  }
-  if (page === "player") {
-    return <ListPage title={t("watch.settings.player")} options={playerOptions} selected={selectedPlayerName} onSelect={(v) => { onSelectPlayerName(v); setPage("main"); }} onBack={() => setPage("main")} />;
-  }
-  if (page === "quality") {
-    return <ListPage title={t("watch.settings.quality")} options={qualityOptions} selected={selectedQuality} onSelect={(v) => { onSelectQuality(v); setPage("main"); }} onBack={() => setPage("main")} />;
-  }
-  if (page === "audio") {
-    return <ListPage title={t("watch.settings.audioTrack")} options={audioTrackOptions} selected={selectedAudioTrack} onSelect={(v) => { onSelectAudioTrack(v); setPage("main"); }} onBack={() => setPage("main")} />;
-  }
-  if (page === "orientation") {
-    return <ListPage
-      title={t("watch.settings.orientation")}
-      options={Object.values(orientationLabels)}
-      selected={orientationLabels[playerOrientation]}
-      onSelect={(label) => {
-        const picked = (Object.keys(orientationLabels) as PlayerOrientation[]).find((key) => orientationLabels[key] === label);
-        if (picked) setPlayerOrientation(picked);
-        setPage("main");
-      }}
-      onBack={() => setPage("main")}
-    />;
-  }
-  if (page === "subtitleStyle") {
-    return <SubtitleStylePage title={t("watch.subtitleStyle.title")} onBack={() => setPage("subtitles")} t={t} />;
-  }
-  if (page === "subtitleDelay" && subtitleDelayMs !== null) {
-    return <SubtitleDelayPage
-      title={t("watch.subtitleDelay.title")}
-      delayMs={subtitleDelayMs}
-      onChange={onChangeSubtitleDelay}
-      onReset={onResetSubtitleDelay}
-      onBack={() => setPage("subtitles")}
-      t={t}
-      locale={i18n.language}
-    />;
-  }
-  if (page === "subtitles" || page === "subtitleDelay") {
-    return <SubtitleListPage
-      title={t("watch.settings.subtitles")}
-      offLabel={t("watch.subtitles.off")}
-      addLabel={t("watch.subtitles.addFile")}
-      styleLabel={t("watch.subtitleStyle.title")}
-      delay={subtitleDelayMs === null ? null : {
-        label: t("watch.subtitleDelay.title"),
-        value: formatSubtitleDelay(subtitleDelayMs, i18n.language, t("watch.subtitleDelay.secondsUnit")),
-        onOpen: () => setPage("subtitleDelay"),
-      }}
-      onStyle={() => setPage("subtitleStyle")}
-      options={subtitleOptions}
-      selectedId={selectedSubtitleId}
-      onSelect={(id) => { onSelectSubtitle(id); setPage("main"); }}
-      onAdd={() => { onAddSubtitleFile(); setPage("main"); }}
-      onBack={() => setPage("main")}
-    />;
-  }
-
-  // A source with no real per-dub grouping names its one-and-only group "Episodes" - a structural
-  // placeholder, not an actual dub name (see isGenericDubTitle) - so with nothing else to pick from
-  // either, this row would only ever announce that placeholder as if it meant something.
-  const hideDubRow = dubOptions.length <= 1 && isGenericDubTitle(dubOptions[0]?.title);
-
-  return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
-    {!hideDubRow && <MenuRow icon={Mic} label={t("watch.settings.dub")} value={selectedDub?.title ?? "—"} onClick={() => { onOpenDub(); setPage("dub"); }} />}
-    {translationOptions.length > 1 && <MenuRow icon={Languages} label={t("watch.settings.translation")} value={selectedTranslation ?? "—"} onClick={() => setPage("translation")} />}
-    {playerOptions.length > 0 && <MenuRow icon={MonitorPlay} label={t("watch.settings.player")} value={selectedPlayerName ?? "—"} onClick={playerOptions.length > 1 ? () => setPage("player") : undefined} />}
-    {qualityLocked
-      ? selectedQuality && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality} />
-      : qualityOptions.length > 1 && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality ?? "—"} onClick={() => setPage("quality")} />}
-    {audioTrackOptions.length > 1 && <MenuRow icon={AudioLines} label={t("watch.settings.audioTrack")} value={selectedAudioTrack ?? "—"} onClick={() => setPage("audio")} />}
-    <MenuRow icon={Gauge} label={t("watch.settings.speed")} value={`${playbackSpeed}×`} onClick={() => setPage("speed")} />
-    <MenuRow
-      icon={Moon}
-      label={t("watch.settings.sleepTimer")}
-      value={sleepEndsAt !== null ? t("watch.settings.sleepLeft", { count: minutesLeft(sleepEndsAt, Date.now()) }) : sleepLabel(sleepChoice)}
-      onClick={() => setPage("sleep")}
-    />
-    <MenuRow
-      icon={Captions}
-      label={t("watch.settings.subtitles")}
-      value={subtitleOptions.find((o) => o.id === selectedSubtitleId)?.label ?? t("watch.subtitles.off")}
-      onClick={() => setPage("subtitles")}
-    />
-    {isMobile && <MenuRow icon={RotateCwSquare} label={t("watch.settings.orientation")} value={orientationLabels[playerOrientation]} onClick={() => setPage("orientation")} />}
-    {isWebGpuAvailable() && <MenuRow icon={Sparkles} label={t("watch.settings.upscale")} value={upscaleLabels[upscale]} onClick={() => setPage("upscale")} />}
-    <div className="my-1 border-t border-white/[.08]" />
-    <ToggleRow icon={FastForward} label={t("watch.settings.autoSkipSegments")} checked={autoSkipSegments} onChange={onToggleAutoSkip} />
-    <ToggleRow icon={SkipForward} label={t("watch.settings.autoPlayNextEpisode")} checked={autoPlayNextEpisode} onChange={onToggleAutoPlay} />
-    <ToggleRow icon={AudioWaveform} label={t("watch.settings.stableVolume")} checked={stableVolume} onChange={() => setStableVolume(!stableVolume)} />
-  </div>;
-}
-
-/** The picture-in-picture window's button names, in the app's language. */
-function pipLabels(t: (key: string) => string) {
-  return {
-    previous: t("watch.player.previousEpisode"),
-    next: t("watch.player.nextEpisode"),
-    play: t("watch.player.play"),
-    pause: t("watch.player.pause"),
-    audioOnly: t("watch.player.audioOnly"),
-  };
-}
-
 export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, streakToast, playerSwitchToast }: VideoPlayerProps) {
   const { t, i18n } = useTranslation();
   // Held in a ref, deliberately not read as a prop from inside the effects below. Both the source
@@ -886,7 +198,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       setCustomSubtitles((prev) => [...prev, { id, url, label: file.name.replace(/\.[^./]+$/, "") }]);
       setSelectedSubtitleId(id);
     } catch (error) {
-      log.error("player", `failed to load local subtitle "${file.name}":`, error instanceof Error ? error.message : String(error));
+      log.error("player:sub", `failed to load local subtitle "${file.name}":`, error instanceof Error ? error.message : String(error));
     }
   };
   // <track> only ever parses WebVTT, and fails without a word on anything else: SRT or ASS behind an
@@ -924,13 +236,13 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
           blobUrls.push(url);
           return { id: subtitle.url, url, label, language: subtitle.language ?? undefined };
         } catch (error) {
-          log.error("player", `subtitle "${label}" failed to load/convert:`, error instanceof Error ? error.message : String(error));
+          log.error("player:sub", `subtitle "${label}" failed to load/convert:`, error instanceof Error ? error.message : String(error));
           return null;
         }
       }));
       const usable = resolved.filter((entry) => entry !== null);
       if ((link?.subtitles?.length ?? 0) > 0) {
-        log.info("player", `subtitles ready: ${usable.length}/${link?.subtitles?.length ?? 0}${usable.length ? ` (${usable.map((entry) => entry.label).join(", ")})` : ""}`);
+        log.info("player:sub", `subtitles ready: ${usable.length}/${link?.subtitles?.length ?? 0}${usable.length ? ` (${usable.map((entry) => entry.label).join(", ")})` : ""}`);
       }
       if (!cancelled) setResolvedSourceSubtitles(usable);
     })();
@@ -977,16 +289,16 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     const index = subtitleOptions.findIndex((option) => option.id === selectedSubtitleId);
     const option = subtitleOptions[index];
     if (!video || !option) {
-      if (subtitleLoggedRef.current) log.info("player", "subtitles off");
+      if (subtitleLoggedRef.current) log.info("player:sub", "subtitles off");
       subtitleLoggedRef.current = null;
       return;
     }
-    if (subtitleLoggedRef.current !== option.id) log.info("player", `subtitles on: "${option.label}"`);
+    if (subtitleLoggedRef.current !== option.id) log.info("player:sub", `subtitles on: "${option.label}"`);
     subtitleLoggedRef.current = option.id;
     const element = video.querySelectorAll("track")[index];
     if (!element) return;
-    const onLoad = () => log.info("player", `subtitles "${option.label}" loaded: ${element.track.cues?.length ?? 0} cue(s)`);
-    const onError = () => log.warn("player", `subtitles "${option.label}" failed to load`);
+    const onLoad = () => log.info("player:sub", `subtitles "${option.label}" loaded: ${element.track.cues?.length ?? 0} cue(s)`);
+    const onError = () => log.warn("player:sub", `subtitles "${option.label}" failed to load`);
     if (element.readyState === HTMLTrackElement.LOADED) onLoad();
     else if (element.readyState === HTMLTrackElement.ERROR) onError();
     element.addEventListener("load", onLoad);
@@ -1154,7 +466,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     }
     const timer = window.setTimeout(() => {
       videoRef.current?.pause();
-      log.info("player", "sleep timer: paused");
+      log.info("player:sleep", "sleep timer: paused");
       useSleepTimerStore.getState().clear();
     }, remaining);
     return () => window.clearTimeout(timer);
@@ -1215,7 +527,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       }
       const trace = playbackTraceRef.current;
       if (trace) trace.write(`playback ${stage} timeout after ${PLAYBACK_LOAD_TIMEOUT_MS}ms`, trace.snapshot?.() ?? {});
-      else log.error("player", `playback ${stage} timeout after ${PLAYBACK_LOAD_TIMEOUT_MS}ms`);
+      else log.error("player:load", `playback ${stage} timeout after ${PLAYBACK_LOAD_TIMEOUT_MS}ms`);
       // A stream that never starts is as dead as one that errors: a CDN node can hand out the
       // playlist and then never answer for a single segment (Kodik's nova.cloud.solodcdn.com did,
       // the request failing only half a minute later). Move on to the next quality / player the
@@ -1419,7 +731,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
           (Object.entries(changed) as [keyof typeof changed, string | null | undefined][])
             .every(([key, value]) => candidate[key] === value));
     if (!next) {
-      log.info("player", `no link carries ${JSON.stringify(changed)}, leaving playback where it is`);
+      log.info("player:load", `no link carries ${JSON.stringify(changed)}, leaving playback where it is`);
       return false;
     }
     if (!beginSourceSwitch(next)) return false;
@@ -1477,7 +789,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     const traceId = `p${(++playbackTraceSequence).toString(36)}`;
     const traceStartedAt = performance.now();
     const trace = (message: string, ...details: unknown[]) => {
-      log.info("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] ${message}`, ...details);
+      log.info(message.startsWith("video.") ? "player:video" : "player:load", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] ${message}`, ...details);
     };
     playbackTraceRef.current = { id: traceId, write: trace };
     // Providers occasionally return `//cdn…` URLs. They are remote HTTPS streams, not local
@@ -1610,13 +922,13 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         let firstFragmentLoaded = false;
         let firstFragmentBuffered = false;
         manifestTimer = window.setTimeout(() => {
-          if (!manifestLoaded && !cancelled) log.warn("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] still waiting for HLS manifest response`);
+          if (!manifestLoaded && !cancelled) log.warn("player:hls", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] still waiting for HLS manifest response`);
         }, 5000);
         fragmentTimer = window.setTimeout(() => {
-          if (!firstFragmentLoaded && !cancelled) log.warn("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] manifest not followed by first HLS fragment response`);
+          if (!firstFragmentLoaded && !cancelled) log.warn("player:hls", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] manifest not followed by first HLS fragment response`);
         }, 12000);
         bufferedTimer = window.setTimeout(() => {
-          if (!firstFragmentBuffered && !cancelled) log.warn("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] first HLS fragment has not reached buffer`);
+          if (!firstFragmentBuffered && !cancelled) log.warn("player:hls", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] first HLS fragment has not reached buffer`);
         }, 18000);
         hls.on(HlsEngine.Events.MANIFEST_LOADING, (_event, data) => {
           trace(`manifest request started: ${playbackUrlLabel(data.url)}`);
@@ -1739,7 +1051,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
             ? `${Math.round(stats.loading.end - stats.loading.start)}ms`
             : "incomplete";
           const failedUrl = data.response?.url ?? request?.responseURL ?? data.url ?? data.frag?.url ?? streamUrl;
-          write("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] hls.js ${data.fatal ? "fatal" : "non-fatal"} error:`, data.type, data.details, data.reason ?? "", data.response ? `http ${data.response.code}` : "", `url=${playbackUrlLabel(failedUrl)}`, `fragment=${data.frag?.sn ?? "?"}`, `level=${data.level ?? data.frag?.level ?? "?"}`, `context=${data.context?.type ?? "?"}`, `buffer=${data.buffer ?? data.bufferInfo?.len ?? "?"}`, `appendNoProgress=${data.appendsWithoutProgress ?? "?"}`, `requestStatus=${request?.status ?? "?"}`, request?.getResponseHeader?.("X-Hibiki-Error") ? `proxy=${request.getResponseHeader("X-Hibiki-Error")}` : "", `loaded=${stats?.loaded ?? "?"}`, `requestDuration=${requestDuration}`);
+          write("player:hls", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] hls.js ${data.fatal ? "fatal" : "non-fatal"} error:`, data.type, data.details, data.reason ?? "", data.response ? `http ${data.response.code}` : "", `url=${playbackUrlLabel(failedUrl)}`, `fragment=${data.frag?.sn ?? "?"}`, `level=${data.level ?? data.frag?.level ?? "?"}`, `context=${data.context?.type ?? "?"}`, `buffer=${data.buffer ?? data.bufferInfo?.len ?? "?"}`, `appendNoProgress=${data.appendsWithoutProgress ?? "?"}`, `requestStatus=${request?.status ?? "?"}`, request?.getResponseHeader?.("X-Hibiki-Error") ? `proxy=${request.getResponseHeader("X-Hibiki-Error")}` : "", `loaded=${stats?.loaded ?? "?"}`, `requestDuration=${requestDuration}`);
           const status = data.response?.code;
           const action = errors.decide({
             fatal: data.fatal,
@@ -1759,8 +1071,8 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
             case "ignore":
               return;
             case "fail":
-              if (action.answeredStatus !== undefined) log.info("player", `stream answered http ${action.answeredStatus}, not retrying`);
-              else log.warn("player", `giving up on this stream: ${action.reason}`);
+              if (action.answeredStatus !== undefined) log.info("player:hls", `stream answered http ${action.answeredStatus}, not retrying`);
+              else log.warn("player:hls", `giving up on this stream: ${action.reason}`);
               fail(action.reason);
               return;
             case "recoverMedia":
@@ -1801,7 +1113,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
               networkRetryTimer = window.setTimeout(() => {
                 networkRetryTimer = null;
                 if (cancelled || !hls) return;
-                log.info("player", `retrying ${action.reloadManifest ? "manifest" : "stream"} load (${action.attempt}/${MAX_NETWORK_RETRIES})`);
+                log.info("player:hls", `retrying ${action.reloadManifest ? "manifest" : "stream"} load (${action.attempt}/${MAX_NETWORK_RETRIES})`);
                 // startLoad() resumes fragment loading, but does not reliably recreate the loader after
                 // the manifest itself failed.
                 if (!action.reloadManifest) {
@@ -1853,7 +1165,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         const dashErrors = new DashErrorPolicy();
         dash.on(DashMediaPlayer.events.STREAM_INITIALIZED, () => dashErrors.initialized());
         dash.on(DashMediaPlayer.events.ERROR, (e) => {
-          log.error("player", "dash.js error:", e);
+          log.error("player:dash", "dash.js error:", e);
           // Nothing in the manifest is playable: dash.js gives up on its own, so waiting for more
           // errors (or the startup timeout) would only keep the spinner turning.
           const code = typeof e.error === "object" && e.error ? e.error.code : undefined;
@@ -1889,7 +1201,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       }
     }).catch((error) => {
       if (cancelled) return;
-      log.error("player", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] playback setup failed at header/subtitle/player initialization:`, error);
+      log.error("player:load", `[${traceId} +${Math.round(performance.now() - traceStartedAt)}ms] playback setup failed at header/subtitle/player initialization:`, error);
       setPlaybackError(error instanceof Error ? error.message : "playback setup failed");
     });
 
@@ -1935,7 +1247,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         const dataUrl = await hibiki.player.captureFrame({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
         if (!cancelled && surface.isConnected && dataUrl) onCaptureThumbnail(dataUrl);
       } catch (error) {
-        log.warn("player", "thumbnail capture failed:", error);
+        log.warn("player:video", "thumbnail capture failed:", error);
       } finally {
         pending = false;
       }
@@ -1991,6 +1303,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       return [event, handler] as const;
     });
 
+    const stopHealthMonitor = startPlaybackHealthMonitor(video, (level, message) => {
+      const id = playbackTraceRef.current?.id;
+      log[level]("player:health", id ? `[${id}] ${message}` : message);
+    });
+
     const onLoadedMetadata = () => {
       setDuration(video.duration);
       observe("loadedmetadata", { elapsedMs: playbackStartedAtRef.current > 0 ? Date.now() - playbackStartedAtRef.current : null });
@@ -2027,10 +1344,10 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       observe("ended");
       // A sleep timer set to "end of episode" stops here.
       const sleepStop = sleepTimerTakesEpisodeEnd();
-      if (sleepStop) log.info("player", "episode ended; sleep timer stops here");
+      if (sleepStop) log.info("player:video", "episode ended; sleep timer stops here");
       // On mobile data with "autoplay only on Wi-Fi" on, the episode just ends: the next one is a tap away.
       const autoPlay = !sleepStop && autoPlayNextEpisode && !(useNetworkPrefsStore.getState().wifiOnlyAutoplay && isCellular());
-      if (autoPlay && onNextEpisode) log.info("player", "episode ended; playing the next one");
+      if (autoPlay && onNextEpisode) log.info("player:video", "episode ended; playing the next one");
       if (autoPlay) onNextEpisode?.();
     };
     const onProgressEvent = () => {
@@ -2122,7 +1439,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     const onError = () => {
       observe("error");
       if (!link || !elementOwnsSourceRef.current) return;
-      log.error("player", "<video> element error:", `code ${video.error?.code}`, video.error?.message ?? "");
+      log.error("player:video", "<video> element error:", `code ${video.error?.code}`, video.error?.message ?? "");
       const reason = video.error?.message || "playback failed";
       if (!reportPlaybackFailure(link, reason)) setPlaybackError(reason);
     };
@@ -2155,6 +1472,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       video.removeEventListener("ended", onEnded);
       video.removeEventListener("error", onError);
       for (const [event, handler] of mediaEventHandlers) video.removeEventListener(event, handler);
+      stopHealthMonitor();
     };
   }, [link, startPositionMs, onProgress, onPlayStateChange, reportPlaybackFailure, autoPlayNextEpisode, playbackSpeed, onNextEpisode, setStoredVolume, armPlaybackTimeout]);
 
@@ -2205,7 +1523,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       void fetchSkipTimesRef.current?.(video.duration * 1000)
         .then((found) => {
           if (cancelled || found.length === 0) return;
-          log.info("player", `skip times from AniSkip: ${found.map((s) => `${s.type} ${Math.round(s.startMs / 1000)}-${Math.round(s.endMs / 1000)}s`).join(", ")}`);
+          log.info("player:skip", `skip times from AniSkip: ${found.map((s) => `${s.type} ${Math.round(s.startMs / 1000)}-${Math.round(s.endMs / 1000)}s`).join(", ")}`);
           setFetchedSegments({ url, segments: found });
         })
         .catch(() => undefined);
@@ -2289,7 +1607,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         setUpscaleMode(next);
       },
       onError: () => setUpscaleNotice(t("watch.player.upscaleFailed")),
-      log: (message) => log.info("player", message),
+      log: (message) => log.info("player:upscale", message),
     });
     return () => {
       handle.stop();
@@ -2311,7 +1629,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     const PAUSE_HOLD_MS = 2 * 60 * 1000;
     const margin = skipMarginSeconds(autoSkipDelaySeconds);
     let pausedAt: number | null = video.paused ? Date.now() : null;
-    const note = (message: string) => log.info("player", message);
+    const note = (message: string) => log.info("player:gate", message);
     const evaluate = () => {
       const hls = hlsInstanceRef.current;
       if (!hls) return;
@@ -2469,7 +1787,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       if (document.hidden && cappingBeforeHidden === null) {
         cappingBeforeHidden = hls.autoLevelCapping;
         hls.autoLevelCapping = 0;
-        log.info("player", "window hidden: lightest rendition until it is back");
+        log.info("player:power", "window hidden: lightest rendition until it is back");
       } else if (!document.hidden && cappingBeforeHidden !== null) {
         hls.autoLevelCapping = cappingBeforeHidden;
         cappingBeforeHidden = null;
@@ -2525,7 +1843,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         if (document.hidden && audioOnlyRef.current && cappingBeforeAudioOnly === null) {
           cappingBeforeAudioOnly = hls.autoLevelCapping;
           hls.autoLevelCapping = 0;
-          log.info("player", "audio only: lightest rendition until the app is back");
+          log.info("player:power", "audio only: lightest rendition until the app is back");
         } else if (!document.hidden && cappingBeforeAudioOnly !== null) {
           hls.autoLevelCapping = cappingBeforeAudioOnly;
           cappingBeforeAudioOnly = null;
@@ -2786,9 +2104,9 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     const video = videoRef.current;
     if (!video) return;
     if (document.pictureInPictureElement) {
-      document.exitPictureInPicture().catch((err) => log.error("player", "failed to exit picture-in-picture:", err));
+      document.exitPictureInPicture().catch((err) => log.error("player:pip", "failed to exit picture-in-picture:", err));
     } else {
-      video.requestPictureInPicture().catch((err) => log.error("player", "failed to enter picture-in-picture:", err));
+      video.requestPictureInPicture().catch((err) => log.error("player:pip", "failed to enter picture-in-picture:", err));
     }
   }, []);
 
