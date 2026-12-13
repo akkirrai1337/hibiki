@@ -8,3 +8,5 @@ export const FAST_FORWARD_SPEED = 2;
 export const SEEK_STEP_SECONDS = 5;
 /** Up/down arrows and the mouse wheel. */
 export const VOLUME_STEP = 0.05;
+/** How long the controls bar stays up after the last input while playing. */
+export const CONTROLS_HIDE_DELAY_MS = 3000;

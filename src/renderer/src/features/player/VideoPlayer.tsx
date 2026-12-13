@@ -59,6 +59,8 @@ import { attachStableVolume } from "./stableVolume";
 import { isWebGpuAvailable, startUpscaler, type UpscalerState } from "./upscaler";
 import { useSubtitles } from "./hooks/useSubtitles";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useControlsVisibility } from "./hooks/useControlsVisibility";
+import { useFullscreenAndPip } from "./hooks/useFullscreenAndPip";
 import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, VOLUME_STEP } from "./constants";
 import { playbackUrlLabel, logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
 import { PlayerSwitchToast, StreakToast, SeekArrowIcon } from "./overlays";
@@ -134,7 +136,6 @@ interface VideoPlayerProps {
   playerSwitchToast?: { fromLabel: string; toLabel: string } | null;
 }
 
-const CONTROLS_HIDE_DELAY_MS = 3000;
 const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 // What a CDN answers a request whose signed URL has expired.
 let playbackTraceSequence = 0;
@@ -280,7 +281,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   const firstFrameLoggedRef = useRef(false);
   const playbackTraceRef = useRef<{ id: string; write: (message: string, ...details: unknown[]) => void; snapshot?: () => unknown } | null>(null);
   const playbackTimeoutRef = useRef<number | null>(null);
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
 
   const [playing, setPlaying] = useState(true);
@@ -397,7 +397,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // first controls render already shows the volume this episode is about to play at.
   const [volume, setVolume] = useState(storedVolume);
   const [muted, setMuted] = useState(storedMuted);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const { controlsVisible, setControlsVisible, hideTimerRef, wake } = useControlsVisibility({ playing, settingsOpen, episodeListOpen });
   // The bottom controls cover the bottom of the picture, which is where subtitles sit by default; while
   // they are up, the subtitles rise above them - readable, and within reach of a finger or the mouse
   // instead of underneath the bar.
@@ -413,10 +413,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     return () => observer.disconnect();
   }, [isMobile]);
   const [volumeHover, setVolumeHover] = useState(false);
-  // Initialised from the document: moving to another episode remounts the whole player (see the
-  // keyed WatchPage), and fullscreen outlives that, so a fresh instance can start out inside it.
-  const [isFullscreen, setIsFullscreen] = useState(() => !!document.fullscreenElement);
-  const [isPip, setIsPip] = useState(false);
+  const { isFullscreen, isPip } = useFullscreenAndPip({ videoRef });
   const [seeking, setSeeking] = useState(false);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   // Mirrors the Android app's hold-to-fast-forward chip (top-center, "2×" + a fast-forward icon
@@ -1495,27 +1492,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
   }, [episodeListOpen]);
 
-  // --- fullscreen tracking ---
-  useEffect(() => {
-    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  // --- picture-in-picture tracking (native fallback path only - see togglePip) ---
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const onEnter = () => setIsPip(true);
-    const onLeave = () => setIsPip(false);
-    video.addEventListener("enterpictureinpicture", onEnter);
-    video.addEventListener("leavepictureinpicture", onLeave);
-    return () => {
-      video.removeEventListener("enterpictureinpicture", onEnter);
-      video.removeEventListener("leavepictureinpicture", onLeave);
-    };
-  }, []);
-
   // The browser's native picture-in-picture window (and the OS media-key overlay) only grows the
   // ±seek buttons and a scrubbing timeline once a Media Session with those actions actually
   // exists - without this, PiP falls back to a bare video frame with nothing but a generic
@@ -1554,30 +1530,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     };
   }, []);
 
-  // --- auto-hide controls while playing ---
-  const scheduleHide = useCallback(() => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = setTimeout(() => setControlsVisible(false), CONTROLS_HIDE_DELAY_MS);
-  }, []);
-  const wake = useCallback(() => {
-    setControlsVisible(true);
-    if (playing) scheduleHide();
-  }, [playing, scheduleHide]);
-  useEffect(() => {
-    if (playing) scheduleHide();
-    else if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    return () => { if (hideTimerRef.current) clearTimeout(hideTimerRef.current); };
-  }, [playing, scheduleHide]);
-  // Phone: nothing moves a mouse to keep the controls awake, so an open menu holds them up itself;
-  // shown controls (a tap) start the hide countdown the mouse would have started.
-  const menuOpenOnPhone = isMobile && (settingsOpen || episodeListOpen);
-  useEffect(() => {
-    if (!isMobile) return;
-    if (menuOpenOnPhone) {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-      setControlsVisible(true);
-    } else if (controlsVisible && playing) scheduleHide();
-  }, [menuOpenOnPhone, controlsVisible, playing, scheduleHide]);
   useBackHandler(settingsOpen || episodeListOpen, () => { setSettingsOpen(false); setEpisodeListOpen(false); });
 
   // Desktop: a minimized or fully covered window keeps playing, so it is audio only in effect - the
