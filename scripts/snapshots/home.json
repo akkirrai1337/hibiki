@@ -7,6 +7,8 @@
     { "hover": "aside .group\\/recent a", "wait": 300, "shot": "rail-recent-hover" },
     { "hover": "aside nav > :nth-child(2)", "wait": 300, "shot": "rail-tooltip" },
     { "js": "[...document.querySelectorAll('main *')].find((e) => e.offsetParent !== null && e.scrollHeight > e.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(e).overflowY))?.scrollBy(0, 900)", "wait": 1500, "shot": "home-scrolled" },
-    { "hover": "main a[href*='/anime/'] img", "wait": 600, "shot": "card-hover" }
+    { "hover": "main a[href*='/anime/'] img", "wait": 600, "shot": "card-hover" },
+    { "js": "document.querySelector('.app-drag button kbd')?.closest('button')?.click()" },
+    { "wait": 800, "shot": "spotlight" }
   ]
 }

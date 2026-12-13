@@ -205,8 +205,11 @@ function SpotlightPanel() {
     // blur that snapped into place at the end. The scrim fades on its own; the panel has its own motion.
     // Phone: a screen of its own (opaque, under the status bar, above the keyboard) rather than a
     // panel floating over the page - there is no room around it to float in.
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-6 pt-[14vh] mobile:px-3 mobile:pb-3 mobile:pt-[calc(0.625rem+var(--safe-top))]" onKeyDown={onKeyDown}>
-      <motion.div className="absolute inset-0 bg-black/45 backdrop-blur-[3px] mobile:bg-[rgb(var(--color-bg))] mobile:backdrop-blur-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={isMobile ? undefined : close} />
+    // Desktop: the scrim starts below the title bar (h-10) and right of the sidebar rail, so the app
+    // chrome stays sharp. The container still spans the window, so a click on that chrome closes the
+    // panel the same way a click on the scrim does.
+    <div className="fixed inset-0 z-[70] flex items-start justify-center px-6 pt-[14vh] mobile:px-3 mobile:pb-3 mobile:pt-[calc(0.625rem+var(--safe-top))]" onKeyDown={onKeyDown} onClick={isMobile ? undefined : (e) => { if (e.target === e.currentTarget) close(); }}>
+      <motion.div className="absolute bottom-0 left-[var(--sidebar-width,0px)] right-0 top-10 bg-black/45 backdrop-blur-[3px] mobile:inset-0 mobile:bg-[rgb(var(--color-bg))] mobile:backdrop-blur-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={isMobile ? undefined : close} />
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
