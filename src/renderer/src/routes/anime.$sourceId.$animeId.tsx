@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
 import { createPortal } from "react-dom";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
@@ -586,6 +586,7 @@ function AnimeDetailPage() {
           />
         </div>
       )}
+      {anime && !isMobile && <TitleAbout anime={anime} sourceId={sourceId} animeId={animeId} />}
       <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
         <TitleStrip
           items={similar}
@@ -972,10 +973,10 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
       alt=""
       onError={() => setLogoFailure({ url: shownLogo.url, stage: logoStage === 0 ? 1 : 2 })}
       style={shownLogo.aspect ? { aspectRatio: String(shownLogo.aspect) } : undefined}
-      className={cn("hidden w-auto object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16 max-w-[min(100%,26rem)] object-center" : "h-28 max-w-[min(100%,32rem)] object-left")}
+      className={cn("hidden w-auto object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16 max-w-[min(100%,26rem)] object-center" : "h-24 max-w-[min(100%,30rem)] object-left")}
     />
   </> : <span className={cn(logoPending && "dark:invisible")}>{title}</span>;
-  const headingReserve = logoPending ? (isMobile ? "dark:min-h-16" : "dark:min-h-28") : "";
+  const headingReserve = logoPending ? (isMobile ? "dark:min-h-16" : "dark:min-h-24") : "";
 
   // Phone: the same composition as the desktop - the cover beside the title and its facts, over the artwork
   // above (MobileTitleChrome) - then the rest at full width and the franchise as a strip of small covers.
@@ -1028,7 +1029,7 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[.07] text-sm font-semibold text-white/85 backdrop-blur-md transition-colors hover:bg-white/[.14] hover:text-white";
   const posterTint = usePosterTint(backdrop || logoPending ? null : anime.posterUrl);
   return <section className="relative isolate">
-    <div className={cn("relative", backdrop ? "min-h-[clamp(420px,56vh,560px)]" : "min-h-[clamp(360px,44vh,440px)]")}>
+    <div className="relative">
       {backdrop && <div className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10 overflow-hidden">
         {/* The tint: the art itself, blurred far, under everything, fading out at the bottom. */}
         <div className="absolute inset-0 overflow-hidden" style={FADE_DOWN}>
@@ -1049,29 +1050,21 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
       {/* The left, where the text is: the page's own dark, so any art reads the same behind it. */}
       <div className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10 bg-[linear-gradient(90deg,rgb(var(--color-bg)/.92)_0%,rgb(var(--color-bg)/.7)_32%,transparent_62%)]" style={FADE_DOWN} />
 
-      <div className={cn("flex min-h-[inherit] max-w-[40rem] flex-col justify-end px-10 pb-9", backdrop ? "pt-20" : "pt-12")}>
+      <div className={cn("flex max-w-[40rem] flex-col px-10 pb-8", backdrop ? "pt-24" : "pt-12")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold uppercase tracking-[.14em] text-text/55">
           {anime.type && <span>{anime.type}</span>}
           {anime.year ? <><Dot /><span>{anime.year}</span></> : null}
           {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
           {statusLabel && <><Dot /><span className={cn("flex items-center gap-1.5", ongoing && "text-accent-text")}>{ongoing && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}{statusLabel}</span></>}
+          {/* The crowd's scores and the next episode belong with the facts: a line of their own made the header a stack. */}
+          {(anime.ratings?.length ?? 0) > 0 && <><Dot /><span className="flex items-center gap-3 normal-case tracking-normal text-[12px] font-semibold text-text/65"><SourceRatings ratings={anime.ratings ?? []} /></span></>}
+          {nextEpisodeLabel && <><Dot /><span className="flex items-center gap-1 normal-case tracking-normal text-[12px] font-semibold text-emerald-400"><Clock className="h-3.5 w-3.5" strokeWidth={2.5} />{nextEpisodeLabel}</span></>}
         </div>
-        <h1 className={cn("mt-3 flex select-text items-center text-[2.75rem] font-extrabold leading-[1.04] tracking-[-.035em] text-text", headingReserve)}>
+        <h1 className={cn("mt-2.5 flex select-text items-center text-[2.75rem] font-extrabold leading-[1.04] tracking-[-.035em] text-text", headingReserve)}>
           {titleHeading}
         </h1>
-        {((anime.ratings?.length ?? 0) > 0 || nextEpisodeLabel) && <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] font-medium text-text/60">
-          <SourceRatings ratings={anime.ratings ?? []} />
-          {/* Fixed emerald, not the app's own accent color - mirrors Android's "next episode" pill. */}
-          {nextEpisodeLabel && <span className="flex items-center gap-1 font-semibold text-emerald-400"><Clock className="h-3.5 w-3.5" strokeWidth={2.5} />{nextEpisodeLabel}</span>}
-        </div>}
-        {anime.genres && anime.genres.length > 0 && <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-          {anime.genres.map((g, i) => <Fragment key={g}>{i > 0 && <Dot />}<GenreChip genre={g} sourceId={sourceId} className="font-medium text-text/75 transition-colors hover:text-accent-text" /></Fragment>)}
-        </div>}
-        <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3 text-left" />
-        {anime.description && <div className="mt-4 overflow-hidden transition-[max-height] duration-300 ease-in-out" style={{ maxHeight }}>
-          <p ref={descriptionRef} className="select-text text-sm leading-6 text-text/70">{anime.description}</p>
-        </div>}
-        {anime.description && <button onClick={() => setDescriptionOpen((v) => !v)} className="mt-1 inline-flex w-fit items-center gap-1 text-xs font-semibold text-text/55 transition hover:text-text">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", descriptionOpen && "rotate-180")} strokeWidth={2.5} /></button>}
+        {/* Two lines of the description; all of it, with the genres, is in "About" further down (TitleAbout). */}
+        {anime.description && <p className="mt-4 line-clamp-2 select-text text-sm leading-6 text-text/70">{anime.description}</p>}
         <div className="mt-6 flex flex-wrap items-center gap-2.5">
           {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex h-12 items-center gap-2.5 rounded-full bg-white px-7 text-[15px] font-bold text-black shadow-[0_10px_30px_rgba(0,0,0,.35)] transition-transform hover:scale-[1.03]"><Play className="h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
             : <span className="inline-flex h-12 items-center gap-2 rounded-full bg-white/10 px-7 text-sm font-bold text-text/60">{t("detail.noEpisodes")}</span>}
@@ -1645,6 +1638,20 @@ function MobileTitleChrome({ posterUrl, siteUrl, bell }: { posterUrl?: string | 
  * same small muted type as the facts above, so it explains without competing with the title or the
  * Watch button. Nothing at all for a title reached any other way.
  */
+// Desktop: what the header leaves out to stay short - the genres, the whole description, and why the
+// title was recommended - under the episodes.
+function TitleAbout({ anime, sourceId, animeId }: { anime: AnimeTitle; sourceId: string; animeId: string }) {
+  const { t } = useTranslation();
+  const hasGenres = (anime.genres?.length ?? 0) > 0;
+  if (!hasGenres && !anime.description) return null;
+  return <section className="px-8 pt-10">
+    <h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text">{t("detail.about")}</h2>
+    {hasGenres && <div className="flex flex-wrap gap-1.5">{anime.genres!.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
+    <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3.5 text-left" />
+    {anime.description && <p className="mt-4 max-w-3xl select-text whitespace-pre-line text-sm leading-6 text-muted">{anime.description}</p>}
+  </section>;
+}
+
 function RecommendationNote({ sourceId, animeId, className }: { sourceId: string; animeId: string; className?: string }) {
   const { t } = useTranslation();
   const reason = useRecommendationReason(sourceId, animeId);
