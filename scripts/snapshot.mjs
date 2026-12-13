@@ -3,7 +3,8 @@
 // Starts the dev server (which launches Electron) with HIBIKI_SNAPSHOT pointing at the plan. The
 // main process (src/main/snapshot.ts) opens its window hidden, runs the plan's steps, writes the PNGs
 // and quits; this script then stops the dev server and prints where the shots went.
-// Nothing shows on screen. Will not run next to another `npm run dev` (one instance per data folder).
+// Nothing shows on screen. Runs on a copy of the app's data folder (.tmp/snapshot-profile), so it
+// works while the normal dev app is open and never touches its database.
 import { spawn, execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

@@ -35,6 +35,31 @@ export function readSnapshotPlan(): (SnapshotPlan & { planPath: string }) | null
   return { ...plan, planPath };
 }
 
+/**
+ * In a snapshot run, points userData at a throwaway copy of the real one (caches left out), before the
+ * single-instance lock is taken. The lock is per data folder, so the shots can be taken while the
+ * normal dev app is open, and the run never writes to the real database. Call before anything reads userData.
+ */
+export function switchToSnapshotProfile(): void {
+  if (!process.env.HIBIKI_SNAPSHOT || !process.env.VITE_DEV_SERVER_URL) return;
+  const real = app.getPath("userData");
+  const copy = path.resolve(path.dirname(process.env.HIBIKI_SNAPSHOT), "../../.tmp/snapshot-profile");
+  const skip = new Set(["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "blob_storage", "Shared Dictionary", "logs", "LOCK", "lockfile", "SingletonLock"]);
+  fs.rmSync(copy, { recursive: true, force: true });
+  const copyDir = (from: string, to: string) => {
+    fs.mkdirSync(to, { recursive: true });
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const src = path.join(from, entry.name);
+      const dst = path.join(to, entry.name);
+      // A file the running app holds open (a LevelDB log, say) may refuse to be read; the shot can do without it.
+      try { if (entry.isDirectory()) copyDir(src, dst); else fs.copyFileSync(src, dst); } catch { /* skipped */ }
+    }
+  };
+  if (fs.existsSync(real)) copyDir(real, copy);
+  app.setPath("userData", copy);
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function runSnapshotPlan(win: BrowserWindow, plan: SnapshotPlan & { planPath: string }): void {

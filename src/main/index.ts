@@ -1,3 +1,6 @@
+// First import on purpose: a snapshot run swaps the data folder for a copy, and db/index.ts and
+// backup.ts read that folder's path as soon as they are imported.
+import "./snapshotProfile";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createReadStream } from "node:fs";
