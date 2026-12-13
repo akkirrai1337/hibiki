@@ -185,7 +185,8 @@ function AnimeDetailPage() {
   // uses, letting the app-wide gradient bleed through consistently instead.
   const backgroundTheme = useUiStore((s) => s.backgroundTheme);
   // An episode's download dialog, or "all" for the whole title's.
-  const [downloadEpisode, setDownloadEpisode] = useState<Episode | "all" | null>(null);
+  // One episode (its menu), "all" (the phone's button) or the episodes picked on the grid (the desktop's).
+  const [downloadEpisode, setDownloadEpisode] = useState<Episode | Episode[] | "all" | null>(null);
   const [posterPreviewOpen, setPosterPreviewOpen] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -249,6 +250,7 @@ function AnimeDetailPage() {
     () => new Set((downloadedEpisodesQuery.data ?? []).filter((e) => e.sourceId === sourceId && e.animeId === animeId).map((e) => e.episodeId)),
     [downloadedEpisodesQuery.data, sourceId, animeId],
   );
+
 
   // This title's downloads by episodeId, not a single "current download" - more than one episode's
   // context menu can kick off a download independently, and each chip only cares about its own
@@ -321,6 +323,41 @@ function AnimeDetailPage() {
   // between the overview and everything under it.
   const [episodesExpanded, setEpisodesExpanded] = useState(false);
   useEffect(() => setEpisodesExpanded(false), [sourceId, animeId, requestedGroupId]);
+  // Desktop: the download button turns the grid into a picker - nothing picked to start with, a click
+  // picks or unpicks, Shift+click picks every episode between it and the last one clicked. Episodes
+  // already downloaded or on their way can't be picked. A bar at the bottom says how many and starts them.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const lastToggled = useRef<string | null>(null);
+  const stopSelecting = () => { setSelecting(false); setSelectedIds(new Set()); lastToggled.current = null; };
+  useEffect(stopSelecting, [sourceId, animeId, requestedGroupId]);
+  const orderedEpisodes = activeGroup ? orderEpisodes(activeGroup.episodes, episodesNewestFirst) : [];
+  const canPick = (ep: Episode) => {
+    const status = downloads[ep.id]?.status;
+    return !downloadedEpisodeIds.has(ep.id) && status !== "done" && status !== "downloading" && status !== "paused" && status !== "queued";
+  };
+  // Esc leaves the picker, as the bar's own cancel does.
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") stopSelecting(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting]);
+  const toggleEpisode = (ep: Episode, range: boolean) => {
+    if (!canPick(ep)) return;
+    const from = range && lastToggled.current ? orderedEpisodes.findIndex((e) => e.id === lastToggled.current) : -1;
+    const to = orderedEpisodes.findIndex((e) => e.id === ep.id);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (from >= 0 && to >= 0) {
+        for (const e of orderedEpisodes.slice(Math.min(from, to), Math.max(from, to) + 1)) if (canPick(e)) next.add(e.id);
+      } else if (next.has(ep.id)) next.delete(ep.id);
+      else next.add(ep.id);
+      return next;
+    });
+    lastToggled.current = ep.id;
+  };
+  const pickAll = (onlyUnwatched: boolean) => setSelectedIds(new Set(orderedEpisodes.filter((e) => canPick(e) && !(onlyUnwatched && watchedEpisodeIds.has(e.id))).map((e) => e.id)));
 
   // Mirrors Android's DetailsUiModel: franchiseAnime (a source's own "Season 1, Season 2, Movie,
   // ..." sequence) and relatedAnime (prequels/sequels/side-stories) render as one merged section
@@ -495,10 +532,11 @@ function AnimeDetailPage() {
             )}
             {activeGroup && activeGroup.episodes.length > 0 && (
               <button
-                onClick={() => setDownloadEpisode("all")}
-                aria-label={t("detail.downloadDialog.titleAll")}
-                title={t("detail.downloadDialog.titleAll")}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-text/[.06] text-muted transition-colors hover:bg-text/[.1] hover:text-text"
+                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                aria-label={t("detail.downloadDialog.pick")}
+                title={t("detail.downloadDialog.pick")}
+                aria-pressed={selecting}
+                className={cn("flex h-9 w-9 items-center justify-center rounded-lg transition-colors", selecting ? "bg-accent text-accent-fg" : "bg-text/[.06] text-muted hover:bg-text/[.1] hover:text-text")}
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -521,6 +559,7 @@ function AnimeDetailPage() {
               progress={progressByEpisode.get(ep.id)}
               download={downloads[ep.id]}
               isDownloaded={downloadedEpisodeIds.has(ep.id)}
+              picking={selecting ? { selected: selectedIds.has(ep.id), pickable: canPick(ep), onToggle: (range) => toggleEpisode(ep, range) } : undefined}
               onRemoveDownload={async () => {
                 await hibiki.downloads.remove(sourceId, animeId, ep.id);
                 queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
@@ -552,6 +591,43 @@ function AnimeDetailPage() {
             />
           ))}
         </div>}
+        {selecting && activeGroup && createPortal(
+          // Centred under the page, not the window: the sidebar's width is left out.
+          <div className="pointer-events-none fixed bottom-6 left-[var(--sidebar-width,0px)] right-0 z-40 flex justify-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 500, damping: 40 }}
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-900/85 p-1.5 pl-5 text-sm text-white shadow-[0_16px_40px_rgba(0,0,0,.55)] backdrop-blur-xl"
+          >
+            <span className="mr-2 whitespace-nowrap font-semibold tabular-nums">
+              {selectedIds.size > 0 ? t("detail.downloadDialog.picked", { count: selectedIds.size }) : <span className="font-normal text-white/60">{t("detail.downloadDialog.pickHint")}</span>}
+            </span>
+            {([["all", false], ["unwatched", true]] as const).map(([key, onlyUnwatched]) => (
+              <button key={key} onClick={() => pickAll(onlyUnwatched)} className="h-9 whitespace-nowrap rounded-full px-3.5 font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+                {t(`detail.downloadDialog.${key}`)}
+              </button>
+            ))}
+            {selectedIds.size > 0 && (
+              <button onClick={() => { setSelectedIds(new Set()); lastToggled.current = null; }} className="h-9 whitespace-nowrap rounded-full px-3.5 font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+                {t("detail.downloadDialog.clearPicked")}
+              </button>
+            )}
+            <button onClick={stopSelecting} aria-label={t("common.cancel")} title={t("common.cancel")} className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+              <X className="h-4 w-4" strokeWidth={2.25} />
+            </button>
+            <button
+              disabled={selectedIds.size === 0}
+              onClick={() => setDownloadEpisode(orderedEpisodes.filter((e) => selectedIds.has(e.id)).sort((a, b) => a.number - b.number))}
+              className="flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
+            >
+              <Download className="h-4 w-4" strokeWidth={2.25} />
+              {t("detail.downloadDialog.downloadPicked")}
+            </button>
+          </motion.div>
+          </div>,
+          document.body,
+        )}
         {isMobile && activeGroup && activeGroup.episodes.length > foldedCount(episodesView) && (
           <button
             onClick={() => setEpisodesExpanded((open) => !open)}
@@ -631,16 +707,18 @@ function AnimeDetailPage() {
       <AnimatePresence>
         {downloadEpisode && (
           <DownloadDialog
-            key={downloadEpisode === "all" ? "all" : downloadEpisode.id}
+            key={downloadEpisode === "all" ? "all" : Array.isArray(downloadEpisode) ? "picked" : downloadEpisode.id}
             sourceId={sourceId}
             animeId={animeId}
             animeTitle={animeTitle(anime)}
-            episode={downloadEpisode === "all" ? null : downloadEpisode}
+            episode={downloadEpisode === "all" || Array.isArray(downloadEpisode) ? null : downloadEpisode}
+            picked={Array.isArray(downloadEpisode) ? downloadEpisode : null}
             groups={groups}
             defaultGroupId={activeGroup?.id ?? groups[0]?.id ?? ""}
             downloadedIds={downloadedEpisodeIds}
             watchedIds={watchedEpisodeIds}
             onClose={() => setDownloadEpisode(null)}
+            onStarted={() => { if (Array.isArray(downloadEpisode)) stopSelecting(); }}
           />
         )}
       </AnimatePresence>
@@ -695,11 +773,14 @@ function EpisodeChip({
   onRemoveDownload,
   onMarkWatched,
   onClearProgress,
+  picking,
 }: {
   sourceId: string;
   animeId: string;
   groupId: string;
   episode: Episode;
+  // Set while the grid picks episodes to download: a click then picks instead of playing.
+  picking?: { selected: boolean; pickable: boolean; onToggle: (range: boolean) => void };
   // The episode "continue" leads to: where the viewer left off.
   isNext: boolean;
   view: "tiles" | "list";
@@ -747,8 +828,16 @@ function EpisodeChip({
         <Link
           to="/watch/$sourceId/$animeId/$groupId/$episodeId"
           params={{ sourceId, animeId, groupId, episodeId: episode.id }}
+          onClick={picking ? (e) => { e.preventDefault(); picking.onToggle(e.shiftKey); } : undefined}
+          aria-pressed={picking ? picking.selected : undefined}
           className={cn(
-            "group relative flex overflow-hidden rounded-xl border transition-colors",
+            "relative flex overflow-hidden rounded-xl border transition-colors",
+            // Without "group" the play button and the sliding icons stay put: a click picks here.
+            !picking && "group",
+            picking && "select-none",
+            picking && !picking.pickable && "pointer-events-none opacity-35",
+            picking?.selected && "!border-accent !bg-accent/[.14] !opacity-100",
+            picking?.pickable && !picking.selected && "hover:border-text/30",
             view === "tiles" ? "h-[76px] flex-col items-center justify-center px-2 text-center" : "h-[62px] items-center gap-3.5 px-3.5",
             isNext ? "border-accent/70 bg-accent/[.09]" : watched ? "border-border bg-text/[.02] opacity-60 hover:opacity-100" : "border-border bg-text/[.04] hover:border-accent/40 hover:bg-text/[.07]",
           )}
@@ -779,7 +868,16 @@ function EpisodeChip({
               sitting here as its own flex child - this row's gap is meant for its two or three
               real sections (number, title, icon group), not one icon on its own, which is what
               was leaving it looking oddly far from the rest. */}
-          {isFavorite && view === "tiles" && <Heart className="absolute left-1.5 top-1.5 h-3 w-3 shrink-0 fill-rose-400 text-rose-400" strokeWidth={0} />}
+          {picking?.pickable && (
+            <span className={cn(
+              "absolute flex h-[18px] w-[18px] items-center justify-center rounded-full border transition-colors",
+              view === "tiles" ? "left-1.5 top-1.5" : "right-3.5 top-1/2 -translate-y-1/2",
+              picking.selected ? "border-accent bg-accent text-accent-fg" : "border-text/35 bg-black/20",
+            )}>
+              {picking.selected && <Check className="h-3 w-3" strokeWidth={3} />}
+            </span>
+          )}
+          {isFavorite && view === "tiles" && !picking && <Heart className="absolute left-1.5 top-1.5 h-3 w-3 shrink-0 fill-rose-400 text-rose-400" strokeWidth={0} />}
           <span
             className={cn(
               "flex items-center gap-1.5 transition-transform duration-200",
@@ -787,6 +885,8 @@ function EpisodeChip({
               // Pinned to the row's right edge same as always; on hover they just make room for
               // the play button rather than it landing on top of them or them vanishing outright.
               view === "list" && !downloading && !paused && "group-hover:-translate-x-8",
+              // The pick circle takes this spot in a row.
+              view === "list" && picking?.pickable && "invisible",
             )}
           >
             {isFavorite && view === "list" && <Heart className="h-3 w-3 shrink-0 fill-rose-400 text-rose-400" strokeWidth={0} />}
@@ -1310,21 +1410,24 @@ function LibraryButton({ category, onSelect, onRemove }: { category: LibraryCate
  * exact one falls back to its best (downloads.ts's selectPlayerLink).
  */
 function DownloadDialog({
-  sourceId, animeId, animeTitle, episode, groups, defaultGroupId, downloadedIds, watchedIds, onClose,
+  sourceId, animeId, animeTitle, episode, picked, groups, defaultGroupId, downloadedIds, watchedIds, onClose, onStarted,
 }: {
-  sourceId: string; animeId: string; animeTitle: string; episode: Episode | null; groups: PlaybackGroup[]; defaultGroupId: string;
-  downloadedIds: ReadonlySet<string>; watchedIds: ReadonlySet<string>; onClose: () => void;
+  sourceId: string; animeId: string; animeTitle: string; episode: Episode | null;
+  // The episodes picked on the grid: of the dub on screen, so there is no dub to choose here.
+  picked: Episode[] | null;
+  groups: PlaybackGroup[]; defaultGroupId: string;
+  downloadedIds: ReadonlySet<string>; watchedIds: ReadonlySet<string>; onClose: () => void; onStarted: () => void;
 }) {
   const { t } = useTranslation();
   const [groupId, setGroupId] = useState(defaultGroupId);
   const [variantId, setVariantId] = useState<string | null>(null);
   const [onlyUnwatched, setOnlyUnwatched] = useState(true);
 
-  const missing = episode ? [] : [...(groups.find((group) => group.id === groupId)?.episodes ?? [])].filter((ep) => !downloadedIds.has(ep.id)).sort((a, b) => a.number - b.number);
+  const missing = episode || picked ? [] : [...(groups.find((group) => group.id === groupId)?.episodes ?? [])].filter((ep) => !downloadedIds.has(ep.id)).sort((a, b) => a.number - b.number);
   const unwatched = missing.filter((ep) => !watchedIds.has(ep.id));
   // A choice only when it changes something: some of what is left watched, some not.
   const offerUnwatched = unwatched.length > 0 && unwatched.length < missing.length;
-  const targets = episode ? [episode] : offerUnwatched && onlyUnwatched ? unwatched : missing;
+  const targets = episode ? [episode] : picked ? picked : offerUnwatched && onlyUnwatched ? unwatched : missing;
   const probe = targets[0] ?? null;
 
   const linksQuery = useQuery({
@@ -1373,15 +1476,16 @@ function DownloadDialog({
         animeTitle, episodeLabel: labelOf(ep), quality: selected?.link.quality ?? null, playerName: selected?.link.playerName ?? null,
       });
     }
+    onStarted();
     onClose();
   };
 
   return (
     <Modal onDismiss={onClose}>
-      <h2 className="text-base font-bold text-text">{t(episode ? "detail.downloadDialog.title" : "detail.downloadDialog.titleAll")}</h2>
+      <h2 className="text-base font-bold text-text">{t(episode ? "detail.downloadDialog.title" : picked ? "detail.downloadDialog.titlePicked" : "detail.downloadDialog.titleAll")}</h2>
       <p className="mt-1 truncate text-sm text-muted">{episode ? labelOf(episode) : animeTitle}</p>
 
-      {groups.length > 1 && (
+      {groups.length > 1 && !picked && (
         <div className="mt-4">
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("detail.downloadDialog.translation")}</p>
           <GroupDropdown groups={groups} activeGroupId={groupId} onSelect={(id) => { setGroupId(id); setVariantId(null); }} />
