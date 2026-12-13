@@ -29,8 +29,6 @@ import {
 } from "lucide-react";
 import type { Episode, PlayerLink, VideoSegment } from "@shared/types";
 import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLinkForQuality, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
-import { FILL_VIEW, FIT_VIEW, pinchView, viewTransform, type ZoomView } from "@/lib/pinchZoom";
-import { barsCropScale, readBars, type Bars } from "@/lib/letterbox";
 import type { LoadActivity } from "@/lib/loadActivity";
 import { subtitleBoxStyle } from "@/lib/subtitleStyle";
 import { formatSubtitleDelay } from "@/lib/subtitleDelay";
@@ -49,9 +47,12 @@ import { useControlsVisibility } from "./hooks/useControlsVisibility";
 import { useSkipSegments } from "./hooks/useSkipSegments";
 import { useThumbnailCapture } from "./hooks/useThumbnailCapture";
 import { useStreamSource } from "./hooks/useStreamSource";
+import { usePointerHold } from "./hooks/usePointerHold";
+import { usePinchZoom } from "./hooks/usePinchZoom";
+import { useMobileTaps } from "./hooks/useMobileTaps";
 import { useVideoEvents } from "./hooks/useVideoEvents";
 import { useFullscreenAndPip } from "./hooks/useFullscreenAndPip";
-import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, VOLUME_STEP } from "./constants";
+import { SEEK_ACCUMULATION_WINDOW_MS, VOLUME_STEP } from "./constants";
 import { logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
 import { PlayerSwitchToast, StreakToast, SeekArrowIcon } from "./overlays";
 import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
@@ -398,9 +399,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // Mirrors the Android app's hold-to-fast-forward chip (top-center, "2×" + a fast-forward icon
   // in a dark rounded pill) - shown for as long as space stays held past the threshold below.
   const [fastForwardActive, setFastForwardActive] = useState(false);
-  // Set on pointerup when the press had become a hold; consumed (and cleared) by the click that
-  // the browser fires immediately after - see onVideoPointerUp.
-  const pointerHoldWasActiveRef = useRef(false);
 
   // YouTube-style momentary feedback for actions that otherwise happen invisibly (space/click
   // toggling play, arrow-key seeking) - a `key`'d id (not just the kind/direction) so triggering
@@ -421,7 +419,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     flashIdRef.current += 1;
     setCenterFlash({ id: flashIdRef.current, icon });
   }, []);
-  const SEEK_ACCUMULATION_WINDOW_MS = 700;
   const flashSeek = useCallback((direction: "back" | "forward", stepSeconds: number) => {
     const now = Date.now();
     const prev = seekFlashRef.current;
@@ -853,184 +850,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     void pip.enter();
   };
 
-  // A press that turned into a hold has to swallow the click the browser fires on release,
-  // otherwise letting go would also pause the video through the container's own onClick.
-  const pointerHoldRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean }>({ timer: null, active: false });
-  // --- the phone's pinch (lib/pinchZoom): fingers a little apart fill the screen with the picture
-  // (cropped at the edges), well apart zoom in under the fingers, together go back - as in YouTube,
-  // and a little past it. Filled or not is kept between episodes; a zoom is for the moment, so it
-  // ends with the episode. Followed directly on the <video>'s style while the fingers move, not
-  // through React state - this component is far too big to re-render on every touchmove.
-  const videoFill = usePlayerPrefsStore((s) => s.videoFill);
-  const setVideoFill = usePlayerPrefsStore((s) => s.setVideoFill);
-  const zoomViewRef = useRef<ZoomView>(videoFill ? FILL_VIEW : FIT_VIEW);
-  const pinchRef = useRef<{ startDistance: number; startMid: { x: number; y: number }; base: ZoomView } | null>(null);
-  const [zoomNotice, setZoomNotice] = useState<{ kind: "fill" | "fit" | "zoom"; scale: number; id: number } | null>(null);
-  useEffect(() => {
-    if (!zoomNotice) return;
-    const timer = setTimeout(() => setZoomNotice(null), 1200);
-    return () => clearTimeout(timer);
-  }, [zoomNotice]);
-  // Bars baked into the video (lib/letterbox), as a scale on top of the fill - read from frames while
-  // filled, until two readings a few seconds apart agree.
-  const barsCropRef = useRef(1);
-  const showZoomView = useCallback((view: ZoomView) => {
-    zoomViewRef.current = view;
-    const video = videoRef.current;
-    if (video) video.style.transform = viewTransform(view, barsCropRef.current);
-  }, []);
-  useEffect(() => {
-    barsCropRef.current = 1;
-    showZoomView(zoomViewRef.current);
-    if (!isMobile || !videoFill) return;
-    let previous: Bars | null = null;
-    const read = () => {
-      const video = videoRef.current;
-      const box = containerRef.current;
-      if (!video || !box || video.paused) return false;
-      const bars = readBars(video);
-      if (!bars) return false;
-      const agreed = previous && Math.abs(previous.x - bars.x) < 0.006 && Math.abs(previous.y - bars.y) < 0.006;
-      previous = bars;
-      if (!agreed) return false;
-      barsCropRef.current = barsCropScale(bars, video.videoWidth, video.videoHeight, box.clientWidth, box.clientHeight);
-      showZoomView(zoomViewRef.current);
-      return true;
-    };
-    const interval = window.setInterval(() => { if (read()) window.clearInterval(interval); }, 2500);
-    return () => window.clearInterval(interval);
-  }, [link?.url, videoFill, showZoomView]);
-  // A new episode, or the screen turning: back to plain fill (or fit), no zoom left over.
-  useEffect(() => {
-    showZoomView(usePlayerPrefsStore.getState().videoFill ? FILL_VIEW : FIT_VIEW);
-    const onResize = () => { if (zoomViewRef.current.scale > 1) showZoomView(FILL_VIEW); };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [link?.url, showZoomView]);
-  const touchDistance = (touches: React.TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
-  // The point between the two fingers, from the player's centre.
-  const touchMid = (touches: React.TouchList) => {
-    const box = containerRef.current?.getBoundingClientRect();
-    const cx = box ? box.left + box.width / 2 : 0;
-    const cy = box ? box.top + box.height / 2 : 0;
-    return { x: (touches[0].clientX + touches[1].clientX) / 2 - cx, y: (touches[0].clientY + touches[1].clientY) / 2 - cy };
-  };
-  const onPinchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 2) return;
-    pinchRef.current = { startDistance: touchDistance(e.touches), startMid: touchMid(e.touches), base: zoomViewRef.current };
-    // The first finger's press would otherwise go on to a hold-to-2x.
-    endPointerHold();
-  };
-  const onPinchMove = (e: React.TouchEvent) => {
-    const pinch = pinchRef.current;
-    const box = containerRef.current;
-    if (!pinch || !box || e.touches.length !== 2 || pinch.startDistance <= 0) return;
-    const previous = zoomViewRef.current;
-    const view = pinchView(pinch.base, touchDistance(e.touches) / pinch.startDistance, pinch.startMid, touchMid(e.touches), box.clientWidth, box.clientHeight, barsCropRef.current);
-    showZoomView(view);
-    if (view.fill !== previous.fill) setVideoFill(view.fill);
-    const kind = !view.fill ? "fit" : view.scale > 1 ? "zoom" : "fill";
-    const previousKind = !previous.fill ? "fit" : previous.scale > 1 ? "zoom" : "fill";
-    // The chip says what it became, and while zooming how far - a tenth at a time, not every move.
-    if (kind !== previousKind || (kind === "zoom" && Math.round(view.scale * 10) !== Math.round(previous.scale * 10))) {
-      setZoomNotice((notice) => ({ kind, scale: view.scale, id: notice && kind === "zoom" && notice.kind === "zoom" ? notice.id : Date.now() }));
-    }
-  };
-  const onPinchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length < 2) pinchRef.current = null;
-  };
+  // --- hold-to-2x, the phone's pinch and taps (hooks/usePointerHold.ts, usePinchZoom.ts, useMobileTaps.ts) ---
+  const { endPointerHold, onVideoPointerDown, onVideoPointerUp, pointerHoldWasActiveRef } = usePointerHold({ videoRef, containerRef, playbackSpeed, setFastForwardActive });
+  const { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd } = usePinchZoom({ videoRef, containerRef, linkUrl: link?.url, endPointerHold });
+  const { onMobileTap } = useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVisible });
 
-  const endPointerHold = useCallback(() => {
-    const hold = pointerHoldRef.current;
-    if (hold.timer) { clearTimeout(hold.timer); hold.timer = null; }
-    if (!hold.active) return;
-    hold.active = false;
-    setFastForwardActive(false);
-    const video = videoRef.current;
-    if (video) video.playbackRate = playbackSpeed;
-  }, [playbackSpeed]);
-  // Only a plain left-press on the video itself starts a hold - the controls sit on top of this
-  // container, and a press that begins on the seek bar or a button is that control's business.
-  const onVideoPointerDown = useCallback((e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    if (e.target !== videoRef.current && e.target !== containerRef.current) return;
-    const hold = pointerHoldRef.current;
-    if (hold.timer) clearTimeout(hold.timer);
-    hold.timer = setTimeout(() => {
-      hold.active = true;
-      const video = videoRef.current;
-      if (video) video.playbackRate = FAST_FORWARD_SPEED;
-      setFastForwardActive(true);
-    }, HOLD_TO_FAST_FORWARD_MS);
-  }, []);
-  const onVideoPointerUp = useCallback(() => {
-    // Read before endPointerHold() clears it - the click event that follows this release still has
-    // to know whether it belonged to a hold.
-    pointerHoldWasActiveRef.current = pointerHoldRef.current.active;
-    endPointerHold();
-  }, [endPointerHold]);
-
-  // --- the phone's taps: one shows or hides the controls; two quick ones on the left or right part
-  // of the screen seek 10s back or forward, and every further tap on that side while the "+10" is
-  // still up adds another 10s (YouTube's and Android's own players behave the same way). A lone
-  // tap waits out the double-tap window before it acts, or a double tap would flash the controls.
-  // The taps only add up: the video jumps once, by the total, when the streak ends - one seek and
-  // one load instead of a fetch from every intermediate position along the way.
-  const MOBILE_SEEK_SECONDS = 10;
-  const DOUBLE_TAP_MS = 280;
-  const mobileTapRef = useRef<{
-    timer: ReturnType<typeof setTimeout> | null;
-    at: number;
-    side: "back" | "forward" | null;
-    seekUntil: number;
-    pendingSeconds: number;
-    commit: ReturnType<typeof setTimeout> | null;
-  }>({ timer: null, at: 0, side: null, seekUntil: 0, pendingSeconds: 0, commit: null });
-  const commitMobileSeek = useCallback(() => {
-    const tap = mobileTapRef.current;
-    if (tap.commit) { clearTimeout(tap.commit); tap.commit = null; }
-    const video = videoRef.current;
-    const delta = tap.pendingSeconds;
-    tap.pendingSeconds = 0;
-    if (!video || delta === 0) return;
-    video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
-  }, []);
-  useEffect(() => () => {
-    const tap = mobileTapRef.current;
-    if (tap.timer) clearTimeout(tap.timer);
-    if (tap.commit) clearTimeout(tap.commit);
-  }, []);
-  const onMobileTap = (e: React.MouseEvent) => {
-    const box = containerRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const x = (e.clientX - box.left) / box.width;
-    const side = x < 0.4 ? "back" : x > 0.6 ? "forward" : null;
-    const tap = mobileTapRef.current;
-    const now = Date.now();
-    const seek = (direction: "back" | "forward") => {
-      if (tap.timer) { clearTimeout(tap.timer); tap.timer = null; }
-      tap.seekUntil = now + SEEK_ACCUMULATION_WINDOW_MS;
-      tap.side = direction;
-      tap.pendingSeconds += direction === "back" ? -MOBILE_SEEK_SECONDS : MOBILE_SEEK_SECONDS;
-      if (tap.commit) clearTimeout(tap.commit);
-      tap.commit = setTimeout(commitMobileSeek, SEEK_ACCUMULATION_WINDOW_MS);
-      flashSeek(direction, MOBILE_SEEK_SECONDS);
-    };
-    if (side && side === tap.side && (now < tap.seekUntil || (tap.timer && now - tap.at < DOUBLE_TAP_MS))) {
-      seek(side);
-      return;
-    }
-    // Anything else ends a streak that is still adding up: it lands now.
-    commitMobileSeek();
-    if (tap.timer) clearTimeout(tap.timer);
-    tap.at = now;
-    tap.side = side;
-    tap.seekUntil = 0;
-    tap.timer = setTimeout(() => {
-      tap.timer = null;
-      setControlsVisible((visible) => !visible);
-    }, DOUBLE_TAP_MS);
-  };
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
