@@ -3,10 +3,9 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Search, Home, LayoutGrid, Bookmark, Download, Radio, User, Settings } from "lucide-react";
+import { Check, Home, LayoutGrid, Bookmark, Download, Radio, User, Settings } from "lucide-react";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useUiStore } from "@/stores/uiStore";
-import { useSpotlightStore } from "@/stores/spotlightStore";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
@@ -21,7 +20,6 @@ const RAIL_ITEM_CLASS = "app-no-drag group relative flex h-11 w-11 items-center 
 const navigation = [
   { to: "/", labelKey: "nav.home", icon: Home },
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid },
-  { to: "/search", labelKey: "nav.search", icon: Search },
   { to: "/library", labelKey: "library.title", icon: Bookmark },
   { to: "/downloads", labelKey: "downloads.title", icon: Download },
   { to: "/sources", labelKey: "nav.sources", icon: Radio },
@@ -82,7 +80,7 @@ function NavLink({
   icon: Icon,
   badgeCount = 0,
 }: {
-  to: "/" | "/catalog" | "/search" | "/library" | "/downloads" | "/sources" | "/settings" | "/profile";
+  to: "/" | "/catalog" | "/library" | "/downloads" | "/sources" | "/settings" | "/profile";
   label: string;
   icon: typeof Home;
   badgeCount?: number;
@@ -90,18 +88,6 @@ function NavLink({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname });
   const section: BrowseSection | null = to === "/" ? "home" : to === "/catalog" ? "catalog" : null;
-  const spotlightOpen = useSpotlightStore((s) => s.open);
-  if (to === "/search") {
-    // Quick search is a panel (Ctrl+K), not a page to move to.
-    return (
-      <button onClick={() => useSpotlightStore.getState().toggle()} aria-label={label} className={RAIL_ITEM_CLASS}>
-        <span className={cn("absolute -left-[14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", spotlightOpen ? "opacity-100" : "opacity-0")} />
-        {spotlightOpen && <span className="absolute inset-0 rounded-xl bg-text/[.09]" />}
-        <span className="relative z-10 shrink-0"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
-        <RailTooltip label={label} />
-      </button>
-    );
-  }
   return <Link to={to} aria-label={label} data-browse-section={section ?? undefined} onClick={(event) => {
     if (!section || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     // Clicking the section while already there, or while viewing its remembered title, returns

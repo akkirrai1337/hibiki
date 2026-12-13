@@ -146,8 +146,8 @@ export function TitleBar() {
 }
 
 /**
- * The search box in the middle of the bar: opens quick search (SearchSpotlight), the same as
- * Ctrl+K or the rail's search icon. Centred on the whole window, not on the free space between the
+ * The search box in the middle of the bar, the one way to quick search (SearchSpotlight) besides
+ * Ctrl+K (the rail no longer has a search icon). Centred on the whole window, not on the free space between the
  * bar's two ends, so it stays put whatever the right end is showing.
  */
 function TitleBarSearch() {
