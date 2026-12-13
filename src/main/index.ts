@@ -27,6 +27,7 @@ import { forgetAllClearances } from "../core/extensions/cloudflare";
 import { clearHttpCache, httpCacheSize } from "../core/extensions/httpCache";
 import { clearTitleSnapshots, titleSnapshotsSize } from "../core/extensions/titleSnapshots";
 import { resolveFinalStreamUrl } from "./playerStream";
+import { readSnapshotPlan, runSnapshotPlan } from "./snapshot";
 import { clearDiscordPresence, setDiscordRpcEnabled, setIdleDiscordPresence, shutdownDiscordRpc, updateDiscordPresence } from "./discordRpc";
 import { DEEP_LINK_SCHEME, findDeepLinkInArgv, parseWatchDeepLink } from "../core/deepLink";
 import { createBackup, restoreBackup } from "./backup";
@@ -153,9 +154,14 @@ let extensionRuntime: ExtensionRuntime | null = null;
 const MAC_TRAFFIC_LIGHTS = { x: 14, y: 14 };
 
 function createWindow(): void {
+  // Dev-only unattended screenshots (scripts/snapshot.mjs): a hidden window of the plan's size.
+  const snapshotPlan = readSnapshotPlan();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: snapshotPlan?.width ?? 1280,
+    height: snapshotPlan?.height ?? 800,
+    // Shown but fully transparent, off the taskbar and never focused: a hidden window would not run
+    // animation frames, and the page's fade-ins would be shot half done.
+    ...(snapshotPlan ? { opacity: 0, skipTaskbar: true, focusable: false, x: 0, y: 0 } : {}),
     minWidth: 960,
     minHeight: 600,
     backgroundColor: "#0c0c0f",
@@ -171,8 +177,10 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      ...(snapshotPlan ? { backgroundThrottling: false } : {}),
     },
   });
+  if (snapshotPlan) runSnapshotPlan(mainWindow, snapshotPlan);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);

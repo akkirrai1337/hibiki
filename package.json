@@ -9,6 +9,7 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "vite",
+    "snapshot": "node scripts/snapshot.mjs",
     "build": "tsc -b && vite build && electron-builder",
     "build:unpack": "tsc -b && vite build && electron-builder --dir",
     "preview": "vite preview",
