@@ -23,3 +23,9 @@ export interface PlaybackTrace {
   write: (message: string, ...details: unknown[]) => void;
   snapshot?: () => unknown;
 }
+
+/** Audio tracks inside one HLS stream (dubs): their labels and the one playing. */
+export interface HlsAudioState {
+  labels: string[];
+  selected: number;
+}
