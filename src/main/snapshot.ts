@@ -12,7 +12,7 @@ import { app, type BrowserWindow } from "electron";
 export interface SnapshotStep {
   /** Milliseconds to wait before the rest of the step. */
   wait?: number;
-  /** A line of JS run in the page, e.g. a click on a nav link or a scroll. */
+  /** A line of JS run in the page, e.g. a click on a nav link or a scroll. A value it gives back goes into the report. */
   js?: string;
   /** Moves the mouse onto the centre of the first fully visible element matching this selector (for :hover). */
   hover?: string;
@@ -70,7 +70,10 @@ export function runSnapshotPlan(win: BrowserWindow, plan: SnapshotPlan & { planP
     try {
       for (const step of plan.steps) {
         if (step.wait) await sleep(step.wait);
-        if (step.js) await win.webContents.executeJavaScript(step.js, true);
+        if (step.js) {
+          const result: unknown = await win.webContents.executeJavaScript(step.js, true);
+          if (result !== undefined && result !== null) report.push(`js: ${typeof result === "string" ? result : JSON.stringify(result)}`);
+        }
         if (step.hover) {
           const rect = await win.webContents.executeJavaScript(
             `(() => { const el = [...document.querySelectorAll(${JSON.stringify(step.hover)})].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`,
