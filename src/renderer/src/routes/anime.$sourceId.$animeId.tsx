@@ -1638,6 +1638,9 @@ function MobileTitleChrome({ posterUrl, siteUrl, bell }: { posterUrl?: string | 
  * same small muted type as the facts above, so it explains without competing with the title or the
  * Watch button. Nothing at all for a title reached any other way.
  */
+// The header's round glass buttons in small: the same look for the genres, which lead to the catalog.
+const ABOUT_GENRE_CHIP_CLASS = "inline-flex h-8 items-center rounded-full border border-white/10 bg-white/[.06] px-3.5 text-[13px] font-medium text-white/80 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[.12] hover:text-white";
+
 // Desktop: what the header leaves out to stay short - the genres, the whole description, and why the
 // title was recommended - under the episodes.
 function TitleAbout({ anime, sourceId, animeId }: { anime: AnimeTitle; sourceId: string; animeId: string }) {
@@ -1646,7 +1649,7 @@ function TitleAbout({ anime, sourceId, animeId }: { anime: AnimeTitle; sourceId:
   if (!hasGenres && !anime.description) return null;
   return <section className="px-8 pt-10">
     <h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text">{t("detail.about")}</h2>
-    {hasGenres && <div className="flex flex-wrap gap-1.5">{anime.genres!.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={GENRE_CHIP_CLASS} />)}</div>}
+    {hasGenres && <div className="flex flex-wrap gap-2">{anime.genres!.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={ABOUT_GENRE_CHIP_CLASS} />)}</div>}
     <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3.5 text-left" />
     {anime.description && <p className="mt-4 max-w-3xl select-text whitespace-pre-line text-sm leading-6 text-muted">{anime.description}</p>}
   </section>;
