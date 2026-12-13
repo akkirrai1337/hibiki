@@ -163,7 +163,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
           {/* The slides as small posters, as on desktop: the one on screen bigger, with its time left as
               a bar; a tap on another goes to it. */}
           {slides.length > 1 && (
-            <div className="flex min-w-0 items-end justify-end gap-1.5 overflow-hidden">
+            <div className="flex min-w-0 items-end justify-end gap-1 overflow-hidden">
               {slides.map((slide, i) => (
                 <MobileHeroThumb key={slide.key} slide={slide} active={i === index} index={index} running={!touching} onClick={() => setIndex(i)} label={`${i + 1}`} />
               ))}
@@ -184,10 +184,13 @@ function MobileHeroThumb({ slide, active, index, running, onClick, label }: { sl
       aria-label={label}
       className={cn(
         "relative shrink-0 overflow-hidden rounded-lg bg-white/10 transition-all duration-300",
-        active ? "h-[60px] w-[42px] opacity-100 ring-2 ring-white" : "h-[48px] w-[34px] opacity-55 ring-1 ring-white/15",
+        active ? "h-[54px] w-[38px] opacity-100" : "h-[44px] w-[30px] opacity-55",
       )}
     >
       {src && <img src={src} onError={onError} alt="" draggable={false} className="h-full w-full object-cover" />}
+      {/* The outline drawn inside the thumb, over the picture: an outer ring was cut off by the row's own
+          clipping and by the rounded corners' anti-aliasing, and came out uneven. */}
+      <span className={cn("pointer-events-none absolute inset-0 rounded-lg ring-inset", active ? "ring-2 ring-white" : "ring-1 ring-white/15")} />
       <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
         {/* Restarts with the timer: a touch holds the slide, letting go gives it a full interval again. */}
         {active && running && <span key={index} style={{ animationDuration: `${INTERVAL_MS}ms` }} className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] bg-white" />}
