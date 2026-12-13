@@ -9,3 +9,17 @@ export interface SubtitleOption {
   label: string;
   language?: string;
 }
+
+/** A deliberate switch to another stream (player / quality / dub): where to resume, and whether it was playing. */
+export interface PendingSourceSwitch {
+  fromUrl: string | null;
+  position: number;
+  resume: boolean;
+}
+
+/** The log trace of the stream being loaded: its id, a writer prefixing lines with it, and a snapshot of the element. */
+export interface PlaybackTrace {
+  id: string;
+  write: (message: string, ...details: unknown[]) => void;
+  snapshot?: () => unknown;
+}

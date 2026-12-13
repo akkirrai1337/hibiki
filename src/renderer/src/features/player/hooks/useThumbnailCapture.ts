@@ -1,0 +1,50 @@
+// Takes a JPEG of the current frame for the history page ("the moment you stopped"): every few
+// seconds while the player is on screen and on play / seek / pause. Only while the playback surface
+// still exists, never during unmount - a late capture response must not save pixels from the page
+// the user has already moved to. Log scope: player:video.
+import { useEffect, type RefObject } from "react";
+import type { PlayerLink } from "@shared/types";
+import { hibiki } from "@/lib/hibiki";
+import { log } from "@/lib/log";
+
+export function useThumbnailCapture({ videoRef, link, onCaptureThumbnail }: {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  link: PlayerLink | undefined;
+  onCaptureThumbnail?: (dataUrl: string) => void;
+}): void {
+  useEffect(() => {
+    let cancelled = false;
+    let pending = false;
+    let lastCapture = 0;
+    const video = videoRef.current;
+    const capture = async () => {
+      const surface = video;
+      if (cancelled || pending || !onCaptureThumbnail || !surface?.isConnected || document.hidden) return;
+      if (!video || video.readyState < 2 || video.seeking) return;
+      if (Date.now() - lastCapture < 2000) return;
+      const rect = surface.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      pending = true;
+      lastCapture = Date.now();
+      try {
+        const dataUrl = await hibiki.player.captureFrame({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+        if (!cancelled && surface.isConnected && dataUrl) onCaptureThumbnail(dataUrl);
+      } catch (error) {
+        log.warn("player:video", "thumbnail capture failed:", error);
+      } finally {
+        pending = false;
+      }
+    };
+    const timer = window.setInterval(capture, 5000);
+    video?.addEventListener("playing", capture);
+    video?.addEventListener("seeked", capture);
+    video?.addEventListener("pause", capture);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      video?.removeEventListener("playing", capture);
+      video?.removeEventListener("seeked", capture);
+      video?.removeEventListener("pause", capture);
+    };
+  }, [link, onCaptureThumbnail]);
+}
