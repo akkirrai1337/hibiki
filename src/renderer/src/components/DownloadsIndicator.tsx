@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { ArrowDown, ArrowDownToLine, Check, ChevronDown, ChevronRight, Clapperboard, Clock, HardDrive, Pause, Play, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { downloadKeyId } from "@shared/downloadKey";
 import type { ActiveDownload } from "@shared/types";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { BottomSheet } from "@/components/BottomSheet";
 import { PosterImage } from "@/components/PosterImage";
 import { useActiveDownloadsStore, type FailedDownload } from "@/stores/activeDownloadsStore";
+import { onDownloadLanded } from "@/lib/downloadFly";
 
 /** How long the finished state stays on the indicator once the last download is done. */
 const LINGER_MS = 4500;
@@ -45,20 +46,24 @@ function useIndicator(): { mode: Mode | null; percent: number; count: number } {
 
 /**
  * The downloads indicator: shown only while something is downloading (or just finished, or failed),
- * beside the phone's search button and in the desktop title bar. A ring round it fills with the
+ * floating over the phone's screens and in the desktop title bar. A ring round it fills with the
  * whole queue's progress; it opens the list of every title and episode under way.
  */
-export function DownloadsButton({ variant, className }: { variant: "artwork" | "plain" | "titlebar"; className?: string }) {
+export function DownloadsButton({ variant, className }: { variant: "titlebar" | "floating"; className?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { mode, percent, count } = useIndicator();
   const shownMode: Mode = mode ?? "done";
   const visible = mode !== null || open;
-  const size = variant === "titlebar" ? 28 : 40;
+  const size = variant === "titlebar" ? 28 : 48;
+  // A started download's picture lands here (DownloadFlyLayer): a small bump says it arrived.
+  const bump = useAnimationControls();
+  useEffect(() => onDownloadLanded(() => void bump.start({ scale: [1, 1.22, 1], transition: { duration: 0.35, ease: "easeOut" } })), [bump]);
 
   return (
     // The margin only while there is something to show: hidden, the indicator takes no room at all.
-    <div className={cn("relative flex shrink-0 items-center", visible && className)}>
+    <div data-downloads-anchor className={cn("relative flex shrink-0 items-center", visible && className)}>
+      <motion.div animate={bump} className="flex">
       <AnimatePresence initial={false}>
         {visible && (
           <motion.button
@@ -74,12 +79,11 @@ export function DownloadsButton({ variant, className }: { variant: "artwork" | "
             style={{ width: size, height: size }}
             className={cn(
               "relative flex items-center justify-center rounded-full",
-              variant === "artwork" && "bg-black/45 text-white ring-1 ring-white/10 backdrop-blur-md active:bg-black/70",
-              variant === "plain" && "text-text active:bg-text/[.08]",
+              variant === "floating" && "bg-zinc-900/85 text-white shadow-[0_8px_24px_rgba(0,0,0,.45)] ring-1 ring-white/10 backdrop-blur-md active:bg-zinc-900",
               variant === "titlebar" && "app-no-drag text-muted transition-colors hover:bg-text/10 hover:text-text",
             )}
           >
-            <ProgressRing size={size} percent={percent} mode={shownMode} onArtwork={variant === "artwork"} />
+            <ProgressRing size={size} percent={percent} mode={shownMode} onArtwork={variant === "floating"} />
             <ModeIcon mode={shownMode} small={variant === "titlebar"} />
             <AnimatePresence>
               {count > 1 && (
@@ -100,6 +104,7 @@ export function DownloadsButton({ variant, className }: { variant: "artwork" | "
           </motion.button>
         )}
       </AnimatePresence>
+      </motion.div>
 
       {isMobile ? (
         <BottomSheet open={open} onClose={() => setOpen(false)} title={<PanelHeader />} footer={<SavedLink onNavigate={() => setOpen(false)} />}>

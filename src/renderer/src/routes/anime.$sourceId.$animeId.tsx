@@ -38,6 +38,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { isCellular } from "@/lib/connectionQuality";
 import { resizedBackdropUrl, resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
+import { flyToDownloads } from "@/lib/downloadFly";
 import { usePosterTint } from "@/lib/posterTint";
 import type { AnimeTitle, DownloadProgress, Episode, LibraryCategory, PlaybackGroup, PlayerLink, RelatedAnimeTitle, SourceInfo, WatchProgress } from "@shared/types";
 
@@ -1487,7 +1488,8 @@ function DownloadDialog({
   // only once the user has seen the warning and pressed the button that says so.
   const onMobileData = useNetworkPrefsStore((s) => s.wifiOnlyDownloads) && isCellular();
 
-  const onConfirm = () => {
+  const onConfirm = (event: React.MouseEvent<HTMLButtonElement>) => {
+    flyToDownloads(event.currentTarget.getBoundingClientRect(), posterUrl);
     for (const ep of targets) {
       void hibiki.downloads.start({
         sourceId, animeId, groupId, episodeId: ep.id, episodeNumber: ep.number,

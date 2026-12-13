@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Bookmark, Home, LayoutGrid, Radio, User } from "lucide-react";
+import { Bookmark, Home, LayoutGrid, Radio, Search, User } from "lucide-react";
+import { mobileSearchMemory } from "@/lib/mobile";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
@@ -9,11 +10,12 @@ import { AvatarNavIcon } from "@/components/AvatarNavIcon";
 // The phone's whole navigation: five places, each owning the screens reached from it. History and
 // downloads live under the library, settings under the profile - the desktop sidebar's other
 // entries, one level down. Sources are a tab of their own, one tap from anywhere: switching where the
-// anime comes from used to be profile > settings > sources. Search is an icon on the screens that
-// browse (MobileSearchButton) and belongs to no tab - the one it was opened from stays lit.
+// anime comes from used to be profile > settings > sources. Search is a tab too - an icon in the corner
+// of two screens was hard to find - and opens with what was last searched.
 const tabs = [
   { to: "/", labelKey: "nav.home", icon: Home, owns: ["/"] },
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid, owns: ["/catalog"] },
+  { to: "/search", labelKey: "nav.search", icon: Search, owns: ["/search"] },
   { to: "/sources", labelKey: "nav.sources", icon: Radio, owns: ["/sources"] },
   { to: "/library", labelKey: "library.title", icon: Bookmark, owns: ["/library", "/history", "/downloads"] },
   { to: "/profile", labelKey: "nav.profile", icon: User, owns: ["/profile", "/settings"] },
@@ -89,7 +91,8 @@ export function MobileTabBar() {
                 document.querySelector<HTMLElement>(`[data-page-scroll="${tab.to}"]`)?.scrollTo({ top: 0, behavior: "smooth" });
                 return;
               }
-              void navigate({ to: tab.to });
+              if (tab.to === "/search") void navigate({ to: "/search", search: { q: mobileSearchMemory.query } });
+              else void navigate({ to: tab.to });
             }}
             className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors", isActive ? "text-accent-text" : "text-muted active:text-text")}
           >

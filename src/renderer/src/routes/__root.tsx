@@ -12,6 +12,8 @@ import { SyncListener } from "@/components/DeviceSync";
 import { MissingSourcesPrompt } from "@/components/MissingSourcesPrompt";
 import { Sidebar } from "@/components/Sidebar";
 import { MobileStatusScrim, MobileTabBar } from "@/components/MobileTabBar";
+import { DownloadsButton } from "@/components/DownloadsIndicator";
+import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
 import { SearchSpotlight } from "@/components/SearchSpotlight";
@@ -394,5 +396,9 @@ function RootLayoutContent() {
     <SyncListener />
     <MissingSourcesPrompt />
     {isMobile && !isWatching && <><MobileStatusScrim />{!pathname.startsWith("/anime/") && <MobileTabBar />}</>}
+    {/* Phone: the downloads indicator floats over every screen, at the right above the tab bar (or a
+        title page's pinned buttons), shown only while something is downloading. */}
+    {isMobile && !isWatching && <div className="fixed right-4 z-40" style={{ bottom: "calc(var(--tabbar-space) + 0.75rem)" }}><DownloadsButton variant="floating" /></div>}
+    <DownloadFlyLayer />
   </div>;
 }
