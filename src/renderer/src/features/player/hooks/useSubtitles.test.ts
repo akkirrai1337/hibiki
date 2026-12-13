@@ -2,7 +2,7 @@
 // Pins the behaviour of useSubtitles as it was when it lived inside VideoPlayer: what the picker
 // lists, what selecting does to the <track> elements, how the timing shift moves cues, which
 // lines are on screen, and what gets logged / cleaned up. No real <video>: a small fake stands in.
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerLink } from "@shared/types";
 import { clampSubtitleDelay } from "@/lib/subtitleDelay";
@@ -93,6 +93,7 @@ beforeEach(() => {
   vi.mocked(log.error).mockClear();
 });
 afterEach(() => {
+  cleanup(); // no `globals` in this project: testing-library does not unmount between tests by itself
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });

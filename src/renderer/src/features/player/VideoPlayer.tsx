@@ -41,7 +41,7 @@ import { autoQualityCap, isCellular, playerBufferSeconds, recordThroughput, subs
 import { separateAudioMaster, syntheticManifestLoader } from "@/lib/hlsSeparateAudio";
 import { fillMissingCodecs } from "@/lib/dashCodecs";
 import { subtitleBoxStyle } from "@/lib/subtitleStyle";
-import { formatSubtitleDelay, SUBTITLE_DELAY_STEP_MS } from "@/lib/subtitleDelay";
+import { formatSubtitleDelay } from "@/lib/subtitleDelay";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
@@ -58,6 +58,8 @@ import { sleepTimerTakesEpisodeEnd, useSleepTimerStore } from "./sleepTimer";
 import { attachStableVolume } from "./stableVolume";
 import { isWebGpuAvailable, startUpscaler, type UpscalerState } from "./upscaler";
 import { useSubtitles } from "./hooks/useSubtitles";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, VOLUME_STEP } from "./constants";
 import { playbackUrlLabel, logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
 import { PlayerSwitchToast, StreakToast, SeekArrowIcon } from "./overlays";
 import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
@@ -1694,10 +1696,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     void pip.enter();
   };
 
-  // Shared by the space-bar hold below and the mouse-hold handlers - same threshold and speed, so
-  // holding the left button reads exactly like holding space.
-  const HOLD_TO_FAST_FORWARD_MS = 350;
-  const FAST_FORWARD_SPEED = 2;
   // A press that turned into a hold has to swallow the click the browser fires on release,
   // otherwise letting go would also pause the video through the container's own onClick.
   const pointerHoldRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean }>({ timer: null, active: false });
@@ -1913,108 +1911,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     }
   }, []);
 
-  // --- keyboard shortcuts: space play/pause (hold to fast-forward at 2x, TikTok/YouTube-style),
-  // f fullscreen, escape leaves, left/right seek ±5s, up/down volume, m mutes ---
-  const SEEK_STEP_SECONDS = 5;
-  const VOLUME_STEP = 0.05;
-  useEffect(() => {
-    // Refs, not state - this only ever needs to be read/written from key handlers, and re-running
-    // the whole effect (which state would trigger) on every hold-start/hold-end would keep
-    // tearing down and re-attaching both listeners for no reason.
-    const spaceHold = { timer: null as ReturnType<typeof setTimeout> | null, active: false };
-    const onKeyDown = (e: KeyboardEvent) => {
-      const video = videoRef.current;
-      switch (e.code) {
-        case "Space":
-          e.preventDefault();
-          if (e.repeat) break; // the browser auto-repeats keydown while held - only the first matters
-          wake();
-          spaceHold.timer = setTimeout(() => {
-            spaceHold.active = true;
-            if (video) video.playbackRate = FAST_FORWARD_SPEED;
-            setFastForwardActive(true);
-          }, HOLD_TO_FAST_FORWARD_MS);
-          break;
-        case "KeyF":
-          e.preventDefault();
-          toggleFullscreenNow();
-          wake();
-          break;
-        case "Escape":
-          // If we're in fullscreen, let the browser's own Escape handling exit that first —
-          // calling onBack() too would navigate away in the same keystroke as leaving fullscreen.
-          if (!document.fullscreenElement) {
-            e.preventDefault();
-            onBack();
-          }
-          break;
-        case "ArrowLeft":
-          if (!video) break;
-          e.preventDefault();
-          video.currentTime = Math.max(0, video.currentTime - SEEK_STEP_SECONDS);
-          flashSeek("back", SEEK_STEP_SECONDS);
-          wake();
-          break;
-        case "ArrowRight":
-          if (!video) break;
-          e.preventDefault();
-          video.currentTime = Math.min(video.duration || Infinity, video.currentTime + SEEK_STEP_SECONDS);
-          flashSeek("forward", SEEK_STEP_SECONDS);
-          wake();
-          break;
-        case "ArrowUp":
-          if (!video) break;
-          e.preventDefault();
-          video.volume = Math.min(1, video.volume + VOLUME_STEP);
-          video.muted = false;
-          wake();
-          break;
-        case "ArrowDown":
-          if (!video) break;
-          e.preventDefault();
-          video.volume = Math.max(0, video.volume - VOLUME_STEP);
-          wake();
-          break;
-        case "KeyM":
-          e.preventDefault();
-          toggleMute();
-          wake();
-          break;
-        // Subtitle timing, the keys mpv uses: Z shows the lines sooner, X later.
-        case "KeyZ":
-        case "KeyX":
-          if (!selectedSubtitleIdRef.current || e.ctrlKey || e.metaKey || e.altKey) break;
-          e.preventDefault();
-          changeSubtitleDelay(e.code === "KeyZ" ? -SUBTITLE_DELAY_STEP_MS : SUBTITLE_DELAY_STEP_MS);
-          break;
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      e.preventDefault();
-      if (spaceHold.timer) {
-        clearTimeout(spaceHold.timer);
-        spaceHold.timer = null;
-      }
-      if (spaceHold.active) {
-        // Was a hold, not a tap - playback was never paused, just sped up, so release just
-        // restores the normal speed rather than also toggling play.
-        spaceHold.active = false;
-        setFastForwardActive(false);
-        const video = videoRef.current;
-        if (video) video.playbackRate = playbackSpeed;
-      } else {
-        togglePlay();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      if (spaceHold.timer) clearTimeout(spaceHold.timer);
-    };
-  }, [togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, playbackSpeed, flashSeek, changeSubtitleDelay]);
+  // --- keyboard shortcuts (hooks/useKeyboardShortcuts.ts) ---
+  useKeyboardShortcuts({
+    videoRef, selectedSubtitleIdRef, playbackSpeed,
+    togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
+  });
 
   const ratioFromClientX = useCallback((clientX: number) => {
     const bar = seekBarRef.current;
