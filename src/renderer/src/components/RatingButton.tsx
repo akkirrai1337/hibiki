@@ -84,14 +84,14 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           // Phone: a chip that sits in the line of scores, not a button of its own.
-          "mobile:h-7 mobile:gap-1 mobile:rounded-full mobile:px-2.5 mobile:text-xs",
+          "mobile:h-10 mobile:gap-1.5 mobile:px-4 mobile:text-[13px]",
           current != null
             ? "border-amber-400/40 bg-amber-400/15 text-amber-500 dark:text-amber-300"
-            : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white mobile:border-text/15 mobile:bg-text/[.09] mobile:text-text/85",
+            : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white",
         )}
         aria-label={t("detail.rating.rate")}
       >
-        <Star className={cn("h-[18px] w-[18px] mobile:h-3.5 mobile:w-3.5", current != null && "fill-current")} strokeWidth={2} />
+        <Star className={cn("h-[18px] w-[18px] mobile:h-4 mobile:w-4", current != null && "fill-current")} strokeWidth={2} />
         {current != null ? current : t("detail.rating.rate")}
       </button>
       <AnimatePresence>
@@ -103,7 +103,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15 }}
-              className="absolute left-0 top-[54px] z-50 w-max rounded-2xl border border-border bg-surface p-3 shadow-2xl mobile:top-9"
+              className="absolute left-0 top-[54px] z-50 w-max rounded-2xl border border-border bg-surface p-3 shadow-2xl mobile:top-12"
               onMouseLeave={() => setHovered(null)}
             >
               {/* The number being considered, said out loud. Ten bare buttons gave no answer to

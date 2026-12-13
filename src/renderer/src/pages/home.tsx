@@ -196,7 +196,7 @@ export function CatalogPage() {
     return { genre: topGenre, items: items.filter((item) => item.genres?.includes(topGenre!)) };
   }, [poolTitles]);
   const queryClient = useQueryClient();
-  // The poster of the hero slide on screen, painted blurred behind the top of the page (desktop).
+  // The poster of the hero slide on screen, painted blurred behind the top of the page.
   const [backdropPoster, setBackdropPoster] = useState<string | null>(null);
   const onSlideChange = useCallback((slide: HeroSlide) => setBackdropPoster(slide.posterUrl ?? null), []);
   const refreshHome = () => Promise.all([
@@ -208,7 +208,7 @@ export function CatalogPage() {
   ]);
   return <div className="relative min-h-full bg-app-bg pb-12">
     <PullToRefresh onRefresh={refreshHome} />
-    {!isMobile && source && <HomeBackdrop posterUrl={backdropPoster} />}
+    {source && <HomeBackdrop posterUrl={backdropPoster} />}
     {isMobile && <div className="absolute right-3 z-10 flex items-center gap-2" style={{ top: "calc(0.5rem + var(--safe-top))" }}><DownloadsButton variant="artwork" /><MobileSearchButton overArtwork /></div>}
     {sources.isLoading && <HeroSkeleton />}{sources.data?.length === 0 && <EmptySources />}{sources.isError && <ErrorBanner message={(sources.error as Error).message} className="m-8" />}
     {source && <>
@@ -218,7 +218,7 @@ export function CatalogPage() {
           from disk meanwhile; they were always different titles, swapped out a second later.) */}
       {hero.isError && pool.isError ? <SourceUnavailable name={source.name} error={hero.error} retrying={hero.isFetching || pool.isFetching} onRetry={() => void refreshHome()} /> : heroSlides.length > 0
         ? isMobile
-          ? <MobileHero slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} />
+          ? <MobileHero slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
           : <HeroCarousel slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
       <div className="relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5">

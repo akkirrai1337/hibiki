@@ -117,6 +117,7 @@
       "picked_one": "{{count}} episode picked",
       "picked_other": "{{count}} episodes picked",
       "downloadPicked": "Download",
+      "pickHintTouch": "Tap episodes · long-press for a range",
       "clearPicked": "Clear",
       "titlePicked": "Download picked episodes",
       "eyebrow": "Download",

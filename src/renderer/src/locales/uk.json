@@ -119,6 +119,7 @@
       "picked_many": "Вибрано {{count}} серій",
       "picked_other": "Вибрано {{count}} серії",
       "downloadPicked": "Завантажити",
+      "pickHintTouch": "Торкніться серій · довге натискання — діапазон",
       "clearPicked": "Зняти вибір",
       "titlePicked": "Завантажити вибрані серії",
       "eyebrow": "Завантажити",

@@ -119,6 +119,7 @@
       "picked_many": "Выбрано {{count}} серий",
       "picked_other": "Выбрано {{count}} серии",
       "downloadPicked": "Скачать",
+      "pickHintTouch": "Нажмите серии · долгое нажатие — диапазон",
       "clearPicked": "Снять выбор",
       "titlePicked": "Скачать выбранные серии",
       "eyebrow": "Скачать",

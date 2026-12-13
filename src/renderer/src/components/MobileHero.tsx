@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio, Star } from "lucide-react";
 import type { HeroSlide } from "@/components/Hero";
-import { PosterImage } from "@/components/PosterImage";
+import { PosterImage, useResizeProxyFallback } from "@/components/PosterImage";
 import { cn } from "@/lib/cn";
 
 const INTERVAL_MS = 7000;
@@ -21,7 +21,7 @@ const HERO_SLIDE_MASK: React.CSSProperties = {
  * title and the one action at the bottom where a thumb reaches. Slides follow the finger and turn
  * on a swipe; between touches they advance on their own, as on desktop.
  */
-export function MobileHero({ slides, label, sourceName }: { slides: HeroSlide[]; label: string; sourceName: string }) {
+export function MobileHero({ slides, label, sourceName, onSlideChange }: { slides: HeroSlide[]; label: string; sourceName: string; onSlideChange?: (slide: HeroSlide) => void }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const [touching, setTouching] = useState(false);
@@ -60,13 +60,15 @@ export function MobileHero({ slides, label, sourceName }: { slides: HeroSlide[];
   useEffect(() => place(0, true));
 
   const current = slides[Math.min(index, slides.length - 1)];
+  // Lets the page tint itself after the slide on screen (the home page's backdrop), as on desktop.
+  useEffect(() => { if (current) onSlideChange?.(current); }, [current, onSlideChange]);
   if (!current) return null;
 
   return (
     <div
       className="relative -mt-[var(--safe-top)] overflow-hidden"
       // pan-y: the page still scrolls vertically under a finger; sideways movement comes here.
-      style={{ height: "calc(min(46vh, 420px) + var(--safe-top))", minHeight: 340, touchAction: "pan-y" }}
+      style={{ height: "calc(min(60vh, 540px) + var(--safe-top))", minHeight: 420, touchAction: "pan-y" }}
       onPointerDown={(event) => {
         drag.current = { x: event.clientX, y: event.clientY, dx: 0, horizontal: null };
         swiped.current = false;
@@ -156,21 +158,41 @@ export function MobileHero({ slides, label, sourceName }: { slides: HeroSlide[];
             <span key={i} className={cn("truncate", i === 0 && !current.rating ? "" : "before:mr-1.5 before:text-text/40 before:content-['·']")}>{part}</span>
           ))}
         </div>
-        <div className="mt-4 flex items-center justify-between gap-4">
-          <div className="[&>a]:rounded-full [&>a]:px-6">{current.action}</div>
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <div className="shrink-0 [&>a]:rounded-full [&>a]:px-6">{current.action}</div>
+          {/* The slides as small posters, as on desktop: the one on screen bigger, with its time left as
+              a bar; a tap on another goes to it. */}
           {slides.length > 1 && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-end justify-end gap-1.5 overflow-hidden">
               {slides.map((slide, i) => (
-                <span key={slide.key} className={cn("h-1 overflow-hidden rounded-full bg-text/25 transition-[width] duration-300", i === index ? "w-6" : "w-1.5")}>
-                  {/* Restarts with the timer: a touch holds the slide, letting go gives it a full interval again. */}
-                  {i === index && !touching && <span key={index} style={{ animationDuration: `${INTERVAL_MS}ms` }} className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] rounded-full bg-accent" />}
-                </span>
+                <MobileHeroThumb key={slide.key} slide={slide} active={i === index} index={index} running={!touching} onClick={() => setIndex(i)} label={`${i + 1}`} />
               ))}
             </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function MobileHeroThumb({ slide, active, index, running, onClick, label }: { slide: HeroSlide; active: boolean; index: number; running: boolean; onClick: () => void; label: string }) {
+  const [src, onError] = useResizeProxyFallback(slide.posterUrl ?? undefined);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={cn(
+        "relative shrink-0 overflow-hidden rounded-lg bg-white/10 transition-all duration-300",
+        active ? "h-[60px] w-[42px] opacity-100 ring-2 ring-white" : "h-[48px] w-[34px] opacity-55 ring-1 ring-white/15",
+      )}
+    >
+      {src && <img src={src} onError={onError} alt="" draggable={false} className="h-full w-full object-cover" />}
+      <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
+        {/* Restarts with the timer: a touch holds the slide, letting go gives it a full interval again. */}
+        {active && running && <span key={index} style={{ animationDuration: `${INTERVAL_MS}ms` }} className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] bg-white" />}
+      </span>
+    </button>
   );
 }
 
