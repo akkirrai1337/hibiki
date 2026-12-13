@@ -5,6 +5,7 @@ import app.hibiki.apk.ApkPreferences
 import app.hibiki.apk.ApkSourceAdapter
 import app.hibiki.apk.InstalledApkExtension
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.interceptor.AnubisWall
 import eu.kanade.tachiyomi.network.interceptor.Clearances
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import eu.kanade.tachiyomi.network.await
@@ -113,7 +114,7 @@ class ApkHost(val dataDir: File) {
     /** Settings > Network's "Reset Cloudflare": every site is asked for its check again. */
     fun resetClearances() {
         Clearances.clear()
-        android.webkit.CookieManager.getInstance().removeCookiesWhere { it.name == "cf_clearance" || it.name.startsWith("__cf") || it.name.startsWith("cf_") || "anubis-auth" in it.name }
+        android.webkit.CookieManager.getInstance().removeCookiesWhere { it.name == "cf_clearance" || it.name.startsWith("__cf") || it.name.startsWith("cf_") || AnubisWall.isAuthCookie(it.name) }
     }
     fun trust(packageName: String, fingerprint: String) {
         val installed = store.find(packageName) ?: throw IllegalStateException("$packageName is not installed")

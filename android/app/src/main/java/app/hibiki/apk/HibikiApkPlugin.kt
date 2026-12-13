@@ -1,11 +1,14 @@
 package app.hibiki.apk
 
+import android.webkit.CookieManager
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.interceptor.AnubisHosts
+import eu.kanade.tachiyomi.network.interceptor.AnubisWall
 import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +57,29 @@ class HibikiApkPlugin : Plugin() {
     }
 
     private fun items(array: JSONArray) = JSObject().put("items", array)
+
+    // --- checks passed in the application's window -------------------------------------------------
+
+    /**
+     * Settings > Network's reset: Anubis's pass cookies are expired on every site whose wall a source met
+     * (AnubisHosts) and on the sites [urls] names (core's own clearances), so the next request meets the
+     * wall again and the check is offered anew.
+     */
+    @PluginMethod
+    fun resetClearances(call: PluginCall) = run(call) {
+        val urls = call.getArray("urls")?.toList<String>().orEmpty() +
+            AnubisHosts.all(context).map { "https://$it/" }
+        val manager = CookieManager.getInstance()
+        var expired = 0
+        for (url in urls.distinct()) {
+            for (name in AnubisWall.authCookieNames(manager.getCookie(url))) {
+                manager.setCookie(url, "$name=; Max-Age=0; Path=/")
+                expired++
+            }
+        }
+        manager.flush()
+        JSObject().put("expired", expired)
+    }
 
     // --- the installed extensions ------------------------------------------------------------------
 

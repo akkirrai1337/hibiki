@@ -291,8 +291,9 @@ export interface ApkSourcesPort {
   /** Hands over what a passed Cloudflare check earned, for a platform whose sources do not share the
    * check window's cookies (Android's do). Later requests to the site carry them. */
   applyClearance?(url: string, session: ChallengeSession): Promise<void>;
-  /** Forgets every clearance handed over (Settings > Network's "Reset Cloudflare"). */
-  resetClearances?(): Promise<void>;
+  /** Forgets every clearance handed over (Settings > Network's "Reset Cloudflare"). `urls` are the
+   * sites core held clearances for; Android expires the checks' cookies its shared store keeps for them. */
+  resetClearances?(urls: string[]): Promise<void>;
 }
 
 // --- Extension workers -------------------------------------------------------------------------

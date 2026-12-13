@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HttpRequest, HttpResponse, Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
-import { challengeUrlInError, forgetClearance, isCloudflareChallenge, rememberClearance, solveChallenge, withClearance } from "./cloudflare";
+import { challengeUrlInError, forgetAllClearances, forgetClearance, isCloudflareChallenge, rememberClearance, solveChallenge, withClearance } from "./cloudflare";
 import { clearNetFetchCache, performNetFetch } from "./netFetch";
 import { cloudflareCheckError, cloudflareCheckOf, isClearanceCookie } from "@shared/cloudflare";
 
@@ -50,6 +50,15 @@ describe("isClearanceCookie", () => {
 
 describe("clearances", () => {
   beforeEach(() => forgetClearance("https://site.example/"));
+
+  it("a reset names the sites it forgot to the APK sources, which expire the checks' cookies there", () => {
+    const resetClearances = vi.fn(async () => {});
+    installPlatform({ apkSources: { resetClearances } } as unknown as Platform);
+    rememberClearance("https://hdrezka.me/films/1.html", { ...session, cookies: { "techaro.lol-anubis-auth-d82da6a5": "jwt" } });
+    forgetAllClearances();
+    expect(resetClearances).toHaveBeenCalledWith(["https://hdrezka.me/"]);
+    expect(withClearance("https://hdrezka.me/", {})).toBeNull();
+  });
 
   it("adds the cookie and the browser's agent for the site and its subdomains only", () => {
     rememberClearance("https://site.example/page", session);

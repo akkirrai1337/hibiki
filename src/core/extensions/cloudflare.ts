@@ -80,10 +80,10 @@ export function rememberClearance(url: string, session: ChallengeSession): void 
 
 /** Settings > Network's "Reset Cloudflare": every site asks for its check again. */
 export function forgetAllClearances(): void {
-  const count = clearances.size;
+  const urls = [...clearances.keys()].map((host) => `https://${host}/`);
   clearances.clear();
-  logger.info("cloudflare", `all clearances dropped (${count})`);
-  void getPlatform().apkSources?.resetClearances?.().catch((error: unknown) => logger.warn("cloudflare", `APK sources kept their clearances: ${error}`));
+  logger.info("cloudflare", `all clearances dropped (${urls.length})`);
+  void getPlatform().apkSources?.resetClearances?.(urls).catch((error: unknown) => logger.warn("cloudflare", `APK sources kept their clearances: ${error}`));
 }
 
 /** Called when a request carrying a clearance was challenged again: the clearance has expired. */

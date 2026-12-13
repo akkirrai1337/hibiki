@@ -2,6 +2,7 @@ package app.hibiki.apkhost
 
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.interceptor.AnubisChallengeException
+import eu.kanade.tachiyomi.network.interceptor.AnubisWall
 import eu.kanade.tachiyomi.network.interceptor.CloudflareChallengeException
 import eu.kanade.tachiyomi.network.interceptor.Clearances
 import okhttp3.Request
@@ -63,6 +64,13 @@ class ClearanceTest {
         // The site's own pages, and anything that is not a page, pass untouched.
         client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
         client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
+    }
+
+    @Test
+    fun `Anubis's pass cookies are told apart from the site's own and from its short-lived verification cookie`() {
+        val header = "PHPSESSID=1; techaro.lol-anubis-auth-d82da6a5=jwt; techaro.lol-anubis-cookie-verification-d82da6a5=x; within.website-x-cmd-anubis-auth=old"
+        assertEquals(listOf("techaro.lol-anubis-auth-d82da6a5", "within.website-x-cmd-anubis-auth"), AnubisWall.authCookieNames(header))
+        assertEquals(emptyList(), AnubisWall.authCookieNames(null))
     }
 
     @Test

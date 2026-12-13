@@ -110,7 +110,7 @@ describe("apkSourcesPort", () => {
   it("hands over a passed check and a reset, to the host's routes", async () => {
     calls.length = 0;
     await port.applyClearance!("https://x.example/", { cookies: { cf_clearance: "a" }, cookieHeader: "cf_clearance=a", userAgent: "UA" });
-    await port.resetClearances!();
+    await port.resetClearances!([]);
     expect(calls.map((call) => [call.route, call.body])).toEqual([
       ["/clearance", { url: "https://x.example/", userAgent: "UA", cookies: { cf_clearance: "a" } }],
       ["/clearance/reset", {}],

@@ -132,6 +132,11 @@ export async function createAndroidPlatform(version: string): Promise<{ platform
           default: throw new Error(`APK sources do not support ${method}()`);
         }
       },
+      // Sources share the WebView's cookie store with the check window, so a clearance needs no handing
+      // over (no applyClearance); a reset only has to expire the checks' cookies there.
+      resetClearances: async (urls) => {
+        await HibikiApk.resetClearances({ urls });
+      },
     },
   };
   return { platform, events, migrate: () => db.migrate() };
