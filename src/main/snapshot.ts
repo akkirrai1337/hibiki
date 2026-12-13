@@ -25,6 +25,9 @@ export interface SnapshotPlan {
   outDir: string;
   width?: number;
   height?: number;
+  /** The phone layout, as the Android build marks it (<html class="mobile">), in this Electron window - for
+   * looking at layout only: the data still comes through the desktop's bridge. */
+  mobile?: boolean;
   steps: SnapshotStep[];
 }
 
@@ -66,7 +69,26 @@ export function runSnapshotPlan(win: BrowserWindow, plan: SnapshotPlan & { planP
   const outDir = path.resolve(path.dirname(plan.planPath), plan.outDir);
   fs.mkdirSync(outDir, { recursive: true });
   const report: string[] = [];
-  win.webContents.once("did-finish-load", async () => {
+  // Before any of the page's own scripts: isMobile is read once, when lib/mobile is first imported. The
+  // script is registered over the DevTools protocol, which may answer after the first load has begun, so
+  // that load is thrown away and the run starts from a reload.
+  const mobileReady = plan.mobile ? (async () => {
+    win.webContents.debugger.attach("1.3");
+    await win.webContents.debugger.sendCommand("Page.enable");
+    await win.webContents.debugger.sendCommand("Page.addScriptToEvaluateOnNewDocument", {
+      source: "(() => { const mark = () => { if (!document.documentElement) return false; document.documentElement.classList.add('mobile'); return true; }; if (!mark()) new MutationObserver((_, observer) => { if (mark()) observer.disconnect(); }).observe(document, { childList: true }); })();",
+    });
+  })() : Promise.resolve();
+  const start = async () => {
+    await mobileReady;
+    if (plan.mobile && !(await win.webContents.executeJavaScript("document.documentElement.classList.contains('mobile')"))) {
+      win.webContents.once("did-finish-load", () => void run());
+      win.webContents.reload();
+      return;
+    }
+    await run();
+  };
+  const run = async () => {
     try {
       for (const step of plan.steps) {
         if (step.wait) await sleep(step.wait);
@@ -97,5 +119,6 @@ export function runSnapshotPlan(win: BrowserWindow, plan: SnapshotPlan & { planP
     }
     fs.writeFileSync(path.join(outDir, ".done"), report.join("\n"));
     app.exit(0);
-  });
+  };
+  win.webContents.once("did-finish-load", () => void start());
 }
