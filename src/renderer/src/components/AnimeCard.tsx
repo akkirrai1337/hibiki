@@ -121,7 +121,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   // The poster downloads once its card nears the screen - see useNearViewport.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
   return <>
-    <div ref={frameRef} className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border">
+    <div ref={frameRef} className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
       {posterUrl ? <SmoothImage
         src={nearScreen ? posterUrl : undefined}
         srcSet={posterSrcSet}

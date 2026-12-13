@@ -1,4 +1,5 @@
-import { Children, useMemo } from "react";
+import { Children, useCallback, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -10,6 +11,7 @@ import { ContinueWatchingFrameRow } from "@/components/ContinueWatchingRow";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { HERO_ACTION_CLASS, HeroCarousel, type HeroSlide } from "@/components/Hero";
+import { useResizeProxyFallback } from "@/components/PosterImage";
 import { MobileHero } from "@/components/MobileHero";
 import { MobileSearchButton } from "@/components/MobileSearchButton";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
@@ -194,6 +196,9 @@ export function CatalogPage() {
     return { genre: topGenre, items: items.filter((item) => item.genres?.includes(topGenre!)) };
   }, [poolTitles]);
   const queryClient = useQueryClient();
+  // The poster of the hero slide on screen, painted blurred behind the top of the page (desktop).
+  const [backdropPoster, setBackdropPoster] = useState<string | null>(null);
+  const onSlideChange = useCallback((slide: HeroSlide) => setBackdropPoster(slide.posterUrl ?? null), []);
   const refreshHome = () => Promise.all([
     sources.refetch(),
     // Only with a source: without one these have nothing to ask (and are switched off).
@@ -203,6 +208,7 @@ export function CatalogPage() {
   ]);
   return <div className="relative min-h-full bg-app-bg pb-12">
     <PullToRefresh onRefresh={refreshHome} />
+    {!isMobile && source && <HomeBackdrop posterUrl={backdropPoster} />}
     {isMobile && <div className="absolute right-3 z-10 flex items-center gap-2" style={{ top: "calc(0.5rem + var(--safe-top))" }}><DownloadsButton variant="artwork" /><MobileSearchButton overArtwork /></div>}
     {sources.isLoading && <HeroSkeleton />}{sources.data?.length === 0 && <EmptySources />}{sources.isError && <ErrorBanner message={(sources.error as Error).message} className="m-8" />}
     {source && <>
@@ -213,9 +219,9 @@ export function CatalogPage() {
       {hero.isError && pool.isError ? <SourceUnavailable name={source.name} error={hero.error} retrying={hero.isFetching || pool.isFetching} onRetry={() => void refreshHome()} /> : heroSlides.length > 0
         ? isMobile
           ? <MobileHero slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} />
-          : <HeroCarousel slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} />
+          : <HeroCarousel slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
-      <div className="space-y-12 px-8 pt-10 mobile:space-y-8 mobile:px-4 mobile:pt-5">
+      <div className="relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5">
         {pool.isError && !hero.isError && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
         {/* Always the frame row: swapping to poster cards below a threshold meant the section
             changed shape as history filled up, and a single captured frame still reads as "here's
@@ -246,6 +252,33 @@ export function CatalogPage() {
     </>}
   </div>;
 }
+/**
+ * The hero's current poster, blurred and faded out down the page: the whole top of home takes on
+ * the colours of the slide on screen and changes with it, instead of a flat background.
+ */
+function HomeBackdrop({ posterUrl }: { posterUrl: string | null }) {
+  const [src, onError] = useResizeProxyFallback(posterUrl ?? undefined);
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[1500px] overflow-hidden" style={{ maskImage: "linear-gradient(to bottom, black 35%, transparent)" }}>
+      <AnimatePresence>
+        {src && (
+          <motion.img
+            key={src}
+            src={src}
+            onError={onError}
+            alt=""
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.32 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.2, ease: "easeOut" }}
+            className="absolute inset-0 h-full w-full scale-125 object-cover blur-[90px] saturate-150"
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 /** A source title as the shared carousel wants it - see HeroSlide for why this mapping exists at
  * all rather than the carousel taking an AnimeTitle. */
 function toHeroSlide(anime: AnimeTitle, openLabel: string, sourceIconUrl?: string | null): HeroSlide {

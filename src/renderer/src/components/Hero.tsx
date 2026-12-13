@@ -44,7 +44,7 @@ export interface HeroSlide {
   action: React.ReactNode;
 }
 
-export function HeroCarousel({ slides, label, sourceName }: { slides: HeroSlide[]; label: string; sourceName: string }) {
+export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { slides: HeroSlide[]; label: string; sourceName: string; onSlideChange?: (slide: HeroSlide) => void }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const slideKey = slides.map((slide) => slide.key).join(",");
@@ -88,6 +88,8 @@ export function HeroCarousel({ slides, label, sourceName }: { slides: HeroSlide[
     return () => clearTimeout(id);
   }, [paused, index, slides.length, slideKey]);
   const current = slides[Math.min(index, slides.length - 1)];
+  // Lets the page tint itself after the slide on screen (see the home page's backdrop).
+  useEffect(() => { if (current) onSlideChange?.(current); }, [current, onSlideChange]);
   // A title with a one-line title/description needs less room than one with two - real, wanted
   // variation, not a bug. Left alone, that also meant the whole page below the hero visibly jumped
   // on every single slide change, whether or not anyone was even looking at the hero right then.
@@ -133,30 +135,42 @@ export function HeroCarousel({ slides, label, sourceName }: { slides: HeroSlide[
         <Hero slide={current} label={label} sourceName={sourceName} paused={paused} onHeightChange={handleHeightChange} />
       </motion.div>
     </AnimatePresence>
-    {slides.length > 1 && <div className="absolute bottom-8 right-8 z-10 flex items-center gap-1.5">
+    {slides.length > 1 && <div className="absolute bottom-10 right-8 z-10 flex items-end gap-2.5">
       {slides.map((slide, i) => (
-        <button
-          key={slide.key}
-          onClick={() => goTo(i)}
-          aria-label={`${i + 1}`}
-          className="h-1.5 w-6 overflow-hidden rounded-full bg-white/25 transition-colors hover:bg-white/40"
-        >
-          {i === index && (
-            // Keyed on the slide index alone: a pause/resume just toggles animation-play-state on
-            // this same element (freezes and continues from exactly where it was, in step with
-            // the timer above doing the same), rather than remounting and restarting it. Only an
-            // actual slide change is a fresh bar.
-            <span
-              key={index}
-              style={{ animationDuration: `${HERO_INTERVAL_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
-              className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] rounded-full bg-accent"
-            />
-          )}
-        </button>
+        <HeroThumb key={slide.key} slide={slide} active={i === index} index={index} paused={paused} onClick={() => goTo(i)} label={`${i + 1}`} />
       ))}
     </div>}
   </div>;
 }
+/** One slide as a small poster in the carousel's corner: the next ones to come, and a click to jump
+ * to one. The showing slide is the bigger one, with the time left until the next as a bar. */
+function HeroThumb({ slide, active, index, paused, onClick, label }: { slide: HeroSlide; active: boolean; index: number; paused: boolean; onClick: () => void; label: string }) {
+  const [src, onError] = useResizeProxyFallback(slide.posterUrl ?? undefined);
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={slide.title}
+      className={cn(
+        "relative shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 transition-all duration-300",
+        active ? "h-[124px] w-[88px] opacity-100 ring-2 ring-white" : "h-[104px] w-[74px] opacity-55 ring-white/15 hover:opacity-90",
+      )}
+    >
+      {src && <img src={src} onError={onError} alt="" className="h-full w-full object-cover" />}
+      <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
+        {active && (
+          // Keyed on the slide index: a pause just freezes this bar in place, only a new slide restarts it.
+          <span
+            key={index}
+            style={{ animationDuration: `${HERO_INTERVAL_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+            className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] bg-white"
+          />
+        )}
+      </span>
+    </button>
+  );
+}
+
 function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: HeroSlide; label: string; sourceName: string; paused: boolean; onHeightChange: (height: number) => void }) {
   const { t } = useTranslation();
   // Reports this slide's own natural height up to HeroCarousel (see its own comment on
@@ -193,7 +207,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
   const description = slide.description || t("catalog.heroFallbackDescription");
   const genres = (slide.genres ?? []).slice(0, 3);
   const [posterSrc, onPosterError] = useResizeProxyFallback(slide.posterUrl ?? undefined);
-  return <section ref={sectionRef} className="relative isolate min-h-[520px] overflow-hidden border-b border-white/[.04] px-8 py-20">
+  return <section ref={sectionRef} className="relative isolate flex min-h-[clamp(540px,72vh,720px)] flex-col justify-end overflow-hidden px-10 pb-16 pt-24">
     <div className="absolute inset-0 -z-10 overflow-hidden opacity-75">
       {posterSrc && (
         <motion.img
@@ -203,7 +217,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
           fetchPriority="high"
           alt=""
           style={{ scale: zoom }}
-          className="h-full w-full object-cover object-[center_25%] blur-[2px]"
+          className="h-full w-full object-cover object-[center_25%]"
         />
       )}
       <div className="absolute inset-0" style={{ backgroundImage: [
@@ -212,7 +226,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
         "linear-gradient(0deg, #17161b 0px, rgba(23,22,27,.82) 48px, transparent 58%)",
       ].join(", ") }} />
     </div>
-    <div className="max-w-2xl">
+    <div className="max-w-[min(42rem,calc(100%-440px))]">
       <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-3 text-[11px] font-bold uppercase tracking-[.14em] text-accent-text">
         {label}
         <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15">

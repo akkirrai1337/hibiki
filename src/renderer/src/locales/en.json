@@ -8,7 +8,8 @@
     "profile": "Profile",
     "settings": "Settings",
     "customize": "Show in the sidebar",
-    "search": "Search"
+    "search": "Search",
+    "continue": "Continue"
   },
   "onboarding": {
     "getStarted": "Get started",
