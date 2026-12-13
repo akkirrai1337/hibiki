@@ -1,37 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, motion } from "motion/react";
 import type Hls from "hls.js";
 import { stallVerdict } from "./streamPolicy";
-import {
-  ArrowLeft,
-  Captions,
-  ChevronsLeft,
-  ChevronsRight,
-  Expand,
-  FastForward,
-  Shrink,
-  ListVideo,
-  Loader2,
-  Maximize,
-  Minimize,
-  Pause,
-  PictureInPicture2,
-  Play,
-  Settings,
-  SkipBack,
-  SkipForward,
-  Timer,
-  TriangleAlert,
-  Volume1,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
 import type { Episode, PlayerLink, VideoSegment } from "@shared/types";
 import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLinkForQuality, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
 import type { LoadActivity } from "@/lib/loadActivity";
-import { subtitleBoxStyle } from "@/lib/subtitleStyle";
-import { formatSubtitleDelay } from "@/lib/subtitleDelay";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
@@ -52,11 +25,19 @@ import { usePinchZoom } from "./hooks/usePinchZoom";
 import { useMobileTaps } from "./hooks/useMobileTaps";
 import { useVideoEvents } from "./hooks/useVideoEvents";
 import { useFullscreenAndPip } from "./hooks/useFullscreenAndPip";
-import { SEEK_ACCUMULATION_WINDOW_MS, VOLUME_STEP } from "./constants";
+import { FLASH_DURATION_MS, SEEK_ACCUMULATION_WINDOW_MS } from "./constants";
 import { logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
-import { PlayerSwitchToast, StreakToast, SeekArrowIcon } from "./overlays";
+import { PlayerSwitchToast, StreakToast } from "./overlays";
 import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
 import { PlayerSettingsMenu } from "./menu/PlayerSettingsMenu";
+import { UpscaleNotice } from "./ui/UpscaleNotice";
+import { SubtitleOverlay } from "./ui/SubtitleOverlay";
+import { PlayerFeedback } from "./ui/PlayerFeedback";
+import { PlaybackStatus } from "./ui/PlaybackStatus";
+import { SkipPrompt } from "./ui/SkipPrompt";
+import { TopBar } from "./ui/TopBar";
+import { DesktopControls } from "./ui/DesktopControls";
+import { MobileControls, MobileTopActions } from "./ui/MobileControls";
 
 interface VideoPlayerProps {
   // Optional, and that is the point: while the parent is still working out *which* link to play
@@ -131,7 +112,7 @@ const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 // What a CDN answers a request whose signed URL has expired.
 
 export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, streakToast, playerSwitchToast }: VideoPlayerProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // Held in a ref, deliberately not read as a prop from inside the effects below. Both the source
   // setup and the media-element wiring would otherwise have to list it as a dependency, and the
   // watch route rebuilds this callback whenever its own inputs change - which would tear down and
@@ -433,7 +414,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     seekFlashRef.current = next;
     setSeekFlash(next);
   }, []);
-  const FLASH_DURATION_MS = 550;
   useEffect(() => {
     if (!centerFlash) return;
     const timer = setTimeout(() => setCenterFlash(null), FLASH_DURATION_MS);
@@ -953,7 +933,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     video.muted = next === 0;
   };
 
-  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   // The phone's bars span the full width with a gradient behind them, so a tap on the empty part of
   // one is a tap on the picture: it must reach the container (to hide the controls), while a tap on a
   // button or the seek strip stays with that control.
@@ -975,7 +954,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     if (video && resume) video.play().catch((error: unknown) => logPlayRequestFailure("abandoned switch", error)).finally(() => setPlaying(!video.paused));
   }, [unplayable, switchingSource, link]);
 
-  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   // What the clock and seek bar actually render - the frozen snapshot while a switch is still
   // settling (see frozenDisplayRef above), the element's real state otherwise. Every other use of
   // currentTime/duration in this file (segment detection, onProgress, the seek ratio math) keeps
@@ -1050,112 +1028,17 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
 
   // Subtitles, episodes and settings sit up top beside the title, where a phone player keeps them;
   // their menus open as a panel down the right side of the screen.
-  const mobileTopActions = <div className="ml-auto flex shrink-0 items-center gap-1">
-    {pip && (
-      <button onClick={(e) => { stop(e); enterPip(); }} disabled={!link || !!unplayable} aria-label={t("watch.player.pictureInPicture")} className={cn("flex h-10 w-10 items-center justify-center rounded-full", !link || unplayable ? "text-white/25" : "text-white active:bg-white/10")}>
-        <PictureInPicture2 className="h-[22px] w-[22px]" strokeWidth={2} />
-      </button>
-    )}
-    <button
-      onClick={(e) => { stop(e); setSelectedSubtitleId(selectedSubtitleId ? null : subtitleOptions[0].id); }}
-      disabled={subtitleOptions.length === 0}
-      aria-pressed={!!selectedSubtitleId}
-      className={cn("relative flex h-10 w-10 items-center justify-center rounded-full", subtitleOptions.length === 0 ? "text-white/25" : "text-white active:bg-white/10")}
-    >
-      <Captions className="h-[22px] w-[22px]" strokeWidth={2} />
-      <span className={cn("absolute bottom-1.5 h-[2px] w-4 rounded-full bg-accent transition-opacity", selectedSubtitleId ? "opacity-100" : "opacity-0")} />
-    </button>
-    {(episodesLoading || !episodes || episodes.length > 1) && (
-      <button onClick={(e) => { stop(e); onOpenEpisodes?.(); setSettingsOpen(false); setEpisodeListOpen(true); }} className="flex h-10 w-10 items-center justify-center rounded-full text-white active:bg-white/10">
-        <ListVideo className="h-[22px] w-[22px]" strokeWidth={2} />
-      </button>
-    )}
-    <button onClick={(e) => { stop(e); setEpisodeListOpen(false); setSettingsOpen(true); }} className="flex h-10 w-10 items-center justify-center rounded-full text-white active:bg-white/10">
-      <Settings className="h-[22px] w-[22px]" strokeWidth={2} />
-    </button>
-  </div>;
+  const mobileTopActions = <MobileTopActions
+    showPip={!!pip} enterPip={enterPip} link={link} unplayable={unplayable} setSelectedSubtitleId={setSelectedSubtitleId}
+    selectedSubtitleId={selectedSubtitleId} subtitleOptions={subtitleOptions} episodesLoading={episodesLoading} episodes={episodes}
+    onOpenEpisodes={onOpenEpisodes} setSettingsOpen={setSettingsOpen} setEpisodeListOpen={setEpisodeListOpen}
+  />;
 
   // The phone's controls. The middle of the screen holds play/pause with the previous and next
   // episode beside it; seeking ±10s is a double tap on either half (see onMobileTap), so it needs
   // no buttons. The bottom is one line: the time, the seek bar the thumb can grab anywhere along,
   // and the length (tap it for what is left). Volume is the phone's own keys.
   const busy = isSwitching || buffering || !link || !!playbackError || !!unplayable;
-  const mobileControls = <>
-    {/* Gone while an error is up: the error's own message and retry take the middle of the screen. */}
-    <div className={cn("pointer-events-none absolute inset-0 z-[5] flex items-center justify-center gap-12 transition-opacity duration-300", controlsVisible ? "opacity-100" : "opacity-0", (playbackError || unplayable) && "hidden")}>
-      <button
-        onClick={(e) => { stop(e); onPrevEpisode?.(); }}
-        disabled={!onPrevEpisode}
-        aria-label={t("watch.player.previousEpisode", { defaultValue: "Previous episode" })}
-        className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-black/40", controlsVisible && "pointer-events-auto", onPrevEpisode ? "text-white active:bg-black/60" : "text-white/25")}
-      >
-        <SkipBack className="h-6 w-6 fill-current" strokeWidth={1.5} />
-      </button>
-      {/* The spinner takes this spot while there is nothing to play yet. */}
-      <button
-        onClick={(e) => { stop(e); togglePlay(); wake(); }}
-        className={cn("flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white active:bg-black/65", controlsVisible && !busy && "pointer-events-auto", busy && "invisible")}
-      >
-        {playing ? <Pause className="h-8 w-8 fill-current" strokeWidth={0} /> : <Play className="ml-1 h-8 w-8 fill-current" strokeWidth={0} />}
-      </button>
-      <button
-        onClick={(e) => { stop(e); onNextEpisode?.(); }}
-        disabled={!onNextEpisode}
-        aria-label={t("watch.player.nextEpisode", { defaultValue: "Next episode" })}
-        className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-black/40", controlsVisible && "pointer-events-auto", onNextEpisode ? "text-white active:bg-black/60" : "text-white/25")}
-      >
-        <SkipForward className="h-6 w-6 fill-current" strokeWidth={1.5} />
-      </button>
-    </div>
-    <div
-      ref={bottomBarRef}
-      className={cn("absolute inset-x-0 bottom-0 z-[6] bg-gradient-to-t from-black/80 to-transparent pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
-      style={{ paddingLeft: "max(1.25rem, var(--safe-left))", paddingRight: "max(1.25rem, var(--safe-right))", paddingBottom: "max(0.375rem, var(--safe-bottom))" }}
-      onClick={stopOnControl}
-    >
-      <div className="flex items-center gap-3">
-        <span className="shrink-0 text-left text-[13px] font-medium tabular-nums text-zinc-100" style={{ minWidth: `${timeLabelChars}ch` }}>{formatTime(displayCurrentTime)}</span>
-        {/* A tall strip to land a thumb on; the visible track stays thin, the thumb always shown. */}
-        <div className="relative min-w-0 flex-1">
-          {seeking && hoverRatio !== null && duration > 0 && (
-            <div className="absolute bottom-full mb-1 -translate-x-1/2 rounded-md bg-red-600 px-2 py-1 text-xs font-bold tabular-nums text-white shadow-lg" style={{ left: `${hoverRatio * 100}%` }}>
-              {formatTime(hoverRatio * duration)}
-            </div>
-          )}
-          <div ref={seekBarRef} onPointerDown={onSeekPointerDown} className="relative flex h-9 touch-none items-center">
-            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
-              <div className="absolute inset-y-0 left-0 bg-white/45" style={{ width: `${bufferedPercent}%` }} />
-              <div className="absolute inset-y-0 left-0 bg-red-600" style={{ width: `${playedPercent}%` }} />
-            </div>
-            <div className={cn("absolute -translate-x-1/2 rounded-full bg-red-600 shadow-[0_1px_4px_rgba(0,0,0,0.8)] transition-[width,height]", seeking ? "h-4 w-4" : "h-3 w-3")} style={{ left: `${playedPercent}%` }} />
-          </div>
-        </div>
-        <button onClick={(e) => { stop(e); toggleRemainingTime(); }} className="shrink-0 py-2 text-right text-[13px] font-medium tabular-nums text-zinc-100" style={{ minWidth: `${timeLabelChars + 1}ch` }}>
-          {showRemainingTime ? `-${formatTime(Math.max(0, displayDuration - displayCurrentTime))}` : formatTime(displayDuration)}
-        </button>
-      </div>
-    </div>
-    <AnimatePresence>
-      {(settingsOpen || episodeListOpen) && (
-        <motion.div key="panel" className="absolute inset-0 z-30" onClick={stop} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-          <div className="absolute inset-0 bg-black/40" onClick={() => { setSettingsOpen(false); setEpisodeListOpen(false); }} />
-          <motion.div
-            // The menus' own refs, so their outside-click closing (see the effects above) knows taps
-            // inside the panel from taps on the dimmed video beside it.
-            ref={settingsOpen ? settingsRef : episodeListRef}
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 420, damping: 42 }}
-            className="absolute inset-y-0 right-0 w-[min(400px,48vw)] overflow-y-auto overscroll-contain bg-[#141418]/[.97] shadow-[-12px_0_40px_rgba(0,0,0,0.5)]"
-            style={{ paddingRight: "max(0.5rem, var(--safe-right))", paddingTop: "0.5rem", paddingBottom: "0.5rem" }}
-          >
-            {settingsOpen ? settingsMenu : episodeListPanel}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  </>;
 
   // The bar's own top padding is a fade over the picture, not controls: the subtitles may overlap it.
   const SUBTITLE_BAR_FADE_PX = 28;
@@ -1198,12 +1081,9 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       </video>
       {/* upscaler.ts puts its canvas in here; the canvas inherits object-fit from this box. */}
       <div ref={upscaleHostRef} aria-hidden="true" className={cn("pointer-events-none absolute inset-0", isMobile && videoFill ? "object-cover" : "object-contain")} />
-      {(upscaleState === "starting" || upscaleNotice) && (
-        <div className="pointer-events-none absolute left-1/2 top-16 z-[7] flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/70 px-3.5 py-1.5 text-xs font-medium text-white/90 shadow-lg backdrop-blur-sm">
-          {upscaleState === "starting" && !upscaleNotice && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.25} />}
-          {upscaleNotice ?? t("watch.player.upscaleStarting")}
-        </div>
-      )}
+      <UpscaleNotice
+        upscaleState={upscaleState} upscaleNotice={upscaleNotice}
+      />
       <input
         ref={subtitleFileInputRef}
         type="file"
@@ -1216,42 +1096,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         }}
       />
 
-      {/* Rendered by hand from the "hidden" TextTrack's own cues (see the cuechange effect above),
-          not the browser's built-in subtitle box - that one is always flush against the video's
-          bottom edge, which is exactly what put it underneath this app's own controls bar in the
-          first place, and native rendering has no drag handle to fix that with. No z-index on purpose:
-          it sits under the controls bar and every other piece of player UI, which come later in the
-          DOM. `bottom` and the horizontal shift are player preferences (see playerPrefsStore), dragged live via the pointer handlers on the
-          box itself and only committed to the store on release. */}
-      {(activeSubtitleLines.length > 0 || draggingSubtitle) && (
-        <div
-          data-subtitles
-          // Above the bars (z-[6]) so the box can always be taken hold of; it stays clear of their
-          // buttons by rising over them (subtitleBottom) rather than by sitting underneath.
-          className={cn("pointer-events-none absolute inset-x-0 z-[7] flex justify-center px-6", !draggingSubtitle && "transition-[bottom] duration-300")}
-          style={{ bottom: subtitleBottom }}
-        >
-          <div
-            onPointerDown={onSubtitleDragStart}
-            onPointerMove={onSubtitleDragMove}
-            onPointerUp={onSubtitleDragEnd}
-            onPointerCancel={onSubtitleDragEnd}
-            onLostPointerCapture={onSubtitleDragEnd}
-            // A finger held still is a long press to Android, which opens a context menu and cancels
-            // the pointer - the drag stopped before the finger had moved at all.
-            onContextMenu={(e) => e.preventDefault()}
-            onClick={(e) => e.stopPropagation()}
-            title={t("watch.subtitles.dragHint")}
-            style={{ ...subtitleBoxStyle(subtitleStyle), transform: `translateX(${draggingSubtitle?.x ?? subtitleOffsetX}px)` }}
-            className={cn(
-              "pointer-events-auto max-w-[85%] cursor-grab touch-none select-none whitespace-pre-line rounded-md px-3 py-1.5 text-center font-medium leading-snug shadow-lg active:cursor-grabbing",
-              draggingSubtitle && "ring-1 ring-white/40",
-            )}
-          >
-            {(activeSubtitleLines.length > 0 ? activeSubtitleLines : draggedLinesRef.current).join("\n")}
-          </div>
-        </div>
-      )}
+      <SubtitleOverlay
+        activeSubtitleLines={activeSubtitleLines} draggingSubtitle={draggingSubtitle} subtitleBottom={subtitleBottom}
+        onSubtitleDragStart={onSubtitleDragStart} onSubtitleDragMove={onSubtitleDragMove} onSubtitleDragEnd={onSubtitleDragEnd}
+        subtitleStyle={subtitleStyle} subtitleOffsetX={subtitleOffsetX} draggedLinesRef={draggedLinesRef}
+      />
 
       {/* Sits outside the controlsVisible-gated top bar below on purpose - a streak update is a
           one-off announcement, not part of the persistent chrome, so it shows up (and fades back
@@ -1259,424 +1108,55 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       <StreakToast streak={streakToast} />
       <PlayerSwitchToast toast={playerSwitchToast} />
 
-      <AnimatePresence>
-        {zoomNotice && (
-          <motion.div
-            key={zoomNotice.id}
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-x-0 top-7 z-10 flex justify-center"
-          >
-            <div className="flex items-center gap-2 rounded-2xl bg-black/70 px-3 py-[7px] text-base font-medium text-white">
-              {zoomNotice.kind === "fit" ? <Shrink className="h-[18px] w-[18px]" strokeWidth={2} /> : <Expand className="h-[18px] w-[18px]" strokeWidth={2} />}
-              {zoomNotice.kind === "zoom" ? `${zoomNotice.scale.toFixed(1)}×` : t(zoomNotice.kind === "fill" ? "watch.player.zoomFill" : "watch.player.zoomFit")}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <PlayerFeedback
+        zoomNotice={zoomNotice} subtitleDelayNotice={subtitleDelayNotice} fastForwardActive={fastForwardActive} centerFlash={centerFlash}
+        seekFlash={seekFlash}
+      />
 
-      {/* The same pill as the zoom one above, for a shift made with Z/X or the timing page. */}
-      <AnimatePresence>
-        {subtitleDelayNotice && (
-          <motion.div
-            key={subtitleDelayNotice.id}
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-x-0 top-7 z-10 flex justify-center"
-          >
-            <div className="flex items-center gap-2 rounded-2xl bg-black/70 px-3 py-[7px] text-base font-medium tabular-nums text-white">
-              <Timer className="h-[18px] w-[18px]" strokeWidth={2} />
-              {t("watch.subtitleDelay.notice", { value: formatSubtitleDelay(subtitleDelayNotice.ms, i18n.language, t("watch.subtitleDelay.secondsUnit")) })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <PlaybackStatus
+        playbackError={playbackError} link={link} videoRef={videoRef} retryPositionMsRef={retryPositionMsRef} setPlaybackError={setPlaybackError}
+        setBuffering={setBuffering} setPlaybackRetryKey={setPlaybackRetryKey} unplayable={unplayable} unplayableReason={unplayableReason}
+        onRetryUnplayable={onRetryUnplayable} sourceSwitching={sourceSwitching} switchingSource={switchingSource} buffering={buffering}
+      />
 
-      {/* Mirrors the Android app's hold-to-fast-forward chip exactly: top-center, a dark rounded
-          pill with "2×" then a fast-forward icon, fade+scale in/out. */}
-      <AnimatePresence>
-        {fastForwardActive && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-x-0 top-7 z-10 flex justify-center"
-          >
-            <div className="flex items-center gap-[3px] rounded-2xl bg-black/70 py-[7px] pl-3 pr-2.5">
-              <span className="text-base font-medium text-white">2×</span>
-              <FastForward className="h-[19px] w-[19px] fill-white text-white" strokeWidth={0} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <SkipPrompt
+        link={link} sourceSwitching={sourceSwitching} switchingSource={switchingSource} buffering={buffering} activeSegment={activeSegment}
+        dismissedSegmentKey={dismissedSegmentKey} controlsVisible={controlsVisible} autoSkipSegments={autoSkipSegments}
+        dismissSegmentPrompt={dismissSegmentPrompt} skipSegmentNow={skipSegmentNow} skipCountdown={skipCountdown}
+      />
 
-      {/* Not on the phone: there the big play/pause button itself already says what happened. */}
-      <AnimatePresence>
-        {!isMobile && centerFlash && (
-          <motion.div
-            key={centerFlash.id}
-            initial={{ opacity: 0.9, scale: 0.7 }}
-            animate={{ opacity: 0, scale: 1.35 }}
-            transition={{ duration: FLASH_DURATION_MS / 1000, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
-          >
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-black/60">
-              {centerFlash.icon === "play" ? (
-                <Play className="ml-1 h-9 w-9 fill-white text-white" strokeWidth={0} />
-              ) : (
-                <Pause className="h-9 w-9 fill-white text-white" strokeWidth={0} />
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Matches the Android app's double-tap seek overlay: a plain arrow (drawn twice, offset
-          black copy behind a white one for a cheap drop-shadow) next to a signed "+5"/"-5", no
-          pill background. The arrow sits in its own fixed-size, absolutely-positioned slot with
-          its own nested AnimatePresence keyed by `pulse` - each additional press within the
-          accumulation window swaps in a fresh arrow that slides in from center as the previous
-          one slides out to the edge, all in that same slot, which is what makes spamming the key
-          read as one continuously "nudged" arrow instead of a pile of separately-timed icons each
-          fading out on their own (the previous bug). The outer fade is keyed by `streakId`
-          instead, which only changes when a new streak starts - it stays mounted (and its own
-          auto-hide timer keeps getting pushed back, see the effect above) across every pulse in
-          the same streak. */}
-      {/* Phone: the double tap's answer fills the side that was tapped - a soft arc with the arrows and
-          the running total centred in it, the way a phone's own video players show it. */}
-      <AnimatePresence>
-        {isMobile && seekFlash && (
-          <motion.div
-            key={seekFlash.streakId}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className={cn(
-              "pointer-events-none absolute inset-y-0 z-10 flex w-[36%] flex-col items-center justify-center gap-1.5 bg-white/[.07]",
-              seekFlash.direction === "back" ? "left-0 rounded-r-[50%]" : "right-0 rounded-l-[50%]",
-            )}
-          >
-            <motion.span key={seekFlash.pulse} initial={{ opacity: 0.4, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.18 }}>
-              {seekFlash.direction === "back" ? <ChevronsLeft className="h-9 w-9 text-white" strokeWidth={2.25} /> : <ChevronsRight className="h-9 w-9 text-white" strokeWidth={2.25} />}
-            </motion.span>
-            <span className="text-[15px] font-semibold tabular-nums text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.6)]">
-              {seekFlash.direction === "back" ? "−" : "+"}{seekFlash.totalSeconds}
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {!isMobile && seekFlash && (
-          <motion.div
-            key={seekFlash.streakId}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className={cn(
-              "pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1",
-              seekFlash.direction === "back" ? "left-14" : "right-14",
-            )}
-          >
-            {seekFlash.direction === "back" && (
-              <span className="relative h-7 w-7">
-                <AnimatePresence initial={false}>
-                  <motion.span
-                    key={seekFlash.pulse}
-                    className="absolute inset-0"
-                    initial={{ opacity: 0, x: 16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -16 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                  >
-                    <SeekArrowIcon direction="back" />
-                  </motion.span>
-                </AnimatePresence>
-              </span>
-            )}
-            {/* Measured directly against the real rendered lucide icon (React DevTools-mounted in
-                a live copy of this page, not a hand-copied SVG approximation): the digit's ink
-                sits lower than the arrow's, box-centering notwithstanding - font metrics, not
-                something line-height/leading fixes. The exact offset shifts slightly with the
-                window's device pixel ratio (font hinting snaps to the device grid, SVG doesn't),
-                so this errs a little past the 1x measurement rather than under-correcting again. */}
-            <span className="[transform:translateY(-4px)] text-2xl leading-none font-bold tabular-nums text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.7)]">
-              {seekFlash.direction === "back" ? "−" : "+"}
-              {seekFlash.totalSeconds}
-            </span>
-            {seekFlash.direction === "forward" && (
-              <span className="relative h-7 w-7">
-                <AnimatePresence initial={false}>
-                  <motion.span
-                    key={seekFlash.pulse}
-                    className="absolute inset-0"
-                    initial={{ opacity: 0, x: -16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 16 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                  >
-                    <SeekArrowIcon direction="forward" />
-                  </motion.span>
-                </AnimatePresence>
-              </span>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {playbackError ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">
-          <TriangleAlert className="h-10 w-10 text-rose-400" strokeWidth={1.75} />
-          <p className="select-text text-sm text-zinc-300">{t("common.loadFailed", { message: playbackError })}</p>
-          {link && (
-            <button
-              type="button"
-              onClick={() => {
-                const video = videoRef.current;
-                retryPositionMsRef.current = video && Number.isFinite(video.currentTime) ? video.currentTime * 1000 : null;
-                setPlaybackError(null);
-                setBuffering(true);
-                setPlaybackRetryKey((attempt) => attempt + 1);
-              }}
-              className="rounded-full bg-rose-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-400"
-            >
-              {t("common.retry")}
-            </button>
-          )}
-        </div>
-      ) : unplayable ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">
-          <TriangleAlert className="h-10 w-10 text-rose-400" strokeWidth={1.75} />
-          <p className="text-sm text-zinc-300">{t(unplayableReason === "failed" ? "watch.playerUnavailable" : "watch.unsupportedPlayer")}</p>
-          {unplayableReason === "failed" && onRetryUnplayable && (
-            <button
-              type="button"
-              onClick={onRetryUnplayable}
-              className="pointer-events-auto rounded-full bg-rose-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-400"
-            >
-              {t("common.retry")}
-            </button>
-          )}
-        </div>
-      ) : (sourceSwitching || switchingSource || buffering || !link) && (
-        // `!link` is the "still deciding what to play" case - the spinner sits over the chrome
-        // rather than replacing it, so the settings menu stays reachable throughout.
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-[1px]">
-          <Loader2 className="h-12 w-12 animate-spin text-white/80" strokeWidth={2} />
-        </div>
-      )}
-
-      {link && !sourceSwitching && !switchingSource && !buffering && activeSegment && dismissedSegmentKey !== segmentKey(activeSegment) && (
-        <div
-          onClick={stop}
-          className={cn(
-            "absolute right-6 z-10 flex items-center gap-2 transition-[bottom] duration-300",
-            controlsVisible ? "bottom-[136px]" : "bottom-8",
-            // Phone: just above the seek bar while the controls are up, low on the screen otherwise.
-            isMobile && (controlsVisible ? "mobile:bottom-16" : "mobile:bottom-6"),
-          )}
-          style={isMobile ? { right: "max(1.25rem, var(--safe-right))" } : undefined}
-        >
-          {autoSkipSegments && (
-            <button onClick={dismissSegmentPrompt} className="rounded-full bg-black/60 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-black/75">
-              {t("watch.player.watch")}
-            </button>
-          )}
-          <button onClick={skipSegmentNow} className="rounded-full bg-white/[.92] px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-lg transition-colors hover:bg-white">
-            {t("watch.player.skip")} ({skipCountdown})
-          </button>
-        </div>
-      )}
-
-      {/* Top bar: back + title */}
-      <div
-        className={cn("absolute inset-x-0 top-0 z-[6] flex items-center gap-4 bg-gradient-to-b from-black/80 to-transparent px-6 pb-10 pt-5 transition-opacity duration-300 mobile:pt-3", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
-        style={isMobile ? { paddingLeft: "max(1.25rem, var(--safe-left))", paddingRight: "max(1.25rem, var(--safe-right))" } : undefined}
-        onClick={isMobile ? stopOnControl : stop}
-      >
-        <button onClick={(e) => { stop(e); onBack(); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20">
-          <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
-        </button>
-        <div className="min-w-0">
-          <p className="select-text truncate text-base font-bold text-white">{title}</p>
-          <p className="select-text truncate text-xs text-zinc-300">{episodeLabel}</p>
-        </div>
-        {isMobile && mobileTopActions}
-      </div>
+      <TopBar
+        controlsVisible={controlsVisible} stopOnControl={stopOnControl} onBack={onBack} title={title} episodeLabel={episodeLabel}
+        actions={mobileTopActions}
+      />
 
       {/* Bottom control cluster */}
-      {isMobile ? mobileControls : <div ref={bottomBarRef} className={cn("absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-6 pb-4 pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")} onClick={stop}>
-        {/* Seek bar: transparent track, white = buffered, red = played */}
-        <div className="relative" onMouseMove={onSeekAreaMouseMove} onMouseLeave={onSeekAreaMouseLeave}>
-          {hoverRatio !== null && duration > 0 && (
-            <div
-              className="absolute bottom-full mb-2.5 -translate-x-1/2 select-text rounded-md bg-red-600 px-2 py-1 text-xs font-bold tabular-nums text-white shadow-lg"
-              style={{ left: `${hoverRatio * 100}%` }}
-              onClick={stop}
-            >
-              {formatTime(hoverRatio * duration)}
-            </div>
-          )}
-          <div
-            ref={seekBarRef}
-            onPointerDown={onSeekPointerDown}
-            className="group/seek relative flex h-4 cursor-pointer items-center"
-          >
-            {/* The bar sits on top of the video itself, so its own contrast cannot be assumed:
-                over a bright scene a thin red line on a translucent track disappears. The track
-                gets a dark edge beneath it and the played part a faint glow of its own colour,
-                which reads on light and dark frames alike without making the bar heavier. */}
-            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/20 shadow-[0_1px_3px_rgba(0,0,0,0.7)] transition-[height] group-hover/seek:h-[5px]">
-              <div className="absolute inset-y-0 left-0 bg-white/45" style={{ width: `${bufferedPercent}%` }} />
-              <div
-                className="absolute inset-y-0 left-0 bg-red-600 shadow-[0_0_8px_rgba(239,68,68,0.75)]"
-                style={{ width: `${playedPercent}%` }}
-              />
-            </div>
-            <div
-              className="absolute h-3 w-3 -translate-x-1/2 rounded-full bg-red-600 opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.8)] ring-2 ring-black/25 transition-opacity group-hover/seek:opacity-100"
-              style={{ left: `${playedPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="mt-1 flex items-center">
-          <div className="flex flex-1 items-center">
-            {/* Click to switch between elapsed and what is left. Both readings answer different
-                questions - how far in am I, and can I finish this before I have to go - and which
-                one someone wants is a habit, so the choice is remembered. */}
-            <button
-              onClick={(e) => { stop(e); toggleRemainingTime(); }}
-              title={t("watch.toggleTimeDisplay")}
-              className="shrink-0 rounded px-1 py-0.5 text-xs font-medium tabular-nums text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              {showRemainingTime
-                ? `-${formatTime(Math.max(0, displayDuration - displayCurrentTime))}`
-                : `${formatTime(displayCurrentTime)} / ${formatTime(displayDuration)}`}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-center gap-3">
-            <button
-              onClick={(e) => { stop(e); onPrevEpisode?.(); }}
-              disabled={!onPrevEpisode}
-              className={cn("flex h-10 w-10 items-center justify-center rounded-full transition-colors", onPrevEpisode ? "text-white/80 hover:bg-white/10 hover:text-white" : "cursor-default text-white/20")}
-            >
-              <SkipBack className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <button onClick={(e) => { stop(e); togglePlay(); }} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20">
-              {playing ? <Pause className="h-6 w-6 fill-current" strokeWidth={0} /> : <Play className="ml-0.5 h-6 w-6 fill-current" strokeWidth={0} />}
-            </button>
-            <button
-              onClick={(e) => { stop(e); onNextEpisode?.(); }}
-              disabled={!onNextEpisode}
-              className={cn("flex h-10 w-10 items-center justify-center rounded-full transition-colors", onNextEpisode ? "text-white/80 hover:bg-white/10 hover:text-white" : "cursor-default text-white/20")}
-            >
-              <SkipForward className="h-5 w-5" strokeWidth={2} />
-            </button>
-          </div>
-
-          <div className="flex flex-1 items-center justify-end gap-1">
-            {/* Fixed-size box so the slider expands via absolute positioning — hovering it must
-                never reflow the mute button or the settings/fullscreen buttons next to it. */}
-            {/* 48px of hover zone around a 32px button, the negative margin giving the extra
-                back to the layout - crossing the gap between the button and the slider must not
-                count as leaving, or the slider collapses on the way to it. */}
-            <div
-              className="relative -m-2 flex h-12 w-12 shrink-0 items-center justify-center"
-              onMouseEnter={() => setVolumeHover(true)}
-              onMouseLeave={() => setVolumeHover(false)}
-              onWheel={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                const video = videoRef.current;
-                if (!video || event.deltaY === 0) return;
-                video.volume = Math.min(1, Math.max(0, video.volume + (event.deltaY < 0 ? VOLUME_STEP : -VOLUME_STEP)));
-                video.muted = video.volume === 0;
-              }}
-            >
-              {/* h-8, not the input's own height: a range input is a ~16px band, and aiming at
-                  16px of a track that only appears on hover means the slightest vertical drift
-                  collapses it mid-drag. The taller box is transparent, so nothing looks different
-                  - there is just somewhere to be. */}
-              <div className={cn("absolute right-full top-1/2 -mr-2 flex h-8 -translate-y-1/2 items-center overflow-hidden transition-[width] duration-200 ease-out", volumeHover ? "w-20" : "w-0")}>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={muted ? 0 : volume}
-                  onChange={onVolumeInput}
-                  onClick={stop}
-                  className="h-6 w-20 shrink-0 cursor-pointer accent-red-600"
-                />
-              </div>
-              <button onClick={onMuteButtonClick} className="relative z-10 flex h-8 w-8 items-center justify-center text-white/80 transition-colors hover:text-white">
-                <VolumeIcon className="h-[18px] w-[18px]" strokeWidth={2} />
-              </button>
-            </div>
-            {/* YouTube's CC button: one click on/off, and "on" is simply the first track in the list -
-                picking a specific one (or adding a file) lives in the settings menu. Always there,
-                greyed out and inert while there is nothing to turn on. */}
-            <button
-              onClick={(e) => { stop(e); setSelectedSubtitleId(selectedSubtitleId ? null : subtitleOptions[0].id); }}
-              disabled={subtitleOptions.length === 0}
-              title={t("watch.settings.subtitles")}
-              aria-pressed={!!selectedSubtitleId}
-              className={cn(
-                "relative flex h-8 w-8 shrink-0 items-center justify-center transition-colors",
-                subtitleOptions.length === 0 ? "cursor-default text-white/25" : selectedSubtitleId ? "text-white" : "text-white/80 hover:text-white",
-              )}
-            >
-              <Captions className="h-[18px] w-[18px]" strokeWidth={2} />
-              <span className={cn("absolute bottom-0.5 h-[2px] w-4 rounded-full bg-accent transition-opacity", selectedSubtitleId ? "opacity-100" : "opacity-0")} />
-            </button>
-            {(episodesLoading || !episodes || episodes.length > 1) && (
-              <div ref={episodeListRef} className="relative">
-                <button
-                  onClick={(e) => { stop(e); onOpenEpisodes?.(); setEpisodeListOpen((v) => !v); }}
-                  className={cn("flex h-8 w-8 shrink-0 items-center justify-center transition-colors", episodeListOpen ? "text-white" : "text-white/80 hover:text-white")}
-                >
-                  <ListVideo className="h-[18px] w-[18px]" strokeWidth={2} />
-                </button>
-                {episodeListOpen && (
-                  <div onClick={stop} className="absolute bottom-full right-0 z-20 mb-3 overflow-hidden rounded-xl border border-white/10 bg-[#1d1c22] shadow-2xl">
-                    {episodeListPanel}
-                  </div>
-                )}
-              </div>
-            )}
-            <button
-              onClick={togglePip}
-              className={cn("flex h-8 w-8 shrink-0 items-center justify-center transition-colors", isPip ? "text-white" : "text-white/80 hover:text-white")}
-            >
-              <PictureInPicture2 className="h-[18px] w-[18px]" strokeWidth={2} />
-            </button>
-            <div ref={settingsRef} className="relative">
-              <button
-                onClick={(e) => { stop(e); setSettingsOpen((v) => !v); }}
-                className={cn("flex h-8 w-8 shrink-0 items-center justify-center transition-colors", settingsOpen ? "text-white" : "text-white/80 hover:text-white")}
-              >
-                <Settings className="h-[18px] w-[18px]" strokeWidth={2} />
-              </button>
-              {settingsOpen && (
-                <div onClick={stop} className="absolute bottom-full right-0 z-20 mb-3 overflow-hidden rounded-xl border border-white/10 bg-[#1d1c22] shadow-2xl">
-                  {settingsMenu}
-                </div>
-              )}
-            </div>
-            <button onClick={toggleFullscreen} className="flex h-8 w-8 shrink-0 items-center justify-center text-white/80 transition-colors hover:text-white">
-              {isFullscreen ? <Minimize className="h-[18px] w-[18px]" strokeWidth={2} /> : <Maximize className="h-[18px] w-[18px]" strokeWidth={2} />}
-            </button>
-          </div>
-        </div>
-      </div>}
+      {isMobile ? (
+        <MobileControls
+          controlsVisible={controlsVisible} playbackError={playbackError} unplayable={unplayable} onPrevEpisode={onPrevEpisode}
+          togglePlay={togglePlay} wake={wake} busy={busy} playing={playing} onNextEpisode={onNextEpisode} bottomBarRef={bottomBarRef}
+          stopOnControl={stopOnControl} timeLabelChars={timeLabelChars} displayCurrentTime={displayCurrentTime} seeking={seeking}
+          hoverRatio={hoverRatio} duration={duration} seekBarRef={seekBarRef} onSeekPointerDown={onSeekPointerDown} bufferedPercent={bufferedPercent}
+          playedPercent={playedPercent} toggleRemainingTime={toggleRemainingTime} showRemainingTime={showRemainingTime}
+          displayDuration={displayDuration} settingsOpen={settingsOpen} episodeListOpen={episodeListOpen} setSettingsOpen={setSettingsOpen}
+          setEpisodeListOpen={setEpisodeListOpen} settingsRef={settingsRef} episodeListRef={episodeListRef} settingsMenu={settingsMenu}
+          episodeListPanel={episodeListPanel}
+        />
+      ) : (
+        <DesktopControls
+          bottomBarRef={bottomBarRef} controlsVisible={controlsVisible} onSeekAreaMouseMove={onSeekAreaMouseMove}
+          onSeekAreaMouseLeave={onSeekAreaMouseLeave} hoverRatio={hoverRatio} duration={duration} seekBarRef={seekBarRef}
+          onSeekPointerDown={onSeekPointerDown} bufferedPercent={bufferedPercent} playedPercent={playedPercent}
+          toggleRemainingTime={toggleRemainingTime} showRemainingTime={showRemainingTime} displayDuration={displayDuration}
+          displayCurrentTime={displayCurrentTime} onPrevEpisode={onPrevEpisode} togglePlay={togglePlay} playing={playing}
+          onNextEpisode={onNextEpisode} setVolumeHover={setVolumeHover} videoRef={videoRef} volumeHover={volumeHover} muted={muted} volume={volume}
+          onVolumeInput={onVolumeInput} onMuteButtonClick={onMuteButtonClick} setSelectedSubtitleId={setSelectedSubtitleId}
+          selectedSubtitleId={selectedSubtitleId} subtitleOptions={subtitleOptions} episodesLoading={episodesLoading} episodes={episodes}
+          episodeListRef={episodeListRef} onOpenEpisodes={onOpenEpisodes} setEpisodeListOpen={setEpisodeListOpen} episodeListOpen={episodeListOpen}
+          episodeListPanel={episodeListPanel} togglePip={togglePip} isPip={isPip} settingsRef={settingsRef} setSettingsOpen={setSettingsOpen}
+          settingsOpen={settingsOpen} settingsMenu={settingsMenu} toggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}
+        />
+      )}
     </div>
   );
 }

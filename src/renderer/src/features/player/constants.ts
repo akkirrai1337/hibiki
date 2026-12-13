@@ -12,3 +12,5 @@ export const VOLUME_STEP = 0.05;
 export const CONTROLS_HIDE_DELAY_MS = 3000;
 /** Presses in the same direction within this window add up into one seek overlay (and, on the phone, one seek). */
 export const SEEK_ACCUMULATION_WINDOW_MS = 700;
+/** How long the centre play/pause flash lasts. */
+export const FLASH_DURATION_MS = 550;

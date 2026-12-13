@@ -45,3 +45,6 @@ export function pipLabels(t: (key: string) => string) {
     audioOnly: t("watch.player.audioOnly"),
   };
 }
+
+/** Keeps a click on a control from reaching the player behind it (which would toggle play). */
+export const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
