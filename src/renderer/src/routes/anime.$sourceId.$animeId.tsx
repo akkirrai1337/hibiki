@@ -120,8 +120,8 @@ function dedupeById<T extends { id: string }>(items: T[]): T[] {
 // Tailwind width class, like HorizontalScrollRow's other callers, instead of a CSS custom property.
 const RELATED_CARD_WIDTH_CLASSES = "w-[calc((100%-6*0.625rem)/6.2)] mobile:w-[30vw]";
 
-// Both "other titles" sections of this page: "ÃÂ¡ÃÂ²ÃÂÃÂ·ÃÂ°ÃÂ½ÃÂ½ÃÂÃÂµ ÃÂÃÂ°ÃÂ¹ÃÂÃÂ»ÃÂ" (franchiseAnime/relatedAnime, a
-// compact strip next to the watch/library actions) and "ÃÂÃÂ¾ÃÂÃÂ¾ÃÂ¶ÃÂ¸ÃÂµ ÃÂÃÂ°ÃÂ¹ÃÂÃÂ»ÃÂ" (similarAnime, under the
+// Both "other titles" sections of this page: "Связанные тайтлы" (franchiseAnime/relatedAnime, a
+// compact strip next to the watch/library actions) and "Похожие тайтлы" (similarAnime, under the
 // episode list). They used to be a strip and a full AnimeCard grid, which made a page that says the
 // same kind of thing twice look like it says two different kinds of thing; one arrow-scrolled row
 // each reads as one page. Only the heading and the surrounding spacing differ, and the current
@@ -143,7 +143,7 @@ function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items: Relat
           item.type ? item.type.toUpperCase() : null,
           item.year ? String(item.year) : null,
           status ? t(`detail.status.${status}`, { defaultValue: status }) : null,
-        ].filter(Boolean).join(" ÃÂ· ");
+        ].filter(Boolean).join(" · ");
         // The name lives on the poster itself, over a gradient that is always there - not repeated
         // under it, and not something that only shows on hover; the line below it says what kind of
         // title it is, when it came out and how it stands.
@@ -425,7 +425,7 @@ function AnimeDetailPage() {
                 {groups.length === 1 && !isGenericDubTitle(groups[0].title) && (
                   <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-text/[.06] px-3 py-1.5 text-[13px] font-semibold text-muted">
                     <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                    <span className="truncate">{groups[0].title}{groups[0].qualityLabel ? ` ÃÂ· ${groups[0].qualityLabel}` : ""}</span>
+                    <span className="truncate">{groups[0].title}{groups[0].qualityLabel ? ` · ${groups[0].qualityLabel}` : ""}</span>
                   </span>
                 )}
               </div>
@@ -459,7 +459,7 @@ function AnimeDetailPage() {
             {groups.length === 1 && !isGenericDubTitle(groups[0].title) && (
               <span className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-muted">
                 <Mic className="h-4 w-4" strokeWidth={2} />
-                {groups[0].title}{groups[0].qualityLabel ? ` ÃÂ· ${groups[0].qualityLabel}` : ""}
+                {groups[0].title}{groups[0].qualityLabel ? ` · ${groups[0].qualityLabel}` : ""}
               </span>
             )}
             {activeGroup && activeGroup.episodes.length > 1 && (
@@ -644,7 +644,7 @@ function AnimeDetailPage() {
   </div>;
 }
 
-const GENERIC_EPISODE_TITLE = /^(ÃÂÃÂ¿ÃÂ¸ÃÂ·ÃÂ¾ÃÂ´|ÃÂÃÂµÃÂÃÂ¸ÃÂ|ÃÂÃÂµÃÂÃÂÃÂ|episode|ep\.?)\s*\d+$/i;
+const GENERIC_EPISODE_TITLE = /^(эпизод|серия|серія|episode|ep\.?)\s*\d+$/i;
 
 /** How many episodes a folded list shows on the phone: two full rows of tiles (four across), or six rows. */
 function foldedCount(view: "tiles" | "list"): number {
@@ -838,7 +838,7 @@ function EpisodeChip({
                         className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06]"
                       >
                         {downloading ? <Pause className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} /> : <Play className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />}
-                        {(downloading ? t("detail.episodeMenu.pauseDownload") : t("detail.episodeMenu.resumeDownload"))} ÃÂ· {downloadPercent}%
+                        {(downloading ? t("detail.episodeMenu.pauseDownload") : t("detail.episodeMenu.resumeDownload"))} · {downloadPercent}%
                       </ContextMenu.Item>
                     )}
                     <ContextMenu.Item
@@ -942,7 +942,7 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
   // searchFilters.ts's own STATUS_ID_ALIASES, which this reuses so both pages agree.
   const normalizedStatus = anime.status ? (STATUS_ID_ALIASES[anime.status] ?? anime.status) : null;
   const statusLabel = normalizedStatus ? t(`detail.status.${normalizedStatus}`, { defaultValue: normalizedStatus }) : null;
-  // An unreleased title has no episode count worth showing yet - "0 ÃÂÃÂ¿." next to "ÃÂÃÂ½ÃÂ¾ÃÂ½ÃÂ" reads as
+  // An unreleased title has no episode count worth showing yet - "0 эп." next to "Анонс" reads as
   // a real (missing) fact about the show rather than the show simply not existing yet.
   const episodesLabel = normalizedStatus !== "announced" && anime.availableEpisodeCount != null
     ? t("common.episodesShort", { count: anime.episodeCount ? `${anime.availableEpisodeCount} / ${anime.episodeCount}` : anime.availableEpisodeCount })
@@ -1122,7 +1122,7 @@ function FranchiseStrip({ related, sourceId, animeId, className }: { related: Re
     <div className="flex w-max gap-2 pb-1">
       {related.map((item) => {
         const status = item.status ? (STATUS_ID_ALIASES[item.status] ?? item.status) : null;
-        const meta = [item.type ? item.type.toUpperCase() : null, item.year ? String(item.year) : null, status === "announced" ? t("detail.status.announced", { defaultValue: status }) : null].filter(Boolean).join(" Â· ");
+        const meta = [item.type ? item.type.toUpperCase() : null, item.year ? String(item.year) : null, status === "announced" ? t("detail.status.announced", { defaultValue: status }) : null].filter(Boolean).join(" · ");
         const inner = <>
           <div className="aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-md bg-surface">
             {item.posterUrl ? <SmoothImage lazy src={item.posterUrl} alt="" className="h-full w-full object-cover" /> : null}
@@ -1625,7 +1625,7 @@ function RecommendationNote({ sourceId, animeId, className }: { sourceId: string
   const { t } = useTranslation();
   const reason = useRecommendationReason(sourceId, animeId);
   if (!reason) return null;
-  const name = (title: string) => <span className="text-text/75">ÃÂ«{title}ÃÂ»</span>;
+  const name = (title: string) => <span className="text-text/75">«{title}»</span>;
   let text: React.ReactNode;
   if (reason.kind === "continues") text = <>{t("detail.recommended.continuesBefore")}{name(reason.of)}{t("detail.recommended.continuesAfter")}</>;
   else if (reason.kind === "similar") {
