@@ -8,7 +8,8 @@ import type { TitleLogo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isCellular, isDataSaverActive } from "@/lib/connectionQuality";
 
-const STORAGE_KEY = "hibiki-title-logos";
+// "-art": entries kept before the background was looked up too lack it, so those are asked again.
+const STORAGE_KEY = "hibiki-title-art";
 const LIMIT = 300;
 const MISS_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +55,11 @@ function remember(key: string, logo: TitleLogo | null): void {
  */
 export function resizedLogoUrl(url: string): string {
   return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&output=webp`;
+}
+
+/** The wide background of a title's header, resized the same way: 1920px wide is enough for the page's width. */
+export function resizedBackdropUrl(url: string): string {
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=1920&output=webp`;
 }
 
 /** The logo for a title's heading (null when there is none) and whether it is still being looked for. */

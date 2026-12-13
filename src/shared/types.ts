@@ -135,10 +135,14 @@ export interface SkipTimesResult {
   segments: VideoSegment[];
 }
 
-/** The logo of a title (core/titleLogo.ts): the image, and its width over its height when known. */
+/**
+ * The artwork of a title (core/titleLogo.ts): its logo (null when there is none), the logo's width over
+ * its height when known, and a wide background picture for the page's header (null when there is none).
+ */
 export interface TitleLogo {
-  url: string;
+  url: string | null;
   aspect: number | null;
+  background: string | null;
 }
 
 export interface SubtitleTrack {

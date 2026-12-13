@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metaYear, parseLogo, pickCinemetaMatch, pickKitsuMatch } from "./titleLogo";
+import { metaYear, parseArt, parseLogo, pickCinemetaMatch, pickKitsuMatch } from "./titleLogo";
 
 describe("metaYear", () => {
   it("reads the first year of a catalog entry", () => {
@@ -19,6 +19,17 @@ describe("parseLogo", () => {
     expect(parseLogo(JSON.stringify({ meta: {} }))).toBeNull();
     expect(parseLogo(JSON.stringify({ meta: { logo: "javascript:1" } }))).toBeNull();
     expect(parseLogo("not json")).toBeNull();
+  });
+});
+
+describe("parseArt", () => {
+  it("takes the logo and the background, as https", () => {
+    expect(parseArt(JSON.stringify({ meta: { logo: "https://a/logo.png", background: "http://a/bg.jpg" } }))).toEqual({ logo: "https://a/logo.png", background: "https://a/bg.jpg" });
+  });
+
+  it("gives null for a missing or unusable picture", () => {
+    expect(parseArt(JSON.stringify({ meta: { background: "data:x" } }))).toEqual({ logo: null, background: null });
+    expect(parseArt("not json")).toEqual({ logo: null, background: null });
   });
 });
 

@@ -37,7 +37,7 @@ import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFa
 import { useUiStore } from "@/stores/uiStore";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { isCellular } from "@/lib/connectionQuality";
-import { resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
+import { resizedBackdropUrl, resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
 import type { AnimeTitle, DownloadProgress, Episode, LibraryCategory, PlaybackGroup, PlayerLink, RelatedAnimeTitle, SourceInfo, WatchProgress } from "@shared/types";
 
 // How long a terminal download state (done/error/unsupported) stays shown on the chip before it
@@ -910,8 +910,8 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
   const { logo, pending: logoPending } = useTitleLogo(sourceId, animeId, true);
   // The resized logo first, the original if that fails, the text heading if that fails too.
   const [logoFailure, setLogoFailure] = useState<{ url: string; stage: 1 | 2 } | null>(null);
-  const logoStage = logo && logoFailure?.url === logo.url ? logoFailure.stage : 0;
-  const shownLogo = logo && logoStage < 2 ? logo : null;
+  const logoStage = logo?.url && logoFailure?.url === logo.url ? logoFailure.stage : 0;
+  const shownLogo = logo?.url && logoStage < 2 ? { ...logo, url: logo.url } : null;
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const descriptionRef = useRef<HTMLParagraphElement>(null);
   // Phone: exactly three lines of its 13.5px/1.55 text, so the fold never cuts a line in half.
@@ -949,10 +949,10 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
       alt=""
       onError={() => setLogoFailure({ url: shownLogo.url, stage: logoStage === 0 ? 1 : 2 })}
       style={shownLogo.aspect ? { aspectRatio: String(shownLogo.aspect) } : undefined}
-      className={cn("hidden w-auto max-w-[min(100%,26rem)] object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16 object-center" : "h-20 object-left")}
+      className={cn("hidden w-auto object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16 max-w-[min(100%,26rem)] object-center" : "h-28 max-w-[min(100%,32rem)] object-left")}
     />
   </> : <span className={cn(logoPending && "dark:invisible")}>{title}</span>;
-  const headingReserve = logoPending ? (isMobile ? "dark:min-h-16" : "dark:min-h-20") : "";
+  const headingReserve = logoPending ? (isMobile ? "dark:min-h-16" : "dark:min-h-28") : "";
 
   // Phone: the same composition as the desktop - the cover beside the title and its facts, over the artwork
   // above (MobileTitleChrome) - then the rest at full width and the franchise as a strip of small covers.
@@ -993,16 +993,21 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
     <FranchiseStrip related={related} sourceId={sourceId} animeId={animeId} />
   </section>;
 
-  // The blurred backdrop now lives once at the page level (see AnimeDetailPage) so it covers the
-  // whole scrollable page, not just this section - this just needs its own border to separate it
-  // from the episode list below.
-  // Compact: the cover beside the facts, so the episodes are on screen as the page opens, and the
-  // franchise as one thin strip under them instead of a row of covers of its own.
-  return <section className="border-b border-border px-8 pb-6 pt-8">
-    <div className="flex items-start gap-8">
-      <TitleCover anime={anime} title={title} onPosterClick={onPosterClick} className="w-44 lg:w-48" />
-      <div className="flex min-w-0 flex-1 flex-col items-start text-left">
-        <h1 className={cn("flex select-text items-center text-3xl font-bold leading-[1.1] tracking-[-.03em] text-text md:text-4xl", headingReserve)}>
+  // A streaming service's header: the title's wide background art across the whole width (the poster,
+  // darkened, for a title without one), its logo or name over it and the facts and buttons below,
+  // bottom-left where the art is darkened for them. A click on the art opens the full poster. The
+  // blurred backdrop of the rest of the page lives at the page level (see AnimeDetailPage); the art
+  // fades into it at the bottom.
+  const backdrop = logo?.background ?? null;
+  const art = backdrop ?? anime.posterUrl ?? null;
+  return <section className="relative isolate">
+    {art && <button type="button" onClick={onPosterClick} disabled={!anime.posterUrl} aria-label={title} tabIndex={-1} className="absolute inset-0 -z-10 block cursor-default overflow-hidden [mask-image:linear-gradient(180deg,#000_55%,transparent)]">
+      <SmoothImage src={backdrop ? resizedBackdropUrl(backdrop) : art} alt="" className={cn("h-full w-full object-cover", backdrop ? "object-[center_25%]" : "scale-110 object-[center_22%] opacity-60 blur-[2px]")} />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,.82)_0%,rgba(0,0,0,.55)_38%,rgba(0,0,0,.1)_70%,transparent_100%)]" />
+    </button>}
+    <div className="pointer-events-none flex min-h-[clamp(440px,62vh,620px)] flex-col justify-end px-10 pb-8 pt-24 [&>*]:pointer-events-auto">
+      <div className="flex max-w-[44rem] flex-col items-start text-left">
+        <h1 className={cn("flex select-text items-center text-4xl font-bold leading-[1.08] tracking-[-.03em] text-text md:text-5xl", headingReserve)}>
           {titleHeading}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
@@ -1049,8 +1054,8 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
           )}
         </div>
       </div>
+      <FranchiseStrip className="mt-6" related={related} sourceId={sourceId} animeId={animeId} />
     </div>
-    <FranchiseStrip className="mt-6" related={related} sourceId={sourceId} animeId={animeId} />
   </section>;
 }
 

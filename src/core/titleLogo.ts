@@ -29,6 +29,7 @@ interface Meta {
   animeType?: string;
   imdb_id?: string;
   logo?: string;
+  background?: string;
 }
 
 /** The four-digit year a catalog entry came out ("2023", "2023–", "2023-2024"), or null. */
@@ -46,14 +47,22 @@ function parseMetas(body: string): Meta[] {
   }
 }
 
+const httpsUrl = (value: unknown): string | null =>
+  typeof value === "string" && /^https?:\/\//.test(value) ? value.replace(/^http:\/\//, "https://") : null;
+
+/** The logo and the wide background of a metadata answer, always https; null for either that is missing. */
+export function parseArt(body: string): { logo: string | null; background: string | null } {
+  try {
+    const meta = (JSON.parse(body) as { meta?: Meta }).meta;
+    return { logo: httpsUrl(meta?.logo), background: httpsUrl(meta?.background) };
+  } catch {
+    return { logo: null, background: null };
+  }
+}
+
 /** A logo URL from a metadata answer, always https. */
 export function parseLogo(body: string): string | null {
-  try {
-    const logo = (JSON.parse(body) as { meta?: Meta }).meta?.logo;
-    return typeof logo === "string" && /^https?:\/\//.test(logo) ? logo.replace(/^http:\/\//, "https://") : null;
-  } catch {
-    return null;
-  }
+  return parseArt(body).logo;
 }
 
 /** The Kitsu addon's entry that is this title, by name, year and type, or null. */
@@ -106,12 +115,14 @@ async function getJson(url: string): Promise<string> {
 
 const encode = (query: string) => encodeURIComponent(query);
 
-async function fromKitsu(anime: AnimeTitle): Promise<string | null> {
+type Art = ReturnType<typeof parseArt>;
+
+async function fromKitsu(anime: AnimeTitle): Promise<Art | null> {
   const names = [...trackerNamesOf(anime), ...(anime.russianName ? [anime.russianName] : [])];
   for (const query of searchQueriesFor(names, 2)) {
     const metas = parseMetas(await getJson(`${KITSU_ADDON}/catalog/anime/kitsu-anime-list/search=${encode(query)}.json`));
     const match = pickKitsuMatch(anime, metas);
-    if (match?.id) return parseLogo(await getJson(`${KITSU_ADDON}/meta/series/${encode(match.id)}.json`));
+    if (match?.id) return parseArt(await getJson(`${KITSU_ADDON}/meta/series/${encode(match.id)}.json`));
   }
   return null;
 }
@@ -124,13 +135,13 @@ function kindsFor(type: AnimeType | null | undefined): Array<"movie" | "series">
   return ["series", "movie"];
 }
 
-async function fromCinemeta(anime: AnimeTitle): Promise<string | null> {
+async function fromCinemeta(anime: AnimeTitle): Promise<Art | null> {
   const names = [...trackerNamesOf(anime), ...(anime.russianName ? [anime.russianName] : [])];
   for (const query of searchQueriesFor(names, 2)) {
     for (const kind of kindsFor(anime.type)) {
       const metas = parseMetas(await getJson(`${CINEMETA}/catalog/${kind}/top/search=${encode(query)}.json`));
       const match = pickCinemetaMatch(anime, metas, kind);
-      if (match?.imdb_id) return parseLogo(await getJson(`${CINEMETA}/meta/${kind}/${encode(match.imdb_id)}.json`));
+      if (match?.imdb_id) return parseArt(await getJson(`${CINEMETA}/meta/${kind}/${encode(match.imdb_id)}.json`));
     }
   }
   return null;
@@ -140,7 +151,7 @@ async function fromCinemeta(anime: AnimeTitle): Promise<string | null> {
 const cache = new Map<string, TitleLogo | null>();
 
 /**
- * The logo of one title, or null when there is none to show. A lookup that failed (a catalog
+ * The logo and background of one title, or null when it has neither. A lookup that failed (a catalog
  * unreachable) throws instead: that says nothing about the title, so the renderer must not remember
  * it as "has no logo".
  */
@@ -149,10 +160,12 @@ export async function titleLogoFor(sourceId: string, animeId: string, anime: () 
   if (cache.has(key)) return cache.get(key) ?? null;
   try {
     const title = await anime();
-    const url = title ? ((await fromKitsu(title)) ?? (await fromCinemeta(title))) : null;
-    const logo = url ? { url, aspect: null } : null;
+    // Kitsu first; Cinemeta when Kitsu does not know the title or has neither picture for it.
+    const kitsu = title ? await fromKitsu(title) : null;
+    const art = kitsu?.logo || kitsu?.background ? kitsu : title ? await fromCinemeta(title) : null;
+    const logo = art?.logo || art?.background ? { url: art.logo, aspect: null, background: art.background } : null;
     cache.set(key, logo);
-    logger.info("logo", `${sourceId}/${animeId}: ${logo ? logo.url : "none"}`);
+    logger.info("logo", `${sourceId}/${animeId}: ${logo ? `${logo.url ?? "no logo"}, ${logo.background ?? "no background"}` : "none"}`);
     return logo;
   } catch (error) {
     logger.warn("logo", `${sourceId}/${animeId}: ${error instanceof Error ? error.message : String(error)}`);
