@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, RotateCw, Minus, Square, Copy, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCw, Minus, Square, Copy, X, Search } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { useSpotlightStore } from "@/stores/spotlightStore";
 import { UpdateButton } from "@/components/UpdateButton";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
+import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks, StreakBadge } from "@/components/StreakBadge";
 import { cn } from "@/lib/cn";
 import appIcon from "@/assets/app-icon.png";
 
@@ -130,11 +133,45 @@ export function TitleBar() {
           WindowControls their own `ml-auto` parked the update pill halfway across the bar, on top
           of the centred search box. UpdateButton renders nothing at all unless there is actually
           a newer release, in which case this collapses to just the window controls. */}
+      {onboardingCompleted && <TitleBarSearch />}
+
       <div className="ml-auto flex h-full shrink-0 items-center">
+        {onboardingCompleted && <TitleBarStreak />}
         <DownloadsButton variant="titlebar" className="mr-2" />
         <UpdateButton />
         <WindowControls />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The search box in the middle of the bar: opens quick search (SearchSpotlight), the same as
+ * Ctrl+K or the rail's search icon. Centred on the whole window, not on the free space between the
+ * bar's two ends, so it stays put whatever the right end is showing.
+ */
+function TitleBarSearch() {
+  const { t } = useTranslation();
+  return (
+    <button
+      onClick={() => useSpotlightStore.getState().toggle()}
+      className="app-no-drag absolute left-1/2 top-1/2 flex h-7 w-[min(360px,36vw)] -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-lg border border-border bg-text/[.05] px-3 text-xs text-muted transition-colors hover:border-text/20 hover:bg-text/[.08] hover:text-text"
+    >
+      <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+      <span className="truncate">{t("catalog.searchPlaceholder")}</span>
+      <kbd className="ml-auto shrink-0 rounded bg-text/[.08] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted">{hibiki.platform === "darwin" ? "⌘K" : "Ctrl K"}</kbd>
+    </button>
+  );
+}
+
+/** The watch streak, as the profile shows it (StreakBadge), from the same query. Nothing before a first streak day. */
+function TitleBarStreak() {
+  const activity = useQuery({ queryKey: ["dailyActivity", ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(ACTIVITY_DAYS) });
+  const streak = useMemo(() => computeStreaks(buildActivitySeries(activity.data ?? [], ACTIVITY_DAYS)), [activity.data]);
+  if (streak.current <= 0) return null;
+  return (
+    <div className="app-no-drag mr-2 origin-right scale-[.85]">
+      <StreakBadge current={streak.current} best={streak.best} atRisk={streak.atRisk} />
     </div>
   );
 }
