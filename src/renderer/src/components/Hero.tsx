@@ -13,6 +13,10 @@ export const HERO_ACTION_CLASS =
   "inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-900 shadow-[0_0_0_0_rgb(var(--color-accent)/0)] transition-[transform,box-shadow] hover:scale-[1.02] hover:shadow-[0_10px_30px_-6px_rgb(var(--color-accent)/0.55)] active:scale-[0.98]";
 
 const HERO_INTERVAL_MS = 7000;
+const HERO_BOTTOM_FADE: React.CSSProperties = {
+  maskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
+  WebkitMaskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
+};
 // A hero genre chip's own look - see GenreChip for the shared open-the-catalog logic.
 const HERO_GENRE_CHIP_CLASS = "rounded-full border border-accent/30 bg-accent/[.08] px-2.5 py-1 text-accent-text hover:border-accent/60 hover:bg-accent/[.16]";
 
@@ -208,7 +212,9 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
   const genres = (slide.genres ?? []).slice(0, 3);
   const [posterSrc, onPosterError] = useResizeProxyFallback(slide.posterUrl ?? undefined);
   return <section ref={sectionRef} className="relative isolate flex min-h-[clamp(540px,72vh,720px)] flex-col justify-end overflow-hidden px-10 pb-16 pt-24">
-    <div className="absolute inset-0 -z-10 overflow-hidden opacity-75">
+    {/* The picture dissolves at the bottom (a mask) into the page's tinted backdrop under it: fading it to a
+        flat colour left a hard band where that colour met the tint. */}
+    <div className="absolute inset-0 -z-10 overflow-hidden opacity-75" style={HERO_BOTTOM_FADE}>
       {posterSrc && (
         <motion.img
           src={posterSrc}
@@ -223,7 +229,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
       <div className="absolute inset-0" style={{ backgroundImage: [
         "linear-gradient(180deg, #17161b 0px, transparent 64px)",
         "linear-gradient(90deg, rgba(23,22,27,.82) 0%, rgba(23,22,27,.54) 42%, rgba(23,22,27,.08) 100%)",
-        "linear-gradient(0deg, #17161b 0px, rgba(23,22,27,.82) 48px, transparent 58%)",
+        "linear-gradient(0deg, rgba(23,22,27,.55) 0%, transparent 55%)",
       ].join(", ") }} />
     </div>
     <div className="max-w-[min(42rem,calc(100%-440px))]">
