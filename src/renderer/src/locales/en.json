@@ -119,6 +119,8 @@
       "downloadPicked": "Download",
       "clearPicked": "Clear",
       "titlePicked": "Download picked episodes",
+      "eyebrow": "Download",
+      "episodeSummary": "Episodes {{list}}",
       "allDownloaded": "Every episode in this dub is already downloaded.",
       "downloadCount_one": "Download {{count}} episode",
       "downloadCount_other": "Download {{count}} episodes"

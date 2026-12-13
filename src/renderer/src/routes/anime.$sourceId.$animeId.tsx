@@ -711,6 +711,7 @@ function AnimeDetailPage() {
             sourceId={sourceId}
             animeId={animeId}
             animeTitle={animeTitle(anime)}
+            posterUrl={anime.posterUrl ?? null}
             episode={downloadEpisode === "all" || Array.isArray(downloadEpisode) ? null : downloadEpisode}
             picked={Array.isArray(downloadEpisode) ? downloadEpisode : null}
             groups={groups}
@@ -1409,10 +1410,28 @@ function LibraryButton({ category, onSelect, onRemove }: { category: LibraryCate
  * picked here; the qualities offered are the first such episode's, and an episode without that
  * exact one falls back to its best (downloads.ts's selectPlayerLink).
  */
+const PILL = "inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors";
+const PILL_ON = "border-white bg-white text-black";
+const PILL_OFF = "border-white/15 bg-white/[.07] text-white/80 hover:bg-white/[.14] hover:text-white";
+const QUALITY_PILLS_MAX = 6;
+
+// "1-4, 7, 9-10": the episodes about to be saved, by number, runs folded.
+function episodeRanges(episodes: readonly Episode[]): string {
+  const numbers = [...new Set(episodes.map((ep) => ep.number))].sort((a, b) => a - b);
+  const runs: string[] = [];
+  for (let i = 0; i < numbers.length; i++) {
+    let j = i;
+    while (j + 1 < numbers.length && numbers[j + 1] === numbers[j] + 1) j++;
+    runs.push(j > i ? `${numbers[i]}–${numbers[j]}` : `${numbers[i]}`);
+    i = j;
+  }
+  return runs.join(", ");
+}
+
 function DownloadDialog({
-  sourceId, animeId, animeTitle, episode, picked, groups, defaultGroupId, downloadedIds, watchedIds, onClose, onStarted,
+  sourceId, animeId, animeTitle, posterUrl, episode, picked, groups, defaultGroupId, downloadedIds, watchedIds, onClose, onStarted,
 }: {
-  sourceId: string; animeId: string; animeTitle: string; episode: Episode | null;
+  sourceId: string; animeId: string; animeTitle: string; posterUrl: string | null; episode: Episode | null;
   // The episodes picked on the grid: of the dub on screen, so there is no dub to choose here.
   picked: Episode[] | null;
   groups: PlaybackGroup[]; defaultGroupId: string;
@@ -1481,27 +1500,35 @@ function DownloadDialog({
   };
 
   return (
-    <Modal onDismiss={onClose}>
-      <h2 className="text-base font-bold text-text">{t(episode ? "detail.downloadDialog.title" : picked ? "detail.downloadDialog.titlePicked" : "detail.downloadDialog.titleAll")}</h2>
-      <p className="mt-1 truncate text-sm text-muted">{episode ? labelOf(episode) : animeTitle}</p>
+    <Modal onDismiss={onClose} className="dark max-w-md border-white/10 bg-zinc-900/90 p-6 text-text backdrop-blur-xl">
+      {/* Like the header: the poster, the title, and what is about to be saved. */}
+      <div className="flex gap-4 pr-6">
+        {posterUrl && <img src={posterUrl} alt="" className="aspect-[2/3] w-16 shrink-0 rounded-lg object-cover shadow-[0_8px_24px_rgba(0,0,0,.5)]" />}
+        <div className="flex min-w-0 flex-col justify-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-text/55">{t("detail.downloadDialog.eyebrow")}</p>
+          <h2 className="mt-1 line-clamp-2 text-lg font-bold leading-snug tracking-[-.01em] text-text">{animeTitle}</h2>
+          {probe && <p className="mt-1 truncate text-sm text-text/70">
+            {[
+              episode ? labelOf(episode) : t("detail.downloadDialog.episodeSummary", { list: episodeRanges(targets) }),
+              groups.length > 1 || !isGenericDubTitle(groups.find((group) => group.id === groupId)?.title ?? "") ? groups.find((group) => group.id === groupId)?.title : null,
+            ].filter(Boolean).join(" · ")}
+          </p>}
+        </div>
+      </div>
 
       {groups.length > 1 && !picked && (
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("detail.downloadDialog.translation")}</p>
+        <div className="mt-5">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-text/55">{t("detail.downloadDialog.translation")}</p>
           <GroupDropdown groups={groups} activeGroupId={groupId} onSelect={(id) => { setGroupId(id); setVariantId(null); }} />
         </div>
       )}
 
       {!episode && offerUnwatched && (
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("detail.downloadDialog.episodes")}</p>
-          <div className="flex rounded-lg bg-text/[.06] p-0.5">
+        <div className="mt-5">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-text/55">{t("detail.downloadDialog.episodes")}</p>
+          <div className="flex flex-wrap gap-2">
             {([[true, unwatched.length, "unwatched"], [false, missing.length, "all"]] as const).map(([value, count, key]) => (
-              <button
-                key={key}
-                onClick={() => { setOnlyUnwatched(value); setVariantId(null); }}
-                className={cn("flex-1 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors", onlyUnwatched === value ? "bg-text/[.12] text-text" : "text-muted hover:text-text")}
-              >
+              <button key={key} onClick={() => { setOnlyUnwatched(value); setVariantId(null); }} className={cn(PILL, onlyUnwatched === value ? PILL_ON : PILL_OFF)}>
                 {t(`detail.downloadDialog.${key}`)} <span className="tabular-nums opacity-60">{count}</span>
               </button>
             ))}
@@ -1510,11 +1537,11 @@ function DownloadDialog({
       )}
 
       {!probe ? (
-        <p className="mt-4 text-sm text-muted">{t("detail.downloadDialog.allDownloaded")}</p>
-      ) : <div className="mt-4">
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("detail.downloadDialog.quality")}</p>
+        <p className="mt-5 text-sm text-muted">{t("detail.downloadDialog.allDownloaded")}</p>
+      ) : <div className="mt-5">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-text/55">{t("detail.downloadDialog.quality")}</p>
         {linksQuery.isLoading ? (
-          <p className="text-sm text-muted">{t("detail.downloadDialog.loadingQualities")}</p>
+          <div className="flex gap-2">{[0, 1, 2].map((i) => <span key={i} className="h-9 w-20 animate-pulse rounded-full bg-white/[.07]" />)}</div>
         ) : linksQuery.isError ? (
           <div className="text-sm text-rose-400">
             <p>{cloudflareCheckOf(linksQuery.error) ? t("common.cloudflareBlocked", { host: cloudflareCheckOf(linksQuery.error)!.host }) : t("common.loadFailed", { message: (linksQuery.error as Error).message })}</p>
@@ -1524,13 +1551,21 @@ function DownloadDialog({
           <p className="text-sm text-rose-400">{t("detail.episodeMenu.downloadUnsupported")}</p>
         ) : variants.length === 0 ? (
           <p className="text-sm text-muted">{t("detail.downloadDialog.qualityUnknown")}</p>
-        ) : variants.length === 1 ? (
-          <p className="text-sm font-semibold text-text">{variantOptions[0].label}</p>
+        ) : variants.length <= QUALITY_PILLS_MAX ? (
+          // A handful fit as buttons, one press each; more (a dub in every quality) go in a list.
+          <div className="flex flex-wrap gap-2">
+            {variantOptions.map((option) => (
+              <button key={option.id} onClick={() => setVariantId(option.id)} className={cn(PILL, (selected?.id ?? "") === option.id ? PILL_ON : PILL_OFF)}>
+                {option.label}
+                {option.badge && <span className="text-[11px] font-medium opacity-60">{option.badge}</span>}
+              </button>
+            ))}
+          </div>
         ) : (
           <SelectDropdown options={variantOptions} value={selected?.id ?? ""} onChange={setVariantId} placeholder={t("detail.downloadDialog.quality")} />
         )}
         {linksQuery.isSuccess && !unsupported && subtitleNames.length > 0 && (
-          <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+          <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
             <Captions className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             {t("detail.downloadDialog.subtitles", { list: subtitleNames.join(", ") })}
           </p>
@@ -1538,16 +1573,17 @@ function DownloadDialog({
       </div>}
 
       {onMobileData && probe && (
-        <p className="mt-4 rounded-lg bg-text/[.05] px-3 py-2 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
+        <p className="mt-5 rounded-xl bg-white/[.05] px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
       )}
 
-      <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("common.cancel")}</button>
+      <div className="mt-6 flex justify-end gap-2">
+        <button onClick={onClose} className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white">{t("common.cancel")}</button>
         {probe && <button
           onClick={onConfirm}
           disabled={!linksQuery.isSuccess || unsupported}
-          className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
         >
+          <Download className="h-4 w-4" strokeWidth={2.25} />
           {onMobileData ? t("detail.downloadDialog.downloadAnyway") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
         </button>}
       </div>
@@ -1562,7 +1598,7 @@ function DownloadDialog({
 // `position: fixed` descendants, which once made this dialog centre itself against the whole
 // scrollable page instead of the window. This page no longer applies one, but the portal stays: it
 // keeps the dialog out of the page's own stacking and scroll context. Same as SearchFiltersPanel.
-function Modal({ onDismiss, children }: { onDismiss: () => void; children: React.ReactNode }) {
+function Modal({ onDismiss, children, className }: { onDismiss: () => void; children: React.ReactNode; className?: string }) {
   const present = useIsPresent();
   useBackHandler(present, onDismiss);
   return createPortal(
@@ -1581,7 +1617,7 @@ function Modal({ onDismiss, children }: { onDismiss: () => void; children: React
         exit={{ opacity: 0, y: 6 }}
         transition={{ type: "spring", stiffness: 420, damping: 32 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl"
+        className={cn("w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl", className)}
       >
         <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
           <X className="h-4 w-4" strokeWidth={2} />

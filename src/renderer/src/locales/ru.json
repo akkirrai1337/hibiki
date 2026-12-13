@@ -121,6 +121,8 @@
       "downloadPicked": "Скачать",
       "clearPicked": "Снять выбор",
       "titlePicked": "Скачать выбранные серии",
+      "eyebrow": "Скачать",
+      "episodeSummary": "Серии {{list}}",
       "allDownloaded": "Все серии в этой озвучке уже скачаны.",
       "downloadCount_one": "Скачать {{count}} серию",
       "downloadCount_few": "Скачать {{count}} серии",

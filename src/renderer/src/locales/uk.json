@@ -121,6 +121,8 @@
       "downloadPicked": "Завантажити",
       "clearPicked": "Зняти вибір",
       "titlePicked": "Завантажити вибрані серії",
+      "eyebrow": "Завантажити",
+      "episodeSummary": "Серії {{list}}",
       "allDownloaded": "Усі серії в цьому озвученні вже завантажені.",
       "downloadCount_one": "Завантажити {{count}} серію",
       "downloadCount_few": "Завантажити {{count}} серії",
