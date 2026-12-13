@@ -38,6 +38,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { isCellular } from "@/lib/connectionQuality";
 import { resizedBackdropUrl, resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
+import { usePosterTint } from "@/lib/posterTint";
 import type { AnimeTitle, DownloadProgress, Episode, LibraryCategory, PlaybackGroup, PlayerLink, RelatedAnimeTitle, SourceInfo, WatchProgress } from "@shared/types";
 
 // How long a terminal download state (done/error/unsupported) stays shown on the chip before it
@@ -293,6 +294,11 @@ function AnimeDetailPage() {
     [animeQuery.data, titleKey],
   );
   useTitleExtras(sourceId, animeId, anime);
+  // The desktop backdrop of a title without wide art is a flat tint of its poster's color, like its
+  // header (see Overview): the same query, so this asks nothing more.
+  const titleArt = useTitleLogo(sourceId, animeId, !isMobile);
+  const flatBackdrop = !isMobile && !titleArt.pending && !titleArt.logo?.background;
+  const flatTint = usePosterTint(flatBackdrop ? anime?.posterUrl : null);
   const groups = groupsQuery.data ?? [];
   const activeGroup = groups.find((g) => g.id === requestedGroupId) ?? groups[0];
   const setActiveGroupId = (id: string) => navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, search: { group: id }, replace: true });
@@ -392,7 +398,8 @@ function AnimeDetailPage() {
         {/* Held back with the rest of the page: this backdrop is the poster, blurred, so painting
             the source's while a skeleton stands in front of it would change the whole page's tint
             the moment the real one arrives. */}
-        {anime?.posterUrl && <>
+        {flatBackdrop && flatTint && <div className="absolute inset-0" style={{ backgroundImage: `radial-gradient(ellipse 80% 70% at 75% 20%, rgb(${flatTint.join(" ")} / .16), transparent 80%)` }} />}
+        {anime?.posterUrl && !flatBackdrop && <>
           <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover opacity-30 blur-2xl dark:opacity-60" />
           {/* Reads --color-bg straight off the root element (see globals.css) rather than a
               hardcoded hex, same trick as ContinueWatchingRow's own PAGE_BG - so this scrim keeps
@@ -1010,39 +1017,39 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
   </section>;
 
   // Desktop: a cinema header. The title's wide background art fills the right of the header and melts
-  // into the dark left, where the logo (or the name), the facts and the buttons sit. A title without
-  // background art shows its poster there instead, sharp at its own shape, over a blur of itself, rather
-  // than a poster stretched to the width. A blur of the art tints the whole header; it fades into the
-  // page's own backdrop (see AnimeDetailPage) at the bottom. A click on the art opens the full poster.
+  // into the dark left, where the logo (or the name), the facts and the buttons sit; a blur of the art
+  // tints the whole header and runs on under the episodes for its fade. A title without background art
+  // shows its poster at the right instead, sharp at its own shape and ending above the franchise strip,
+  // on a flat tint of the poster's own color (a blur of a busy poster came out as muddy blotches), in a
+  // header only as tall as what is in it. A click on the art opens the full poster.
   const backdrop = logo?.background ?? null;
   const art = backdrop ?? anime.posterUrl ?? null;
   const ongoing = anime.status === "ongoing";
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[.07] text-sm font-semibold text-white/85 backdrop-blur-md transition-colors hover:bg-white/[.14] hover:text-white";
+  const posterTint = usePosterTint(backdrop || logoPending ? null : anime.posterUrl);
   return <section className="relative isolate">
-    <div className="relative min-h-[clamp(420px,56vh,560px)]">
-      {/* The art and its tint fade out together at the bottom, into the page's backdrop. */}
-      {/* Runs on under the episodes for its fade, so the art has no bottom edge. */}
-      {art && <div className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10 overflow-hidden">
-        {/* The tint: the art itself, blurred far, under everything. */}
+    <div className={cn("relative", backdrop ? "min-h-[clamp(420px,56vh,560px)]" : "min-h-[clamp(360px,44vh,440px)]")}>
+      {backdrop && <div className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10 overflow-hidden">
+        {/* The tint: the art itself, blurred far, under everything, fading out at the bottom. */}
         <div className="absolute inset-0 overflow-hidden" style={FADE_DOWN}>
-          <SmoothImage src={backdrop ? resizedBackdropUrl(backdrop) : art} alt="" className="h-full w-full scale-125 object-cover opacity-30 blur-3xl saturate-150" />
+          <SmoothImage src={resizedBackdropUrl(backdrop)} alt="" className="h-full w-full scale-125 object-cover opacity-30 blur-3xl saturate-150" />
         </div>
-        <button
-          type="button"
-          onClick={onPosterClick}
-          disabled={!anime.posterUrl}
-          aria-label={title}
-          tabIndex={-1}
-          style={FADE_IN_FROM_LEFT_AND_DOWN}
-          className={cn("pointer-events-auto absolute bottom-0 right-0 top-0 block cursor-default overflow-hidden", backdrop ? "w-[72%]" : "aspect-[2/3]")}
-        >
-          <SmoothImage src={backdrop ? resizedBackdropUrl(backdrop) : art} alt="" className={cn("h-full w-full object-cover", backdrop && "object-[center_22%]")} />
+        <button type="button" onClick={onPosterClick} disabled={!anime.posterUrl} aria-label={title} tabIndex={-1} style={FADE_IN_FROM_LEFT_AND_DOWN} className="pointer-events-auto absolute bottom-0 right-0 top-0 block w-[72%] cursor-default overflow-hidden">
+          <SmoothImage src={resizedBackdropUrl(backdrop)} alt="" className="h-full w-full object-cover object-[center_22%]" />
         </button>
       </div>}
+      {!backdrop && posterTint && <div
+        className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10"
+        style={{ ...FADE_DOWN, backgroundImage: `radial-gradient(ellipse 70% 90% at 85% 30%, rgb(${posterTint.join(" ")} / .34), transparent 75%), linear-gradient(90deg, rgb(${posterTint.join(" ")} / .06), rgb(${posterTint.join(" ")} / .16))` }}
+      />}
+      {!backdrop && art && <button type="button" onClick={onPosterClick} aria-label={title} tabIndex={-1} style={FADE_IN_FROM_LEFT_AND_DOWN} className="absolute bottom-0 right-0 top-0 -z-10 block w-[min(38%,34rem)] cursor-default overflow-hidden">
+        {/* Wider than its 2:3, from the top (where the faces usually are); the bottom fades out anyway. */}
+        <SmoothImage src={art} alt="" className="h-full w-full object-cover object-[center_12%]" />
+      </button>}
       {/* The left, where the text is: the page's own dark, so any art reads the same behind it. */}
       <div className="pointer-events-none absolute inset-x-0 -bottom-32 top-0 -z-10 bg-[linear-gradient(90deg,rgb(var(--color-bg)/.92)_0%,rgb(var(--color-bg)/.7)_32%,transparent_62%)]" style={FADE_DOWN} />
 
-      <div className="flex min-h-[inherit] max-w-[40rem] flex-col justify-end px-10 pb-9 pt-20">
+      <div className={cn("flex min-h-[inherit] max-w-[40rem] flex-col justify-end px-10 pb-9", backdrop ? "pt-20" : "pt-12")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold uppercase tracking-[.14em] text-text/55">
           {anime.type && <span>{anime.type}</span>}
           {anime.year ? <><Dot /><span>{anime.year}</span></> : null}
@@ -1081,7 +1088,7 @@ function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLi
         </div>
       </div>
     </div>
-    <FranchiseStrip className="mt-2 px-10" related={related} sourceId={sourceId} animeId={animeId} />
+    <FranchiseStrip className="mt-2" related={related} sourceId={sourceId} animeId={animeId} />
   </section>;
 }
 
@@ -1115,10 +1122,27 @@ function FranchiseStrip({ related, sourceId, animeId, className }: { related: Re
     const current = currentRef.current;
     if (!scroller || !current) return;
     scroller.scrollLeft = current.offsetLeft - (scroller.clientWidth - current.clientWidth) / 2;
+    updateEdges();
   }, [animeId, related.length]);
+  // Desktop: a side with more covers past it fades out, so a cover cut by the edge reads as "more this
+  // way" rather than as a cover cut off.
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const updateEdges = () => {
+    const scroller = scrollerRef.current;
+    if (!scroller || isMobile) return;
+    const start = scroller.scrollLeft > 2;
+    const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2;
+    setEdges((previous) => (previous.start === start && previous.end === end ? previous : { start, end }));
+  };
   if (!hasOthers) return null;
+  const edgeMask = `linear-gradient(90deg, ${edges.start ? "transparent, #000 4rem" : "#000"}, ${edges.end ? "#000 calc(100% - 4rem), transparent" : "#000"})`;
 
-  return <div ref={scrollerRef} className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "-mx-8 px-8", className)}>
+  return <div
+    ref={scrollerRef}
+    onScroll={updateEdges}
+    style={isMobile ? undefined : { maskImage: edgeMask, WebkitMaskImage: edgeMask }}
+    className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "px-10", className)}
+  >
     <div className="flex w-max gap-2 pb-1">
       {related.map((item) => {
         const status = item.status ? (STATUS_ID_ALIASES[item.status] ?? item.status) : null;
