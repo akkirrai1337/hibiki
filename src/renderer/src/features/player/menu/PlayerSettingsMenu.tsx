@@ -22,7 +22,6 @@ import {
   Timer,
   Type,
 } from "lucide-react";
-import { audioTrackOptions, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
 import { isGenericDubTitle } from "@/lib/dubTitle";
 import {
   DEFAULT_SUBTITLE_STYLE,
