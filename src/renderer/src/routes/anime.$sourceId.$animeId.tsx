@@ -1638,20 +1638,20 @@ function MobileTitleChrome({ posterUrl, siteUrl, bell }: { posterUrl?: string | 
  * same small muted type as the facts above, so it explains without competing with the title or the
  * Watch button. Nothing at all for a title reached any other way.
  */
-// The header's round glass buttons in small: the same look for the genres, which lead to the catalog.
-const ABOUT_GENRE_CHIP_CLASS = "inline-flex h-8 items-center rounded-full border border-white/10 bg-white/[.06] px-3.5 text-[13px] font-medium text-white/80 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[.12] hover:text-white";
-
-// Desktop: what the header leaves out to stay short - the genres, the whole description, and why the
-// title was recommended - under the episodes.
+// Desktop: what the header leaves out to stay short - the whole description, the genres (as one line of
+// links, each to the catalog filtered by it) and why the title was recommended - under the episodes.
 function TitleAbout({ anime, sourceId, animeId }: { anime: AnimeTitle; sourceId: string; animeId: string }) {
   const { t } = useTranslation();
-  const hasGenres = (anime.genres?.length ?? 0) > 0;
-  if (!hasGenres && !anime.description) return null;
-  return <section className="px-8 pt-10">
-    <h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text">{t("detail.about")}</h2>
-    {hasGenres && <div className="flex flex-wrap gap-2">{anime.genres!.map((g) => <GenreChip key={g} genre={g} sourceId={sourceId} className={ABOUT_GENRE_CHIP_CLASS} />)}</div>}
-    <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-3.5 text-left" />
-    {anime.description && <p className="mt-4 max-w-3xl select-text whitespace-pre-line text-sm leading-6 text-muted">{anime.description}</p>}
+  const genres = anime.genres ?? [];
+  if (genres.length === 0 && !anime.description) return null;
+  return <section className="max-w-3xl px-8 pt-10">
+    <h2 className="mb-3 text-xl font-bold tracking-[-.02em] text-text">{t("detail.about")}</h2>
+    {anime.description && <p className="select-text whitespace-pre-line text-sm leading-6 text-text/70">{anime.description}</p>}
+    {genres.length > 0 && <p className="mt-4 text-sm leading-6">
+      <span className="text-muted">{t("detail.genresLabel")}: </span>
+      {genres.map((g, i) => <span key={g}><GenreChip genre={g} sourceId={sourceId} className="text-text/85 underline-offset-4 transition-colors hover:text-text hover:underline" />{i < genres.length - 1 ? ", " : ""}</span>)}
+    </p>}
+    <RecommendationNote sourceId={sourceId} animeId={animeId} className="mt-2 text-left" />
   </section>;
 }
 
