@@ -5,14 +5,12 @@
 import { BrowserWindow } from "electron";
 import { CHALLENGE_PROBE_SCRIPT, destroyAllPooledWindows } from "./browserFetchHost";
 import type { ChallengeSession } from "./browserBridge";
+import { isClearanceCookie } from "@shared/cloudflare";
 
 const POLL_MS = 500;
 // Once the check is gone the page is still redirecting and writing its cookie; a short calm spell
 // before reading it, so the cookie read is the one the site set after the check.
 const SETTLE_MS = 1_000;
-// Cloudflare's own cookies - the clearance and its bot-management companions. Nothing else from the
-// site is taken: the app's requests must not start carrying a stranger's session.
-const isCloudflareCookie = (name: string) => name === "cf_clearance" || name.startsWith("__cf") || name.startsWith("cf_");
 
 export function solveChallengeInWindow(url: string): Promise<ChallengeSession | null> {
   const host = new URL(url).hostname;
@@ -59,7 +57,7 @@ export function solveChallengeInWindow(url: string): Promise<ChallengeSession | 
       if (!passedAt) passedAt = Date.now();
       if (Date.now() - passedAt < SETTLE_MS || win.isDestroyed()) return;
       const all = await win.webContents.session.cookies.get({ url });
-      const wanted = all.filter((cookie) => isCloudflareCookie(cookie.name));
+      const wanted = all.filter((cookie) => isClearanceCookie(cookie.name));
       finish({
         cookies: Object.fromEntries(wanted.map((cookie) => [cookie.name, cookie.value])),
         cookieHeader: wanted.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),

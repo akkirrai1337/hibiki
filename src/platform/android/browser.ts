@@ -6,6 +6,7 @@ import type { BrowserFetchResult, BrowserPort, ChallengeSession, HarvestedCookie
 import { HibikiBrowser } from "./native";
 import { disposeResolverPages, performBrowserResolve } from "./browserResolve";
 import { logger } from "../../core/logger";
+import { isClearanceCookie } from "@shared/cloudflare";
 
 const SHOW_AFTER_MS = 8_000;
 const GIVE_UP_AFTER_MS = 120_000;
@@ -17,7 +18,7 @@ const CHALLENGE_PROBE_SCRIPT = `
   (function () {
     var title = (document.title || "").toLowerCase();
     var challenged = /just a moment|attention required|checking your browser|verifying you are human|один момент/.test(title)
-      || !!document.querySelector("#challenge-running, #challenge-form, #cf-chl-widget, .cf-browser-verification, #turnstile-wrapper");
+      || !!document.querySelector("#challenge-running, #challenge-form, #cf-chl-widget, .cf-browser-verification, #turnstile-wrapper, #anubis_challenge");
     return { challenged: challenged, ready: document.readyState === "complete" };
   })();
 `;
@@ -185,21 +186,24 @@ async function browserFetch(pageUrl: string, targetUrl: string, options?: { meth
 
 // --- a check passed by the person ---------------------------------------------------------------
 // The site shown in the app's browser layout (title, address, close) until its check is gone, then
-// Cloudflare's own cookies and the WebView's User-Agent go back to core for the app's requests. The
-// WebView's cookie store is shared, so the hidden pages and APK sources are let through as well.
+// the check's own cookies (Cloudflare's or Anubis's) and the WebView's User-Agent go back to core for
+// the app's requests. The WebView's cookie store is shared, so the hidden pages and APK sources are let
+// through as well.
 const SOLVED_SETTLE_MS = 1_000;
-const isCloudflareCookie = (name: string) => name === "cf_clearance" || name.startsWith("__cf") || name.startsWith("cf_");
 
-/** The Cloudflare cookies the WebView holds for `url` and its parent domains. */
+/** The check's cookies (shared/cloudflare.ts) the WebView holds for `url` and its parent domains. */
 async function cloudflareCookies(url: string): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   for (const candidate of cookieUrlsFor(url)) {
     for (const [name, value] of parseCookies((await HibikiBrowser.cookies({ url: candidate })).value)) {
-      if (isCloudflareCookie(name) && !found.has(name)) found.set(name, value);
+      if (isClearanceCookie(name) && !found.has(name)) found.set(name, value);
     }
   }
   return found;
 }
+
+/** Whether the check has handed out its pass: Cloudflare's cf_clearance or Anubis's auth cookie. */
+const hasPass = (cookies: Map<string, string>) => [...cookies.keys()].some((name) => name === "cf_clearance" || name.includes("anubis-auth"));
 
 async function solveChallengeVisibly(url: string): Promise<ChallengeSession | null> {
   const key = `check:${new URL(url).origin}`;
@@ -217,8 +221,8 @@ async function solveChallengeVisibly(url: string): Promise<ChallengeSession | nu
       await sleep(POLL_MS);
       if (closed) {
         // Closed by the person once the check let them through: the clearance is there all the same.
-        if ((await cloudflareCookies(url)).has("cf_clearance")) {
-          logger.info("cloudflare", `check window for ${host} closed after cf_clearance was set`);
+        if (hasPass(await cloudflareCookies(url))) {
+          logger.info("cloudflare", `check window for ${host} closed after its pass cookie was set`);
           break;
         }
         return null;
@@ -231,7 +235,7 @@ async function solveChallengeVisibly(url: string): Promise<ChallengeSession | nu
       }
       // A site whose page never finishes loading (ads, long-polling) still counts once the
       // interstitial is gone and the check has handed out its cookie.
-      const through = !!state && !state.challenged && (state.ready || (await cloudflareCookies(url)).has("cf_clearance"));
+      const through = !!state && !state.challenged && (state.ready || hasPass(await cloudflareCookies(url)));
       if (!through) {
         passedAt = 0;
         continue;

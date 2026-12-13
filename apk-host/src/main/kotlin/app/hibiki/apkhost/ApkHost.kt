@@ -113,7 +113,7 @@ class ApkHost(val dataDir: File) {
     /** Settings > Network's "Reset Cloudflare": every site is asked for its check again. */
     fun resetClearances() {
         Clearances.clear()
-        android.webkit.CookieManager.getInstance().removeCookiesWhere { it.name == "cf_clearance" || it.name.startsWith("__cf") || it.name.startsWith("cf_") }
+        android.webkit.CookieManager.getInstance().removeCookiesWhere { it.name == "cf_clearance" || it.name.startsWith("__cf") || it.name.startsWith("cf_") || "anubis-auth" in it.name }
     }
     fun trust(packageName: String, fingerprint: String) {
         val installed = store.find(packageName) ?: throw IllegalStateException("$packageName is not installed")

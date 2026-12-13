@@ -6,6 +6,7 @@ import { app, session, type Session } from "electron";
 import dns from "node:dns";
 import { Agent, ProxyAgent, type Dispatcher } from "undici";
 import type { DohProvider, NetworkConfig } from "@shared/types";
+import { isClearanceCookie } from "@shared/cloudflare";
 import { logger } from "../core/logger";
 import { setHttpDispatcher } from "../platform/electron/http";
 
@@ -111,13 +112,13 @@ export async function applyNetworkConfig(config: NetworkConfig): Promise<void> {
   logger.info("network", `proxy ${proxy ? "on" : "off"}, DNS-over-HTTPS ${config.doh}`);
 }
 
-/** Drops Cloudflare's cookies from every session, so the hidden browser pages pass the check anew. */
+/** Drops Cloudflare's (and Anubis's) cookies from every session, so the hidden browser pages pass the check anew. */
 export async function clearCloudflareCookies(): Promise<void> {
   for (const target of [session.defaultSession, ...sessions]) {
     const cookies = await target.cookies.get({});
     await Promise.all(
       cookies
-        .filter((cookie) => cookie.name === "cf_clearance" || cookie.name.startsWith("__cf"))
+        .filter((cookie) => isClearanceCookie(cookie.name))
         .map((cookie) => {
           const host = (cookie.domain ?? "").replace(/^\./, "");
           return target.cookies.remove(`http${cookie.secure ? "s" : ""}://${host}${cookie.path ?? "/"}`, cookie.name).catch(() => undefined);

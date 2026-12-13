@@ -23,10 +23,13 @@ const CHALLENGE_BODY = /_cf_chl_opt|cf-chl-|cf_chl_|challenge-error-text|id="cha
 // A firewall rule that simply refuses the visitor ("Sorry, you have been blocked", error 1020) has no
 // check to pass: offering a window for it would only show the same refusal.
 const BLOCKED_BODY = /you have been blocked|error code:?\s*10(0\d|1\d|20)\b/i;
+// Anubis's wall (shared/cloudflare.ts) carries its challenge in this script element, whatever the status.
+const ANUBIS_BODY = /id=["']anubis_challenge["']/i;
 
-/** Whether this answer is Cloudflare's challenge page rather than the site's own. */
+/** Whether this answer is Cloudflare's (or Anubis's) challenge page rather than the site's own. */
 export function isCloudflareChallenge(status: number, headers: Record<string, string>, body: string): boolean {
   if (header(headers, "cf-mitigated").toLowerCase() === "challenge") return true;
+  if (ANUBIS_BODY.test(body.slice(0, 64_000))) return true;
   if (status !== 403 && status !== 503 && status !== 429) return false;
   if (!/cloudflare/i.test(header(headers, "server"))) return false;
   const head = body.slice(0, 64_000);
@@ -35,7 +38,7 @@ export function isCloudflareChallenge(status: number, headers: Record<string, st
 
 /** A source's own error text for a check it could not pass by itself (APK sources on Android). */
 export function challengeUrlInError(message: string): string | null {
-  return message.match(/Cloudflare challenge could not be solved for (\S+)/i)?.[1] ?? null;
+  return message.match(/(?:Cloudflare|Anubis) challenge could not be solved for (\S+)/i)?.[1] ?? null;
 }
 
 // --- clearances ----------------------------------------------------------------------------------

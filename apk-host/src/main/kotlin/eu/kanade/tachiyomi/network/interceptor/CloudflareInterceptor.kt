@@ -11,15 +11,33 @@ import java.io.IOException
  * and falls back to asking the person; here the person is always asked - the application opens the
  * site in a window of its own (core/extensions/cloudflare.ts), and the clearance that earns reaches
  * this process through [Clearances]. The error's text is what the application recognises.
+ *
+ * Anubis's proof-of-work wall (hdrezka's mirrors use it) is recognised here too and goes the same
+ * way: it answers 200 with a page of its own, which a source would otherwise parse as the site's -
+ * hdrezka took its heading "Проверяем, что вы не бот!" for the title's name and then failed to find
+ * the player on it.
  */
 class CloudflareInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
-        if (!shouldIntercept(response)) return response
         val url = request.url.toString()
-        response.close()
-        throw CloudflareChallengeException(url)
+        if (shouldIntercept(response)) {
+            response.close()
+            throw CloudflareChallengeException(url)
+        }
+        if (isAnubisChallenge(response)) {
+            response.close()
+            throw AnubisChallengeException(url)
+        }
+        return response
+    }
+
+    private fun isAnubisChallenge(response: Response): Boolean {
+        if (response.header("Content-Type")?.contains("html", ignoreCase = true) != true) return false
+        // The wall is a few kilobytes; a page of the site's own is not read past the first part.
+        val html = runCatching { response.peekBody(ANUBIS_PEEK_BYTES).string() }.getOrNull() ?: return false
+        return ANUBIS_MARKER.containsMatchIn(html)
     }
 
     private fun shouldIntercept(response: Response): Boolean {
@@ -36,6 +54,9 @@ class CloudflareInterceptor : Interceptor {
     private companion object {
         val ERROR_CODES = listOf(403, 503)
         val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
+        const val ANUBIS_PEEK_BYTES = 64L * 1024
+        // The challenge rides in a JSON script element of this id on every Anubis version since 1.x.
+        val ANUBIS_MARKER = Regex("""id=["']anubis_challenge["']""", RegexOption.IGNORE_CASE)
     }
 }
 
@@ -46,6 +67,13 @@ class CloudflareInterceptor : Interceptor {
  */
 class CloudflareChallengeException(val url: String, cause: Throwable? = null) :
     IOException("Cloudflare challenge could not be solved for $url", cause)
+
+/**
+ * A page was answered with Anubis's proof-of-work wall. The application offers the same check window
+ * (challengeUrlInError reads this sentence too); the window passes the wall by itself and hands its
+ * auth cookie and User-Agent back through [Clearances], as for Cloudflare.
+ */
+class AnubisChallengeException(val url: String) : IOException("Anubis challenge could not be solved for $url")
 
 /**
  * What a passed check leaves: the clearance cookies and the User-Agent they are bound to (Cloudflare

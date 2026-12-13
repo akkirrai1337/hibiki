@@ -3,7 +3,7 @@ import type { HttpRequest, HttpResponse, Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
 import { challengeUrlInError, forgetClearance, isCloudflareChallenge, rememberClearance, solveChallenge, withClearance } from "./cloudflare";
 import { clearNetFetchCache, performNetFetch } from "./netFetch";
-import { cloudflareCheckError, cloudflareCheckOf } from "@shared/cloudflare";
+import { cloudflareCheckError, cloudflareCheckOf, isClearanceCookie } from "@shared/cloudflare";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -27,9 +27,24 @@ describe("isCloudflareChallenge", () => {
     expect(isCloudflareChallenge(403, { server: "cloudflare" }, `<title>Attention Required! | Cloudflare</title><h1>Sorry, you have been blocked</h1>`)).toBe(false);
   });
 
+  it("recognises Anubis's proof-of-work wall, which answers 200 from the site's own server", () => {
+    // Trimmed from hdrezka.me's answer to a browser User-Agent (Anubis v1.27, Russian locale).
+    const anubis = `<!doctype html><html lang="ru"><head><title>Проверяем, что вы не бот!</title><script id="anubis_version" type="application/json">"v1.27.0"</script><script id="anubis_challenge" type="application/json">{"rules":{"algorithm":"fast","difficulty":2}}</script></head><body><h1 id="title">Проверяем, что вы не бот!</h1></body></html>`;
+    expect(isCloudflareChallenge(200, { server: "nginx" }, anubis)).toBe(true);
+    expect(isCloudflareChallenge(200, { server: "nginx" }, `<p>anubis_challenge is just a word here</p>`)).toBe(false);
+  });
+
   it("reads the page out of an APK source's give-up message", () => {
     expect(challengeUrlInError("java.io.IOException: Cloudflare challenge could not be solved for https://a.example/x")).toBe("https://a.example/x");
+    expect(challengeUrlInError("java.io.IOException: Anubis challenge could not be solved for https://hdrezka.me/films/1.html")).toBe("https://hdrezka.me/films/1.html");
     expect(challengeUrlInError("HTTP 500")).toBeNull();
+  });
+});
+
+describe("isClearanceCookie", () => {
+  it("takes the checks' own cookies and nothing of the site's", () => {
+    for (const name of ["cf_clearance", "__cf_bm", "cf_chl_rc_m", "techaro.lol-anubis-auth-d82da6a5", "within.website-x-cmd-anubis-auth"]) expect(isClearanceCookie(name), name).toBe(true);
+    for (const name of ["PHPSESSID", "dle_user_id", "techaro.lol-anubis-cookie-verification-d82da6a5"]) expect(isClearanceCookie(name), name).toBe(false);
   });
 });
 
