@@ -41,3 +41,7 @@ apk-host/.gradle/
 # Local scripts. The ones already in the repository stay tracked (the build, the release workflow and
 # the README's install.sh need them); anything new here stays out of git.
 scripts/
+
+# Local notes, not for the public: CLAUDE.md in the root, every other private .md in temp/.
+CLAUDE.md
+temp/

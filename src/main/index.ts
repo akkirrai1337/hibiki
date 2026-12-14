@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell } from "electron";
+import { app, BrowserWindow, Menu, protocol, shell } from "electron";
 import { IPC } from "@shared/ipc";
 import { ExtensionRuntime } from "../core/extensions/runtime";
 import { destroyAllPooledWindows } from "./extensions/browserFetchHost";
@@ -22,28 +22,25 @@ import { registerMarketplaceHandlers } from "./ipc/marketplace";
 import { repairMissingResolverDependencies } from "../core/api/extensions";
 import { registerDownloadHandlers } from "./ipc/downloads";
 import { registerProfileBannerHandlers } from "./ipc/profileBanner";
-import { installPlayerHeaderInjector, registerPlayerHeaderOrigin, registerPlayerHeaders, unregisterPlayerHeaders } from "./playerHeaders";
-import { imageBytesThisSession, installImageStats } from "./imageStats";
-import { applyNetworkConfig, clearCloudflareCookies } from "./network";
-import { dataBytesThisSession, setNetworkConfig } from "../core/networkConfig";
-import { forgetAllClearances } from "../core/extensions/cloudflare";
-import { clearHttpCache, httpCacheSize } from "../core/extensions/httpCache";
-import { clearTitleSnapshots, titleSnapshotsSize } from "../core/extensions/titleSnapshots";
-import { resolveFinalStreamUrl } from "./playerStream";
+import { registerPlayerHandlers } from "./ipc/player";
+import { registerDiscordHandlers } from "./ipc/discord";
+import { registerWindowHandlers } from "./ipc/window";
+import { registerNetworkHandlers } from "./ipc/network";
+import { registerAppHandlers } from "./ipc/app";
+import { registerUpdateHandlers } from "./ipc/updates";
+import { registerLogHandlers } from "./ipc/logs";
+import { installPlayerHeaderInjector } from "./playerHeaders";
+import { installImageStats } from "./imageStats";
 import { readSnapshotPlan, runSnapshotPlan } from "./snapshot";
-import { clearDiscordPresence, setDiscordRpcEnabled, setIdleDiscordPresence, shutdownDiscordRpc, updateDiscordPresence } from "./discordRpc";
+import { shutdownDiscordRpc } from "./discordRpc";
 import { DEEP_LINK_SCHEME, findDeepLinkInArgv, parseWatchDeepLink } from "../core/deepLink";
-import { createBackup, restoreBackup } from "./backup";
-import { log, logger, recentEntries, type LogEntry, type LogLevel } from "../core/logger";
+import { logger } from "../core/logger";
 import { initLogger } from "./logFile";
+import { isHardwareAccelerationEnabled } from "./hardwareAcceleration";
 import { getPlatform, installPlatform } from "../core/platform";
 import { createElectronPlatform } from "../platform/electron";
 import { APK_IMAGE_SCHEME, getApkHost } from "../platform/electron/apkHost";
-import { exportLog, openLogFolder } from "./logExport";
-import { isHardwareAccelerationEnabled, setHardwareAccelerationEnabled } from "./hardwareAcceleration";
-import { collectMemorySnapshot, formatMemorySnapshot } from "./memoryDiagnostics";
-import { checkForUpdate, cleanUpdateLeftovers, downloadAndInstall } from "../core/updates";
-import type { AppUpdate, DiscordPresence, NetworkConfig, TrafficSnapshot, UpdateDownloadProgress } from "@shared/types";
+import { cleanUpdateLeftovers } from "../core/updates";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -151,7 +148,7 @@ let extensionRuntime: ExtensionRuntime | null = null;
 // gradient "background theme" option (see lib/theme.ts) the buttons' backing color couldn't
 // follow. Fully custom buttons are just regular page content, so they follow app theming exactly
 // the same as everything else, at the cost of us owning their hit-testing/hover/click ourselves
-// (see the new window:* IPC handlers below) instead of getting that for free from the OS. macOS
+// (see the window:* IPC handlers in ipc/window.ts) instead of getting that for free from the OS. macOS
 // uses the standard native frame and title bar.
 /** Where macOS puts the window's traffic lights: centred in the 40px title bar (3 x 12px and gaps, about 52px wide). TitleBar.tsx leaves room for them. */
 const MAC_TRAFFIC_LIGHTS = { x: 14, y: 14 };
@@ -386,162 +383,13 @@ app.whenReady().then(async () => {
   registerProfileBannerHandlers();
   installPlayerHeaderInjector();
   installImageStats();
-  ipcMain.handle(IPC.playerRegisterHeaders, (_e, url: string, headers: Record<string, string> | null) =>
-    registerPlayerHeaders(url, headers),
-  );
-  ipcMain.handle(IPC.playerRegisterHeaderOrigin, (_e, sessionId: string, url: string) =>
-    registerPlayerHeaderOrigin(sessionId, url),
-  );
-  ipcMain.handle(IPC.playerUnregisterHeaders, (_e, sessionId: string) => unregisterPlayerHeaders(sessionId));
-  // Chromium's own socket preconnect, in the session the player's requests go out through.
-  ipcMain.handle(IPC.playerPreconnect, (event, origins: unknown) => {
-    if (!Array.isArray(origins)) return;
-    for (const origin of origins) {
-      if (typeof origin === "string" && /^https?:\/\//i.test(origin)) event.sender.session.preconnect({ url: origin, numSockets: 1 });
-    }
-  });
-  ipcMain.handle(IPC.playerResolveStreamUrl, (_e, url: string, headers: Record<string, string> | null) =>
-    resolveFinalStreamUrl(url, headers),
-  );
-  ipcMain.handle(IPC.discordSetEnabled, (_e, enabled: boolean) => setDiscordRpcEnabled(enabled));
-  ipcMain.handle(IPC.discordUpdatePresence, (_e, presence: DiscordPresence) => updateDiscordPresence(presence));
-  ipcMain.handle(IPC.discordSetIdlePresence, () => setIdleDiscordPresence());
-  ipcMain.handle(IPC.discordClearPresence, () => clearDiscordPresence());
-
-  // `-webkit-app-region: drag` correctly detects the drag region even while maximized, but the
-  // native "unmaximize and follow the cursor" behavior a real OS titlebar gives for free just
-  // doesn't happen on Windows for a frameless+titleBarOverlay window - confirmed live, nothing
-  // moves at all. Synchronous (sendSync, not invoke) so this runs to completion - unmaximizing the
-  // window - before Chromium's own native drag-intent handling for this same mousedown can decide
-  // "maximized, nothing to drag" and give up on it.
-  ipcMain.on(IPC.windowUnmaximizeForDrag, (event, cursorX: number) => {
-    if (mainWindow?.isMaximized()) {
-      // Keep the cursor at the same relative X fraction across the titlebar it had before,
-      // instead of the window jumping to align its edge under the cursor - matches how a real OS
-      // drag-to-restore "peels" the window off from under the pointer.
-      const [maximizedWidth] = mainWindow.getSize();
-      const fraction = cursorX / maximizedWidth;
-      mainWindow.unmaximize();
-      const [restoredWidth] = mainWindow.getSize();
-      mainWindow.setPosition(Math.round(cursorX - restoredWidth * fraction), 0);
-    }
-    event.returnValue = true;
-  });
-
-  // The custom minimize/maximize/close buttons TitleBar.tsx draws (see the comment on
-  // createWindow above for why they're not the OS's own titleBarOverlay ones) - plain
-  // fire-and-forget commands, `on`/`send` rather than `handle`/`invoke` since the renderer has
-  // nothing to wait on a response for.
-  ipcMain.on(IPC.windowMinimize, () => mainWindow?.minimize());
-  ipcMain.on(IPC.windowToggleMaximize, () => {
-    if (mainWindow?.isMaximized()) mainWindow.unmaximize();
-    else mainWindow?.maximize();
-  });
-  ipcMain.on(IPC.windowClose, () => mainWindow?.close());
-  ipcMain.handle(IPC.windowIsMaximized, () => mainWindow?.isMaximized() ?? false);
-  ipcMain.handle(IPC.windowIsFullScreen, () => mainWindow?.isFullScreen() ?? false);
-
-  ipcMain.handle(IPC.playerCaptureFrame, async () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    // Read decoded video pixels, not the composited window (which includes controls).
-    // Execute inside each frame so an embedded player's own video can be inspected too.
-    // If a stream forbids canvas export, keep the previous thumbnail rather than
-    // falling back to a screenshot containing controls, menus, or advertisements.
-    for (const frame of mainWindow.webContents.mainFrame.framesInSubtree) {
-      try {
-        const dataUrl = await frame.executeJavaScript(`(() => {
-          const videos = [...document.querySelectorAll('video')]
-            .filter(v => v.readyState >= 2 && v.videoWidth && v.videoHeight && !v.seeking && v.getClientRects().length)
-            .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight);
-          for (const video of videos) {
-            try {
-              const canvas = document.createElement('canvas');
-              canvas.width = 400;
-              canvas.height = Math.max(1, Math.round(400 * video.videoHeight / video.videoWidth));
-              const context = canvas.getContext('2d');
-              if (!context) continue;
-              context.drawImage(video, 0, 0, canvas.width, canvas.height);
-              return canvas.toDataURL('image/jpeg', 0.8);
-            } catch { /* Cross-origin or protected video: do not capture the UI. */ }
-          }
-          return null;
-        })()`);
-        if (typeof dataUrl === "string" && dataUrl.startsWith("data:image/jpeg;base64,")) return dataUrl;
-      } catch { /* A navigating or detached iframe can disappear during capture. */ }
-    }
-    return null;
-  });
-
-  ipcMain.handle(IPC.appGetVersion, () => app.getVersion());
-  ipcMain.handle(IPC.networkConfigure, async (_e, config: NetworkConfig) => {
-    setNetworkConfig(config);
-    await applyNetworkConfig(config);
-  });
-  ipcMain.handle(IPC.networkResetCloudflare, async () => {
-    forgetAllClearances();
-    await clearCloudflareCookies();
-  });
-  ipcMain.handle(IPC.networkTraffic, (): TrafficSnapshot => ({ data: dataBytesThisSession(), images: imageBytesThisSession() }));
-  // Source pages kept for revalidation, and the titles' saved episode lists.
-  ipcMain.handle(IPC.networkSourceCacheSize, async () => (await httpCacheSize()) + (await titleSnapshotsSize()));
-  ipcMain.handle(IPC.networkClearSourceCache, async () => { await clearHttpCache(); await clearTitleSnapshots(); });
-  ipcMain.handle(IPC.appHttpCacheSize, () => session.defaultSession.getCacheSize());
-  ipcMain.handle(IPC.appClearHttpCache, () => session.defaultSession.clearCache());
-  // Chromium names the GPU only in its "complete" info, as ANGLE's renderer string
-  // ("ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Direct3D11 ...)").
-  ipcMain.handle(IPC.appGpu, async () => {
-    try {
-      const info = (await app.getGPUInfo("complete")) as { auxAttributes?: { glRenderer?: string } };
-      const name = info.auxAttributes?.glRenderer ?? "";
-      return { name, nvidiaRtx: /NVIDIA/i.test(name) && /\bRTX\b/i.test(name) };
-    } catch {
-      return { name: "", nvidiaRtx: false };
-    }
-  });
-  ipcMain.handle(IPC.updatesCheck, () => checkForUpdate());
-  // One handler for both halves on purpose - see downloadAndInstall in core/updates.ts.
-  ipcMain.handle(IPC.updatesDownloadAndInstall, (event, update: AppUpdate) =>
-    downloadAndInstall(update, (receivedBytes, totalBytes) => {
-      if (!event.sender.isDestroyed()) {
-        event.sender.send(IPC.updatesProgress, { receivedBytes, totalBytes } satisfies UpdateDownloadProgress);
-      }
-    }),
-  );
-  ipcMain.handle(IPC.updatesOpenRelease, (_e, url: string) => {
-    // Only this project's own releases - shell.openExternal hands the string to the OS, so an
-    // arbitrary one from the renderer would be a way to launch anything the shell knows how to.
-    if (/^https:\/\/github\.com\/akkirrai1337\/hibiki\/releases\//.test(url)) return shell.openExternal(url);
-    logger.warn("update", `refused to open a non-release URL: ${url}`);
-    return Promise.resolve();
-  });
-  ipcMain.handle(IPC.logsExport, () => exportLog());
-  ipcMain.handle(IPC.logsRecent, (_e, limit?: number): LogEntry[] => recentEntries(limit ?? 300));
-  ipcMain.on(IPC.logsOpenFolder, () => openLogFolder());
-  // Per-process memory for Settings > Diagnostics. `record` also writes the snapshot into the log,
-  // so an exported log carries the numbers the user was looking at.
-  ipcMain.handle(IPC.appGetHardwareAcceleration, () => isHardwareAccelerationEnabled());
-  ipcMain.handle(IPC.appSetHardwareAcceleration, (_e, enabled: boolean) => setHardwareAccelerationEnabled(enabled === true));
-  ipcMain.handle(IPC.diagnosticsMemory, (_e, record?: boolean) => {
-    const snapshot = collectMemorySnapshot();
-    if (record) log("info", "memory", formatMemorySnapshot(snapshot));
-    return snapshot;
-  });
-  // The renderer half of the log: playback errors (hls.js, <video> media errors, a failed
-  // resolvePlayerLink) only ever surface there, and those are exactly the lines that make an
-  // exported log answer "why didn't this episode play" instead of stopping at "the links loaded".
-  ipcMain.on(IPC.logsAppend, (_e, level: LogLevel, scope: string, message: string) => {
-    log(level, `ui:${scope}`, String(message).slice(0, 4000));
-  });
-  ipcMain.handle(IPC.backupCreate, (_e, localStorageEntries: Record<string, string>) => createBackup(localStorageEntries));
-  ipcMain.handle(IPC.backupRestore, () => restoreBackup());
-  // Restoring a backup replaces hibiki.db and the extensions directory out from under this same
-  // running process (see backup.ts) - relaunching is simpler and more robust than trying to
-  // reopen the DB and re-run ExtensionRuntime.reload() live mid-session, and matches how a restore
-  // reads to the user anyway ("this is a fresh start from the backup"), not a hot-reload.
-  ipcMain.on(IPC.appRelaunch, () => {
-    app.relaunch();
-    app.exit();
-  });
+  registerPlayerHandlers(() => mainWindow);
+  registerDiscordHandlers();
+  registerWindowHandlers(() => mainWindow);
+  registerNetworkHandlers();
+  registerAppHandlers();
+  registerUpdateHandlers();
+  registerLogHandlers();
 
   createWindow();
   // A transient failure while installing a hidden resolver must not permanently turn a source
