@@ -37,3 +37,6 @@ docs/*.md
 .tmp/
 apk-host/build/
 apk-host/.gradle/
+
+# Local release signing script (asks for the keystore passwords)
+scripts/build-release-apk.ps1
