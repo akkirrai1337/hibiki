@@ -6,8 +6,20 @@ import { DEFAULT_SUBTITLE_STYLE, normalizeSubtitleStyle, type SubtitleStyle } fr
 // Mirrors the player-related fields of Android's AppPreferencesState. Lives in its own store
 // (rather than uiStore) since most of these are set from the in-player quick settings menu, not
 // the app's Settings page - the two skip-timer values below are the exception (Settings page).
-export const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
-export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
+// Any speed in this range, in steps of PLAYBACK_SPEED_STEP (the speed page's slider and -/+), with a
+// row of common ones to jump to.
+export const PLAYBACK_SPEED_MIN = 0.25;
+export const PLAYBACK_SPEED_MAX = 4;
+export const PLAYBACK_SPEED_STEP = 0.05;
+export const PLAYBACK_SPEED_PRESETS = [1, 1.25, 1.5, 2, 3] as const;
+export type PlaybackSpeed = number;
+
+/** A speed on the step grid and inside the range; anything unreadable is normal speed. */
+export function normalizePlaybackSpeed(speed: number): PlaybackSpeed {
+  if (!Number.isFinite(speed)) return 1;
+  const stepped = Math.round(speed / PLAYBACK_SPEED_STEP) * PLAYBACK_SPEED_STEP;
+  return Number(Math.min(PLAYBACK_SPEED_MAX, Math.max(PLAYBACK_SPEED_MIN, stepped)).toFixed(2));
+}
 
 // Bounds for the two skip-timer settings below - a slider needs a fixed range, and letting either
 // go to 0 or absurdly high defeats the point (an instant, unannounced auto-skip; or a button that
@@ -127,7 +139,7 @@ export const usePlayerPrefsStore = create<PlayerPrefsState>()(
       setDataSaver: (dataSaver) => set({ dataSaver }),
       setAutoSkipSegments: (autoSkipSegments) => set({ autoSkipSegments }),
       setAutoPlayNextEpisode: (autoPlayNextEpisode) => set({ autoPlayNextEpisode }),
-      setPlaybackSpeed: (playbackSpeed) => set({ playbackSpeed }),
+      setPlaybackSpeed: (playbackSpeed) => set({ playbackSpeed: normalizePlaybackSpeed(playbackSpeed) }),
       setAutoSkipDelaySeconds: (seconds) => set({ autoSkipDelaySeconds: clampSkipTimer(seconds) }),
       setSkipButtonTimeoutSeconds: (seconds) => set({ skipButtonTimeoutSeconds: clampSkipTimer(seconds) }),
       setWatchedThresholdPercent: (percent) => set({ watchedThresholdPercent: clampWatchedThreshold(percent) }),

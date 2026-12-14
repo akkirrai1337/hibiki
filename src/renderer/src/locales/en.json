@@ -245,6 +245,7 @@
     },
     "settings": {
       "speed": "Speed",
+      "speedNormal": "Normal",
       "autoSkipSegments": "Skip opening/ending",
       "autoPlayNextEpisode": "Auto-play next episode",
       "translation": "Voiceover",

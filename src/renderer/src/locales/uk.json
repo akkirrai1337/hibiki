@@ -251,6 +251,7 @@
     },
     "settings": {
       "speed": "Швидкість",
+      "speedNormal": "Звичайна",
       "autoSkipSegments": "Пропускати опенінг/ендінг",
       "autoPlayNextEpisode": "Наступний епізод автоматично",
       "translation": "Озвучення",
