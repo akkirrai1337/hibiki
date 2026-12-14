@@ -444,6 +444,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         {repositoryPendingRemoval && (
           <RemoveRepositoryDialog
             url={repositoryPendingRemoval}
+            result={resultByUrl.get(repositoryPendingRemoval)}
             onConfirm={() => { removeRepository(repositoryPendingRemoval); setRepositoryPendingRemoval(null); }}
             onDismiss={() => setRepositoryPendingRemoval(null)}
           />

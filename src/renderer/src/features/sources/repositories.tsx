@@ -1,10 +1,12 @@
 // The sources page's Repositories tab and its add/remove dialogs.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Globe, Copy, Trash2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/Modal";
+import { DialogObjectCard, DialogTitle } from "@/components/dialogParts";
 import type { RepositoryFetchResult } from "@shared/types";
 import { CenteredMessage } from "./parts";
 
@@ -37,14 +39,19 @@ export function RepositoriesTab({
   );
 }
 
-function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result: RepositoryFetchResult | undefined; onOpen: () => void; onRemove: () => void }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const statusText = !result
+/** The repository's one-line status: still loading, how many sources it lists, or why it failed. */
+function repositoryStatusText(t: TFunction, result: RepositoryFetchResult | undefined): string {
+  return !result
     ? t("sources.repositoryLoading")
     : result.ok
       ? t("sources.repositoriesExtensionCount", { count: result.extensions.filter((e) => e.type === "source").length })
       : result.error;
+}
+
+function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result: RepositoryFetchResult | undefined; onOpen: () => void; onRemove: () => void }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const statusText = repositoryStatusText(t, result);
 
   return (
     <motion.div
@@ -144,12 +151,13 @@ export function AddRepositoryDialog({ onAdd, onClose }: { onAdd: (url: string) =
   );
 }
 
-export function RemoveRepositoryDialog({ url, onConfirm, onDismiss }: { url: string; onConfirm: () => void; onDismiss: () => void }) {
+export function RemoveRepositoryDialog({ url, result, onConfirm, onDismiss }: { url: string; result: RepositoryFetchResult | undefined; onConfirm: () => void; onDismiss: () => void }) {
   const { t } = useTranslation();
   return (
     <Modal onDismiss={onDismiss}>
-      <h2 className="text-base font-bold text-text">{t("sources.repositoriesRemoveConfirmTitle")}</h2>
-      <p className="mt-2 select-text text-sm leading-relaxed text-muted">{t("sources.repositoriesRemoveConfirmMessage", { name: repositoryDisplayName(url) })}</p>
+      <DialogTitle icon={Trash2} tone="danger">{t("sources.repositoriesRemoveConfirmTitle")}</DialogTitle>
+      <DialogObjectCard icon={Globe} title={repositoryDisplayName(url)} subtitle={repositoryStatusText(t, result)} className="mt-4" />
+      <p className="mt-3 select-text text-sm leading-relaxed text-muted">{t("sources.repositoriesRemoveConfirmNote")}</p>
       <div className="mt-5 flex justify-end gap-2">
         <button onClick={onDismiss} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("common.cancel")}</button>
         <button onClick={onConfirm} className="rounded-lg bg-rose-500 px-3.5 py-2 text-sm font-bold text-text transition-opacity hover:opacity-90">{t("sources.repositoriesRemove")}</button>

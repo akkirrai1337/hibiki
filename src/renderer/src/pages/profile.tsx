@@ -157,7 +157,7 @@ export function ProfilePage() {
           recent={recent}
         />
         <AnimatePresence>
-          {clearHistoryOpen && <ClearXpHistoryDialog onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
+          {clearHistoryOpen && <ClearXpHistoryDialog entryCount={(xpEventsQuery.data ?? []).length} onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
         </AnimatePresence>
       </>
     );
@@ -250,7 +250,7 @@ export function ProfilePage() {
         </div>
       </div>
       <AnimatePresence>
-        {clearHistoryOpen && <ClearXpHistoryDialog onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
+        {clearHistoryOpen && <ClearXpHistoryDialog entryCount={(xpEventsQuery.data ?? []).length} onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
       </AnimatePresence>
     </div>
   );

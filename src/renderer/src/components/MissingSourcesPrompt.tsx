@@ -3,9 +3,10 @@ import { AnimatePresence } from "motion/react";
 import { create } from "zustand";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Loader2, Radio, TriangleAlert } from "lucide-react";
+import { Download, Loader2, Radio, TriangleAlert } from "lucide-react";
 import type { MissingSources } from "@shared/types";
 import { Modal } from "@/components/Modal";
+import { DialogTitle } from "@/components/dialogParts";
 import { hibiki } from "@/lib/hibiki";
 
 // Sources the synced data uses that this device lacks (core/api/sourceAutoInstall.ts). Another
@@ -83,8 +84,8 @@ function MissingSourcesDialog({ missing, onClose }: { missing: MissingSources; o
 
   return (
     <Modal onDismiss={onClose}>
-      <h2 className="text-base font-bold text-text">{t("deviceSync.missing.title")}</h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted">{t("deviceSync.missing.hint")}</p>
+      <DialogTitle icon={Download} tone="accent">{t("deviceSync.missing.title")}</DialogTitle>
+      <p className="mt-3 text-sm leading-relaxed text-muted">{t("deviceSync.missing.hint")}</p>
       <div className="mt-4 max-h-[50vh] space-y-1.5 overflow-y-auto">
         {available.map((item) => {
           const pending = install.isPending && install.variables?.some(({ extension }) => extension.id === item.extension.id);

@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Clock,
 import { hibiki } from "@/lib/hibiki";
 import { Switch } from "@/components/Switch";
 import { cn } from "@/lib/cn";
+import { DialogTitle } from "@/components/dialogParts";
 import { planSize, planSync, type SyncDirection } from "@/lib/librarySync";
 import type { SourceSetting } from "@shared/types";
 import { forgetPersisted } from "@/lib/persistedQuery";
@@ -275,7 +276,9 @@ function SyncChoiceDialog({
           className="pointer-events-auto flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
         >
           <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-            <p className="min-w-0 flex-1 truncate text-sm font-bold text-text">{title}</p>
+            <div className="min-w-0 flex-1">
+              <DialogTitle icon={ArrowLeftRight} tone="accent">{title}</DialogTitle>
+            </div>
             {onDismiss && (
               <button
                 onClick={onDismiss}

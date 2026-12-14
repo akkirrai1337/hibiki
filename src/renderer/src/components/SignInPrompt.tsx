@@ -6,6 +6,7 @@ import type { SourceInfo } from "@shared/types";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
 import { PAGE_AREA } from "@/components/pageArea";
 import { cn } from "@/lib/cn";
+import { DialogObjectCard, DialogTitle } from "@/components/dialogParts";
 
 /**
  * The app-wide answer to "you have to be signed in for that".
@@ -74,19 +75,8 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
                 transition={{ type: "spring", stiffness: 500, damping: 45 }}
                 className="pointer-events-auto w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl"
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/[.06]">
-                    {source.iconUrl ? (
-                      <img src={source.iconUrl} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <UserRound className="h-5 w-5 text-muted" strokeWidth={1.75} />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-text">{t("sources.signInPrompt.title")}</p>
-                    <p className="truncate text-xs text-muted">{source.name}</p>
-                  </div>
-                </div>
+                <DialogTitle icon={LogIn} tone="accent">{t("sources.signInPrompt.title")}</DialogTitle>
+                <DialogObjectCard icon={UserRound} imageUrl={source.iconUrl} title={source.name} className="mt-4" />
                 <p className="mt-3 text-sm leading-relaxed text-text/80">
                   {t("sources.signInPrompt.body", { source: source.name })}
                 </p>
