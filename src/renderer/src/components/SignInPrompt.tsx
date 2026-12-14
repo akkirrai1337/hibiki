@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { LogIn, UserRound } from "lucide-react";
 import type { SourceInfo } from "@shared/types";
-import { SourceSettingsDialog } from "@/components/SourceSettingsDialog";
+import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
 
 /**
  * The app-wide answer to "you have to be signed in for that".
