@@ -1,0 +1,46 @@
+import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { motion } from "motion/react";
+import { Play } from "lucide-react";
+import type { LibraryCategory, LibraryEntry, PlaybackGroup } from "@shared/types";
+import type { ContinueTarget } from "./continue";
+import { LibraryButton } from "./header/LibraryButton";
+
+export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCategory, removeFromLibrary, continueTarget, activeGroup }: {
+  sourceId: string;
+  animeId: string;
+  libraryEntry: LibraryEntry | undefined;
+  setLibraryCategory: (category: LibraryCategory) => void;
+  removeFromLibrary: () => void;
+  continueTarget: ContinueTarget | null;
+  activeGroup: PlaybackGroup | undefined;
+}) {
+  const { t } = useTranslation();
+  return createPortal(
+    // The page's two actions, pinned under the thumb: keep it (library), and watch. They need the
+    // title, so they arrive with it - rising in rather than popping up.
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+      className="fixed inset-x-3 z-40 flex items-center gap-2.5"
+      style={{ bottom: "calc(0.75rem + var(--safe-bottom))" }}
+    >
+      <LibraryButton category={libraryEntry?.category ?? null} onSelect={setLibraryCategory} onRemove={removeFromLibrary} />
+      {continueTarget && activeGroup ? (
+        <Link
+          to="/watch/$sourceId/$animeId/$groupId/$episodeId"
+          params={{ sourceId, animeId, groupId: activeGroup.id, episodeId: continueTarget.episode.id }}
+          className="flex h-[3.25rem] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-[15px] font-bold text-zinc-900 shadow-[0_10px_30px_rgba(0,0,0,0.5)] active:scale-[0.98]"
+        >
+          <Play className="ml-0.5 h-4 w-4 shrink-0 fill-current" strokeWidth={0} />
+          <span className="truncate">{continueTarget.label}</span>
+        </Link>
+      ) : (
+        <span className="flex h-[3.25rem] flex-1 items-center justify-center rounded-full bg-app-popover text-sm font-semibold text-muted shadow-[0_10px_30px_rgba(0,0,0,0.5)]">{t("detail.noEpisodes")}</span>
+      )}
+    </motion.div>,
+    document.body,
+  );
+}
