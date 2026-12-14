@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
-import { stallVerdict } from "./streamPolicy";
 import type { Episode, PlayerLink, VideoSegment } from "@shared/types";
-import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLinkForQuality, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
-import type { LoadActivity } from "@/lib/loadActivity";
-import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
-import { isMobile, useBackHandler } from "@/lib/mobile";
-import { bufferedEnd, setLoadHold, skipHoldPoint, skipMarginSeconds } from "./loadGate";
-import { useSleepTimerStore } from "./sleepTimer";
-import { attachStableVolume } from "./stableVolume";
-import { isWebGpuAvailable, startUpscaler, type UpscalerState } from "./upscaler";
+import { isMobile } from "@/lib/mobile";
 import { useSubtitles } from "./hooks/useSubtitles";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useControlsVisibility } from "./hooks/useControlsVisibility";
@@ -25,8 +17,22 @@ import { usePinchZoom } from "./hooks/usePinchZoom";
 import { useMobileTaps } from "./hooks/useMobileTaps";
 import { useVideoEvents } from "./hooks/useVideoEvents";
 import { useFullscreenAndPip } from "./hooks/useFullscreenAndPip";
-import { FLASH_DURATION_MS, SEEK_ACCUMULATION_WINDOW_MS } from "./constants";
-import { logPlayRequestFailure, segmentKey, formatTime, pipLabels } from "./playerUtils";
+import { useSubtitleDrag } from "./hooks/useSubtitleDrag";
+import { useStableVolume } from "./hooks/useStableVolume";
+import { useSleepTimerPause } from "./hooks/useSleepTimerPause";
+import { usePlaybackRecovery } from "./hooks/usePlaybackRecovery";
+import { useBottomBarHeight } from "./hooks/useBottomBarHeight";
+import { usePlayerFlashes } from "./hooks/usePlayerFlashes";
+import { useLinkSelection } from "./hooks/useLinkSelection";
+import { useAppliedVolumeAndSpeed } from "./hooks/useAppliedVolumeAndSpeed";
+import { useUpscaler } from "./hooks/useUpscaler";
+import { useLoadGate } from "./hooks/useLoadGate";
+import { useMenuDismiss } from "./hooks/useMenuDismiss";
+import { useMediaSession } from "./hooks/useMediaSession";
+import { useHiddenWindowRendition } from "./hooks/useHiddenWindowRendition";
+import { useDevicePip } from "./hooks/useDevicePip";
+import { useSeekBar } from "./hooks/useSeekBar";
+import { logPlayRequestFailure, formatTime } from "./playerUtils";
 import { PlayerSwitchToast, StreakToast } from "./overlays";
 import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
 import { PlayerSettingsMenu } from "./menu/PlayerSettingsMenu";
@@ -108,8 +114,6 @@ interface VideoPlayerProps {
   playerSwitchToast?: { fromLabel: string; toLabel: string } | null;
 }
 
-const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
-// What a CDN answers a request whose signed URL has expired.
 
 export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, streakToast, playerSwitchToast }: VideoPlayerProps) {
   const { t } = useTranslation();
@@ -166,83 +170,18 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   const subtitleOffsetX = usePlayerPrefsStore((s) => s.subtitleOffsetX);
   const subtitleStyle = usePlayerPrefsStore((s) => s.subtitleStyle);
   const setSubtitlePosition = usePlayerPrefsStore((s) => s.setSubtitlePosition);
-  // Dragged live in component state during the gesture (writing straight to the persisted store on
-  // every pointermove would hit localStorage synchronously each time - zustand's persist has no
-  // throttling), committed to the real store only once, on pointerup.
-  const subtitleDragRef = useRef<{ pointerId: number; startX: number; startY: number; startOffset: number; startOffsetX: number } | null>(null);
-  const [draggingSubtitle, setDraggingSubtitle] = useState<{ y: number; x: number } | null>(null);
-  // Where the box is drawn right now - above the controls bar while that is up (see subtitleBottom
-  // below) - which is where a drag has to start from, or the box would jump on the first move.
-  const subtitleBottomRef = useRef(subtitleOffset);
-  // The line held when the drag began. A line ends every few seconds, often with a gap before the
-  // next one: the box used to unmount right under the finger and the drag died with it. While a
-  // drag lasts the box stays, showing the current line or, between lines, the one taken hold of.
-  const draggedLinesRef = useRef<string[]>([]);
-  const onSubtitleDragStart = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    // No text selection, no click-through to the picture underneath; the touch side of the same
-    // thing is the box's touch-none (a pan the browser claims ends the drag with pointercancel).
-    e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const startOffset = subtitleBottomRef.current;
-    subtitleDragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startOffset, startOffsetX: subtitleOffsetX };
-    setDraggingSubtitle({ y: startOffset, x: subtitleOffsetX });
-    draggedLinesRef.current = activeSubtitleLines;
-  };
-  const onSubtitleDragMove = (e: React.PointerEvent) => {
-    const drag = subtitleDragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const containerHeight = containerRef.current?.clientHeight ?? 1;
-    const containerWidth = containerRef.current?.clientWidth ?? 1;
-    // Half of what's left once the box's own width is taken out - it may reach either edge, never
-    // leave the player.
-    const maxX = Math.max(0, (containerWidth - (e.currentTarget as HTMLElement).offsetWidth) / 2);
-    // Screen Y grows downward, `bottom` grows upward - moving the pointer up must increase it.
-    setDraggingSubtitle({
-      y: Math.min(containerHeight * 0.85, Math.max(0, drag.startOffset + (drag.startY - e.clientY))),
-      x: Math.min(maxX, Math.max(-maxX, drag.startOffsetX + (e.clientX - drag.startX))),
-    });
-  };
-  const onSubtitleDragEnd = (e: React.PointerEvent) => {
-    const drag = subtitleDragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    subtitleDragRef.current = null;
-    if (draggingSubtitle) setSubtitlePosition(draggingSubtitle.y, draggingSubtitle.x);
-    setDraggingSubtitle(null);
-  };
+  const { draggingSubtitle, subtitleBottomRef, draggedLinesRef, onSubtitleDragStart, onSubtitleDragMove, onSubtitleDragEnd } = useSubtitleDrag({
+    containerRef, subtitleOffset, subtitleOffsetX, setSubtitlePosition, activeSubtitleLines,
+  });
   const [episodeListOpen, setEpisodeListOpen] = useState(false);
   const episodeListRef = useRef<HTMLDivElement>(null);
 
-  // Stable volume (Settings in the player's menu): the element's sound through a compressor.
-  const stableVolume = usePlayerPrefsStore((s) => s.stableVolume);
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    return attachStableVolume(video, stableVolume);
-  }, [stableVolume]);
+  useStableVolume({ videoRef });
 
-  // Sleep timer: when the chosen minutes run out, playback pauses. One that ran out while no
-  // episode was playing just ends - it never stops the next episode the moment it starts.
-  const sleepEndsAt = useSleepTimerStore((s) => s.endsAt);
-  useEffect(() => {
-    if (sleepEndsAt === null) return;
-    const remaining = sleepEndsAt - Date.now();
-    if (remaining <= 0) {
-      useSleepTimerStore.getState().clear();
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      videoRef.current?.pause();
-      log.info("player:sleep", "sleep timer: paused");
-      useSleepTimerStore.getState().clear();
-    }, remaining);
-    return () => window.clearTimeout(timer);
-  }, [sleepEndsAt]);
+  useSleepTimerPause({ videoRef });
   const playbackStartedAtRef = useRef(0);
   const firstFrameLoggedRef = useRef(false);
   const playbackTraceRef = useRef<{ id: string; write: (message: string, ...details: unknown[]) => void; snapshot?: () => unknown } | null>(null);
-  const playbackTimeoutRef = useRef<number | null>(null);
-  const seekBarRef = useRef<HTMLDivElement>(null);
 
   const [playing, setPlaying] = useState(true);
   const [buffering, setBuffering] = useState(true);
@@ -258,55 +197,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // position it started from changes underneath it.
   const startPositionMsRef = useRef(startPositionMs);
   startPositionMsRef.current = startPositionMs;
-  // The current link and the failure fallback, for the startup timeout below (which is set up
-  // before either exists in this function, and fires long after the render that armed it).
-  const timeoutLinkRef = useRef<PlayerLink | null>(null);
-  timeoutLinkRef.current = link ?? null;
-  const timeoutFallbackRef = useRef<((failedLink: PlayerLink, reason: string) => boolean) | null>(null);
-  // Bytes the current stream has received, for telling a slow stream from a dead one below.
-  const loadActivityRef = useRef<LoadActivity | null>(null);
-  const armPlaybackTimeout = useCallback((stage: "startup" | "buffering") => {
-    if (playbackTimeoutRef.current !== null) clearTimeout(playbackTimeoutRef.current);
-    const activity = loadActivityRef.current;
-    const bytesAtArm = activity?.bytes() ?? 0;
-    playbackTimeoutRef.current = window.setTimeout(() => {
-      playbackTimeoutRef.current = null;
-      const video = videoRef.current;
-      // Seen on mobile data: a stream still downloading, only slowly, was switched away from as if
-      // it had hung - and the next quality/player then started from nothing on the same slow link.
-      // Anything at all arriving in the last window means the stream is alive; keep waiting. Only
-      // a window with not a single byte counts as the stream having given nothing.
-      const bytesArrived = !!activity && activity === loadActivityRef.current && activity.bytes() > bytesAtArm;
-      const verdict = stallVerdict(stage, bytesArrived, !!video && (!video.paused || video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA));
-      if (verdict === "wait") {
-        const received = Math.round((activity!.bytes() - bytesAtArm) / 1024);
-        playbackTraceRef.current?.write(`still loading slowly (${received} KB in the last ${PLAYBACK_LOAD_TIMEOUT_MS / 1000}s); waiting instead of a ${stage} timeout`);
-        armPlaybackTimeout(stage);
-        return;
-      }
-      // Network startup can outlive the timeout even after the browser has enough data to play.
-      // Don't leave a stale fatal overlay on top of media that's already healthy.
-      if (verdict === "healthy") {
-        setPlaybackError(null);
-        setBuffering(false);
-        return;
-      }
-      const trace = playbackTraceRef.current;
-      if (trace) trace.write(`playback ${stage} timeout after ${PLAYBACK_LOAD_TIMEOUT_MS}ms`, trace.snapshot?.() ?? {});
-      else log.error("player:load", `playback ${stage} timeout after ${PLAYBACK_LOAD_TIMEOUT_MS}ms`);
-      // A stream that never starts is as dead as one that errors: a CDN node can hand out the
-      // playlist and then never answer for a single segment (Kodik's nova.cloud.solodcdn.com did,
-      // the request failing only half a minute later). Move on to the next quality / player the
-      // same way an error does, and only say it failed when there is nothing left to try.
-      const stalled = timeoutLinkRef.current;
-      if (stage === "startup" && stalled && timeoutFallbackRef.current?.(stalled, "playback startup timeout")) return;
-      setPlaybackError(t("common.playbackTimeout"));
-      setBuffering(false);
-      // A switch that never finishes shouldn't leave the clock frozen at wherever it started
-      // forever - once it's given up, the element's own (however broken) state is more honest.
-      frozenDisplayRef.current = null;
-    }, PLAYBACK_LOAD_TIMEOUT_MS);
-  }, [t]);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   // Setting a new source on the same <video> element resets its own currentTime/duration to 0/NaN
@@ -317,116 +207,23 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // freeze what the clock/seek bar *show* at the values they held right before the switch, for as
   // long as one is in flight, instead of tracking the element through its reset.
   const frozenDisplayRef = useRef<{ time: number; duration: number } | null>(null);
-  // A stream failure (hls.js fatal error, dash.js error, the <video> element's own "error" event -
-  // see the three call sites below) asking the parent for a fallback link used to skip straight to
-  // that ask, with none of beginSourceSwitch's own bookkeeping: `link` still changed once the
-  // parent answered, tearing down this stream and setting up the fallback same as any other switch,
-  // but with no pendingSourceSwitchRef/frozenDisplayRef set up to go with it. onLoadedMetadata had
-  // nothing telling it to resume at the failure's position (so a fallback silently restarted the
-  // episode from 0 instead of picking up where the dead stream left off), and the clock/seek bar
-  // just went on displaying the failed stream's last real currentTime forever - not frozen by
-  // design, just never updated again, on a "playing" video that was, from this component's own
-  // point of view, invisible: hls.js/dash.js/<video> were all mid-teardown, so nothing was left to
-  // fire further timeupdate events into this stream's now-abandoned state. Reading straight off the
-  // <video> element here (never through the `currentTime`/`duration` state) keeps this callback as
-  // stable as it already was - those two tick on every frame of playback, and this same identity is
-  // part of the source-setup effect's own dependency array below.
-  const reportPlaybackFailure = useCallback(
-    (failedLink: PlayerLink, reason: string): boolean => {
-      const handled = playbackFailureRef.current?.(failedLink, reason) ?? false;
-      if (handled) {
-        const video = videoRef.current;
-        const position = video && Number.isFinite(video.currentTime) ? video.currentTime : 0;
-        const mediaDuration = video && Number.isFinite(video.duration) ? video.duration : 0;
-        const resume = video ? !video.paused : true;
-        pendingSourceSwitchRef.current = { fromUrl: failedLink.url, position, resume };
-        frozenDisplayRef.current = { time: position, duration: mediaDuration };
-        // Same as beginSourceSwitch: stop the dying stream itself, rather than leaving it running
-        // (silently, off both the visible frame and the frozen clock above it) until the replacement
-        // is ready to take over.
-        video?.pause();
-        setSwitchingSource(true);
-        armPlaybackTimeout("startup");
-      }
-      return handled;
-    },
-    [armPlaybackTimeout],
-  );
-  timeoutFallbackRef.current = reportPlaybackFailure;
+  const { armPlaybackTimeout, reportPlaybackFailure, playbackTimeoutRef, loadActivityRef } = usePlaybackRecovery({
+    videoRef, link, t, playbackFailureRef, playbackTraceRef, pendingSourceSwitchRef, frozenDisplayRef, setPlaybackError, setBuffering, setSwitchingSource,
+  });
   const [buffered, setBuffered] = useState(0);
   // Seeded from the persisted preference rather than the element's own 1.0 default, so the very
   // first controls render already shows the volume this episode is about to play at.
   const [volume, setVolume] = useState(storedVolume);
   const [muted, setMuted] = useState(storedMuted);
   const { controlsVisible, setControlsVisible, hideTimerRef, wake } = useControlsVisibility({ playing, settingsOpen, episodeListOpen });
-  // The bottom controls cover the bottom of the picture, which is where subtitles sit by default; while
-  // they are up, the subtitles rise above them - readable, and within reach of a finger or the mouse
-  // instead of underneath the bar.
-  const bottomBarRef = useRef<HTMLDivElement>(null);
-  const [bottomBarHeight, setBottomBarHeight] = useState(0);
-  useLayoutEffect(() => {
-    const bar = bottomBarRef.current;
-    if (!bar) return;
-    const measure = () => setBottomBarHeight(bar.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [isMobile]);
+  const { bottomBarRef, bottomBarHeight } = useBottomBarHeight();
   const [volumeHover, setVolumeHover] = useState(false);
   const { isFullscreen, isPip } = useFullscreenAndPip({ videoRef });
-  const [seeking, setSeeking] = useState(false);
-  const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   // Mirrors the Android app's hold-to-fast-forward chip (top-center, "2×" + a fast-forward icon
   // in a dark rounded pill) - shown for as long as space stays held past the threshold below.
   const [fastForwardActive, setFastForwardActive] = useState(false);
 
-  // YouTube-style momentary feedback for actions that otherwise happen invisibly (space/click
-  // toggling play, arrow-key seeking) - a `key`'d id (not just the kind/direction) so triggering
-  // the same one twice in a row restarts its fade-out animation instead of the second press being
-  // a no-op against React's own state-diffing.
-  const [centerFlash, setCenterFlash] = useState<{ id: number; icon: "play" | "pause" } | null>(null);
-  // Mirrors Android's PlayerDoubleTapSeekController: rapid presses in the same direction accumulate
-  // into ONE overlay showing the running total ("+15" after three +5 taps) instead of each press
-  // spawning its own independent flash - stacking those (the earlier bug: spamming arrow keys piled
-  // up overlapping "+5"/"+5"/"+5" instances, all fading out on their own schedule) reads as a smear,
-  // not feedback. `streakId` keys the outer fade (stable for the whole accumulation streak, so it
-  // doesn't refade on every press); `pulse` keys just the arrow icon's own slide-in "nudge" so *that*
-  // still replays on every press within the streak, same as Android's separate `arrowPulse` counter.
-  const [seekFlash, setSeekFlash] = useState<{ streakId: number; direction: "back" | "forward"; totalSeconds: number; pulse: number } | null>(null);
-  const seekFlashRef = useRef<{ direction: "back" | "forward"; totalSeconds: number; pulse: number; lastAtMs: number; streakId: number } | null>(null);
-  const flashIdRef = useRef(0);
-  const flashCenterIcon = useCallback((icon: "play" | "pause") => {
-    flashIdRef.current += 1;
-    setCenterFlash({ id: flashIdRef.current, icon });
-  }, []);
-  const flashSeek = useCallback((direction: "back" | "forward", stepSeconds: number) => {
-    const now = Date.now();
-    const prev = seekFlashRef.current;
-    const accumulating = !!prev && prev.direction === direction && now - prev.lastAtMs <= SEEK_ACCUMULATION_WINDOW_MS;
-    const next = {
-      direction,
-      totalSeconds: accumulating ? prev!.totalSeconds + stepSeconds : stepSeconds,
-      pulse: accumulating ? prev!.pulse + 1 : 0,
-      lastAtMs: now,
-      streakId: accumulating ? prev!.streakId : ++flashIdRef.current,
-    };
-    seekFlashRef.current = next;
-    setSeekFlash(next);
-  }, []);
-  useEffect(() => {
-    if (!centerFlash) return;
-    const timer = setTimeout(() => setCenterFlash(null), FLASH_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [centerFlash]);
-  useEffect(() => {
-    if (!seekFlash) return;
-    const timer = setTimeout(() => {
-      setSeekFlash(null);
-      seekFlashRef.current = null;
-    }, FLASH_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [seekFlash]);
+  const { centerFlash, seekFlash, flashCenterIcon, flashSeek } = usePlayerFlashes();
 
 
   // Mirrors the Android app's decision (PlayerScreen.kt): trust the resolved link's own `type`
@@ -435,93 +232,14 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // page is never loaded into this player (see withoutUnplayableEmbeds in the main process and the
   // watch route), so `link` is always a stream this player can drive itself.
 
-  // Translation/player/quality picking: distinct, non-empty values across every link this episode
-  // could play through - PlayerSettingsMenu only shows a picker for whichever of these actually
-  // has more than one option (some episodes only ever resolve to a single stream). A source can
-  // vary any of the three independently per link (confirmed against yummy-anime.js: every link
-  // carries its own `translation` - dub studio - *and* `playerName`, decoupled from each other).
-  const [pendingSelection, setPendingSelection] = useState<Partial<Pick<PlayerLink, "translation" | "playerName" | "quality" | "audioTrack">> | null>(null);
-  const links = availableLinks ?? (link ? [link] : []);
-  // Which link each of these maps to lives in lib/playerLinks - see the note at the top of that
-  // file. What stays here is only the UI's own concern: reflecting the pick immediately.
-  const translationValues = translationOptions(links);
-  const playerValues = playerOptions(links);
-  const qualityValues = link ? qualityOptions(links, link) : [];
-  const audioTrackValues = link ? audioTrackOptions(links, link) : [];
-  // Audio tracks inside the HLS stream itself (lib/hlsAudio) - offered in the same menu when the
-  // links don't already split the sound into streams of their own.
-  const [hlsAudio, setHlsAudio] = useState<{ labels: string[]; selected: number } | null>(null);
   const hlsInstanceRef = useRef<Hls | null>(null);
-  useEffect(() => setHlsAudio(null), [link?.url]);
-  const hlsAudioInMenu = audioTrackValues.length <= 1 && hlsAudio !== null ? hlsAudio : null;
-  const beginSourceSwitch = useCallback((target?: PlayerLink): boolean => {
-    if (target && link && target.type === link.type && target.url === link.url) return false;
-
-    const video = videoRef.current;
-    const position = video && Number.isFinite(video.currentTime) ? video.currentTime : currentTime;
-    pendingSourceSwitchRef.current = {
-      fromUrl: link?.url ?? null,
-      position,
-      resume: video ? !video.paused : playing,
-    };
-    frozenDisplayRef.current = { time: position, duration };
-    video?.pause();
-    setSettingsOpen(false);
-    setBuffering(true);
-    armPlaybackTimeout("startup");
-    setSwitchingSource(true);
-    return true;
-  }, [currentTime, duration, link, playing, armPlaybackTimeout]);
-  /** Whether the pick actually moved playback somewhere. */
-  const selectDimension = (changed: Partial<Pick<PlayerLink, "translation" | "playerName" | "quality">>): boolean => {
-    // With no link resolved yet there is nothing to keep the other two dimensions *close* to, so
-    // the pick is just "the first link carrying what was asked for" - which is exactly what this
-    // menu is for in that state: getting off a player that isn't coming back.
-    const next = link
-      ? pickLinkForDimension(links, link, changed)
-      : links.find((candidate) =>
-          (Object.entries(changed) as [keyof typeof changed, string | null | undefined][])
-            .every(([key, value]) => candidate[key] === value));
-    if (!next) {
-      log.info("player:load", `no link carries ${JSON.stringify(changed)}, leaving playback where it is`);
-      return false;
-    }
-    if (!beginSourceSwitch(next)) return false;
-    onSelectLink?.(next);
-    return true;
-  };
-  // The menu is only told a pick took effect once it has. Announcing it up front - which is what
-  // selectQuality below has always been careful not to do - left the menu showing a dub that was
-  // never switched to when no link carried it, and nothing afterwards to correct it: the effect
-  // that clears a pending pick keys off the link and the switching flags, none of which move when
-  // nothing happened.
-  const selectTranslation = (translation: string) => { if (selectDimension({ translation })) setPendingSelection({ translation }); };
-  const selectPlayerName = (playerName: string) => { if (selectDimension({ playerName })) setPendingSelection({ playerName }); };
-  const selectQuality = (quality: string) => {
-    const candidate = link ? pickLinkForQuality(links, link, quality) : undefined;
-    if (candidate && beginSourceSwitch(candidate)) { setPendingSelection({ quality }); onSelectLink?.(candidate); }
-  };
-  const selectAudioTrack = (audioTrack: string) => {
-    const candidate = link ? pickLinkForAudioTrack(links, link, audioTrack) : undefined;
-    if (candidate && beginSourceSwitch(candidate)) { setPendingSelection({ audioTrack }); onSelectLink?.(candidate); }
-  };
-  // What the settings menu should *say* is selected. An EMBED pick isn't a `link` swap: the parent
-  // has to resolve it over the network first (see the watch route's selectLink), so reading these
-  // straight off `link` left the menu showing the old player/quality for as long as that took,
-  // making the pick feel like it hadn't registered. Show the pick right away and let the real link
-  // catch up - the effect below drops it again as soon as it does.
-  const shownTranslation = pendingSelection?.translation ?? link?.translation ?? undefined;
-  const shownPlayerName = pendingSelection?.playerName ?? link?.playerName ?? undefined;
-  const shownQuality = pendingSelection?.quality ?? link?.quality ?? undefined;
-  const shownAudioTrack = pendingSelection?.audioTrack ?? link?.audioTrack ?? undefined;
-
-  // Drop the optimistic pick once it can no longer differ from reality: either `link` itself
-  // changed (a non-EMBED pick applies synchronously) or the parent finished resolving the EMBED
-  // one. Both cases end with `link` being the source of truth again, including when resolution
-  // failed and the pick simply didn't take.
-  useEffect(() => {
-    if (!sourceSwitching && !switchingSource) setPendingSelection(null);
-  }, [link, sourceSwitching, switchingSource]);
+  const {
+    translationValues, playerValues, qualityValues, audioTrackValues, setHlsAudio, hlsAudioInMenu, beginSourceSwitch,
+    selectTranslation, selectPlayerName, selectQuality, selectAudioTrack, shownTranslation, shownPlayerName, shownQuality, shownAudioTrack,
+  } = useLinkSelection({
+    link, availableLinks, onSelectLink, sourceSwitching, switchingSource, videoRef, currentTime, duration, playing,
+    armPlaybackTimeout, setSettingsOpen, setBuffering, setSwitchingSource, pendingSourceSwitchRef, frozenDisplayRef,
+  });
 
   // --- the stream: headers, hls.js / dash.js / <video src>, teardown (hooks/useStreamSource.ts) ---
   useStreamSource({
@@ -547,288 +265,21 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     frozenDisplayRef, loadActivityRef, elementOwnsSourceRef,
   });
 
-  // Push the remembered volume onto the element itself. A fresh <video> (new episode, new stream
-  // after a player switch) always comes up at 1.0 unmuted, so this has to re-run per `link`, not
-  // just once on mount. Reading the live store instead of the `volume`/`muted` state keeps this
-  // off the render loop: the element's own volumechange is what feeds those back.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const { volume: preferred, muted: preferredMuted } = usePlayerPrefsStore.getState();
-    video.volume = preferred;
-    video.muted = preferredMuted;
-  }, [link]);
+  useAppliedVolumeAndSpeed({ videoRef, link, playbackSpeed });
 
-  // Applied separately (not just via loadedmetadata above) so changing the speed in the in-player
-  // settings menu takes effect immediately on whatever's already playing, not just next episode.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (video) video.playbackRate = playbackSpeed;
-  }, [playbackSpeed]);
+  const { upscaleHostRef, upscaleState, upscaleNotice } = useUpscaler({ videoRef, link, t });
 
-  // Anime4K over the video (upscaler.ts, its GPU work in a worker): started per stream and per
-  // mode, and gone the moment either changes. The plain video plays while it starts; a small badge
-  // says so. A device that can't keep up steps down on its own (strong -> light -> off) and says so.
-  const upscaleMode = usePlayerPrefsStore((s) => s.upscale);
-  const setUpscaleMode = usePlayerPrefsStore((s) => s.setUpscale);
-  const upscaleHostRef = useRef<HTMLDivElement>(null);
-  const [upscaleState, setUpscaleState] = useState<UpscalerState>("idle");
-  const [upscaleNotice, setUpscaleNotice] = useState<string | null>(null);
-  useEffect(() => {
-    if (!upscaleNotice) return;
-    const timer = window.setTimeout(() => setUpscaleNotice(null), 4500);
-    return () => window.clearTimeout(timer);
-  }, [upscaleNotice]);
-  useEffect(() => {
-    const video = videoRef.current;
-    const host = upscaleHostRef.current;
-    if (!video || !host || !link?.url || upscaleMode === "off" || !isWebGpuAvailable()) return;
-    const handle = startUpscaler(video, host, upscaleMode, {
-      onState: setUpscaleState,
-      onTooSlow: () => {
-        const next = upscaleMode === "strong" ? "light" : "off";
-        setUpscaleNotice(t(next === "light" ? "watch.player.upscaleSteppedLight" : "watch.player.upscaleSteppedOff"));
-        setUpscaleMode(next);
-      },
-      onError: () => setUpscaleNotice(t("watch.player.upscaleFailed")),
-      log: (message) => log.info("player:upscale", message),
-    });
-    return () => {
-      handle.stop();
-      setUpscaleState("idle");
-    };
-  }, [link?.url, upscaleMode]);
+  useLoadGate({ videoRef, link, hlsInstanceRef, segmentsRef, autoSkipSegments, autoSkipDelaySeconds, dismissedSegmentKey });
 
-  // The link object is rebuilt on unrelated re-renders (see the [link?.url] effect above); its
-  // segments are read through a ref so the effect below runs per stream, not per render.
-  const linkSegmentsRef = segmentsRef;
-  // Traffic: with auto-skip on, hls.js stops a few seconds into an opening/ending instead of
-  // downloading all of it only to jump over it, and starts again once the jump happens - or right
-  // away when "Watch" is pressed (the segment is then dismissed, so nothing holds it). A paused
-  // episode stops loading after a couple of minutes too. HLS only: that is where the bytes are and
-  // where loading can be paused; a DASH or file stream plays as before. See loadGate.ts.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !link?.url) return;
-    const PAUSE_HOLD_MS = 2 * 60 * 1000;
-    const margin = skipMarginSeconds(autoSkipDelaySeconds);
-    let pausedAt: number | null = video.paused ? Date.now() : null;
-    const note = (message: string) => log.info("player:gate", message);
-    const evaluate = () => {
-      const hls = hlsInstanceRef.current;
-      if (!hls) return;
-      const now = video.currentTime;
-      const holdAt = autoSkipSegments
-        ? skipHoldPoint(linkSegmentsRef.current, now, margin, (segment) => segmentKey(segment) === dismissedSegmentKey)
-        : null;
-      // Held only once the buffer has actually reached the stop point - before that, loading runs.
-      setLoadHold(hls, "skip", holdAt !== null && now < holdAt && bufferedEnd(video) >= holdAt, now, note);
-      setLoadHold(hls, "pause", pausedAt !== null && Date.now() - pausedAt >= PAUSE_HOLD_MS, now, note);
-    };
-    const onPause = () => { pausedAt = Date.now(); };
-    const onPlay = () => { pausedAt = null; evaluate(); };
-    const events = ["timeupdate", "progress", "seeking", "seeked"] as const;
-    for (const name of events) video.addEventListener(name, evaluate);
-    video.addEventListener("pause", onPause);
-    video.addEventListener("play", onPlay);
-    const timer = window.setInterval(evaluate, 15_000);
-    evaluate();
-    return () => {
-      for (const name of events) video.removeEventListener(name, evaluate);
-      video.removeEventListener("pause", onPause);
-      video.removeEventListener("play", onPlay);
-      window.clearInterval(timer);
-      // Whatever held loading here no longer applies (another segment state, auto-skip turned off,
-      // another stream): the next run decides afresh, starting from loading.
-      const hls = hlsInstanceRef.current;
-      if (hls) {
-        setLoadHold(hls, "skip", false, video.currentTime, note);
-        setLoadHold(hls, "pause", false, video.currentTime, note);
-      }
-    };
-  }, [link?.url, autoSkipSegments, autoSkipDelaySeconds, dismissedSegmentKey]);
+  useMenuDismiss({ settingsOpen, setSettingsOpen, settingsRef, episodeListOpen, setEpisodeListOpen, episodeListRef, hideTimerRef });
 
-  // Closing on outside click (not just re-toggling the gear) matches every other dropdown in the
-  // app; keeping controls from auto-hiding while it's open avoids the menu floating over faded-out
-  // controls with no gear left to close it.
-  useEffect(() => {
-    if (!settingsOpen) return;
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.target instanceof Node && settingsRef.current?.contains(e.target)) return;
-      setSettingsOpen(false);
-    };
-    window.addEventListener("pointerdown", onPointerDown, { capture: true });
-    return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
-  }, [settingsOpen]);
+  useMediaSession({ videoRef, title, episodeLabel });
 
-  // Same reasoning as the settings menu's outside-click effect above, for the episode list panel.
-  useEffect(() => {
-    if (!episodeListOpen) return;
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.target instanceof Node && episodeListRef.current?.contains(e.target)) return;
-      setEpisodeListOpen(false);
-    };
-    window.addEventListener("pointerdown", onPointerDown, { capture: true });
-    return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
-  }, [episodeListOpen]);
+  useHiddenWindowRendition({ hlsInstanceRef, link });
 
-  // The browser's native picture-in-picture window (and the OS media-key overlay) only grows the
-  // ±seek buttons and a scrubbing timeline once a Media Session with those actions actually
-  // exists - without this, PiP falls back to a bare video frame with nothing but a generic
-  // "back to tab" link, which is exactly what a plain requestPictureInPicture() call gets you on
-  // its own.
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: episodeLabel || title, artist: title });
-    return () => { navigator.mediaSession.metadata = null; };
-  }, [title, episodeLabel]);
-
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const video = videoRef.current;
-    if (!video) return;
-    // The PiP window's own skip icons are a fixed 15s, independent of this player's in-app
-    // keyboard/double-tap seek step - two different surfaces, no reason to tie them together.
-    const PIP_SEEK_STEP_SECONDS = 15;
-    const seekBy = (deltaSeconds: number) => {
-      video.currentTime = Math.min(Math.max(0, video.currentTime + deltaSeconds), video.duration || Infinity);
-    };
-    navigator.mediaSession.setActionHandler("play", () => void video.play().catch((error: unknown) => logPlayRequestFailure("media session", error)));
-    navigator.mediaSession.setActionHandler("pause", () => video.pause());
-    // Electron's Chromium build renders "previoustrack"/"nexttrack" as clickable icons flanking
-    // play/pause in the native PiP window, but not "seekbackward"/"seekforward" (confirmed by
-    // hand: registering only the seek actions left the PiP window with no flanking buttons at
-    // all) - so the ±15s skip has to ride on the icon slots that actually render, rather than the
-    // ones semantically meant for it.
-    navigator.mediaSession.setActionHandler("previoustrack", () => seekBy(-PIP_SEEK_STEP_SECONDS));
-    navigator.mediaSession.setActionHandler("nexttrack", () => seekBy(PIP_SEEK_STEP_SECONDS));
-    return () => {
-      navigator.mediaSession.setActionHandler("play", null);
-      navigator.mediaSession.setActionHandler("pause", null);
-      navigator.mediaSession.setActionHandler("previoustrack", null);
-      navigator.mediaSession.setActionHandler("nexttrack", null);
-    };
-  }, []);
-
-  useBackHandler(settingsOpen || episodeListOpen, () => { setSettingsOpen(false); setEpisodeListOpen(false); });
-
-  // Desktop: a minimized or fully covered window keeps playing, so it is audio only in effect - the
-  // stream drops to its lightest rendition until the window is visible again. (The phone pauses
-  // when it leaves the app, see below, unless picture-in-picture or "audio only" is on.)
-  useEffect(() => {
-    if (isMobile) return;
-    let cappingBeforeHidden: number | null = null;
-    const onVisibility = () => {
-      const hls = hlsInstanceRef.current;
-      if (!hls || hls.levels.length < 2) return;
-      if (document.hidden && cappingBeforeHidden === null) {
-        cappingBeforeHidden = hls.autoLevelCapping;
-        hls.autoLevelCapping = 0;
-        log.info("player:power", "window hidden: lightest rendition until it is back");
-      } else if (!document.hidden && cappingBeforeHidden !== null) {
-        hls.autoLevelCapping = cappingBeforeHidden;
-        cappingBeforeHidden = null;
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [link?.url]);
-
-  // --- the phone's picture in picture (as the Kotlin app has it) ---
-  // The window shows only the picture (and subtitles); its buttons are previous / play-pause / next,
-  // plus "audio only" (the window goes, the sound goes on). Leaving the app otherwise pauses, as
-  // the Kotlin player does, and coming back resumes what was playing.
-  const pip = hibiki.device?.pip;
-  const [pipActive, setPipActive] = useState(false);
-  const pipActiveRef = useRef(false);
-  const audioOnlyRef = useRef(false);
-  const pipHandlers = useRef({ togglePlay: () => {}, previous: () => {}, next: () => {} });
-  pipHandlers.current = {
-    togglePlay: () => {
-      const video = videoRef.current;
-      if (!video) return;
-      if (video.paused) void video.play().catch((error: unknown) => logPlayRequestFailure("picture in picture", error));
-      else video.pause();
-    },
-    previous: () => onPrevEpisode?.(),
-    next: () => onNextEpisode?.(),
-  };
-  useEffect(() => {
-    if (!pip) return;
-    const offMode = pip.onModeChange((active) => {
-      pipActiveRef.current = active;
-      setPipActive(active);
-      if (active) { setSettingsOpen(false); setEpisodeListOpen(false); }
-    });
-    const offAction = pip.onAction((action) => {
-      if (action === "toggle") pipHandlers.current.togglePlay();
-      else if (action === "previous") pipHandlers.current.previous();
-      else if (action === "next") pipHandlers.current.next();
-      else if (action === "audioOnly") {
-        audioOnlyRef.current = true;
-        void videoRef.current?.play().catch(() => undefined);
-        hibiki.device?.minimize();
-      }
-    });
-    let resumeOnReturn = false;
-    // Audio only: nobody sees the picture, so the stream drops to its lightest rendition until
-    // the app is back (streams with several renditions; see the desktop twin further down).
-    let cappingBeforeAudioOnly: number | null = null;
-    const onVisibility = () => {
-      const hls = hlsInstanceRef.current;
-      if (hls && hls.levels.length > 1) {
-        if (document.hidden && audioOnlyRef.current && cappingBeforeAudioOnly === null) {
-          cappingBeforeAudioOnly = hls.autoLevelCapping;
-          hls.autoLevelCapping = 0;
-          log.info("player:power", "audio only: lightest rendition until the app is back");
-        } else if (!document.hidden && cappingBeforeAudioOnly !== null) {
-          hls.autoLevelCapping = cappingBeforeAudioOnly;
-          cappingBeforeAudioOnly = null;
-        }
-      }
-      const video = videoRef.current;
-      if (!video) return;
-      if (document.hidden) {
-        // The small window closed, or the app left without one: pause - unless it's audio only.
-        if (pipActiveRef.current || audioOnlyRef.current) return;
-        resumeOnReturn = !video.paused;
-        video.pause();
-      } else {
-        audioOnlyRef.current = false;
-        if (resumeOnReturn) void video.play().catch(() => undefined);
-        resumeOnReturn = false;
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      offMode();
-      offAction();
-      document.removeEventListener("visibilitychange", onVisibility);
-      // Off the player: no window to go to on leaving the app.
-      pip.update({ enabled: false, playing: false, hasPrevious: false, hasNext: false, labels: pipLabels(t) });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers are read through pipHandlers
-  }, [pip]);
-  useEffect(() => {
-    if (!pip) return;
-    const video = videoRef.current;
-    pip.update({
-      enabled: !!link && !unplayable,
-      playing,
-      hasPrevious: !!onPrevEpisode,
-      hasNext: !!onNextEpisode,
-      width: video?.videoWidth || undefined,
-      height: video?.videoHeight || undefined,
-      labels: pipLabels(t),
-    });
-  }, [pip, link, unplayable, playing, onPrevEpisode, onNextEpisode, t, buffering]);
-  const enterPip = () => {
-    if (!pip) return;
-    setControlsVisible(false);
-    void pip.enter();
-  };
+  const { pip, pipActive, enterPip } = useDevicePip({
+    videoRef, hlsInstanceRef, link, unplayable, playing, buffering, onPrevEpisode, onNextEpisode, t, setSettingsOpen, setEpisodeListOpen, setControlsVisible,
+  });
 
   // --- hold-to-2x, the phone's pinch and taps (hooks/usePointerHold.ts, usePinchZoom.ts, useMobileTaps.ts) ---
   const { endPointerHold, onVideoPointerDown, onVideoPointerUp, pointerHoldWasActiveRef } = usePointerHold({ videoRef, containerRef, playbackSpeed, setFastForwardActive });
@@ -878,41 +329,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
   });
 
-  const ratioFromClientX = useCallback((clientX: number) => {
-    const bar = seekBarRef.current;
-    if (!bar) return 0;
-    const rect = bar.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-  }, []);
-
-  const seekToClientX = useCallback((clientX: number) => {
-    const video = videoRef.current;
-    if (!video || !duration) return;
-    const ratio = ratioFromClientX(clientX);
-    video.currentTime = ratio * duration;
-    setCurrentTime(ratio * duration);
-    setHoverRatio(ratio);
-  }, [duration, ratioFromClientX]);
-
-  const onSeekPointerDown = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    setSeeking(true);
-    seekToClientX(e.clientX);
-  };
-  useEffect(() => {
-    if (!seeking) return;
-    const onMove = (e: PointerEvent) => seekToClientX(e.clientX);
-    const onUp = () => setSeeking(false);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [seeking, seekToClientX]);
-
-  const onSeekAreaMouseMove = (e: React.MouseEvent) => setHoverRatio(ratioFromClientX(e.clientX));
-  const onSeekAreaMouseLeave = () => { if (!seeking) setHoverRatio(null); };
+  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime });
 
   const toggleFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
