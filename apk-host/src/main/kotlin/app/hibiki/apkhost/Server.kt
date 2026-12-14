@@ -1,5 +1,6 @@
 package app.hibiki.apkhost
 
+import eu.kanade.tachiyomi.network.NetworkFailureLog
 import app.hibiki.apk.ApkImageProxy
 import app.hibiki.apk.ApkPreferences
 import com.sun.net.httpserver.HttpExchange
@@ -113,11 +114,11 @@ class Server(private val host: ApkHost, private val token: String, private val p
         val adapter = host.adapter(sourceId)
         fun items(array: JSONArray) = JSONObject().put("items", array)
         return when (method) {
-            "search" -> items(adapter.search(body.optJSONObject("request") ?: JSONObject()))
-            "latest" -> items(adapter.latest(body.optInt("limit", 24)))
-            "getById" -> adapter.getById(body.getString("id"))
-            "playbackGroups" -> items(adapter.playbackGroups(body.getString("titleId")))
-            "playerLinks" -> items(adapter.playerLinks(body.optString("titleId").ifEmpty { null }, body.getString("episodeId")))
+            "search" -> items(NetworkFailureLog.explaining { adapter.search(body.optJSONObject("request") ?: JSONObject()) })
+            "latest" -> items(NetworkFailureLog.explaining { adapter.latest(body.optInt("limit", 24)) })
+            "getById" -> NetworkFailureLog.explaining { adapter.getById(body.getString("id")) }
+            "playbackGroups" -> items(NetworkFailureLog.explaining { adapter.playbackGroups(body.getString("titleId")) })
+            "playerLinks" -> items(NetworkFailureLog.explaining { adapter.playerLinks(body.optString("titleId").ifEmpty { null }, body.getString("episodeId")) })
             "filterCatalog" -> adapter.filterCatalog()
             "readSettings" -> ApkPreferences.values(host.application, adapter)
             "writeSetting" -> {

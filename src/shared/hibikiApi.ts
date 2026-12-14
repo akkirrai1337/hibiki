@@ -162,6 +162,11 @@ export interface HibikiApi {
      * source error, see shared/cloudflare.ts); true once passed, false if the window was closed
      * first. Later requests to the site carry the clearance. */
     solveChallenge(url: string): Promise<boolean>;
+    /** Opens the site in a window until the person closes it (a check nobody recognises, a sign-in; the
+     * page named by a source error, see siteCheckError in shared/cloudflare.ts), then keeps every cookie
+     * it left and the window's User-Agent for the source's requests. True once closed, false if nothing
+     * could be read from the window. */
+    openSite(url: string): Promise<boolean>;
     /** Sources the library, history and ratings here use that are not installed - offered after a
      * sync brings in another device's titles - with where each can be installed from. */
     missingSources(): Promise<MissingSources>;

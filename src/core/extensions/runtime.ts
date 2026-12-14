@@ -25,7 +25,7 @@ import type { BridgeHandler } from "../../platform/types";
 import { getPlatform } from "../platform";
 import { performNetFetch, performNetFetchAll, type NetFetchResult } from "./netFetch";
 import { challengeUrlInError, isCloudflareChallenge } from "./cloudflare";
-import { cloudflareCheckError } from "@shared/cloudflare";
+import { cloudflareCheckError, siteCheckError, splitNativePage, type SitePage } from "@shared/cloudflare";
 import { logger } from "../logger";
 import { ExtensionStorage } from "./extensionStorage";
 import { withTitleFacts } from "./titleFacts";
@@ -189,6 +189,33 @@ function challengedUrls(kind: Parameters<BridgeHandler>[0], payload: Record<stri
     return result.flatMap((answer, index) => (isChallengeAnswer(answer) && requests[index] ? [requests[index].url] : []));
   }
   return [];
+}
+
+const HTML_TITLE = /<title[^>]*>([^<]{0,160})/i;
+
+function pageOfAnswer(url: string | undefined, answer: unknown): SitePage | null {
+  const result = answer as Partial<NetFetchResult> | null;
+  if (!url || !URL.canParse(url) || !result || typeof result.status !== "number") return null;
+  const type = Object.entries(result.headers ?? {}).find(([name]) => name.toLowerCase() === "content-type")?.[1] ?? "";
+  const html = /html/i.test(String(type));
+  // Only what shows a site refusing or replacing a page: a document, or any 4xx/5xx (as NetworkFailureLog.kt does).
+  if (!html && result.status < 400) return null;
+  const title = html ? (HTML_TITLE.exec((result.body ?? "").slice(0, 32_768))?.[1].replace(/\s+/g, " ").trim() || null) : null;
+  return { url, status: result.status, title };
+}
+
+/** The last page a bridge answer was, for the error of a call that then fails (siteCheckError). */
+function pageOfBridgeAnswer(kind: Parameters<BridgeHandler>[0], payload: Record<string, unknown>, result: unknown): SitePage | null {
+  if (kind === "netFetch") return pageOfAnswer(payload.url as string | undefined, result);
+  if (kind === "browserFetch") return pageOfAnswer(payload.pageUrl as string | undefined, result);
+  if (kind === "netFetchAll" && Array.isArray(result)) {
+    const requests = (payload.requests as Array<{ url: string }>) ?? [];
+    for (let i = result.length - 1; i >= 0; i--) {
+      const page = pageOfAnswer(requests[i]?.url, result[i]);
+      if (page) return page;
+    }
+  }
+  return null;
 }
 
 const isEmptyResult = (result: unknown) => result === null || result === undefined || (Array.isArray(result) && result.length === 0);
@@ -425,13 +452,18 @@ export class ExtensionRuntime {
     // error offers to pass it. A call that got what it needed despite one blocked request (one of
     // several mirrors, say) is left alone.
     const challenged: string[] = [];
+    // And the last page they answered with: a call that fails for another reason says what the site
+    // returned, and offers it in a window (siteCheckError).
+    let lastPage: SitePage | null = null;
     const forward: BridgeHandler = (kind, payload) =>
       this.bridge(kind, payload).then((result) => {
         challenged.push(...challengedUrls(kind, payload, result));
+        lastPage = pageOfBridgeAnswer(kind, payload, result) ?? lastPage;
         return result;
       });
     const bridge = options?.snapshot ? throughSnapshot(forward, options.snapshot) : forward;
     const challengeError = () => (challenged.length > 0 ? cloudflareCheckError(sourceId, challenged[0]) : null);
+    const pageError = (failure: Error) => (lastPage ? siteCheckError(failure.message, lastPage) : failure);
 
     // Registered before anything is awaited: a search the renderer supersedes a keystroke later
     // must be cancellable from the moment it exists. A cancel that lands before the worker is
@@ -465,7 +497,7 @@ export class ExtensionRuntime {
             return message.result as T;
           }
           logger.warn("ext", `${sourceId}.${method}() failed in ${Date.now() - startedAt}ms: ${message.error}`);
-          throw challengeError() ?? new Error(message.error);
+          throw challengeError() ?? pageError(new Error(message.error));
         },
         (error: unknown) => {
           clearCancellation();
@@ -476,7 +508,7 @@ export class ExtensionRuntime {
             throw new Error(`Source "${sourceId}" timed out calling ${method}()`);
           }
           logger.error("ext", `${sourceId}.${method}() crashed in ${Date.now() - startedAt}ms: ${failure.message}`);
-          throw challengeError() ?? failure;
+          throw challengeError() ?? pageError(failure);
         },
       );
   }
@@ -500,7 +532,11 @@ export class ExtensionRuntime {
       logger.warn("ext", `${sourceId}.${method}() failed in ${Date.now() - startedAt}ms: ${message}`);
       // Aniyomi's interceptor tries the check in a hidden page first and gives up on one that needs a person.
       const challengeUrl = challengeUrlInError(message);
-      throw challengeUrl ? cloudflareCheckError(sourceId, challengeUrl) : new Error(message);
+      if (challengeUrl) throw cloudflareCheckError(sourceId, challengeUrl);
+      // Not a check we know: what the site last answered the source's requests with (native side) is
+      // shown with the error and the site offered in a window, whatever the source blames.
+      const { text, page } = splitNativePage(message);
+      throw page ? siteCheckError(text, page) : new Error(text);
     }
   }
 

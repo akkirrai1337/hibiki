@@ -188,6 +188,9 @@ export interface BrowserPort {
   /** Shows `url` to the person until its anti-bot check is passed, and resolves with the session it
    * earned - or null when the window was closed first. */
   solveChallenge(url: string): Promise<ChallengeSession | null>;
+  /** Shows `url` until the person closes it - a check nobody recognises, a sign-in - and resolves with
+   * everything the site left in it (every cookie) and the window's User-Agent; null if that cannot be read. */
+  openSite(url: string): Promise<ChallengeSession | null>;
   /** Shows a sign-in page and resolves with its cookies once `successCookieName` appears. */
   login(sourceId: string, url: string, successCookieName: string): Promise<HarvestedCookie[]>;
   /** Releases every page held for reuse. */

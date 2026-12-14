@@ -149,3 +149,30 @@ export function solveChallenge(url: string): Promise<boolean> {
   solving.set(host, pending);
   return pending;
 }
+
+const opening = new Map<string, Promise<boolean>>();
+
+/**
+ * Opens the site for the person to do what it asks of them (pass a check nobody recognises, sign in),
+ * and keeps everything the window ends up holding, like a passed check's clearance: the cookies and the
+ * window's User-Agent go with every later request to the site. True once the window is closed (the
+ * caller tries again), false when nothing could be read from it. One window per site.
+ */
+export function openSite(url: string): Promise<boolean> {
+  const host = hostOf(url);
+  if (!host) return Promise.resolve(false);
+  const running = opening.get(host);
+  if (running) return running;
+  const pending = (async () => {
+    logger.info("cloudflare", `opening ${host} for the person`);
+    const session = await getPlatform().browser.openSite(url);
+    if (!session) return false;
+    rememberClearance(url, session);
+    await getPlatform().apkSources?.applyClearance?.(url, session).catch((error: unknown) => logger.warn("cloudflare", `APK sources did not take what the window held for ${host}: ${error}`));
+    logger.info("cloudflare", `${host} closed with ${Object.keys(session.cookies).length} cookie(s)`);
+    return true;
+  })().finally(() => opening.delete(host));
+  opening.set(host, pending);
+  return pending;
+}
+

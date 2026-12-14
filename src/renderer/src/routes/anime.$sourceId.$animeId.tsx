@@ -10,7 +10,6 @@ import * as ContextMenu from "@radix-ui/react-context-menu";
 import { ArrowDown01, ArrowDown10, ArrowLeft, ArrowUpDown, Bell, BellOff, Captions, Sparkles, LayoutGrid, List, Mic, Play, Bookmark, Check, ChevronDown, Clock, Download, Eraser, ExternalLink, Eye, Heart, Pause, Trash2, TriangleAlert, X } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
-import { cloudflareCheckOf } from "@shared/cloudflare";
 import { RatingButton, SourceRatings } from "@/components/RatingButton";
 import { TrackerLinkButton } from "@/components/TrackerLinkButton";
 import { useRecommendationReason } from "@/lib/recommendations";
@@ -1284,6 +1283,7 @@ function DownloadDialog({
     queryFn: () => hibiki.sources.playerLinks(sourceId, animeId, groupId, probe!.id),
     enabled: probe !== null,
   });
+  const linkCheckText = useCloudflareText(linksQuery.error);
 
   // Same "can this actually be saved to disk" rule as resolveAndRunDownload's own check - an embed
   // page, a DASH manifest, or a link with a separate audio track can't be fetched and written out
@@ -1365,7 +1365,7 @@ function DownloadDialog({
           <p className="text-sm text-muted">{t("detail.downloadDialog.loadingQualities")}</p>
         ) : linksQuery.isError ? (
           <div className="text-sm text-rose-400">
-            <p>{cloudflareCheckOf(linksQuery.error) ? t("common.cloudflareBlocked", { host: cloudflareCheckOf(linksQuery.error)!.host }) : t("common.loadFailed", { message: (linksQuery.error as Error).message })}</p>
+            <p>{linkCheckText ?? t("common.loadFailed", { message: (linksQuery.error as Error).message })}</p>
             <CloudflareCheckButton error={linksQuery.error} className="mt-1.5 font-semibold underline underline-offset-2" />
           </div>
         ) : unsupported ? (

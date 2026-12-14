@@ -6,6 +6,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import eu.kanade.tachiyomi.network.NetworkFailureLog
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.interceptor.AnubisHosts
 import eu.kanade.tachiyomi.network.interceptor.AnubisWall
@@ -200,27 +201,30 @@ class HibikiApkPlugin : Plugin() {
 
     @PluginMethod
     fun search(call: PluginCall) = run(call) {
-        items(adapter(call).search(call.getObject("request") ?: JSObject()))
+        NetworkFailureLog.explaining { items(adapter(call).search(call.getObject("request") ?: JSObject())) }
     }
 
     @PluginMethod
     fun latest(call: PluginCall) = run(call) {
-        items(adapter(call).latest(call.getInt("limit") ?: 24))
+        NetworkFailureLog.explaining { items(adapter(call).latest(call.getInt("limit") ?: 24)) }
     }
 
     @PluginMethod
     fun getById(call: PluginCall) = run(call) {
-        JSObject.fromJSONObject(adapter(call).getById(call.getString("id") ?: throw IllegalArgumentException("id is required")))
+        val id = call.getString("id") ?: throw IllegalArgumentException("id is required")
+        JSObject.fromJSONObject(NetworkFailureLog.explaining { adapter(call).getById(id) })
     }
 
     @PluginMethod
     fun playbackGroups(call: PluginCall) = run(call) {
-        items(adapter(call).playbackGroups(call.getString("titleId") ?: throw IllegalArgumentException("titleId is required")))
+        val titleId = call.getString("titleId") ?: throw IllegalArgumentException("titleId is required")
+        items(NetworkFailureLog.explaining { adapter(call).playbackGroups(titleId) })
     }
 
     @PluginMethod
     fun playerLinks(call: PluginCall) = run(call) {
-        items(adapter(call).playerLinks(call.getString("titleId"), call.getString("episodeId") ?: throw IllegalArgumentException("episodeId is required")))
+        val episodeId = call.getString("episodeId") ?: throw IllegalArgumentException("episodeId is required")
+        items(NetworkFailureLog.explaining { adapter(call).playerLinks(call.getString("titleId"), episodeId) })
     }
 
     @PluginMethod

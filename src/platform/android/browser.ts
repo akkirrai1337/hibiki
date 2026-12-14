@@ -261,6 +261,38 @@ async function solveChallengeVisibly(url: string): Promise<ChallengeSession | nu
   }
 }
 
+/**
+ * The site shown in the app's browser layout until the person closes it (a check nobody recognises, a
+ * sign-in); then every cookie the WebView holds for it and the WebView's User-Agent. The cookie store is
+ * shared with APK sources and the hidden pages, so they already carry what the person earned.
+ */
+async function openSiteVisibly(url: string): Promise<ChallengeSession | null> {
+  const key = `site:${new URL(url).origin}`;
+  let closed = false;
+  const listener = await HibikiBrowser.addListener("closed", (event) => {
+    if (event.key === key) closed = true;
+  });
+  try {
+    await HibikiBrowser.open({ key, url });
+    await HibikiBrowser.show({ key });
+    while (!closed) await sleep(POLL_MS);
+    const found = new Map<string, string>();
+    for (const candidate of cookieUrlsFor(url)) {
+      for (const [name, value] of parseCookies((await HibikiBrowser.cookies({ url: candidate })).value)) {
+        if (!found.has(name)) found.set(name, value);
+      }
+    }
+    return {
+      cookies: Object.fromEntries(found),
+      cookieHeader: [...found].map(([name, value]) => `${name}=${value}`).join("; "),
+      userAgent: (await HibikiBrowser.userAgent()).value,
+    };
+  } finally {
+    await listener.remove();
+    if (!closed) await HibikiBrowser.close({ key }).catch(() => {});
+  }
+}
+
 // --- web sign-in ------------------------------------------------------------------------------------
 // The site's real sign-in page, shown to the user; done once the session cookie appears, cancelled
 // by Back (desktop: closing the window). CookieManager only answers per URL, so the page's own
@@ -320,6 +352,7 @@ export const androidBrowser: BrowserPort = {
   },
   browserFetch,
   solveChallenge: solveChallengeVisibly,
+  openSite: openSiteVisibly,
   resolve: performBrowserResolve,
   login,
   dispose() {

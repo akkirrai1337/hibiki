@@ -142,6 +142,7 @@ const api: HibikiApi = {
       return () => ipcRenderer.removeListener(IPC.sourcesChanged, listener);
     },
     solveChallenge: (url: string): Promise<boolean> => ipcRenderer.invoke(IPC.sourceChallengeSolve, url),
+    openSite: (url: string): Promise<boolean> => ipcRenderer.invoke(IPC.sourceSiteOpen, url),
     missingSources: (): Promise<MissingSources> => ipcRenderer.invoke(IPC.sourcesMissing),
   },
   sync: {

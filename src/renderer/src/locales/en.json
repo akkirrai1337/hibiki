@@ -49,7 +49,11 @@
     "scrollRight": "Scroll right",
     "cloudflareBlocked": "{{host}} asks to pass a Cloudflare check.",
     "cloudflareSolve": "Pass the check",
-    "cloudflareSolving": "Waiting for the check…"
+    "cloudflareSolving": "Waiting for the check…",
+    "siteCheckPage": "{{message}} {{host}} answered with the page “{{title}}” (HTTP {{status}}). If it is a check or needs a sign-in, open the site.",
+    "siteCheckPageUntitled": "{{message}} {{host}} answered with HTTP {{status}}. If it is a check or needs a sign-in, open the site.",
+    "siteOpen": "Open the site",
+    "siteOpening": "Site window is open…"
   },
   "catalog": {
     "searchPlaceholder": "Search anime",

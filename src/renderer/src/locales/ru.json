@@ -49,7 +49,11 @@
     "scrollRight": "Прокрутить вперёд",
     "cloudflareBlocked": "Сайт {{host}} просит пройти проверку Cloudflare.",
     "cloudflareSolve": "Пройти проверку",
-    "cloudflareSolving": "Ждём проверку…"
+    "cloudflareSolving": "Ждём проверку…",
+    "siteCheckPage": "{{message}} Сайт {{host}} ответил страницей «{{title}}» (HTTP {{status}}). Если там проверка или нужен вход, откройте сайт.",
+    "siteCheckPageUntitled": "{{message}} Сайт {{host}} ответил кодом HTTP {{status}}. Если там проверка или нужен вход, откройте сайт.",
+    "siteOpen": "Открыть сайт",
+    "siteOpening": "Окно сайта открыто…"
   },
   "catalog": {
     "searchPlaceholder": "Поиск аниме",

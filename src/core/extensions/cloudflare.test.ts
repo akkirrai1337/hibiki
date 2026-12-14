@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HttpRequest, HttpResponse, Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
-import { challengeUrlInError, forgetAllClearances, forgetClearance, isCloudflareChallenge, rememberClearance, solveChallenge, withClearance } from "./cloudflare";
+import { challengeUrlInError, forgetAllClearances, openSite, forgetClearance, isCloudflareChallenge, rememberClearance, solveChallenge, withClearance } from "./cloudflare";
 import { clearNetFetchCache, performNetFetch } from "./netFetch";
 import { cloudflareCheckError, cloudflareCheckOf, isClearanceCookie } from "@shared/cloudflare";
 
@@ -109,5 +109,28 @@ describe("the error that names the check", () => {
     const wrapped = new Error(`Error invoking remote method 'source:latest': ${error.message}`);
     expect(cloudflareCheckOf(wrapped)).toEqual({ url: "https://site.example/list?page=2", host: "site.example" });
     expect(cloudflareCheckOf(new Error("HTTP 500"))).toBeNull();
+  });
+});
+
+describe("openSite", () => {
+  it("keeps every cookie the window held and hands them to the APK sources, once it is closed", async () => {
+    const applyClearance = vi.fn(async () => {});
+    const openSiteWindow = vi.fn(async () => ({ cookies: { PHPSESSID: "s", dle_user_id: "7" }, cookieHeader: "PHPSESSID=s; dle_user_id=7", userAgent: "Browser/1.0" }));
+    installPlatform({ browser: { openSite: openSiteWindow }, apkSources: { applyClearance } } as unknown as Platform);
+    expect(await openSite("https://hdrezka.fi/films/1.html")).toBe(true);
+    expect(applyClearance).toHaveBeenCalledWith("https://hdrezka.fi/films/1.html", expect.objectContaining({ userAgent: "Browser/1.0" }));
+    // A JS source's next request to the site carries the sign-in, with the window's User-Agent.
+    expect(withClearance("https://hdrezka.fi/ajax", { "User-Agent": "Mine" })).toEqual({ Cookie: "PHPSESSID=s; dle_user_id=7", "User-Agent": "Browser/1.0" });
+  });
+
+  it("reports a window that left nothing to read, and joins a second request for the same site", async () => {
+    let finish: (value: null) => void = () => {};
+    const openSiteWindow = vi.fn(() => new Promise<null>((resolve) => { finish = resolve; }));
+    installPlatform({ browser: { openSite: openSiteWindow } } as unknown as Platform);
+    const first = openSite("https://other.example/a");
+    const second = openSite("https://other.example/b");
+    finish(null);
+    expect(await Promise.all([first, second])).toEqual([false, false]);
+    expect(openSiteWindow).toHaveBeenCalledTimes(1);
   });
 });
