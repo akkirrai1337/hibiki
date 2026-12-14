@@ -38,5 +38,6 @@ docs/*.md
 apk-host/build/
 apk-host/.gradle/
 
-# Local release signing script (asks for the keystore passwords)
-scripts/build-release-apk.ps1
+# Local scripts. The ones already in the repository stay tracked (the build, the release workflow and
+# the README's install.sh need them); anything new here stays out of git.
+scripts/
