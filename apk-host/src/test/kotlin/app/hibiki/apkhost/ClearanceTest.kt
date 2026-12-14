@@ -67,6 +67,25 @@ class ClearanceTest {
     }
 
     @Test
+    fun `Anubis's wall is read through gzip, as hdrezka sends it even to a client that did not ask`() {
+        val gzipped = okio.Buffer().also { buffer -> okio.GzipSink(buffer).use { sink -> okio.Buffer().writeUtf8(anubisWall).let { sink.write(it, it.size) } } }
+        web.enqueue(MockResponse().setHeader("Server", "nginx").setHeader("Content-Type", "text/html; charset=utf-8").setHeader("Content-Encoding", "gzip").setBody(gzipped))
+        web.start()
+        assertFailsWith<AnubisChallengeException> { NetworkHelper.instance().client.newCall(Request.Builder().url(web.url("/films/1.html")).build()).execute() }
+    }
+
+    @Test
+    fun `Cloudflare's own header is enough to take an answer for its challenge, whatever its body`() {
+        web.enqueue(MockResponse().setResponseCode(403).setHeader("Server", "cloudflare").setHeader("cf-mitigated", "challenge").setHeader("Content-Type", "application/json").setBody("{}"))
+        web.enqueue(MockResponse().setResponseCode(403).setHeader("Server", "cloudflare").setHeader("Content-Type", "application/json").setBody("{}"))
+        web.start()
+        val client = NetworkHelper.instance().client
+        assertFailsWith<CloudflareChallengeException> { client.newCall(Request.Builder().url(web.url("/ajax")).build()).execute() }
+        // The same refusal without the header is just a refusal.
+        client.newCall(Request.Builder().url(web.url("/ajax")).build()).execute().use { assertEquals(403, it.code) }
+    }
+
+    @Test
     fun `Anubis's pass cookies are told apart from the site's own and from its short-lived verification cookie`() {
         val header = "PHPSESSID=1; techaro.lol-anubis-auth-d82da6a5=jwt; techaro.lol-anubis-cookie-verification-d82da6a5=x; within.website-x-cmd-anubis-auth=old"
         assertEquals(listOf("techaro.lol-anubis-auth-d82da6a5", "within.website-x-cmd-anubis-auth"), AnubisWall.authCookieNames(header))

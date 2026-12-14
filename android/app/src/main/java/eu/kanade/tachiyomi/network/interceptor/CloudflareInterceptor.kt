@@ -70,6 +70,8 @@ class CloudflareInterceptor(
 
     private fun shouldIntercept(response: Response): Boolean {
         if (response.code !in ERROR_CODES || response.header("Server") !in SERVER_CHECK) return false
+        // Cloudflare says so itself, whatever the body is (an ajax answer, a body already read).
+        if (response.header("cf-mitigated").equals("challenge", ignoreCase = true)) return true
         val document = Jsoup.parse(response.peekBody(Long.MAX_VALUE).string(), response.request.url.toString())
         // Solve only a captcha/JS challenge, not a geo block.
         return document.getElementById("challenge-error-title") != null ||
