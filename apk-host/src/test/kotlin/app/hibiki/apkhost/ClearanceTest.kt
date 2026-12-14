@@ -1,6 +1,8 @@
 package app.hibiki.apkhost
 
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.interceptor.AnubisChallengeException
+import eu.kanade.tachiyomi.network.interceptor.AnubisWall
 import eu.kanade.tachiyomi.network.interceptor.CloudflareChallengeException
 import eu.kanade.tachiyomi.network.interceptor.Clearances
 import okhttp3.Request
@@ -44,6 +46,50 @@ class ClearanceTest {
         assertEquals(url, error.url)
         // core/extensions/cloudflare.ts reads the address out of exactly this sentence.
         assertEquals("Cloudflare challenge could not be solved for $url", error.message)
+    }
+
+    // Trimmed from hdrezka.me's answer to a browser User-Agent: 200 from nginx, Anubis v1.27.
+    private val anubisWall = """<!doctype html><html lang="ru"><head><title>Проверяем, что вы не бот!</title><script id="anubis_version" type="application/json">"v1.27.0"</script><script id="anubis_challenge" type="application/json">{"rules":{"algorithm":"fast","difficulty":2}}</script></head><body><h1 id="title">Проверяем, что вы не бот!</h1></body></html>"""
+
+    @Test
+    fun `Anubis's wall becomes the error the application looks for instead of a page for the source to parse`() {
+        web.enqueue(MockResponse().setHeader("Server", "nginx").setHeader("Content-Type", "text/html; charset=utf-8").setBody(anubisWall))
+        web.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=utf-8").setBody("<html><h1 class=\"b-post__title\">Фильм</h1></html>"))
+        web.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"id":"anubis_challenge"}"""))
+        web.start()
+        val client = NetworkHelper.instance().client
+        val url = web.url("/films/1.html").toString()
+        val error = assertFailsWith<AnubisChallengeException> { client.newCall(Request.Builder().url(url).build()).execute() }
+        assertEquals("Anubis challenge could not be solved for $url", error.message)
+        // The site's own pages, and anything that is not a page, pass untouched.
+        client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
+        client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
+    }
+
+    @Test
+    fun `Anubis's wall is read through gzip, as hdrezka sends it even to a client that did not ask`() {
+        val gzipped = okio.Buffer().also { buffer -> okio.GzipSink(buffer).use { sink -> okio.Buffer().writeUtf8(anubisWall).let { sink.write(it, it.size) } } }
+        web.enqueue(MockResponse().setHeader("Server", "nginx").setHeader("Content-Type", "text/html; charset=utf-8").setHeader("Content-Encoding", "gzip").setBody(gzipped))
+        web.start()
+        assertFailsWith<AnubisChallengeException> { NetworkHelper.instance().client.newCall(Request.Builder().url(web.url("/films/1.html")).build()).execute() }
+    }
+
+    @Test
+    fun `Cloudflare's own header is enough to take an answer for its challenge, whatever its body`() {
+        web.enqueue(MockResponse().setResponseCode(403).setHeader("Server", "cloudflare").setHeader("cf-mitigated", "challenge").setHeader("Content-Type", "application/json").setBody("{}"))
+        web.enqueue(MockResponse().setResponseCode(403).setHeader("Server", "cloudflare").setHeader("Content-Type", "application/json").setBody("{}"))
+        web.start()
+        val client = NetworkHelper.instance().client
+        assertFailsWith<CloudflareChallengeException> { client.newCall(Request.Builder().url(web.url("/ajax")).build()).execute() }
+        // The same refusal without the header is just a refusal.
+        client.newCall(Request.Builder().url(web.url("/ajax")).build()).execute().use { assertEquals(403, it.code) }
+    }
+
+    @Test
+    fun `Anubis's pass cookies are told apart from the site's own and from its short-lived verification cookie`() {
+        val header = "PHPSESSID=1; techaro.lol-anubis-auth-d82da6a5=jwt; techaro.lol-anubis-cookie-verification-d82da6a5=x; within.website-x-cmd-anubis-auth=old"
+        assertEquals(listOf("techaro.lol-anubis-auth-d82da6a5", "within.website-x-cmd-anubis-auth"), AnubisWall.authCookieNames(header))
+        assertEquals(emptyList(), AnubisWall.authCookieNames(null))
     }
 
     @Test
@@ -106,9 +152,9 @@ class ClearanceTest {
     }
 
     @Test
-    fun `resetting drops the clearances and only Cloudflare's cookies`() {
+    fun `resetting drops the clearances and only the checks' cookies`() {
         val url = "https://example.com/"
-        host.applyClearance(url, "UA", mapOf("cf_clearance" to "a", "__cf_bm" to "b"))
+        host.applyClearance(url, "UA", mapOf("cf_clearance" to "a", "__cf_bm" to "b", "techaro.lol-anubis-auth-d82da6a5" to "jwt"))
         android.webkit.CookieManager.getInstance().setCookie(url, "session=keep; Path=/")
         host.resetClearances()
         assertEquals("session=keep", android.webkit.CookieManager.getInstance().getCookie(url))

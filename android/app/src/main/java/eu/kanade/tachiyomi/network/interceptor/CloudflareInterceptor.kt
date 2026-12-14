@@ -38,6 +38,14 @@ class CloudflareInterceptor(
         val request = chain.request()
         val response = chain.proceed(request)
         if (!shouldIntercept(response)) {
+            // Anubis's wall is passed in the application's check window, not in a hidden WebView here: the
+            // error names it, the person presses "Пройти проверку", and the auth cookie that window earns is
+            // in the WebView's cookie store, which this client shares, sent with the same default User-Agent.
+            if (AnubisWall.isChallenge(response)) {
+                response.close()
+                AnubisHosts.remember(context, request.url.host)
+                throw AnubisChallengeException(request.url.toString())
+            }
             CloudflareChallenges.clearHost(request.url.toString())
             return response
         }
@@ -62,6 +70,8 @@ class CloudflareInterceptor(
 
     private fun shouldIntercept(response: Response): Boolean {
         if (response.code !in ERROR_CODES || response.header("Server") !in SERVER_CHECK) return false
+        // Cloudflare says so itself, whatever the body is (an ajax answer, a body already read).
+        if (response.header("cf-mitigated").equals("challenge", ignoreCase = true)) return true
         val document = Jsoup.parse(response.peekBody(Long.MAX_VALUE).string(), response.request.url.toString())
         // Solve only a captcha/JS challenge, not a geo block.
         return document.getElementById("challenge-error-title") != null ||
@@ -195,4 +205,23 @@ object CloudflareChallenges {
     }
 
     fun hostOf(url: String): String? = url.toHttpUrlOrNull()?.host
+}
+
+/**
+ * The sites whose Anubis wall this app has met, kept across restarts: Android's cookie store cannot
+ * list its cookies, so Settings > Network's reset ([app.hibiki.apk.HibikiApkPlugin.resetClearances])
+ * looks for Anubis's pass on these.
+ */
+object AnubisHosts {
+    private const val PREFS = "hibiki_anubis_hosts"
+    private const val KEY = "hosts"
+
+    fun remember(context: Context, host: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hosts = prefs.getStringSet(KEY, emptySet()).orEmpty()
+        if (host !in hosts) prefs.edit().putStringSet(KEY, hosts + host).apply()
+    }
+
+    fun all(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY, emptySet()).orEmpty().toSet()
 }

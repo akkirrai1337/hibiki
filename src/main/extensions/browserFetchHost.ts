@@ -56,7 +56,7 @@ export const CHALLENGE_PROBE_SCRIPT = `
   (function () {
     var title = (document.title || "").toLowerCase();
     var challenged = /just a moment|attention required|checking your browser|verifying you are human|один момент/.test(title)
-      || !!document.querySelector("#challenge-running, #challenge-form, #cf-chl-widget, .cf-browser-verification, #turnstile-wrapper");
+      || !!document.querySelector("#challenge-running, #challenge-form, #cf-chl-widget, .cf-browser-verification, #turnstile-wrapper, #anubis_challenge");
     return { challenged: challenged, ready: document.readyState === "complete" };
   })();
 `;

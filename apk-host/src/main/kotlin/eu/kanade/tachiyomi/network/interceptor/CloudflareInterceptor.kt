@@ -11,19 +11,30 @@ import java.io.IOException
  * and falls back to asking the person; here the person is always asked - the application opens the
  * site in a window of its own (core/extensions/cloudflare.ts), and the clearance that earns reaches
  * this process through [Clearances]. The error's text is what the application recognises.
+ *
+ * Anubis's proof-of-work wall ([AnubisWall], shared with the Android build) is recognised here too
+ * and goes the same way.
  */
 class CloudflareInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
-        if (!shouldIntercept(response)) return response
         val url = request.url.toString()
-        response.close()
-        throw CloudflareChallengeException(url)
+        if (shouldIntercept(response)) {
+            response.close()
+            throw CloudflareChallengeException(url)
+        }
+        if (AnubisWall.isChallenge(response)) {
+            response.close()
+            throw AnubisChallengeException(url)
+        }
+        return response
     }
 
     private fun shouldIntercept(response: Response): Boolean {
         if (response.code !in ERROR_CODES || response.header("Server") !in SERVER_CHECK) return false
+        // Cloudflare says so itself, whatever the body is (an ajax answer, a body already read).
+        if (response.header("cf-mitigated").equals("challenge", ignoreCase = true)) return true
         // A source's own interceptor, run closer to the network than this one, may already have read and
         // closed the body; a page that can no longer be read cannot be told to be a challenge.
         val html = runCatching { response.peekBody(Long.MAX_VALUE).string() }.getOrNull() ?: return false

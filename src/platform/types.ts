@@ -188,6 +188,9 @@ export interface BrowserPort {
   /** Shows `url` to the person until its anti-bot check is passed, and resolves with the session it
    * earned - or null when the window was closed first. */
   solveChallenge(url: string): Promise<ChallengeSession | null>;
+  /** Shows `url` until the person closes it - a check nobody recognises, a sign-in - and resolves with
+   * everything the site left in it (every cookie) and the window's User-Agent; null if that cannot be read. */
+  openSite(url: string): Promise<ChallengeSession | null>;
   /** Shows a sign-in page and resolves with its cookies once `successCookieName` appears. */
   login(sourceId: string, url: string, successCookieName: string): Promise<HarvestedCookie[]>;
   /** Releases every page held for reuse. */
@@ -291,8 +294,9 @@ export interface ApkSourcesPort {
   /** Hands over what a passed Cloudflare check earned, for a platform whose sources do not share the
    * check window's cookies (Android's do). Later requests to the site carry them. */
   applyClearance?(url: string, session: ChallengeSession): Promise<void>;
-  /** Forgets every clearance handed over (Settings > Network's "Reset Cloudflare"). */
-  resetClearances?(): Promise<void>;
+  /** Forgets every clearance handed over (Settings > Network's "Reset Cloudflare"). `urls` are the
+   * sites core held clearances for; Android expires the checks' cookies its shared store keeps for them. */
+  resetClearances?(urls: string[]): Promise<void>;
 }
 
 // --- Extension workers -------------------------------------------------------------------------

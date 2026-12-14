@@ -18,8 +18,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { VideoPlayer } from "@/features/player/VideoPlayer";
 import { usePlayerSelection } from "@/features/player/usePlayerSelection";
 import { WatchTally } from "@/features/player/watchTally";
-import { CloudflareCheckButton } from "@/components/CloudflareCheck";
-import { cloudflareCheckOf } from "@shared/cloudflare";
+import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { animeTitle } from "@/components/AnimeCard";
 import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
 
@@ -260,6 +259,7 @@ function WatchPage() {
     preference: readPreference,
   });
   const linksQuery = selection.listQuery;
+  const linkCheckText = useCloudflareText(linksQuery.error);
 
   // A DASH stream's engine is big (~0.3 s to load the first time, phone log): fetched as soon as the
   // link list shows one, while the pick is still being settled.
@@ -678,9 +678,7 @@ function WatchPage() {
         <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
           <TriangleAlert className="h-8 w-8 text-rose-400" strokeWidth={2} />
           <p className="text-sm text-rose-300">
-            {cloudflareCheckOf(linksQuery.error)
-              ? t("common.cloudflareBlocked", { host: cloudflareCheckOf(linksQuery.error)!.host })
-              : t("watch.linkError", { message: (linksQuery.error as Error).message })}
+            {linkCheckText ?? t("watch.linkError", { message: (linksQuery.error as Error).message })}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             <CloudflareCheckButton error={linksQuery.error} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90" />
