@@ -12,6 +12,7 @@ import { planSize, planSync, type SyncDirection } from "@/lib/librarySync";
 import type { SourceSetting } from "@shared/types";
 import { forgetPersisted } from "@/lib/persistedQuery";
 import { useSourceText, RowHeader, messageOf } from "./rowParts";
+import { PAGE_AREA } from "@/components/pageArea";
 
 /**
  * The library-sync switch, and the one question it has to ask.
@@ -263,8 +264,10 @@ function SyncChoiceDialog({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[70] bg-black/50" onClick={onDismiss} />
-      <div className="pointer-events-none fixed inset-0 z-[71] flex items-center justify-center p-6">
+      <div className="fixed inset-0 z-[70]" onClick={onDismiss}>
+        <div className={cn("absolute bg-black/50", PAGE_AREA)} />
+      </div>
+      <div className={cn("pointer-events-none fixed z-[71] flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}

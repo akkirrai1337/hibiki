@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { LogIn, UserRound } from "lucide-react";
 import type { SourceInfo } from "@shared/types";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
+import { PAGE_AREA } from "@/components/pageArea";
+import { cn } from "@/lib/cn";
 
 /**
  * The app-wide answer to "you have to be signed in for that".
@@ -59,10 +61,12 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[60] bg-black/50"
+              className="fixed inset-0 z-[60]"
               onClick={close}
-            />
-            <div className="pointer-events-none fixed inset-0 z-[61] flex items-center justify-center p-6">
+            >
+              <div className={cn("absolute bg-black/50", PAGE_AREA)} />
+            </motion.div>
+            <div className={cn("pointer-events-none fixed z-[61] flex items-center justify-center p-6", PAGE_AREA)}>
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}

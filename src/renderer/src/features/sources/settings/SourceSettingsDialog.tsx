@@ -12,6 +12,7 @@ import { forgetPersisted } from "@/lib/persistedQuery";
 import { RowHeader } from "./rowParts";
 import { AccountRow } from "./AccountRow";
 import { LibrarySyncRow } from "./LibrarySyncRow";
+import { PAGE_AREA } from "@/components/pageArea";
 
 /**
  * One settings screen for every source.
@@ -36,8 +37,10 @@ export function SourceSettingsDialog({ source, onClose }: { source: SourceInfo; 
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[60] bg-black/50" onClick={onClose} />
-      <div className="pointer-events-none fixed inset-0 z-[61] flex items-center justify-center p-6">
+      <div className="fixed inset-0 z-[60]" onClick={onClose}>
+        <div className={cn("absolute bg-black/50", PAGE_AREA)} />
+      </div>
+      <div className={cn("pointer-events-none fixed z-[61] flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
