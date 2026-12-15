@@ -141,9 +141,9 @@ function MobileSearchPage() {
     <div className="min-h-full bg-app-bg px-4 pb-6">
       {/* Only while results are shown; settles below the search bar stuck to the top. */}
       <PullToRefresh onRefresh={refresh} disabled={!(longEnough || hasFilters) || !source} offset={68} />
-      {/* Stays at the top while the results scroll - the page's scroll box already starts under the
-          status bar, so its top edge is the right place. */}
-      <div className="mobile-sticky-backdrop sticky top-0 z-20 -mx-4 bg-app-bg px-4 pb-3 pt-3">
+      {/* Stays at the top while the results scroll. They run under the status bar, so the bar reaches up
+          behind the clock too - sticking starts below the scroll box's padding, hence the negative top. */}
+      <div className="mobile-sticky-backdrop sticky -top-[var(--safe-top)] z-20 -mx-4 -mt-[var(--safe-top)] bg-app-bg px-4 pb-3 pt-[calc(0.75rem+var(--safe-top))]">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" strokeWidth={2} />

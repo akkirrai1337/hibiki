@@ -1,5 +1,4 @@
 import { Children, useCallback, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -11,7 +10,7 @@ import { ContinueWatchingFrameRow } from "@/components/ContinueWatchingRow";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { HERO_ACTION_CLASS, HeroCarousel, type HeroSlide } from "@/components/Hero";
-import { useResizeProxyFallback } from "@/components/PosterImage";
+import { PosterBackdrop } from "@/components/PosterBackdrop";
 import { MobileHero } from "@/components/MobileHero";
 import { isMobile } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
@@ -206,7 +205,7 @@ export function CatalogPage() {
   ]);
   return <div className="relative min-h-full bg-app-bg pb-12">
     <PullToRefresh onRefresh={refreshHome} />
-    {source && <HomeBackdrop posterUrl={backdropPoster} />}
+    {source && <PosterBackdrop posterUrl={backdropPoster} />}
     {sources.isLoading && <HeroSkeleton />}{sources.data?.length === 0 && <EmptySources />}{sources.isError && <ErrorBanner message={(sources.error as Error).message} className="m-8" />}
     {source && <>
       {/* Neither answered: the source is down or the phone is offline. One plain statement of that,
@@ -249,33 +248,6 @@ export function CatalogPage() {
     </>}
   </div>;
 }
-/**
- * The hero's current poster, blurred and faded out down the page: the whole top of home takes on
- * the colours of the slide on screen and changes with it, instead of a flat background.
- */
-function HomeBackdrop({ posterUrl }: { posterUrl: string | null }) {
-  const [src, onError] = useResizeProxyFallback(posterUrl ?? undefined);
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[1500px] overflow-hidden" style={{ maskImage: "linear-gradient(to bottom, black 35%, transparent)" }}>
-      <AnimatePresence>
-        {src && (
-          <motion.img
-            key={src}
-            src={src}
-            onError={onError}
-            alt=""
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.32 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.2, ease: "easeOut" }}
-            className="absolute inset-0 h-full w-full scale-125 object-cover blur-[90px] saturate-150"
-          />
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 /** A source title as the shared carousel wants it - see HeroSlide for why this mapping exists at
  * all rather than the carousel taking an AnimeTitle. */
 function toHeroSlide(anime: AnimeTitle, openLabel: string, sourceIconUrl?: string | null): HeroSlide {

@@ -11,9 +11,12 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
+import { RevealOnScrollUp } from "@/components/RevealOnScrollUp";
+import { PosterBackdrop } from "@/components/PosterBackdrop";
 import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
 import { useCatalogIntentStore } from "@/stores/catalogIntentStore";
+import { genreFilterDef } from "@/lib/catalogGenres";
 import { activeFilterCount, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
 import { isMobile } from "@/lib/mobile";
 import type { AnimeTitle } from "@shared/types";
@@ -64,6 +67,13 @@ export function CatalogBrowsePage() {
   }, [intent, source?.id, clearIntent]);
   const filterDefs = settings.data?.filters ?? [];
   const filterCount = activeFilterCount(filters);
+  const hasGenres = useMemo(() => genreFilterDef(settings.data?.filters ?? []) !== null, [settings.data]);
+  const page = useRef<HTMLDivElement>(null);
+  // Picked from deep in the list, the new titles start from their first one.
+  const pickGenre = (next: SearchFilters) => {
+    setFilters(next);
+    page.current?.closest("[data-page-scroll]")?.scrollTo({ top: 0 });
+  };
 
   const mode = modes.find((m) => m.value === requestedMode)?.value ?? modes[0]?.value;
   const sort = mode;
@@ -110,7 +120,8 @@ export function CatalogBrowsePage() {
   }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
+    <div ref={page} className="relative isolate min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
+      {source && <div className="absolute inset-0 -z-10 overflow-hidden mobile:-top-[var(--safe-top)]"><PosterBackdrop posterUrl={items[0]?.posterUrl ?? null} /></div>}
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
       {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
       {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
@@ -123,13 +134,18 @@ export function CatalogBrowsePage() {
             onChange={setFilters}
             loading={settings.isLoading}
             lead={<div className="min-w-0">
-              <h1 className="truncate text-xl font-bold leading-tight tracking-[-.02em] text-text">{t("nav.catalog")}</h1>
-              <p className="mt-0.5 truncate text-[13px] font-medium text-muted">{source.name}</p>
+              <h1 className="truncate text-[2rem] font-extrabold leading-none tracking-[-.03em] text-text mobile:text-[1.75rem]">{t("nav.catalog")}</h1>
+              <p className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-text/75">
+                {source.iconUrl && <img src={source.iconUrl} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />}
+                <span className="truncate">{source.name}</span>
+              </p>
             </div>}
-            below={<CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={setFilters} />}
           >
             {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
           </CatalogFilters>
+          {hasGenres && <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">
+            <CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={pickGenre} />
+          </RevealOnScrollUp>}
 
           {isLoading ? (
             <PosterGridSkeleton detailed count={15} />

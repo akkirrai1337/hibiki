@@ -109,22 +109,14 @@ body,
 .mobile.bg-theme-active [data-scroll-restoration-id="app-main"] > .bg-app-bg {
   background-color: transparent;
 }
-/* The status-bar scrim over the page: translucent it would tint it a second time, so it
-   repaints the whole backdrop opaquely instead - the root's gradient (same viewport-sized box, same
-   origin) under the same tint - and reads as the page itself. */
-.mobile.bg-theme-active .mobile-status-scrim {
-  background:
-    linear-gradient(rgb(var(--color-bg) / 0.8), rgb(var(--color-bg) / 0.8)),
-    var(--app-backdrop, none) 0 0 / 100vw 100vh no-repeat,
-    rgb(var(--color-bg));
-}
-/* A bar stuck to the top of a page's scroll box (the search field) sits on the page's own tint, so
-   translucent it would tint twice and read darker; it repaints the backdrop opaquely like the
-   scrim. Always at the viewport's top under the status bar, hence that offset. */
+/* A bar stuck to the top of the screen (the search field) sits on the page's own tint, so translucent
+   it would tint it a second time and read darker; it repaints the whole backdrop opaquely instead -
+   the root's gradient (same viewport-sized box, same origin) under the same tint - and reads as the
+   page itself. */
 .mobile.bg-theme-active .mobile-sticky-backdrop {
   background:
     linear-gradient(rgb(var(--color-bg) / 0.8), rgb(var(--color-bg) / 0.8)),
-    var(--app-backdrop, none) 0 calc(-1 * var(--safe-top)) / 100vw 100vh no-repeat,
+    var(--app-backdrop, none) 0 0 / 100vw 100vh no-repeat,
     rgb(var(--color-bg));
 }
 /* The phone's floating tab bar takes on the background theme too: the page's surface colour, half

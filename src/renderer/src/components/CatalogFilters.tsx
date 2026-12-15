@@ -114,7 +114,6 @@ export function CatalogFilters({
   onChange,
   loading,
   lead,
-  below,
   children,
 }: {
   defs: SearchFilterDef[];
@@ -123,8 +122,6 @@ export function CatalogFilters({
   loading: boolean;
   /** What fills the left of the row. */
   lead?: React.ReactNode;
-  /** A row of its own under the toolbar. */
-  below?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -146,14 +143,13 @@ export function CatalogFilters({
   if (isMobile) {
     // Phone: the toolbar starts at the left edge, and the filters rise as a sheet instead of a side drawer.
     return (
-      <div className="mb-5 flex flex-col gap-3.5">
+      <div className="mb-4">
         <div className="flex items-center gap-2">
           {/* Short of room, the sort order's name gives way, not the page's. */}
           <div className="mr-auto max-w-[45%] shrink-0">{lead}</div>
           {defs.length > 0 && <FiltersControl compact count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
           {children}
         </div>
-        {below}
         {/* What is picked applies when the sheet is done with - "Done", or closing it any other way. */}
         <BottomSheet
           open={open}
@@ -175,7 +171,7 @@ export function CatalogFilters({
   }
 
   return (
-    <div className="mb-7 flex flex-col gap-5">
+    <div className="mb-5">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 flex-1">{lead}</div>
         <div className="flex shrink-0 items-center gap-2">
@@ -183,7 +179,6 @@ export function CatalogFilters({
           {children}
         </div>
       </div>
-      {below}
 
       {/* A drawer over the catalog, not part of it: portaled to <body> below the title bar. Its scrim
           dims the catalog (which reloads live behind it as filters are picked) and closes it. */}

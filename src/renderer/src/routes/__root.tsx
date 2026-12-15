@@ -11,7 +11,7 @@ import { BackgroundWorkNotice } from "@/components/BackgroundWorkNotice";
 import { SyncListener } from "@/components/DeviceSync";
 import { MissingSourcesPrompt } from "@/components/MissingSourcesPrompt";
 import { Sidebar } from "@/components/Sidebar";
-import { MobileStatusScrim, MobileTabBar } from "@/components/MobileTabBar";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
@@ -314,7 +314,7 @@ function RootLayoutContent() {
     <div className="min-h-0 flex-1"><Onboarding onComplete={() => setOnboardingCompleted(true)} /></div>
   </div>;
 
-  // The gradient also as a variable: the phone's status-bar scrim repaints this exact backdrop (see globals.css).
+  // The gradient also as a variable: the phone's stuck search bar repaints this exact backdrop (see globals.css).
   return <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-bg text-text" style={{ backgroundImage: backgroundGradient, ...(backgroundGradient ? { "--app-backdrop": backgroundGradient } as CSSProperties : {}) }}>
     {!isMobile && <TitleBar />}
     <AchievementToast />
@@ -365,7 +365,9 @@ function RootLayoutContent() {
             aria-hidden={!isActive}
             className={cn(
               "no-scrollbar min-h-0 overflow-y-auto",
-              // Phone: clear of the status bar above and the floating tab bar below.
+              // Phone: a page starts clear of the status bar and ends clear of the floating tab bar, but
+              // scrolls under both, with nothing drawn behind the clock. A bar stuck to the top brings its
+              // own ground up to the screen's edge (the search field, RevealOnScrollUp).
               // Never sideways: one over-wide line (a long link in a comment) must not let the page pan.
               "mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]",
               isActive ? "flex-1" : "hidden",
@@ -395,7 +397,7 @@ function RootLayoutContent() {
     {isMobile && <BackgroundWorkNotice />}
     <SyncListener />
     <MissingSourcesPrompt />
-    {isMobile && !isWatching && <><MobileStatusScrim />{!pathname.startsWith("/anime/") && <MobileTabBar />}</>}
+    {isMobile && !isWatching && !pathname.startsWith("/anime/") && <MobileTabBar />}
     {/* Phone: the downloads indicator floats over every screen, at the right above the tab bar (or a
         title page's pinned buttons), shown only while something is downloading. */}
     {isMobile && !isWatching && <div className="fixed right-4 z-40" style={{ bottom: "calc(var(--tabbar-space) + 0.75rem)" }}><DownloadsButton variant="floating" /></div>}
