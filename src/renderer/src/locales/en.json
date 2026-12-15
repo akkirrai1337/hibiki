@@ -978,9 +978,13 @@
       "action": "Pick a file"
     },
     "link": {
-      "chipUnlinked": "Link AniList",
+      "chipUnlinked": "Synchronize",
       "notOnList": "Not on your list",
-      "dialogTitle": "AniList",
+      "dialogTitle": "Synchronize",
+      "fromList": "From your list",
+      "fromSearch": "Search",
+      "listFilter": "Filter your list",
+      "showingFirst": "Showing the first {{count}}",
       "linkedAuto": "Matched automatically",
       "linkedUser": "Picked by you",
       "search": "Search AniList",

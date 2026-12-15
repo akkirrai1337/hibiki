@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
-import { ExternalLink, Heart, Link2, Loader2, Search, Trash2 } from "lucide-react";
+import { ExternalLink, Heart, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import type { TrackerLink, TrackerMedia } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
-import { trackingKeys, isTracking, useTrackerAccount } from "@/lib/tracking";
+import { TRACKER_LIST_STALE_MS, trackingKeys, isTracking, useTrackerAccount } from "@/lib/tracking";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
@@ -60,7 +60,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
             : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white",
         )}
       >
-        {data ? <AniListLogo className="h-4 w-4 shrink-0 mobile:h-4 mobile:w-4" /> : <Link2 className="h-[18px] w-[18px] mobile:h-4 mobile:w-4" strokeWidth={2} />}
+        {data ? <AniListLogo className="h-4 w-4 shrink-0 mobile:h-4 mobile:w-4" /> : <RefreshCw className="h-[18px] w-[18px] mobile:h-4 mobile:w-4" strokeWidth={2} />}
         <span className="max-w-[16rem] truncate">{label}</span>
       </button>
       {isMobile ? (
@@ -106,6 +106,7 @@ function TrackerLinkPanel({ link, sourceId, animeId, searchName, onDone }: {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [choosing, setChoosing] = useState(!link);
+  const [mode, setMode] = useState<"list" | "search">("list");
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const linkKey = trackingKeys.link("anilist", sourceId, animeId);
   const save = useMutation({
@@ -177,12 +178,23 @@ function TrackerLinkPanel({ link, sourceId, animeId, searchName, onDone }: {
       {choosing && (
         <>
           {!link && <p className="mb-3 text-xs leading-relaxed text-muted">{t("tracking.link.none")}</p>}
-          <MediaSearch
-            initialQuery={searchName}
-            currentId={link?.media.id ?? null}
-            busy={save.isPending}
-            onPick={(media) => save.mutate(media.id)}
-          />
+          <div className="mb-2 flex gap-1.5">
+            {(["list", "search"] as const).map((value) => (
+              <button
+                key={value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                  mode === value ? "bg-text/[.12] text-text" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
+                )}
+              >
+                {value === "list" ? t("tracking.link.fromList") : t("tracking.link.fromSearch")}
+              </button>
+            ))}
+          </div>
+          {mode === "list"
+            ? <MediaFromList currentId={link?.media.id ?? null} busy={save.isPending} onPick={(mediaId) => save.mutate(mediaId)} />
+            : <MediaSearch initialQuery={searchName} currentId={link?.media.id ?? null} busy={save.isPending} onPick={(mediaId) => save.mutate(mediaId)} />}
           {link && (
             <button onClick={() => setChoosing(false)} className="mt-3 text-xs font-semibold text-muted transition-colors hover:text-text">
               {t("common.cancel")}
@@ -214,7 +226,7 @@ function MediaCard({ media, caption }: { media: TrackerMedia; caption?: string }
   );
 }
 
-function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: string; currentId: number | null; busy: boolean; onPick: (media: TrackerMedia) => void }) {
+function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: string; currentId: number | null; busy: boolean; onPick: (mediaId: number) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
@@ -245,7 +257,7 @@ function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: 
         {results.data?.map((media) => (
           <button
             key={media.id}
-            onClick={() => onPick(media)}
+            onClick={() => onPick(media.id)}
             disabled={busy}
             className={cn("w-full rounded-lg p-2 text-left transition-colors hover:bg-text/[.06] active:bg-text/[.08] disabled:opacity-50", media.id === currentId && "bg-text/[.06]")}
           >
@@ -253,6 +265,69 @@ function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: 
           </button>
         ))}
         {results.data?.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted">{t("tracking.link.noResults")}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Picks from what the account already has, instead of searching for it again. */
+function MediaFromList({ currentId, busy, onPick }: { currentId: number | null; busy: boolean; onPick: (mediaId: number) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState("");
+  // The same query key as the External Lists screen: the disk cache answers at once, and both
+  // screens share one request.
+  const list = useQuery({
+    queryKey: trackingKeys.list("anilist"),
+    queryFn: () => hibiki.tracking.list("anilist"),
+    staleTime: TRACKER_LIST_STALE_MS,
+  });
+  const needle = text.trim().toLowerCase();
+  const entries = (list.data ?? []).filter((entry) =>
+    !needle || [entry.title, entry.altTitle].some((name) => name?.toLowerCase().includes(needle)),
+  );
+  const shown = entries.slice(0, 100);
+
+  return (
+    <div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={2} />
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={t("tracking.link.listFilter")}
+          className="select-text h-9 w-full rounded-lg bg-text/[.06] pl-9 pr-9 text-sm text-text outline-none ring-1 ring-transparent placeholder:text-muted focus:ring-accent/50 mobile:h-10 mobile:rounded-xl"
+        />
+        {(list.isFetching || busy) && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted" strokeWidth={2} />}
+      </div>
+      <div className="mt-2 max-h-[22rem] space-y-0.5 overflow-y-auto mobile:max-h-none">
+        {shown.map((entry) => (
+          <button
+            key={entry.mediaId}
+            onClick={() => onPick(entry.mediaId)}
+            disabled={busy}
+            className={cn("w-full rounded-lg p-2 text-left transition-colors hover:bg-text/[.06] active:bg-text/[.08] disabled:opacity-50", entry.mediaId === currentId && "bg-text/[.06]")}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-md bg-text/10">
+                {entry.coverUrl && <img src={entry.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </div>
+              <div className="min-w-0">
+                <p className="line-clamp-2 text-sm font-semibold leading-snug text-text">{entry.title}</p>
+                {entry.altTitle && <p className="truncate text-xs text-muted">{entry.altTitle}</p>}
+                <p className="mt-0.5 truncate text-xs text-muted">
+                  {[
+                    `${entry.progress}${entry.episodes ? `/${entry.episodes}` : ""}`,
+                    entry.status ? t(`tracking.status.${entry.status}`) : null,
+                    entry.score != null ? `${entry.score}/10` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+            </div>
+          </button>
+        ))}
+        {list.isPending && <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted" strokeWidth={2} /></div>}
+        {list.data && entries.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted">{t("tracking.link.noResults")}</p>}
+        {entries.length > shown.length && <p className="px-2 py-3 text-center text-[11px] text-muted">{t("tracking.link.showingFirst", { count: shown.length })}</p>}
       </div>
     </div>
   );

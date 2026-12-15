@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Bookmark, Home, LayoutGrid, Radio, Search, User } from "lucide-react";
 import { mobileSearchMemory } from "@/lib/mobile";
+import { useOverlayOpen } from "@/lib/overlays";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
@@ -67,11 +68,15 @@ export function MobileTabBar() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
   const sourceUpdateCount = useSourceUpdateCount();
+  // A sheet is on top of everything on purpose: the bar under it would only show through the
+  // scrim and take taps that belong to the sheet.
+  const overlayOpen = useOverlayOpen();
   // A title page belongs to whichever tab it was opened from, so that tab stays lit under it.
   const lastTab = useRef<TabPath>("/");
   const owner = tabFor(pathname);
   if (owner) lastTab.current = owner;
   const active = owner ?? lastTab.current;
+  if (overlayOpen) return null;
 
   return (
     <nav

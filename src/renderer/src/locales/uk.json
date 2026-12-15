@@ -1002,9 +1002,13 @@
       "action": "Вибрати файл"
     },
     "link": {
-      "chipUnlinked": "Прив'язати AniList",
+      "chipUnlinked": "Синхронізувати",
       "notOnList": "Немає у списку",
-      "dialogTitle": "AniList",
+      "dialogTitle": "Синхронізація",
+      "fromList": "З вашого списку",
+      "fromSearch": "Пошук",
+      "listFilter": "Фільтр за списком",
+      "showingFirst": "Показано перші {{count}}",
       "linkedAuto": "Знайдено автоматично",
       "linkedUser": "Вибрано вами",
       "search": "Пошук в AniList",

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, animate, motion, useDragControls, useIsPresent, useMotionValue, type MotionValue } from "motion/react";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useBackHandler } from "@/lib/mobile";
+import { pushOverlay } from "@/lib/overlays";
 import { cn } from "@/lib/cn";
 
 /**
@@ -37,6 +38,8 @@ export function BottomSheet({
   const drag = useDragControls();
   const y = useMotionValue(0);
   useBackHandler(open, onClose);
+  // While it is up, the page chrome under it (the phone's tab bar) steps aside.
+  useEffect(() => (open ? pushOverlay() : undefined), [open]);
 
   // Prewarmed: built once the page is idle (or when first opened), then only hidden.
   const [built, setBuilt] = useState(open);
@@ -89,7 +92,7 @@ export function BottomSheet({
   if (prewarm) {
     if (!built) return null;
     return createPortal(
-      <div className={cn("fixed inset-0 z-[80]", !open && "pointer-events-none")} data-parked={hidden || undefined}>
+      <div className={cn("fixed inset-0 z-[150]", !open && "pointer-events-none")} data-parked={hidden || undefined}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: open ? 1 : 0 }}
@@ -136,7 +139,7 @@ const LEAVE = { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
 /** The full-screen layer; lets touches through once the sheet is leaving, so the page under it scrolls at once. */
 function SheetLayer({ children }: { children: React.ReactNode }) {
   const present = useIsPresent();
-  return <div className={cn("fixed inset-0 z-[80]", !present && "pointer-events-none")}>{children}</div>;
+  return <div className={cn("fixed inset-0 z-[150]", !present && "pointer-events-none")}>{children}</div>;
 }
 
 const CLOSE_DISTANCE = 90;
