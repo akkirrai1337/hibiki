@@ -14,6 +14,15 @@ const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
 
 export default defineConfig({
   root: "src/renderer",
+  // The dev server is what Electron loads (VITE_DEV_SERVER_URL). On Windows "localhost" can resolve
+  // to ::1 for Vite while Electron/Chromium connects to 127.0.0.1 (or the other way round), which
+  // ends in ERR_CONNECTION_REFUSED even though Vite reports itself ready. Pin one address that
+  // both sides use, and fail loudly instead of silently moving to another port.
+  server: {
+    host: "127.0.0.1",
+    port: 5173,
+    strictPort: true,
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src/renderer/src", import.meta.url)),
