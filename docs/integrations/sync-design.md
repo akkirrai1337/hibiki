@@ -5,6 +5,15 @@ Companion to `external-lists-implementation.md` and `shikimori-myanimelist.md`.
 
 Product decisions recorded 2026-12-15 (section 3); everything else is the proposed design.
 
+## Status (2026-12-15, `dev`)
+
+Stage 1 is implemented (`242f048e`): migration 0023 adds `tracker_links.mal_id`,
+`tracker_links.tracking` and `tracker_sync_state`, and the pure planners `planListSync` /
+`planAppSync` (with `priority.ts`) are covered by 22 tests.
+
+Not written yet: applying a plan to the services, the preview UI, the AniList provider under the
+same contract, pull marking episodes watched, the Tracking switch, and the outbox.
+
 ## 1. Scope and principles
 
 - All three services go through one system. AniList is not a special case: it gets the same
@@ -63,7 +72,8 @@ Write order per title: **progress -> status -> score**, then re-read. Shikimori 
 ALTER TABLE tracker_links ADD COLUMN mal_id INTEGER;         -- the shared key
 ALTER TABLE tracker_links ADD COLUMN tracking INTEGER NOT NULL DEFAULT 0; -- per link
 
-CREATE TABLE sync_state (
+-- `sync_state` itself is the device-sync table; this one is the trackers'.
+CREATE TABLE tracker_sync_state (
   tracker        TEXT NOT NULL,
   remote_media   INTEGER NOT NULL,
   synced_at      INTEGER NOT NULL,
