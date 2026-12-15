@@ -9,7 +9,7 @@ import * as anilist from "../tracking/tracker";
 import * as auth from "../tracking/auth";
 import { importFile as importFileIntoLibrary, importTracker } from "../tracking/import";
 import { trackerList } from "../tracking/list";
-import { clearListCache, isFresh, readListCache, writeListCache } from "../tracking/listCache";
+import { dropListCache, isFresh, listGeneration, readListCache, writeListCache } from "../tracking/listCache";
 import { loadSession } from "../tracking/session";
 import { TrackerAuthError, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
@@ -73,9 +73,11 @@ async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEnt
   if (!refresh && isFresh(cached)) return cached.entries;
   const running = listRuns.get(tracker);
   if (running) return running;
+  const generation = listGeneration(tracker);
   const run = fetchList(tracker)
     .then(async (entries) => {
-      await writeListCache(tracker, entries);
+      // A save or sign-in while this was in flight makes the answer old: never store it.
+      if (listGeneration(tracker) === generation) await writeListCache(tracker, entries);
       return entries;
     })
     .catch((error: unknown) => {
@@ -109,8 +111,10 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
     if (!token || !session.user) throw new Error(`Not signed in to ${provider.name}`);
     await provider.save(token, session.user.id, mediaId, change);
   }
-  // The stored list is now behind: the next read must come from the service.
-  await clearListCache(tracker);
+  // The stored list is now behind: the next read must come from the service, and a fetch
+  // already in flight must not write its older answer afterwards.
+  listRuns.delete(tracker);
+  await dropListCache(tracker);
 }
 
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
@@ -120,7 +124,8 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     signOut: async (tracker) => {
       await (tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker));
       // The next account on this service must not see this one's list from disk.
-      await clearListCache(tracker);
+      listRuns.delete(tracker);
+      await dropListCache(tracker);
     },
     list,
     media,

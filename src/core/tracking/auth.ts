@@ -11,7 +11,7 @@ import { IPC } from "@shared/ipc";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import type { TrackerProvider } from "./provider";
-import { clearListCache } from "./listCache";
+import { dropListCache } from "./listCache";
 import { loadSession, saveSession } from "./session";
 
 /** A sign-in link older than this is refused: it may be one someone else crafted. */
@@ -94,7 +94,7 @@ export async function completeSignIn(tracker: TrackerId, provider: TrackerProvid
     });
     logger.info("tracking", `${provider.name} signed in as ${user.name}`);
     // A new account starts with no list from disk.
-    await clearListCache(tracker);
+    await dropListCache(tracker);
     emitChanged(tracker);
   } catch (error) {
     await fail(error instanceof Error ? error.message : String(error));

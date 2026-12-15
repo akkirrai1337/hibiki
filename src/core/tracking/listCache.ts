@@ -58,3 +58,18 @@ export async function clearListCache(tracker: TrackerId): Promise<void> {
     logger.warn("tracking", `${tracker} list cache not cleared: ${String(error)}`);
   }
 }
+
+// A fetch started before a write must not store its older answer afterwards. Whoever knows the
+// list changed (a save, a sign-in/out) calls dropListCache, which bumps the generation; list()
+// only writes when its generation is still current.
+const generations = new Map<TrackerId, number>();
+
+export function listGeneration(tracker: TrackerId): number {
+  return generations.get(tracker) ?? 0;
+}
+
+/** Forget the stored list and mark every fetch already in flight as outdated. */
+export async function dropListCache(tracker: TrackerId): Promise<void> {
+  generations.set(tracker, listGeneration(tracker) + 1);
+  await clearListCache(tracker);
+}

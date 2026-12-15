@@ -419,6 +419,16 @@ function EntrySheet({ row, onClose }: { row: MergedExternalEntry | null; onClose
     },
     onSuccess: () => {
       if (!active) return;
+      // Show the write at once: the sheet's numbers and the card both read the query cache, and
+      // the refetch below only confirms (or corrects) them a moment later.
+      const next = {
+        status: status === "" ? null : (status as TrackerStatus),
+        progress: Math.max(0, Number(progress) || 0),
+        score: Number(score) > 0 ? Number(score) : null,
+      };
+      queryClient.setQueryData<TrackerListEntry[]>(trackingKeys.list(active.tracker), (entries) =>
+        entries?.map((entry) => entry.mediaId === active.mediaId ? { ...entry, ...next } : entry),
+      );
       void queryClient.invalidateQueries({ queryKey: trackingKeys.list(active.tracker) });
       void queryClient.invalidateQueries({ queryKey: trackingKeys.media(active.tracker, active.mediaId) });
     },
