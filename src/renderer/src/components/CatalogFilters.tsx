@@ -6,43 +6,12 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { FilterControl, FilterSection, LongList, inWindowOrder, isLongList } from "@/components/SearchFiltersPanel";
-import { isFilterSet, withFilterValue, type SearchFilters } from "@/lib/searchFilters";
+import { type SearchFilters } from "@/lib/searchFilters";
 import { withoutUnknown } from "@/lib/filterVisuals";
-import { BottomSheet } from "@/components/BottomSheet";
+import { MobileFilterSheet } from "@/components/MobileFilterSheet";
+import { pickedCount, useLiveFilters } from "@/lib/liveFilters";
 import { isMobile } from "@/lib/mobile";
 import type { FilterValue, SearchFilterDef } from "@shared/types";
-
-// Picking a filter reloads the results under the panel, so changes are sent on once the user pauses
-// rather than on every click.
-const APPLY_DELAY_MS = 400;
-
-/** The draft of a set of filters that is being edited: changes show at once and reach `onChange` after a pause. */
-/**
- * The filters being picked, and when they take effect: on the desktop live, a short pause after each
- * change; on the phone (`deferred`) only once the sheet is done with - apply() on "Done" or on closing
- * it - so the results behind it do not reload at every tap.
- */
-export function useLiveFilters(filters: SearchFilters, onChange: (filters: SearchFilters) => void, deferred = false) {
-  const [draft, setDraft] = useState(filters);
-  // Whatever changed the filters from outside (a clear, a source switch) is the new draft.
-  useEffect(() => setDraft(filters), [filters]);
-  useEffect(() => {
-    if (deferred || draft === filters) return;
-    const timer = setTimeout(() => onChange(draft), APPLY_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [deferred, draft, filters, onChange]);
-  const change = (def: SearchFilterDef, value: FilterValue) => setDraft((current) => withFilterValue(current, def.id, value));
-  const apply = () => {
-    if (draft !== filters) onChange(draft);
-  };
-  const reset = () => setDraft({});
-  return { draft, change, apply, reset };
-}
-
-/** How many of the source's filters are picked. */
-export function pickedCount(defs: SearchFilterDef[], filters: SearchFilters): number {
-  return inWindowOrder(withoutUnknown(defs)).filter((d) => isFilterSet(filters[d.id])).length;
-}
 
 /** One joined control: the button toggles the filters, and once something is picked a ✕ on its right end clears them all. */
 export function FiltersControl({ count, open, compact, onToggle, onClear }: { count: number; /** The icon alone, where the row is short of room. */ compact?: boolean; open: boolean; onToggle: () => void; onClear: () => void }) {
@@ -127,7 +96,7 @@ export function CatalogFilters({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const popoverTheme = usePopoverTheme();
-  const { draft, change, apply, reset } = useLiveFilters(filters, onChange, isMobile);
+  const { draft, change } = useLiveFilters(filters, onChange, isMobile);
 
   useEffect(() => {
     if (!open) return;
@@ -150,22 +119,7 @@ export function CatalogFilters({
           {defs.length > 0 && <FiltersControl compact count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
           {children}
         </div>
-        {/* What is picked applies when the sheet is done with - "Done", or closing it any other way. */}
-        <BottomSheet
-          open={open}
-          prewarm
-          onClose={() => { apply(); setOpen(false); }}
-          title={t("search.filters.button")}
-          className="h-[85vh]"
-          footer={
-            <div className="flex items-center justify-between gap-2">
-              <button onClick={reset} disabled={pickedCount(defs, draft) === 0} className="rounded-full px-4 py-2.5 text-sm font-semibold text-muted active:bg-text/[.06] disabled:opacity-40">{t("search.filters.reset")}</button>
-              <button onClick={() => { apply(); setOpen(false); }} className="rounded-full bg-text px-6 py-2.5 text-sm font-bold text-bg active:opacity-90">{t("search.filters.done")}</button>
-            </div>
-          }
-        >
-          <div className="px-3 pt-2">{loading ? <p className="py-6 text-center text-sm text-muted">…</p> : <FilterSections defs={defs} draft={draft} onChange={change} />}</div>
-        </BottomSheet>
+        <MobileFilterSheet open={open} onClose={() => setOpen(false)} defs={defs} filters={filters} onChange={onChange} loading={loading} />
       </div>
     );
   }

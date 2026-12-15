@@ -279,6 +279,18 @@ textarea {
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
+/* A thumb for a thumb. Sideways only: a vertical move over it still scrolls. */
+.mobile .range-thumb-only {
+  touch-action: pan-y;
+}
+/* As tall as the thumb, so both sit in the middle of the taller touch area. */
+.mobile .range-thumb-only::-webkit-slider-runnable-track {
+  height: 26px;
+}
+.mobile .range-thumb-only::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+}
 
 /* Centers the titlebar search box on the whole window's width, rather than the flex-distributed
    space left over between the left icon cluster and the right-hand OS button reservation (which

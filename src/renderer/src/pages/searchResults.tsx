@@ -7,8 +7,8 @@ import { Clock, Search, SlidersHorizontal, X } from "lucide-react";
 import { hibiki, searchSource } from "@/lib/hibiki";
 import { AnimeCard, PosterGrid, PosterGridSkeleton } from "@/components/AnimeCard";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { BottomSheet } from "@/components/BottomSheet";
-import { FilterSections, pickedCount, useLiveFilters } from "@/components/CatalogFilters";
+import { MobileFilterSheet } from "@/components/MobileFilterSheet";
+import { pickedCount } from "@/lib/liveFilters";
 import { useUiStore } from "@/stores/uiStore";
 import { useSearchFiltersStore } from "@/stores/searchFiltersStore";
 import { useSearchHistoryStore } from "@/stores/searchHistoryStore";
@@ -130,8 +130,6 @@ function MobileSearchPage() {
   const filterDefs = filterCatalog.data?.filters ?? [];
   const count = pickedCount(filterDefs, filters);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // Applied when the sheet is done with, not at every tap (see useLiveFilters).
-  const { draft, change, apply, reset } = useLiveFilters(filters, setFilters, true);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const searching = longEnough || hasFilters;
@@ -213,21 +211,7 @@ function MobileSearchPage() {
         </div>
       )}
 
-      <BottomSheet
-        open={filtersOpen}
-        prewarm
-        onClose={() => { apply(); setFiltersOpen(false); }}
-        title={t("search.filters.button")}
-        className="h-[85vh]"
-        footer={
-          <div className="flex items-center justify-between gap-2">
-            <button onClick={reset} disabled={pickedCount(filterDefs, draft) === 0} className="rounded-full px-4 py-2.5 text-sm font-semibold text-muted active:bg-text/[.06] disabled:opacity-40">{t("search.filters.reset")}</button>
-            <button onClick={() => { apply(); setFiltersOpen(false); }} className="rounded-full bg-text px-6 py-2.5 text-sm font-bold text-bg active:opacity-90">{t("search.filters.done")}</button>
-          </div>
-        }
-      >
-        <div className="px-3 pt-2">{filterCatalog.isLoading ? <p className="py-6 text-center text-sm text-muted">…</p> : <FilterSections defs={filterDefs} draft={draft} onChange={change} />}</div>
-      </BottomSheet>
+      <MobileFilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} defs={filterDefs} filters={filters} onChange={setFilters} loading={filterCatalog.isLoading} />
     </div>
   );
 }

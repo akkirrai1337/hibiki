@@ -329,6 +329,9 @@
     "errorGeneric": "Could not search {{source}}. Please try again.",
     "resultsFor": "Results for \"{{query}}\"",
     "filters": {
+      "from": "from",
+      "to": "to",
+      "show": "Show",
       "button": "Filters",
       "type": "Type",
       "status": "Status",

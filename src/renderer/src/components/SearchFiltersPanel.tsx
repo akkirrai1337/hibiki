@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { rangeWith, settledNumber, typedNumber } from "@/lib/numberField";
 import {
   asList,
   asRange,
@@ -63,7 +64,13 @@ function tidyLabel(label: string): string {
     .join(" ");
 }
 
-export function FilterControl({ def, value, onChange }: { def: SearchFilterDef; value: FilterValue | undefined; onChange: (value: FilterValue) => void }) {
+export function FilterControl({ def, value, onChange, unfolded = false }: {
+  def: SearchFilterDef;
+  value: FilterValue | undefined;
+  onChange: (value: FilterValue) => void;
+  /** A long list in full, every letter of it: where it has a screen of its own. */
+  unfolded?: boolean;
+}) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
@@ -73,7 +80,7 @@ export function FilterControl({ def, value, onChange }: { def: SearchFilterDef; 
         type="text"
         value={typeof value === "string" ? value : ""}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-full rounded-lg border border-border bg-text/[.04] px-2.5 text-xs text-text outline-none focus:border-accent/70"
+        className="h-8 w-full rounded-lg border border-border bg-text/[.04] px-2.5 text-xs text-text outline-none focus:border-accent/70 mobile:h-12 mobile:rounded-xl mobile:border-transparent mobile:bg-text/[.06] mobile:px-4 mobile:text-base"
       />
     );
   }
@@ -173,16 +180,16 @@ export function FilterControl({ def, value, onChange }: { def: SearchFilterDef; 
   const mostlyNumbers = options.filter((o) => /^\d/.test(o.title.trim())).length >= options.length / 2;
   if (options.length < SORTED_OPTION_MINIMUM || mostlyNumbers) return chips(options);
   const groups = groupByLetter(options);
-  const visible = expanded ? groups : groups.slice(0, COLLAPSED_GROUPS);
+  const visible = expanded || unfolded ? groups : groups.slice(0, COLLAPSED_GROUPS);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 mobile:gap-5">
       {visible.map((group) => (
         <div key={group.letter}>
           <p className="mb-1.5 text-xs font-bold text-muted">{group.letter}</p>
           {chips(group.options)}
         </div>
       ))}
-      {groups.length > COLLAPSED_GROUPS && (
+      {!unfolded && groups.length > COLLAPSED_GROUPS && (
         <button
           onClick={() => setExpanded((v) => !v)}
           aria-label={expanded ? t("search.filters.genresCollapse") : t("search.filters.genresExpand")}
@@ -199,6 +206,8 @@ export function FilterControl({ def, value, onChange }: { def: SearchFilterDef; 
 // otherwise be one long scroll.
 export function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
+  // The phone's window is short (long lists open on their own), so there is nothing to fold away.
+  if (isMobile) return <section><h3 className="mb-2.5 text-[15px] font-bold text-text">{title}</h3>{children}</section>;
   return (
     <div>
       <button
@@ -239,9 +248,9 @@ type ChipMark = "plus" | "minus" | "up" | "down" | null;
 // Same look as the Android chip: no border, a tint of the state's colour behind text in that colour,
 // the colour easing between states and the leading mark cross-fading in and out.
 const CHIP_TONE: Record<"none" | "include" | "exclude", string> = {
-  none: "bg-text/[.06] text-muted hover:bg-text/10",
-  include: "bg-[#80DF87]/20 text-[#80DF87]",
-  exclude: "bg-[#FF9999]/20 text-[#FF9999]",
+  none: "bg-text/[.06] text-muted hover:bg-text/10 mobile:text-text/80",
+  include: "bg-[#80DF87]/20 text-emerald-700 dark:text-[#80DF87]",
+  exclude: "bg-[#FF9999]/20 text-rose-700 dark:text-[#FF9999]",
 };
 
 function ChipMarkGlyph({ mark }: { mark: Exclude<ChipMark, null> }) {
@@ -254,7 +263,7 @@ function FilterChip({ state, mark = null, icon: Icon, onClick, children }: { sta
   return (
     <button
       onClick={onClick}
-      className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-200 mobile:px-3 mobile:py-1.5 mobile:text-[13px]", CHIP_TONE[state])}
+      className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-200 mobile:min-h-10 mobile:px-4 mobile:text-sm", CHIP_TONE[state])}
     >
       {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}
       <AnimatePresence initial={false} mode="popLayout">
@@ -336,6 +345,7 @@ function AgeRatingSlider({ options, included, onChange }: { options: SearchFilte
         value={shown}
         onChange={(e) => setDrag(Number(e.target.value))}
         onPointerUp={() => drag !== null && commit(drag)}
+        onPointerCancel={() => drag !== null && commit(drag)}
         onKeyUp={() => drag !== null && commit(drag)}
         // The app's own slider look (see .range-slider in globals.css), filled up to the level.
         className="range-slider w-full"
@@ -366,6 +376,7 @@ function YearPickSlider({ years, value, onChange }: { years: Array<{ year: numbe
         value={shown}
         onChange={(e) => setDrag(Number(e.target.value))}
         onPointerUp={() => drag !== null && commit(drag)}
+        onPointerCancel={() => drag !== null && commit(drag)}
         onKeyUp={() => drag !== null && commit(drag)}
         // The app's own slider look (see .range-slider in globals.css), filled up to the year.
         className="range-slider w-full"
@@ -376,60 +387,107 @@ function YearPickSlider({ years, value, onChange }: { years: Array<{ year: numbe
 }
 
 function RangeSlider({ min, max, from, to, onChange }: { min: number; max: number; from: number | null; to: number | null; onChange: (from: number | null, to: number | null) => void }) {
+  const { t } = useTranslation();
   const fromValue = from ?? min;
   const toValue = to ?? max;
+  const set = (end: "from" | "to", value: number | null) => {
+    const next = rangeWith({ from, to }, end, value, min, max);
+    onChange(next.from, next.to);
+  };
+  // Both handles together at the right end: the lower one has to be on top, or neither can be moved.
+  const fromOnTop = fromValue - min > (max - min) / 2;
 
+  const slider = (
+    <div className="relative h-4 flex-1 mobile:mx-1 mobile:h-11 mobile:flex-none">
+      <div className="absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-text/10 mobile:h-1.5" />
+      <div
+        className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent mobile:h-1.5"
+        style={{ left: `${((fromValue - min) / (max - min)) * 100}%`, right: `${100 - ((toValue - min) / (max - min)) * 100}%` }}
+      />
+      <input
+        type="range"
+        aria-label={t("search.filters.from")}
+        className={cn("range-thumb-only absolute inset-0 h-full w-full", fromOnTop && "z-10")}
+        min={min}
+        max={max}
+        value={fromValue}
+        onChange={(e) => set("from", Math.min(Number(e.target.value), toValue))}
+      />
+      <input
+        type="range"
+        aria-label={t("search.filters.to")}
+        className="range-thumb-only absolute inset-0 h-full w-full"
+        min={min}
+        max={max}
+        value={toValue}
+        onChange={(e) => set("to", Math.max(Number(e.target.value), fromValue))}
+      />
+    </div>
+  );
+
+  // The phone: two fields a finger can hit, the slider on a line of its own under them.
+  if (isMobile) return (
+    <div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <RangeNumberInput label={t("search.filters.from")} min={min} max={max} value={from} base={min} onChange={(v) => set("from", v)} />
+        <RangeNumberInput label={t("search.filters.to")} min={min} max={max} value={to} base={max} onChange={(v) => set("to", v)} />
+      </div>
+      {slider}
+    </div>
+  );
   return (
     <div className="flex items-center gap-2">
-      <RangeNumberInput min={min} max={max} value={from} base={min} onChange={(v) => onChange(v === null ? null : Math.min(v, toValue), to)} />
-      <div className="relative h-4 flex-1">
-        <div className="absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-text/10" />
-        <div
-          className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
-          style={{ left: `${((fromValue - min) / (max - min)) * 100}%`, right: `${100 - ((toValue - min) / (max - min)) * 100}%` }}
-        />
-        <input
-          type="range"
-          className="range-thumb-only absolute inset-0 w-full"
-          min={min}
-          max={max}
-          value={fromValue}
-          onChange={(e) => onChange(Math.min(Number(e.target.value), toValue), to)}
-        />
-        <input
-          type="range"
-          className="range-thumb-only absolute inset-0 w-full"
-          min={min}
-          max={max}
-          value={toValue}
-          onChange={(e) => onChange(from, Math.max(Number(e.target.value), fromValue))}
-        />
-      </div>
-      <RangeNumberInput min={min} max={max} value={to} base={max} onChange={(v) => onChange(from, v === null ? null : Math.max(v, fromValue))} />
+      <RangeNumberInput label={t("search.filters.from")} min={min} max={max} value={from} base={min} onChange={(v) => set("from", v)} />
+      {slider}
+      <RangeNumberInput label={t("search.filters.to")} min={min} max={max} value={to} base={max} onChange={(v) => set("to", v)} />
     </div>
   );
 }
 
-function RangeNumberInput({ min, max, value, base, onChange }: { min: number; max: number; value: number | null; base: number; onChange: (value: number | null) => void }) {
-  function step(delta: number) {
-    onChange(Math.min(max, Math.max(min, (value ?? base) + delta)));
-  }
+function RangeNumberInput({ label, min, max, value, base, onChange }: { label: string; min: number; max: number; value: number | null; base: number; onChange: (value: number | null) => void }) {
+  // What is being typed, as typed; null when the field is not being edited and just shows the value.
+  const [text, setText] = useState<string | null>(null);
+  const take = (next: number | null | undefined) => {
+    if (next !== undefined && next !== value) onChange(next);
+  };
+  const field = (
+    <input
+      type="text"
+      inputMode="numeric"
+      enterKeyHint="done"
+      autoComplete="off"
+      aria-label={label}
+      value={text ?? value ?? ""}
+      placeholder={String(base)}
+      onFocus={(e) => {
+        setText(value === null ? "" : String(value));
+        // Typing replaces the old year instead of adding digits to it.
+        const input = e.currentTarget;
+        requestAnimationFrame(() => input.select());
+      }}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/\D/g, "").slice(0, String(max).length);
+        setText(raw);
+        take(typedNumber(raw, min, max));
+      }}
+      onBlur={() => {
+        if (text !== null) take(settledNumber(text, min, max));
+        setText(null);
+      }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      className="min-w-0 flex-1 bg-transparent pl-1.5 text-center text-xs tabular-nums text-text outline-none placeholder:text-muted mobile:pl-0 mobile:text-left mobile:text-base mobile:font-semibold"
+    />
+  );
+  if (isMobile) return (
+    <label className="flex h-12 items-center gap-2 rounded-xl border border-transparent bg-text/[.06] px-4 focus-within:border-accent/70">
+      <span className="text-sm text-muted">{label}</span>
+      {field}
+    </label>
+  );
+  const step = (delta: number) => onChange(Math.min(max, Math.max(min, (value ?? base) + delta)));
   return (
     <div className="flex h-8 w-16 shrink-0 items-stretch overflow-hidden rounded-lg border border-border bg-text/[.04] focus-within:border-accent/70">
-      <input
-        type="number"
-        value={value ?? ""}
-        placeholder={String(base)}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          const raw = e.target.value.trim();
-          if (raw === "") return onChange(null);
-          const parsed = Number(raw);
-          onChange(Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : null);
-        }}
-        className="no-spinner min-w-0 flex-1 bg-transparent pl-1.5 text-center text-xs text-text outline-none"
-      />
+      {field}
       <div className="flex w-4 shrink-0 flex-col border-l border-border">
         <button type="button" onClick={() => step(1)} aria-label="+1" className="flex flex-1 items-center justify-center text-muted transition-colors hover:bg-text/[.06] hover:text-text">
           <ChevronUp className="h-2.5 w-2.5" strokeWidth={3} />

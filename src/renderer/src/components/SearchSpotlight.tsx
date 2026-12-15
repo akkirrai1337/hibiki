@@ -8,7 +8,8 @@ import { ArrowRight, ChevronUp, Clock, CornerDownLeft, LayoutGrid, Search, X } f
 import { cn } from "@/lib/cn";
 import { hibiki, searchSource } from "@/lib/hibiki";
 import { animeTitle } from "@/components/AnimeCard";
-import { FilterSections, FiltersControl, pickedCount, useLiveFilters } from "@/components/CatalogFilters";
+import { FilterSections, FiltersControl } from "@/components/CatalogFilters";
+import { pickedCount, useLiveFilters } from "@/lib/liveFilters";
 import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";

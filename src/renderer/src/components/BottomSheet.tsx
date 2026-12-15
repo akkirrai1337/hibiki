@@ -155,13 +155,17 @@ function SheetBody({ y, onClose, children }: { y: MotionValue<number>; onClose: 
   useEffect(() => {
     const body = ref.current;
     if (!body) return;
+    let startX = 0;
     let startY = 0;
     let mode: "undecided" | "pull" | "scroll" = "scroll";
     let last = { y: 0, t: 0 };
     let velocity = 0;
     const onStart = (event: TouchEvent) => {
+      startX = event.touches[0].clientX;
       startY = event.touches[0].clientY;
-      mode = body.scrollTop <= 0 ? "undecided" : "scroll";
+      // A slider keeps its finger: one that strays down while dragging it is not closing the sheet.
+      const onSlider = event.target instanceof HTMLInputElement && event.target.type === "range";
+      mode = body.scrollTop <= 0 && !onSlider ? "undecided" : "scroll";
       last = { y: startY, t: event.timeStamp };
       velocity = 0;
     };
@@ -170,8 +174,9 @@ function SheetBody({ y, onClose, children }: { y: MotionValue<number>; onClose: 
       const current = event.touches[0].clientY;
       const dy = current - startY;
       if (mode === "undecided") {
-        if (Math.abs(dy) < 4) return;
-        mode = dy > 0 && body.scrollTop <= 0 ? "pull" : "scroll";
+        const dx = event.touches[0].clientX - startX;
+        if (Math.abs(dy) < 4 && Math.abs(dx) < 4) return;
+        mode = dy > Math.abs(dx) && body.scrollTop <= 0 ? "pull" : "scroll";
         if (mode === "scroll") return;
       }
       event.preventDefault();
