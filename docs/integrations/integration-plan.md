@@ -8,13 +8,13 @@ Companion to `shikimori-myanimelist.md` (API reference).
 Implemented: the tracker registry and `TrackerId`s, per-tracker encrypted sessions, the OAuth
 authorization-code flow (state, PKCE for MAL, single-flight refresh), the Shikimori and MAL
 providers (auth, catalog, list, entry read/write), the External Lists screen (per-service lists,
-merged "All" view, filters, search, sort, lazy cards) and imports (per tracker, and from MAL XML /
+merged "All" view, filters, search, sort, lazy cards, a 12-hour disk cache) and imports (per tracker, and from MAL XML /
 JSON files), plus a temporary in-app sign-in switch. What and why: see
 `external-lists-implementation.md`.
 
 Still to do: the sync button between lists, linking a list row to an app title
-(`trackerLinks.malId`), favourites (Shikimori/MAL APIs), per-service chip sets, and writing
-entries from the app to MAL/Shikimori.
+(`trackerLinks.malId`), favourites (Shikimori/MAL APIs), per-service chip sets, and editing an
+entry's notes/text.
 
 ## 1. Recommendation in short
 

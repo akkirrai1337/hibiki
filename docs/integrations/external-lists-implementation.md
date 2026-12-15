@@ -96,6 +96,11 @@ Card loading is lazy twice over: the grid mounts 48 cards, adds another page whe
 the viewport, and each cover only downloads when its card is near the screen. A loaded-cover set
 keeps posters from fading in again after a tab switch.
 
+Opening a card shows a sheet with its poster, synopsis and every service's own numbers. When
+several services have the title, one is picked at the top, and the form writes **status, episodes
+and score** back to it through the provider's `save` (AniList mutation, Shikimori user rate, MAL
+`my_list_status`); the list is refreshed from the service afterwards.
+
 ### 3.3 Imports
 
 - Per tracker: fetch the account list, map each entry to a library category
@@ -115,7 +120,7 @@ keeps posters from fading in again after a tab switch.
 | Main process - disk | the last list per tracker (`userData/tracking/lists/<tracker>.json`) | 12 h TTL | cleared on sign-out and after a new sign-in; `refresh` skips it; a save clears it |
 | Main process - memory | one in-flight list fetch per tracker | until the fetch settles | - |
 | Sessions | token, refresh token, user per tracker | until sign-out or a refused token | refresh / 401 |
-| Images | Chromium's HTTP cache, plus the loaded-cover set that keeps the fade state | browser-managed | - |
+| Images | Chromium's HTTP cache; loaded/failed cover sets in the renderer | browser-managed / session | a failed URL is not retried |
 
 Every tracking query key comes from `trackingKeys`, rooted at `["tracking", tracker]`, so one
 change event refreshes exactly one service's slice. The backend event carries the tracker id for
@@ -125,6 +130,10 @@ The disk cache is what makes a restart free: the screen shows the stored list at
 service is only asked again after the 12-hour TTL or when the refresh button is pressed. A failed
 refresh falls back to the stored list. The cache is per tracker and dropped when the account
 changes, so one account never sees another's list.
+
+Covers sit over the vector app mark (`HibikiMark`) until the picture has really loaded, so a slow
+or broken image never flashes as an empty or broken frame. A URL that loaded once fades instantly
+on a remount; one that failed keeps the mark instead of retrying on every render.
 
 ### 3.5 Safety rules kept
 
@@ -162,7 +171,7 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 - `npm test` (renderer) - 671 passed.
 - `npm run test:main` - all suites pass except a timing-sensitive `sync.tcp.test.ts` case under
   load; it passes when run alone (the same flake as before this work).
-- Tracking/shared subset: 55 tests, including the merge and the XML/JSON parsers.
+- Tracking/shared subset: 58 tests, including the merge, the XML/JSON parsers and the list-cache TTL.
 - `npx vite build` - production bundle builds.
 
 ## 6. Not done yet
@@ -170,7 +179,7 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 - The **sync button** between the lists (the merge function is ready; deciding which side wins for
   writes is not).
 - Linking a list row to an app title for continuous sync (`trackerLinks.malId` column).
-- Writing entries from the app to MAL/Shikimori (provider `save`/`remove` exist, no UI calls them).
+- Editing notes/text on an entry (the sheet writes status, episodes and score only).
 - The favourite filter (needs Shikimori's favourites and cannot exist for MAL).
 - Per-service status chips.
 
@@ -180,3 +189,9 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 - `dbb48ed6` TRACKING: External Lists page, MAL and Shikimori auth and imports
 - `363db2c1` TRACKING: External Lists screen, in-app sign-in for MAL/Shikimori, list and file imports
 - `a23d293d` TRACKING: brand icons, lazy card loading and sign-in mode switch
+- `d1ec3b06` DOCS: External Lists implementation summary and plan status
+- `6b04ed64` ADD: External Lists entry sheet with status/progress/score editing and service icons
+- `cc2ec02f` CHANGE: skip the MAL id lookup on Shikimori search to halve import requests
+- `dd1a669c` CHANGE: tracker-scoped cache keys, single tracking subscription and list request deduplication
+- `fb631663` CHANGE: keep tracker lists on disk so a restart does not refetch them
+- `fd516809` ADD: vector app mark as the cover placeholder with session cover caches
