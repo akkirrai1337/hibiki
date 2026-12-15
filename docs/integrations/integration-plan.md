@@ -3,6 +3,19 @@
 Analysis of how to add the two trackers to Hibiki with the least risk to existing behaviour.
 Companion to `shikimori-myanimelist.md` (API reference).
 
+## Status (2026-12-15, `dev`)
+
+Implemented: the tracker registry and `TrackerId`s, per-tracker encrypted sessions, the OAuth
+authorization-code flow (state, PKCE for MAL, single-flight refresh), the Shikimori and MAL
+providers (auth, catalog, list, entry read/write), the External Lists screen (per-service lists,
+merged "All" view, filters, search, sort, lazy cards) and imports (per tracker, and from MAL XML /
+JSON files), plus a temporary in-app sign-in switch. What and why: see
+`external-lists-implementation.md`.
+
+Still to do: the sync button between lists, linking a list row to an app title
+(`trackerLinks.malId`), favourites (Shikimori/MAL APIs), per-service chip sets, and writing
+entries from the app to MAL/Shikimori.
+
 ## 1. Recommendation in short
 
 1. **Refactor first, without changing behaviour.** Extract a provider layer from `core/tracking`
@@ -334,13 +347,13 @@ Verified against the Shikimori source (`github.com/shikimori/shikimori`):
 
 ## 9. Phases
 
-| Phase | Scope | Size | Why |
-| --- | --- | --- | --- |
-| 0 | Provider layer + session map + queue keys, AniList only | M | Proves the abstraction with zero user risk |
-| 1 | Code-flow auth framework (state, PKCE optional, refresh, redirect hosts) | M | Shared by both trackers |
-| 2 | Shikimori adapter + malId bridge + settings card + import | L | Highest audience value; the bridge makes later trackers cheap |
-| 3 | MyAnimeList adapter + card + import | M-L | Reuses phase 1; rotation risk |
-| 4 | Multi-tracker title sheet, AniSkip cleanup | M | UX polish |
+| Phase | Scope | Size | Why | Status |
+| --- | --- | --- | --- | --- |
+| 0 | Provider layer + session map + queue keys, AniList only | M | Proves the abstraction with zero user risk | Done: per-tracker sessions, per-host HTTP queues |
+| 1 | Code-flow auth framework (state, PKCE optional, refresh, redirect hosts) | M | Shared by both trackers | Done: `auth.ts`, in-app window on desktop, Android hosts |
+| 2 | Shikimori adapter + malId bridge + settings card + import | L | Highest audience value; the bridge makes later trackers cheap | Done except the `malId` column; the merge itself is done |
+| 3 | MyAnimeList adapter + card + import | M-L | Reuses phase 1; rotation risk | Done |
+| 4 | Multi-tracker title sheet, linking rows to titles, AniSkip cleanup | M | UX polish | Not done |
 
 Phases 2 and 3 can run as one milestone if the product goal is "one list with both services":
 the auth framework is shared and the UI is the same screen with two rows. Land the adapters one
