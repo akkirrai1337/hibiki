@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Info } from "lucide-react";
-import appIcon from "@/assets/app-icon.png";
+import appIcon from "@/assets/app-icon.svg";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile, useBackHandler } from "@/lib/mobile";
@@ -76,7 +76,7 @@ function WelcomeStep({ onNext }: { onNext: () => void }) {
   return (
     <div className="flex max-w-sm flex-col items-center text-center">
       <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-white shadow-2xl">
-        <img src={appIcon} alt="" className="h-20 w-20 object-contain" />
+        <img src={appIcon} alt="" className="h-20 w-20 rounded-[22%]" />
       </div>
       <h1 className="mt-8 text-3xl font-bold text-text">{t("onboarding.welcome.title")}</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">{t("onboarding.welcome.description")}</p>
@@ -187,7 +187,7 @@ function MobileWelcomeStep({ intro, onNext }: { intro: boolean; onNext: () => vo
           transition={{ duration: 0.4, ease: MOBILE_STEP_EASE }}
           className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
         >
-          <img src={appIcon} alt="" className="h-[4.5rem] w-[4.5rem] object-contain" />
+          <img src={appIcon} alt="" className="h-[4.5rem] w-[4.5rem] rounded-[22%]" />
         </motion.div>
       </div>
       {/* Everything to read and the one thing to press sit low, where the thumb already is. */}

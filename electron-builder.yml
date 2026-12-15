@@ -46,10 +46,10 @@ mac:
     - target: zip
       arch: [arm64, x64]
   artifactName: ${productName}-v${version}-mac-${arch}.${ext}
-  # A 1024x1024 PNG rather than an .icns - electron-builder converts it itself, and it's the one
-  # format both this and the Linux target below can share (the Windows .ico above can't be reused:
-  # it tops out at 256px, under the 512px minimum a mac icon needs).
-  icon: electron-builder-resources/hibiki.png
+  # A 1024x1024 PNG rather than an .icns - electron-builder converts it itself (the Windows .ico above
+  # can't be reused: it tops out at 256px, under the 512px minimum a mac icon needs). Its own file: a
+  # mac icon keeps a margin around the rounded square, which Linux would only show as a smaller icon.
+  icon: electron-builder-resources/hibiki-mac.png
   category: public.app-category.entertainment
 # No Developer ID certificate: the app is ad-hoc signed by scripts/afterPack.cjs instead.
 afterPack: scripts/afterPack.cjs

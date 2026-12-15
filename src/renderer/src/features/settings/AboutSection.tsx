@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Bug, ExternalLink, Package, Scale, Sparkles } from "lucide-react";
-import appIcon from "@/assets/app-icon.png";
+import appIcon from "@/assets/app-icon.svg";
 import { ReleaseNotes } from "@/components/ReleaseNotes";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";

@@ -11,7 +11,7 @@ import { DownloadsButton } from "@/components/DownloadsIndicator";
 import { NotificationsButton } from "@/components/NotificationsButton";
 import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks, StreakBadge } from "@/components/StreakBadge";
 import { cn } from "@/lib/cn";
-import appIcon from "@/assets/app-icon.png";
+import appIcon from "@/assets/app-icon-small.svg";
 
 // Windows/Linux: the native title bar is hidden entirely (see main/index.ts's titleBarStyle:
 // "hidden") and this draws everything, minimize/maximize/close included (see WindowControls below)
