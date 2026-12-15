@@ -707,6 +707,15 @@ export interface AppUpdate {
   publishedAt: string | null;
 }
 
+/** What GitHub's release says about the running version - see releaseNotes in core/updates.ts. */
+export interface ReleaseNotes {
+  /** Without the leading "v" of the tag. */
+  version: string;
+  releaseUrl: string;
+  /** GitHub markdown. */
+  notes: string;
+}
+
 export interface UpdateDownloadProgress {
   receivedBytes: number;
   totalBytes: number;

@@ -6,6 +6,7 @@ import type {
   NetworkConfig,
   TrafficSnapshot,
   AppUpdate,
+  ReleaseNotes,
   CachedAnimeEntry,
   CachedPlaybackGroupsEntry,
   DailyActivity,
@@ -278,6 +279,7 @@ const api: HibikiApi = {
     check: (): Promise<AppUpdate | null> => ipcRenderer.invoke(IPC.updatesCheck),
     // Resolves only if the update failed: on success the app is quitting to let the installer run.
     downloadAndInstall: (update: AppUpdate): Promise<void> => ipcRenderer.invoke(IPC.updatesDownloadAndInstall, update),
+    releaseNotes: (): Promise<ReleaseNotes | null> => ipcRenderer.invoke(IPC.updatesReleaseNotes),
     openRelease: (url: string): Promise<void> => ipcRenderer.invoke(IPC.updatesOpenRelease, url),
     onProgress: (callback: (progress: UpdateDownloadProgress) => void): (() => void) => {
       const listener = (_e: Electron.IpcRendererEvent, progress: UpdateDownloadProgress) => callback(progress);

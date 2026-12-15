@@ -791,10 +791,18 @@
     },
     "general": "Загальні",
     "language": "Мова",
-    "languageNames": {
-      "ru": "Русский",
-      "en": "English",
-      "uk": "Українська"
+    "about": {
+      "title": "Про застосунок",
+      "version": "Версія {{version}}",
+      "whatsNew": "Що нового в {{version}}",
+      "notesFailed": "Не вдалося завантажити список змін із GitHub.",
+      "notesExpand": "Показати повністю",
+      "notesCollapse": "Згорнути",
+      "github": "Проєкт на GitHub",
+      "sources": "Репозиторій джерел",
+      "report": "Повідомити про проблему",
+      "license": "Ліцензія GPL-3.0",
+      "disclaimer": "hibiki не зберігає і не поширює контент. Джерела підключаються із зовнішніх репозиторіїв."
     },
     "player": {
       "title": "Плеєр",

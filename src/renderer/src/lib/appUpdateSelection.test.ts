@@ -6,6 +6,7 @@ import {
   manifestAssetOf,
   newerReleases,
   parseManifest,
+  releaseOfVersion,
   type GitHubRelease,
   type ManifestEntry,
   type UpdateManifest,
@@ -183,5 +184,23 @@ describe("isReleasePageUrl", () => {
     expect(isReleasePageUrl("https://github.com/akkirrai1337/hibiki/releases/tag/v1.0.0")).toBe(true);
     expect(isReleasePageUrl("https://github.com/someone/else/releases/tag/v1.0.0")).toBe(false);
     expect(isReleasePageUrl("file:///C:/Windows/System32/calc.exe")).toBe(false);
+  });
+});
+
+describe("releaseOfVersion", () => {
+  const entry = (tag_name: string, over: Partial<GitHubRelease> = {}): GitHubRelease => ({ tag_name, html_url: "", draft: false, prerelease: false, assets: [], ...over });
+  const pick = (current: string, ...releases: GitHubRelease[]) => releaseOfVersion(releases, current)?.release.tag_name ?? null;
+
+  it("takes the running version's own release", () => {
+    expect(pick("3.3.0", entry("v3.4.0"), entry("v3.3.0"), entry("v3.2.1"))).toBe("v3.3.0");
+  });
+
+  it("falls back to the closest one below, a prerelease included", () => {
+    expect(pick("3.4.1", entry("v3.5.0"), entry("v3.4.1-prerelease.1", { prerelease: true }), entry("v3.4.0"))).toBe("v3.4.1-prerelease.1");
+  });
+
+  it("passes over drafts and has nothing for a version older than every release", () => {
+    expect(pick("3.4.0", entry("v3.4.0", { draft: true }), entry("v3.3.0"))).toBe("v3.3.0");
+    expect(pick("1.0.0", entry("v3.3.0"))).toBeNull();
   });
 });

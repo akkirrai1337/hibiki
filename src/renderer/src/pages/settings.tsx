@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Wifi, ArrowDownToLine, CheckCircle2, DatabaseBackup, Home, Languages, MessageCircle, MonitorPlay, Moon, Palette, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer } from "lucide-react";
+import { Bell, Wifi, ArrowDownToLine, CheckCircle2, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isMobile, useBackHandler } from "@/lib/mobile";
 import { motion } from "motion/react";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
-import { SUPPORTED_LOCALES, setLocale } from "@/lib/i18n";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { useUiStore } from "@/stores/uiStore";
 import { ACCENT_PRESETS, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss, DEFAULT_ACCENT, DEFAULT_MOBILE_ACCENT, DEFAULT_MOBILE_ACCENT_LIGHT } from "@/lib/theme";
@@ -20,11 +19,13 @@ import { BackupSection } from "@/features/settings/BackupSection";
 import { TrackingSection } from "@/features/settings/TrackingSection";
 import { HomeSortSection } from "@/features/settings/HomeSortSection";
 import { UpscaleRow } from "@/features/settings/UpscaleRow";
+import { LanguageSection } from "@/features/settings/LanguageSection";
+import { AboutSection } from "@/features/settings/AboutSection";
 import { NetworkSection } from "@/features/settings/NetworkSection";
-import { MobileLanguagePicker, MobileSettingsList } from "@/features/settings/mobile";
+import { MobileSettingsList } from "@/features/settings/mobile";
 
 export function SettingsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const autoSkipDelaySeconds = usePlayerPrefsStore((s) => s.autoSkipDelaySeconds);
   const setAutoSkipDelaySeconds = usePlayerPrefsStore((s) => s.setAutoSkipDelaySeconds);
   const skipButtonTimeoutSeconds = usePlayerPrefsStore((s) => s.skipButtonTimeoutSeconds);
@@ -58,6 +59,7 @@ export function SettingsPage() {
   const categories = [
     { id: "appearance" as const, label: t("settings.appearance.title"), icon: Palette },
     { id: "general" as const, label: t("settings.general"), icon: SlidersHorizontal },
+    { id: "language" as const, label: t("settings.language"), icon: Languages },
     { id: "player" as const, label: t("settings.player.title"), icon: MonitorPlay },
     { id: "network" as const, label: t("settings.network.title"), icon: Wifi },
     { id: "tracking" as const, label: t("tracking.settings.title"), icon: RefreshCw },
@@ -65,6 +67,7 @@ export function SettingsPage() {
     // Backups write and read a file through the desktop's save/open dialogs; the phone has none yet.
     ...(isMobile ? [] : [{ id: "data" as const, label: t("settings.data.title"), icon: DatabaseBackup }]),
     { id: "diagnostics" as const, label: t("settings.diagnostics.title"), icon: ScrollText },
+    { id: "about" as const, label: t("settings.about.title"), icon: Info },
   ];
   const [category, setCategory] = useState<(typeof categories)[number]["id"]>("appearance");
   // The "Home" tab can disappear (last source just got uninstalled) out from under whichever tab
@@ -177,24 +180,6 @@ export function SettingsPage() {
 
       {activeCategory === "general" && (
       <SettingsSection>
-        {isMobile ? <MobileLanguagePicker /> : <SettingsRow icon={<Languages className="h-[18px] w-[18px]" strokeWidth={2} />}>
-          <p className="mb-2.5 text-sm font-semibold text-text">{t("settings.language")}</p>
-          <div className="flex flex-wrap gap-2">
-            {SUPPORTED_LOCALES.map((locale) => (
-              <button
-                key={locale}
-                onClick={() => setLocale(locale)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  i18n.language === locale ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
-                )}
-              >
-                {t(`settings.languageNames.${locale}`)}
-              </button>
-            ))}
-          </div>
-        </SettingsRow>}
-
         <SettingsGroup>
           {/* Discord and the app's own updater are desktop programs; the phone has neither. */}
           {!isMobile && <SettingsToggleRow
@@ -242,6 +227,8 @@ export function SettingsPage() {
       </SettingsSection>
       )}
 
+      {activeCategory === "language" && <LanguageSection />}
+
       {activeCategory === "player" && (
       <SettingsSection>
         <SettingsRow icon={<Timer className="h-[18px] w-[18px]" strokeWidth={2} />}>
@@ -277,6 +264,7 @@ export function SettingsPage() {
       {activeCategory === "home" && <HomeSortSection />}
       {activeCategory === "data" && <BackupSection />}
       {activeCategory === "diagnostics" && <DiagnosticsSection />}
+      {activeCategory === "about" && <AboutSection />}
     </div>
     </motion.div>
   </div>;

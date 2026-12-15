@@ -767,10 +767,18 @@
     },
     "general": "General",
     "language": "Language",
-    "languageNames": {
-      "ru": "Русский",
-      "en": "English",
-      "uk": "Українська"
+    "about": {
+      "title": "About",
+      "version": "Version {{version}}",
+      "whatsNew": "What's new in {{version}}",
+      "notesFailed": "Couldn't load the changelog from GitHub.",
+      "notesExpand": "Show all",
+      "notesCollapse": "Show less",
+      "github": "Project on GitHub",
+      "sources": "Sources repository",
+      "report": "Report a problem",
+      "license": "GPL-3.0 license",
+      "disclaimer": "hibiki doesn't host or distribute any content. Sources come from external repositories."
     },
     "player": {
       "title": "Player",
