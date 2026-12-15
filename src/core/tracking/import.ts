@@ -33,7 +33,7 @@ interface ImportCandidate {
   type: AnimeType | null;
   category: LibraryCategory;
   /** Where it came from, recorded as a link; absent for a file. */
-  link?: { tracker: TrackerId; mediaId: number; title: string };
+  link?: { tracker: TrackerId; mediaId: number; malId: number | null; title: string };
 }
 
 function formatToType(format: string | null): AnimeType | null {
@@ -88,6 +88,8 @@ async function writeLink(candidate: ImportCandidate, sourceId: string, animeId: 
     animeId,
     remoteId: candidate.link.mediaId,
     remoteTitle: candidate.link.title,
+    malId: candidate.link.malId,
+    tracking: 0,
     linkedBy: "auto",
     checkedAt: Date.now(),
   };
@@ -96,7 +98,8 @@ async function writeLink(candidate: ImportCandidate, sourceId: string, animeId: 
     .values(row)
     .onConflictDoUpdate({
       target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
-      set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+      // `tracking` is the person's switch: a link update never changes it.
+      set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, malId: row.malId, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
     })
     .run();
 }
@@ -189,7 +192,7 @@ export async function importTracker(
       year: item.media.year,
       type: formatToType(item.media.format),
       category,
-      link: { tracker, mediaId: item.media.id, title: item.media.title },
+      link: { tracker, mediaId: item.media.id, malId: item.media.malId, title: item.media.title },
     });
   }
   logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} entries, ${candidates.length} to bring in`);

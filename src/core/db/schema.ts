@@ -223,8 +223,12 @@ export const trackerLinks = sqliteTable(
     animeId: text("anime_id").notNull(),
     remoteId: integer("remote_id"),
     remoteTitle: text("remote_title"),
+    // The MAL id, the key the three services share; filled when the provider knows it.
+    malId: integer("mal_id"),
     // "auto" (matched by the app) or "user" (picked by hand, never replaced automatically).
     linkedBy: text("linked_by").notNull(),
+    // 1 while watching an episode here should push to this service (the Tracking switch).
+    tracking: integer("tracking").notNull().default(0),
     checkedAt: integer("checked_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.tracker, t.sourceId, t.animeId] })],
@@ -252,4 +256,23 @@ export const episodeWatch = sqliteTable(
     checkedAt: integer("checked_at"),
   },
   (t) => [primaryKey({ columns: [t.sourceId, t.animeId] }), index("episode_watch_next_check").on(t.nextCheckAt)],
+);
+
+// The base of the three-way merge between the app and a tracker, and between trackers
+// (core/tracking/sync): what each side said at the last sync, so a change can be told from a
+// difference. One row per tracker media; the local columns are null for an unlinked title.
+export const trackerSyncState = sqliteTable(
+  "tracker_sync_state",
+  {
+    tracker: text("tracker").notNull(),
+    remoteMedia: integer("remote_media").notNull(),
+    syncedAt: integer("synced_at").notNull(),
+    remoteProgress: integer("remote_progress").notNull(),
+    remoteStatus: text("remote_status"),
+    remoteScore: integer("remote_score"),
+    remoteUpdated: integer("remote_updated"),
+    localProgress: integer("local_progress"),
+    localCategory: text("local_category"),
+  },
+  (t) => [primaryKey({ columns: [t.tracker, t.remoteMedia] })],
 );

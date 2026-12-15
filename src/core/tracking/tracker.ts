@@ -168,7 +168,8 @@ async function writeLinkRow(row: LinkRow): Promise<void> {
     .values(row)
     .onConflictDoUpdate({
       target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
-      set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+      // `tracking` is the person's switch: a link update never changes it.
+      set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, malId: row.malId, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
     })
     .run();
 }
@@ -238,6 +239,8 @@ async function ensureLink(token: string, sourceId: string, animeId: string, anim
     animeId,
     remoteId: media?.id ?? null,
     remoteTitle: media ? toTrackerMedia(media).title : null,
+    malId: media?.idMal ?? null,
+    tracking: 0,
     linkedBy: "auto",
     checkedAt: Date.now(),
   };
@@ -413,13 +416,13 @@ export function search(query: string): Promise<TrackerMedia[]> {
 export function setLink(sourceId: string, animeId: string, mediaId: number | null): Promise<TrackerLink | null> {
   return guarded(async (token) => {
     if (mediaId == null) {
-      await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: null, remoteTitle: null, linkedBy: "user", checkedAt: Date.now() });
+      await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: null, remoteTitle: null, malId: null, tracking: 0, linkedBy: "user", checkedAt: Date.now() });
       logger.info("tracking", `${sourceId}/${animeId}: unlinked from AniList by hand`);
       emitChanged();
       return null;
     }
     const { media } = await getMediaWithEntry(token, mediaId);
-    const row: LinkRow = { tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, linkedBy: "user", checkedAt: Date.now() };
+    const row: LinkRow = { tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, malId: media.idMal ?? null, tracking: 0, linkedBy: "user", checkedAt: Date.now() };
     await writeLinkRow(row);
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to AniList ${media.id} "${row.remoteTitle}"`);
     const local = await libraryRow(sourceId, animeId);
@@ -442,7 +445,7 @@ export function removeFromList(sourceId: string, animeId: string): Promise<Track
     const { entry } = await getMediaWithEntry(token, row.remoteId);
     if (entry?.id != null) await deleteEntry(token, entry.id);
     logger.info("tracking", `${sourceId}/${animeId}: removed from the AniList list (${row.remoteId}), syncing stopped`);
-    await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: null, remoteTitle: null, linkedBy: "user", checkedAt: Date.now() });
+    await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: null, remoteTitle: null, malId: null, tracking: 0, linkedBy: "user", checkedAt: Date.now() });
     emitChanged();
     return null;
   }, null);
@@ -587,7 +590,7 @@ export async function importLibrary(runtime: ImportRuntime, sourceId: string, on
             const link = await getLinkRow(sourceId, found.animeId);
             // A pick by hand stays the person's, even when the import found something else.
             if (link?.linkedBy !== "user") {
-              await writeLinkRow({ tracker: TRACKER, sourceId, animeId: found.animeId, remoteId: item.media.id, remoteTitle: toTrackerMedia(item.media).title, linkedBy: "auto", checkedAt: Date.now() });
+              await writeLinkRow({ tracker: TRACKER, sourceId, animeId: found.animeId, remoteId: item.media.id, remoteTitle: toTrackerMedia(item.media).title, malId: item.media.idMal ?? null, tracking: 0, linkedBy: "auto", checkedAt: Date.now() });
             }
           }
         }
