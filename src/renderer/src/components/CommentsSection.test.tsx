@@ -12,7 +12,7 @@ const comments = vi.hoisted(() => ({
   list: vi.fn(async (_source: string, { parentId, offset }: { parentId?: string; offset?: number }) =>
     parentId || offset ? [] : [
       { id: "1", authorId: "me", authorName: "Me", text: "Mine", createdAt: 0 },
-      { id: "2", authorId: "other", authorName: "Other", text: "Theirs", createdAt: 0 },
+      { id: "2", authorId: "other", authorName: "Other", text: "Theirs\n[спойлер]the end[/спойлер]", createdAt: 0 },
     ]),
   post: vi.fn(async () => {}),
   edit: vi.fn(async () => {}),
@@ -64,6 +64,9 @@ it("answers and edits in the same field, without losing the comment being writte
   fireEvent.click(screen.getAllByText("detail.comments.reply")[1]);
   expect(field()!.value).toBe("");
   expect(document.activeElement).toBe(field());
+  // What is being answered stands over the field, its spoiler still closed.
+  expect(document.querySelector("[data-comment-bar]")!.textContent).toMatch(/Theirs \[.+\]/);
+  expect(document.querySelector("[data-comment-bar]")!.textContent).not.toContain("the end");
   fireEvent.change(field()!, { target: { value: "answer" } });
   fireEvent.keyDown(field()!, { key: "Enter" });
   await waitFor(() => expect(comments.post).toHaveBeenCalledWith("s", { animeId: "a", text: "answer", parentId: "2" }));

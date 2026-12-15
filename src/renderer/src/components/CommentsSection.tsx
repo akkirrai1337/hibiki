@@ -108,7 +108,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
   // The comment being answered stays in sight above the field.
   const targetId = target?.comment.id;
   useEffect(() => {
-    if (targetId !== undefined) commentRow(sectionRef.current, targetId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (targetId !== undefined) bringIntoSight(commentRow(sectionRef.current, targetId), "smooth");
   }, [targetId]);
   // The keyboard opening takes half the screen. The comments move up with the field, or they would be left
   // under the keyboard, and the field, finding itself no longer at the comments, would go away.
@@ -117,7 +117,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
       const section = sectionRef.current;
       if (!section || !document.activeElement?.closest("[data-comment-bar]")) return;
       const row = targetId === undefined ? null : commentRow(section, targetId);
-      if (row) row.scrollIntoView({ block: "nearest" });
+      if (row) bringIntoSight(row, "instant");
       else if (section.getBoundingClientRect().top > window.innerHeight - 220) section.querySelector("h2")?.scrollIntoView({ block: "center" });
     };
     window.addEventListener("resize", onResize);
@@ -217,6 +217,19 @@ const draftKey = (target: CommentTarget | null) => (target ? `${target.kind}:${t
 /** A comment's own row of buttons, under its text: what is brought into sight when it is being answered. */
 const commentRow = (section: HTMLElement | null, id: string) => section?.querySelector(`[data-comment-row="${CSS.escape(id)}"]`);
 
+/**
+ * Scrolls a row out from under the field, or down from behind what floats at the top (its scroll margins
+ * are those two heights). Not `block: "nearest"`: Chromium leaves a row alone that is on the screen at all,
+ * margins or not - and under the field it is.
+ */
+function bringIntoSight(row: Element | null | undefined, behavior: ScrollBehavior) {
+  if (!row) return;
+  const { top, bottom } = row.getBoundingClientRect();
+  const margins = getComputedStyle(row);
+  if (bottom > window.innerHeight - parseFloat(margins.scrollMarginBottom)) row.scrollIntoView({ block: "end", behavior });
+  else if (top < parseFloat(margins.scrollMarginTop)) row.scrollIntoView({ block: "start", behavior });
+}
+
 /** What every comment of the thread, at any depth, is given alike. */
 interface ThreadProps {
   source: SourceInfo;
@@ -263,7 +276,7 @@ function Comment({ comment, isReply = false, ...shared }: ThreadProps & { commen
           <CommentText text={comment.text} />
         </div>
 
-        <div data-comment-row={comment.id} className="mt-1.5 flex scroll-mb-32 scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div data-comment-row={comment.id} className="mt-1.5 flex scroll-mb-36 scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-1.5">
           <Votes source={source} animeId={animeId} comment={comment} signedIn={signedIn} />
           <button
             onClick={() => (signedIn ? onTarget(targeted === "reply" ? null : { kind: "reply", comment }) : promptSignIn(source))}

@@ -6,6 +6,7 @@ import { CornerDownRight, Pencil, Send, X } from "lucide-react";
 import type { SourceComment } from "@shared/types";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { cn } from "@/lib/cn";
+import { splitMentions } from "@/lib/commentText";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 
 /** What the field writes when it is not a new comment: an answer to one, or one's own rewritten. */
@@ -13,6 +14,14 @@ export interface CommentTarget {
   kind: "reply" | "edit";
   comment: SourceComment;
 }
+
+/** The comment in one line. A spoiler stays its label: opening it is the reader's own choice. */
+const inOneLine = (text: string) =>
+  splitMentions(text)
+    .map((part) => (part.type === "mention" ? `@${part.name}` : part.type === "spoiler" ? `[${part.label}]` : part.value))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /**
  * The one field of the comments, floating at the bottom of the screen the way a messenger's does, while
@@ -99,17 +108,20 @@ function Field({ target, text, pending, error, onChange, onSubmit, onCancelTarge
         style={popoverTheme}
       >
         {target && (
-          <div className="flex items-center gap-2 border-b border-border pl-4 pr-1.5 text-xs font-semibold text-muted">
-            <TargetIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
-            <span className="min-w-0 flex-1 truncate">
-              {target.kind === "edit" ? t("detail.comments.editing") : t("detail.comments.replyingTo", { name: target.comment.authorName })}
-            </span>
+          <div className="flex items-center gap-3 border-b border-border py-1.5 pl-4 pr-1.5 mobile:pl-5">
+            <TargetIcon className="h-[18px] w-[18px] shrink-0 text-accent-text" strokeWidth={2.25} />
+            <div className="min-w-0 flex-1 text-[13px] leading-[18px]">
+              <p className="truncate font-semibold text-accent-text">
+                {target.kind === "edit" ? t("detail.comments.editing") : t("detail.comments.replyingTo", { name: target.comment.authorName })}
+              </p>
+              <p className="truncate text-text/75">{inOneLine(target.comment.text)}</p>
+            </div>
             <button
               type="button"
               onClick={onCancelTarget}
               aria-label={t("common.cancel")}
               title={t("common.cancel")}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-text/[.08] hover:text-text mobile:h-10 mobile:w-10"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/[.08] hover:text-text mobile:h-10 mobile:w-10"
             >
               <X className="h-4 w-4" strokeWidth={2.25} />
             </button>
