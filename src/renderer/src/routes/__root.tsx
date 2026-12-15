@@ -16,6 +16,7 @@ import { DownloadsButton } from "@/components/DownloadsIndicator";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
+import { useTrackingRefresh } from "@/lib/tracking";
 import { SearchSpotlight } from "@/components/SearchSpotlight";
 import { AchievementToast } from "@/components/AchievementToast";
 import { useAchievementUnlocks } from "@/lib/achievementUnlocks";
@@ -110,6 +111,8 @@ function RootLayoutContent() {
   // On the phone the status/navigation bar icons follow the theme: light icons over the dark one.
   useEffect(() => { void hibiki.device?.setSystemBars({ style: theme }); }, [theme]);
   const router = useRouter();
+  // One subscription for every tracking query in the app (see lib/tracking).
+  useTrackingRefresh();
   useEffect(() => installBackButton(
     () => router.history.back(),
     () => {

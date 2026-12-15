@@ -4,7 +4,7 @@
 // lib/hibiki.ts reads window.hibiki once at import time.
 import type { HibikiApi, PipAction } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { AppUpdate, DeepLinkWatchTarget, DownloadProgress, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
+import type { AppUpdate, DeepLinkWatchTarget, DownloadProgress, TrackerId, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
 import { parseWatchDeepLink } from "../../core/deepLink";
 import { createCoreApi } from "../../core/api";
 import { installMissingSources } from "../../core/api/sourceAutoInstall";
@@ -125,7 +125,7 @@ export async function installAndroidHibiki(): Promise<void> {
     },
     tracking: {
       ...core.tracking,
-      onChanged: (callback) => events.on(IPC.trackingChanged, () => callback()),
+      onChanged: (callback) => events.on(IPC.trackingChanged, (tracker) => callback(tracker as TrackerId)),
       onImportProgress: (callback) => events.on(IPC.trackingImportProgress, (progress) => callback(progress as TrackerImportProgress)),
     },
     downloads: {

@@ -107,7 +107,21 @@ keeps posters from fading in again after a tab switch.
 - One import at a time across all trackers, so no external server is hit by two runs at once.
 - Shikimori requests are spaced ~700 ms (90 rpm), MAL ~1 s, each host with its own queue.
 
-### 3.4 Safety rules kept
+### 3.4 Caching layers
+
+| Layer | What is cached | Lifetime | Invalidated by |
+| --- | --- | --- | --- |
+| Renderer (react-query) | account, per-service list, media details, links | lists 5 min stale, accounts 30 s; kept while the page is mounted | `tracking:changed` for that tracker; a save invalidates that tracker's list and the opened media |
+| Main process | one in-flight list fetch per tracker | until the fetch settles | - |
+| Sessions | token, refresh token, user per tracker | until sign-out or a refused token | refresh / 401 |
+| Images | Chromium's HTTP cache, plus the loaded-cover set that keeps the fade state | browser-managed | - |
+
+Every tracking query key comes from `trackingKeys`, rooted at `["tracking", tracker]`, so one
+change event refreshes exactly one service's slice. The backend event carries the tracker id for
+that reason. Lists are deliberately not persisted across restarts: they are remote user data that
+can change on the sites, cheap to refetch, and a stale copy would need an explicit sync model.
+
+### 3.5 Safety rules kept
 
 - Nothing is written to an external list by the import; it only reads.
 - Progress is forward-only, a category is pushed only when it changed locally, and a manual link

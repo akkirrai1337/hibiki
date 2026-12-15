@@ -50,7 +50,12 @@ function progress(done: number, total: number): void {
   getPlatform().events.emit(IPC.trackingImportProgress, { done, total });
 }
 
-async function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
+// React-query dedupes in the renderer, but the IPC boundary can still get two calls for the same
+// list (two consumers, a quick tab switch). One network run per tracker at a time; later callers
+// share its promise. The entry goes away as soon as it settles, so the next call is fresh.
+const listRuns = new Map<TrackerId, Promise<TrackerListEntry[]>>();
+
+async function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
   if (tracker === "anilist") return anilist.listEntries();
   const provider = codeProvider(tracker);
   try {
@@ -59,6 +64,14 @@ async function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
     if (error instanceof TrackerAuthError) await auth.markSignInNeeded(tracker);
     throw error;
   }
+}
+
+function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
+  const running = listRuns.get(tracker);
+  if (running) return running;
+  const run = fetchList(tracker).finally(() => listRuns.delete(tracker));
+  listRuns.set(tracker, run);
+  return run;
 }
 
 async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails | null> {

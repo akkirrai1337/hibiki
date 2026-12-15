@@ -23,7 +23,7 @@ import { AniListLogo } from "@/components/AniListLogo";
 import { MalLogo } from "@/components/MalLogo";
 import { ShikimoriLogo } from "@/components/ShikimoriLogo";
 import { DeviceSyncSection } from "@/components/DeviceSync";
-import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
+import { trackingKeys, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TRACKER_IDS } from "@shared/trackers";
 import type { TrackerId, TrackerImportProgress, TrackerImportReport } from "@shared/types";
 import type { MemorySnapshot } from "@shared/types";
@@ -618,7 +618,7 @@ function TrackerCard({ tracker, inApp }: { tracker: TrackerId; inApp: boolean })
   });
   const signOut = useMutation({
     mutationFn: () => hibiki.tracking.signOut(tracker),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: trackingKeys.all(tracker) }),
   });
   const data = account.data;
   // The browser came back: whichever way it went, stop saying it is awaited.

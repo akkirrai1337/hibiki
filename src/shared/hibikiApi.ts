@@ -369,7 +369,7 @@ export interface HibikiApi {
     /** Imports a MAL XML export or a JSON list export, matching each title on `sourceId`. */
     importFile(sourceId: string, fileName: string, content: string): Promise<TrackerImportReport>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;
-    onChanged(callback: () => void): () => void;
+    onChanged(callback: (tracker: TrackerId) => void): () => void;
   };
   xp: {
     list(): Promise<XpEvent[]>;

@@ -27,7 +27,7 @@ export function randomToken(bytes = 32): string {
 
 function emitChanged(tracker: TrackerId): void {
   logger.debug("tracking", `${tracker} session changed`);
-  getPlatform().events.emit(IPC.trackingChanged);
+  getPlatform().events.emit(IPC.trackingChanged, tracker);
 }
 
 export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider, inApp = false): Promise<void> {

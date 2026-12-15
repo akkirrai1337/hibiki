@@ -7,7 +7,7 @@ import { TRACKERS, TRACKER_IDS } from "@shared/trackers";
 import { mergeExternalEntries, type MergedExternalEntry } from "@shared/externalList";
 import type { LibraryCategory, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
-import { TRACKING_KEY } from "@/lib/tracking";
+import { TRACKER_ACCOUNT_STALE_MS, TRACKER_LIST_STALE_MS, trackingKeys } from "@/lib/tracking";
 import { ALL_LIBRARY_CATEGORIES, LIBRARY_CATEGORY_ICONS, LIBRARY_CATEGORY_LABEL_KEYS } from "@/lib/libraryCategories";
 import { AniListLogo } from "@/components/AniListLogo";
 import { MalLogo } from "@/components/MalLogo";
@@ -72,36 +72,27 @@ function ServiceIcon({ tracker, className }: { tracker: TrackerId; className?: s
  */
 export function ExternalListsPage() {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const [service, setService] = useState<ServiceTab>("all");
   const [filter, setFilter] = useState<LibraryCategory | "all">("all");
   const [sort, setSort] = useState<SortMode>("updated");
   const [query, setQuery] = useState("");
   const [openedKey, setOpenedKey] = useState<string | null>(null);
 
-  useEffect(
-    () => hibiki.tracking.onChanged(() => {
-      void queryClient.invalidateQueries({ queryKey: [TRACKING_KEY] });
-      void queryClient.invalidateQueries({ queryKey: ["trackerList"] });
-    }),
-    [queryClient],
-  );
-
   const accounts = useQueries({
     queries: TRACKER_IDS.map((tracker) => ({
-      queryKey: [TRACKING_KEY, tracker, "account"],
+      queryKey: trackingKeys.account(tracker),
       queryFn: () => hibiki.tracking.account(tracker),
-      staleTime: 30_000,
+      staleTime: TRACKER_ACCOUNT_STALE_MS,
     })),
   });
   const lists = useQueries({
     queries: TRACKER_IDS.map((tracker, index) => ({
       // Cached per service and kept for the session: switching tabs or coming back reuses it,
       // and tracking:changed (sign-in, import) is what invalidates it.
-      queryKey: ["trackerList", tracker],
+      queryKey: trackingKeys.list(tracker),
       queryFn: () => hibiki.tracking.list(tracker),
       enabled: Boolean(accounts[index].data?.user),
-      staleTime: 5 * 60_000,
+      staleTime: TRACKER_LIST_STALE_MS,
     })),
   });
 
@@ -352,7 +343,8 @@ function EntrySheet({ row, onClose }: { row: MergedExternalEntry | null; onClose
   const active = sources.find((source) => source.tracker === picked) ?? sources[0] ?? null;
 
   const media = useQuery({
-    queryKey: ["trackerMedia", active?.tracker, active?.mediaId],
+    // Disabled until an entry is picked; the fallback key is never fetched.
+    queryKey: trackingKeys.media(active?.tracker ?? "anilist", active?.mediaId ?? 0),
     queryFn: () => {
       if (!active) throw new Error("no entry selected");
       return hibiki.tracking.media(active.tracker, active.mediaId);
@@ -382,8 +374,9 @@ function EntrySheet({ row, onClose }: { row: MergedExternalEntry | null; onClose
       });
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["trackerList"] });
-      void queryClient.invalidateQueries({ queryKey: ["trackerMedia"] });
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: trackingKeys.list(active.tracker) });
+      void queryClient.invalidateQueries({ queryKey: trackingKeys.media(active.tracker, active.mediaId) });
     },
   });
 

@@ -6,7 +6,7 @@ import { ExternalLink, Heart, Link2, Loader2, Search, Trash2 } from "lucide-reac
 import type { TrackerLink, TrackerMedia } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
-import { TRACKING_KEY, isTracking, useTrackerAccount } from "@/lib/tracking";
+import { trackingKeys, isTracking, useTrackerAccount } from "@/lib/tracking";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
@@ -26,7 +26,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   const [open, setOpen] = useState(false);
   const tracking = isTracking(account.data);
   const link = useQuery({
-    queryKey: [TRACKING_KEY, "anilist", "link", sourceId, animeId],
+    queryKey: trackingKeys.link("anilist", sourceId, animeId),
     queryFn: () => hibiki.tracking.getLink("anilist", sourceId, animeId),
     enabled: tracking,
     staleTime: 30_000,
@@ -107,7 +107,7 @@ function TrackerLinkPanel({ link, sourceId, animeId, searchName, onDone }: {
   const queryClient = useQueryClient();
   const [choosing, setChoosing] = useState(!link);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const linkKey = [TRACKING_KEY, "anilist", "link", sourceId, animeId];
+  const linkKey = trackingKeys.link("anilist", sourceId, animeId);
   const save = useMutation({
     mutationFn: (mediaId: number) => hibiki.tracking.setLink("anilist", sourceId, animeId, mediaId),
     onSuccess: (result) => {
@@ -223,7 +223,7 @@ function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: 
     return () => window.clearTimeout(timer);
   }, [text]);
   const results = useQuery({
-    queryKey: [TRACKING_KEY, "anilist", "search", query],
+    queryKey: trackingKeys.search("anilist", query),
     queryFn: () => hibiki.tracking.search("anilist", query),
     enabled: query.length >= 2,
     staleTime: 5 * 60_000,

@@ -51,7 +51,7 @@ const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
 // --- the account -----------------------------------------------------------------------------------
 
 function emitChanged(): void {
-  getPlatform().events.emit(IPC.trackingChanged);
+  getPlatform().events.emit(IPC.trackingChanged, TRACKER);
 }
 
 /** The token to send, or null when signed out, ran out, or refused before. */

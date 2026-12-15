@@ -188,8 +188,8 @@ const api: HibikiApi = {
       ipcRenderer.on(IPC.trackingImportProgress, listener);
       return () => ipcRenderer.removeListener(IPC.trackingImportProgress, listener);
     },
-    onChanged: (callback: () => void): (() => void) => {
-      const listener = () => callback();
+    onChanged: (callback: (tracker: TrackerId) => void): (() => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, tracker: TrackerId) => callback(tracker);
       ipcRenderer.on(IPC.trackingChanged, listener);
       return () => ipcRenderer.removeListener(IPC.trackingChanged, listener);
     },
