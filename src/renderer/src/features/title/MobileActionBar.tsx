@@ -7,7 +7,7 @@ import type { LibraryCategory, LibraryEntry, PlaybackGroup } from "@shared/types
 import type { ContinueTarget } from "./continue";
 import { LibraryButton } from "./header/LibraryButton";
 
-export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCategory, removeFromLibrary, continueTarget, activeGroup, episodesLoading }: {
+export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCategory, removeFromLibrary, continueTarget, activeGroup, episodesLoading, hidden = false }: {
   sourceId: string;
   animeId: string;
   libraryEntry: LibraryEntry | undefined;
@@ -16,6 +16,8 @@ export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCat
   continueTarget: ContinueTarget | null;
   activeGroup: PlaybackGroup | undefined;
   episodesLoading: boolean;
+  /** Down at the comments, their field takes this place (CommentBar). */
+  hidden?: boolean;
 }) {
   const { t } = useTranslation();
   return createPortal(<>
@@ -26,7 +28,8 @@ export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCat
         title, so they arrive with it - rising in rather than popping up. */}
     <motion.div
       initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
+      animate={hidden ? { opacity: 0, y: 18 } : { opacity: 1, y: 0 }}
+      inert={hidden}
       transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
       className="fixed inset-x-3 z-40 flex items-center gap-2.5"
       style={{ bottom: "calc(0.75rem + var(--safe-bottom))" }}

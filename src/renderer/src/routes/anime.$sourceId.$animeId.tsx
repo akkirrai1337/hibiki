@@ -65,6 +65,8 @@ function AnimeDetailPage() {
   // An episode's download dialog, or "all" for the whole title's.
   // One episode (its menu), "all" (the phone's button) or the episodes picked on the grid (the desktop's).
   const [downloadEpisode, setDownloadEpisode] = useState<Episode | Episode[] | "all" | null>(null);
+  // The comments' floating field is on screen: on the phone it takes the pinned buttons' place.
+  const [atComments, setAtComments] = useState(false);
   const [posterPreviewOpen, setPosterPreviewOpen] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -277,14 +279,14 @@ function AnimeDetailPage() {
       </div>
       {/* Last on the page, and only for a source that has them: comments are the one section here
           that is about the site rather than about the title. */}
-      {source && <CommentsSection source={source} animeId={animeId} />}
+      {source && <CommentsSection key={`${sourceId}/${animeId}`} source={source} animeId={animeId} fieldHidden={selecting} onFieldShown={setAtComments} />}
       {/* The phone keeps the page's one main action pinned under the thumb, where the tab bar sits on
           other screens. */}
       {/* Portaled out of the page, as are the round buttons at the top (MobileTitleChrome): a page
           transition moves the page's box, which carries fixed children along with it - they blinked
           out and back on every switch between titles. */}
       {isMobile && selecting && activeGroup && <MobilePickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
-      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} />}
+      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} hidden={atComments} />}
       <AnimatePresence>
         {downloadEpisode && (
           <DownloadDialog

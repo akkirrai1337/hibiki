@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CornerDownRight, MessageSquare, Pencil, Send, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
+import { Clock, CornerDownRight, Flame, Hourglass, MessageSquare, Pencil, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
 import type { CommentSort, SourceComment, SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
+import { CommentBar, type CommentTarget } from "@/components/CommentBar";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { splitMentions } from "@/lib/commentText";
 import { useSignInPrompt } from "@/components/SignInPrompt";
@@ -23,8 +24,12 @@ import { cn } from "@/lib/cn";
  * Nothing here is hidden or disabled for want of one. A signed-out visitor sees the same box and the
  * same buttons, and pressing them asks for the account (see SignInPrompt) - a comment field that is
  * simply absent, and vote buttons that are simply dead, both read as the feature being broken.
+ *
+ * Comments are written in one field floating at the bottom of the screen (CommentBar), there only once the
+ * page is scrolled down to them. `onFieldShown` tells the page, whose own pinned buttons give way on the
+ * phone; `fieldHidden` keeps it away while the page has something else down there.
  */
-export function CommentsSection({ source, animeId }: { source: SourceInfo; animeId: string }) {
+export function CommentsSection({ source, animeId, fieldHidden = false, onFieldShown }: { source: SourceInfo; animeId: string; fieldHidden?: boolean; onFieldShown?: (shown: boolean) => void }) {
   const { t } = useTranslation();
   const sourceId = source.id;
   const hasComments = source.capabilities.includes("COMMENTS");
@@ -54,6 +59,71 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
     placeholderData: (previous, query) => (query?.queryKey[1] === sourceId && query.queryKey[2] === animeId ? previous : undefined),
   });
 
+  const queryClient = useQueryClient();
+  const promptSignIn = useSignInPrompt();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [target, setTarget] = useState<CommentTarget | null>(null);
+  // One draft for each thing being written, so answering someone does not lose a comment half written.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [openReplies, setOpenReplies] = useState<ReadonlySet<string>>(() => new Set());
+  const text = drafts[draftKey(target)] ?? (target?.kind === "edit" ? target.comment.text : "");
+
+  const post = useMutation({
+    mutationFn: async ({ target, text }: { target: CommentTarget | null; text: string }) => {
+      if (target?.kind === "edit") await hibiki.sources.comments.edit(sourceId, { commentId: target.comment.id, text });
+      else await hibiki.sources.comments.post(sourceId, { animeId, text, parentId: target?.comment.id ?? null });
+    },
+    onSuccess: async (_, sent) => {
+      setDrafts(({ [draftKey(sent.target)]: _sent, ...rest }) => rest);
+      setTarget((current) => (draftKey(current) === draftKey(sent.target) ? null : current));
+      if (sent.target?.kind === "reply") setOpenReplies((open) => new Set(open).add(sent.target!.comment.id));
+      // Refetched rather than spliced in: the source assigns the id, the timestamp and the author
+      // name, and a locally invented row would differ from the one everyone else sees.
+      await queryClient.invalidateQueries({ queryKey: ["comments", sourceId, animeId] });
+    },
+  });
+  const chooseTarget = (next: CommentTarget | null) => {
+    post.reset();
+    setTarget(next);
+  };
+
+  // The field is there from the moment the section's top is well clear of the screen's bottom edge.
+  const [reached, setReached] = useState(false);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => setReached(entry.isIntersecting), { rootMargin: "0px 0px -200px 0px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [hasComments]);
+  const fieldShown = hasComments && reached && !fieldHidden;
+  const fieldShownRef = useRef(onFieldShown);
+  fieldShownRef.current = onFieldShown;
+  useEffect(() => {
+    if (!fieldShown) return;
+    fieldShownRef.current?.(true);
+    return () => fieldShownRef.current?.(false);
+  }, [fieldShown]);
+
+  // The comment being answered stays in sight above the field.
+  const targetId = target?.comment.id;
+  useEffect(() => {
+    if (targetId !== undefined) commentRow(sectionRef.current, targetId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [targetId]);
+  // The keyboard opening takes half the screen. The comments move up with the field, or they would be left
+  // under the keyboard, and the field, finding itself no longer at the comments, would go away.
+  useEffect(() => {
+    const onResize = () => {
+      const section = sectionRef.current;
+      if (!section || !document.activeElement?.closest("[data-comment-bar]")) return;
+      const row = targetId === undefined ? null : commentRow(section, targetId);
+      if (row) row.scrollIntoView({ block: "nearest" });
+      else if (section.getBoundingClientRect().top > window.innerHeight - 220) section.querySelector("h2")?.scrollIntoView({ block: "center" });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [targetId]);
+
   if (!hasComments) return null;
 
   // A source with comments but no account of its own has nobody to sign in as: there is nothing to
@@ -63,9 +133,25 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
   // By id: a comment posted since the first page arrived moves the next page by one.
   const comments = [...new Map((thread.data?.pages.flat() ?? []).map((comment) => [comment.id, comment])).values()];
 
+  const shared: ThreadProps = {
+    source,
+    animeId,
+    signedIn,
+    viewerId,
+    target,
+    onTarget: chooseTarget,
+    openReplies,
+    onToggleReplies: (id) => setOpenReplies((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    }),
+  };
+
   return (
-    <section className="px-8 pt-10 mobile:px-4 mobile:pt-8">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    // Never so short that the field's line (see `reached`) could not be scrolled to.
+    <section ref={sectionRef} className="min-h-[18rem] px-8 pb-16 pt-10 mobile:px-4 mobile:pb-14 mobile:pt-8">
+      <div className="mb-5 flex items-center gap-3.5">
         <h2 className="flex items-center gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
           <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />
           {t("detail.comments.title")}
@@ -73,14 +159,13 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
         {sorts.length > 1 && sort && (
           <CatalogModeMenu
             label={t("detail.comments.sort.title")}
+            besideTitle
             value={sort}
-            options={sorts.map((option) => ({ value: option, label: t(`detail.comments.sort.${option}`) }))}
+            options={sorts.map((option) => ({ value: option, label: t(`detail.comments.sort.${option}`), icon: SORT_ICONS[option] }))}
             onChange={setSort}
           />
         )}
       </div>
-
-      <Composer source={source} animeId={animeId} signedIn={signedIn} />
 
       {thread.isError && <ErrorBanner message={(thread.error as Error).message} />}
       {thread.isPending && <CommentsSkeleton />}
@@ -90,7 +175,7 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
 
       <div className={cn("flex flex-col gap-5 transition-opacity", thread.isPlaceholderData && "opacity-50")}>
         {comments.map((comment) => (
-          <Comment key={comment.id} comment={comment} source={source} animeId={animeId} signedIn={signedIn} viewerId={viewerId} />
+          <Comment key={comment.id} comment={comment} {...shared} />
         ))}
       </div>
 
@@ -103,31 +188,56 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
           {thread.isFetchingNextPage ? t("detail.comments.loading") : t("detail.comments.loadMore")}
         </button>
       )}
+
+      {/* The same signed in or out. What changes is where pressing send goes: to the source, or to the
+          sign-in prompt. The draft is left in the field either way, so coming back from signing in means
+          pressing send again rather than typing it again. */}
+      <CommentBar
+        shown={fieldShown}
+        target={target}
+        text={text}
+        pending={post.isPending}
+        error={post.isError ? (post.error as Error).message : null}
+        onChange={(value) => setDrafts((current) => ({ ...current, [draftKey(target)]: value }))}
+        onSubmit={() => (signedIn ? post.mutate({ target, text: text.trim() }) : promptSignIn(source))}
+        onCancelTarget={() => {
+          // An edit taken back starts from the comment's own text the next time.
+          setDrafts(({ [draftKey(target)]: _dropped, ...rest }) => rest);
+          chooseTarget(null);
+        }}
+      />
     </section>
   );
 }
 
-function Comment({
-  comment,
-  source,
-  animeId,
-  signedIn,
-  viewerId,
-  isReply = false,
-}: {
-  comment: SourceComment;
+const SORT_ICONS: Record<CommentSort, typeof Clock> = { new: Clock, nice: Flame, old: Hourglass };
+
+const draftKey = (target: CommentTarget | null) => (target ? `${target.kind}:${target.comment.id}` : "new");
+
+/** A comment's own row of buttons, under its text: what is brought into sight when it is being answered. */
+const commentRow = (section: HTMLElement | null, id: string) => section?.querySelector(`[data-comment-row="${CSS.escape(id)}"]`);
+
+/** What every comment of the thread, at any depth, is given alike. */
+interface ThreadProps {
   source: SourceInfo;
   animeId: string;
   signedIn: boolean;
   viewerId: string | null;
-  isReply?: boolean;
-}) {
+  /** The comment the field is answering or editing. */
+  target: CommentTarget | null;
+  onTarget: (target: CommentTarget | null) => void;
+  openReplies: ReadonlySet<string>;
+  onToggleReplies: (id: string) => void;
+}
+
+function Comment({ comment, isReply = false, ...shared }: ThreadProps & { comment: SourceComment; isReply?: boolean }) {
+  const { source, animeId, signedIn, viewerId, target, onTarget, openReplies, onToggleReplies } = shared;
   const { t, i18n } = useTranslation();
   const sourceId = source.id;
   const promptSignIn = useSignInPrompt();
-  const [repliesOpen, setRepliesOpen] = useState(false);
-  const [replying, setReplying] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const repliesOpen = openReplies.has(comment.id);
+  const targeted = target?.comment.id === comment.id ? target.kind : null;
+  const editing = targeted === "edit";
   const own = viewerId !== null && comment.authorId === viewerId;
 
   // Replies are their own request, made only when someone asks for them: a thread page already
@@ -149,25 +259,21 @@ function Comment({
             {new Date(comment.createdAt).toLocaleDateString(i18n.language, { day: "numeric", month: "short", year: "numeric" })}
           </span>
         </div>
-        {editing ? (
-          <Composer source={source} animeId={animeId} signedIn={signedIn} edited={comment} compact onPosted={() => setEditing(false)} onCancel={() => setEditing(false)} />
-        ) : (
-          <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">
-            <CommentText text={comment.text} />
-          </div>
-        )}
+        <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">
+          <CommentText text={comment.text} />
+        </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div data-comment-row={comment.id} className="mt-1.5 flex scroll-mb-32 scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-1.5">
           <Votes source={source} animeId={animeId} comment={comment} signedIn={signedIn} />
           <button
-            onClick={() => (signedIn ? setReplying((open) => !open) : promptSignIn(source))}
-            className={ACTION}
+            onClick={() => (signedIn ? onTarget(targeted === "reply" ? null : { kind: "reply", comment }) : promptSignIn(source))}
+            className={cn(ACTION, targeted === "reply" && "text-text")}
           >
             <CornerDownRight className="h-3 w-3" strokeWidth={2.5} />
             {t("detail.comments.reply")}
           </button>
           {own && !editing && (
-            <button onClick={() => setEditing(true)} className={ACTION}>
+            <button onClick={() => onTarget({ kind: "edit", comment })} className={ACTION}>
               <Pencil className="h-3 w-3" strokeWidth={2.5} />
               {t("detail.comments.edit")}
             </button>
@@ -175,7 +281,7 @@ function Comment({
           {own && !editing && <DeleteButton sourceId={sourceId} animeId={animeId} commentId={comment.id} />}
           {(comment.replyCount ?? 0) > 0 && (
             <button
-              onClick={() => setRepliesOpen((open) => !open)}
+              onClick={() => onToggleReplies(comment.id)}
               className="text-xs font-semibold text-muted transition-colors hover:text-text"
             >
               {repliesOpen
@@ -185,26 +291,12 @@ function Comment({
           )}
         </div>
 
-        {replying && (
-          <Composer
-            source={source}
-            animeId={animeId}
-            signedIn={signedIn}
-            parentId={comment.id}
-            compact
-            onPosted={() => {
-              setReplying(false);
-              setRepliesOpen(true);
-            }}
-          />
-        )}
-
         {repliesOpen && (
           <div className="mt-4 flex flex-col gap-4 border-l border-border pl-1">
             {replies.isPending && <p className="text-xs text-muted">{t("detail.comments.loading")}</p>}
             {replies.isError && <ErrorBanner message={(replies.error as Error).message} />}
             {(replies.data ?? []).map((reply) => (
-              <Comment key={reply.id} comment={reply} source={source} animeId={animeId} signedIn={signedIn} viewerId={viewerId} isReply />
+              <Comment key={reply.id} comment={reply} {...shared} isReply />
             ))}
           </div>
         )}
@@ -242,117 +334,6 @@ function DeleteButton({ sourceId, animeId, commentId }: { sourceId: string; anim
       </button>
       {remove.isError && <span className="text-xs text-rose-500">{(remove.error as Error).message}</span>}
     </>
-  );
-}
-
-/**
- * The box itself is the same signed in or out. What changes is where pressing send goes: to the
- * source, or to the sign-in prompt. The draft is left in the field either way, so coming back from
- * signing in means pressing send again rather than typing it again.
- */
-function Composer({
-  source,
-  animeId,
-  signedIn,
-  parentId,
-  edited,
-  compact = false,
-  onPosted,
-  onCancel,
-}: {
-  source: SourceInfo;
-  animeId: string;
-  signedIn: boolean;
-  parentId?: string;
-  /** The comment being rewritten, instead of a new one being written. */
-  edited?: SourceComment;
-  compact?: boolean;
-  onPosted?: () => void;
-  onCancel?: () => void;
-}) {
-  const { t } = useTranslation();
-  const sourceId = source.id;
-  const queryClient = useQueryClient();
-  const promptSignIn = useSignInPrompt();
-  const [text, setText] = useState(edited?.text ?? "");
-  // One line high, and as many as the text takes from there; past max-h it scrolls.
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = "auto";
-    // scrollHeight leaves the border out, the box's height counts it in.
-    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
-  }, [text]);
-
-  const post = useMutation({
-    mutationFn: async () => {
-      if (edited) await hibiki.sources.comments.edit(sourceId, { commentId: edited.id, text: text.trim() });
-      else await hibiki.sources.comments.post(sourceId, { animeId, text: text.trim(), parentId: parentId ?? null });
-    },
-    onSuccess: async () => {
-      if (!edited) setText("");
-      // Refetched rather than spliced in: the source assigns the id, the timestamp and the author
-      // name, and a locally invented row would differ from the one everyone else sees.
-      await queryClient.invalidateQueries({ queryKey: ["comments", sourceId, animeId] });
-      onPosted?.();
-    },
-  });
-
-  const canSubmit = text.trim().length > 0 && !post.isPending;
-  const submit = () => {
-    if (!canSubmit) return;
-    if (!signedIn) return promptSignIn(source);
-    post.mutate();
-  };
-
-  return (
-    <form
-      className={cn("mb-6", compact && "mb-0 mt-3")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      {/* The send control sits inside the field rather than under it. A button on its own line
-          added a block of empty space between this box and whatever follows it, which read as the
-          thread being misaligned rather than as a form having a button. */}
-      <div className="relative">
-        <textarea
-          ref={fieldRef}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter sends, Shift+Enter breaks the line - the shape every comment box has. Without
-            // it the only way to send is a mouse trip to a corner of the field.
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              submit();
-            } else if (event.key === "Escape") onCancel?.();
-          }}
-          rows={1}
-          autoFocus={compact}
-          placeholder={t(parentId ? "detail.comments.replyPlaceholder" : "detail.comments.placeholder")}
-          className="no-scrollbar block max-h-48 w-full resize-none rounded-[22px] border border-border bg-text/[.04] py-[11px] pl-4 pr-12 text-sm leading-5 text-text outline-none transition-colors placeholder:text-muted focus:border-accent/70"
-        />
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          aria-label={t(edited ? "detail.comments.save" : "detail.comments.post")}
-          title={t(edited ? "detail.comments.save" : "detail.comments.post")}
-          className={cn(
-            "absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full transition-colors",
-            canSubmit ? "bg-accent text-accent-fg hover:brightness-110" : "text-muted",
-          )}
-        >
-          <Send className="h-4 w-4" strokeWidth={2.25} />
-        </button>
-      </div>
-      {onCancel && (
-        <button type="button" onClick={onCancel} className={cn(ACTION, "mt-1.5")}>{t("common.cancel")}</button>
-      )}
-      {post.isError && <ErrorBanner className="mt-2" message={(post.error as Error).message} />}
-    </form>
   );
 }
 

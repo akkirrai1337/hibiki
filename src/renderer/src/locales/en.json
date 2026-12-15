@@ -159,6 +159,8 @@
       "empty": "No comments yet.",
       "placeholder": "Write a comment…",
       "replyPlaceholder": "Write a reply…",
+      "replyingTo": "Reply to {{name}}",
+      "editing": "Editing your comment",
       "post": "Post",
       "posting": "Posting…",
       "loading": "Loading…",
