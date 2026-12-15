@@ -215,7 +215,7 @@ function AnimeDetailPage() {
     {isMobile && <MobileTitleChrome
       posterUrl={anime?.posterUrl}
       backdropUrl={titleArt.logo?.background ?? null}
-      artPending={titleArt.pending}
+      logoUrl={titleArt.logo?.url ?? null}
       siteUrl={anime ? anime.pageUrl || source?.website : undefined}
       bell={anime ? <NewEpisodesBell sourceId={sourceId} animeId={animeId} ongoing={anime.status === "ongoing" || /^announce/i.test(anime.status ?? "")} inWatching={libraryEntry?.category === "watching"} /> : null}
     />}

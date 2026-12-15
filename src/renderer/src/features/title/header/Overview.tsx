@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Clock, ExternalLink, Play } from "lucide-react";
@@ -9,7 +8,7 @@ import { SmoothImage } from "@/components/SmoothImage";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { STATUS_ID_ALIASES } from "@/lib/searchFilters";
-import { resizedBackdropUrl, resizedLogoUrl, useTitleLogo } from "@/lib/titleLogo";
+import { resizedBackdropUrl, useLogoSource, useTitleLogo } from "@/lib/titleLogo";
 import { usePosterTint } from "@/lib/posterTint";
 import type { AnimeTitle, LibraryCategory, RelatedAnimeTitle, SourceInfo } from "@shared/types";
 import { formatNextEpisode, isUpcomingDay } from "../continue";
@@ -35,12 +34,9 @@ const FADE_IN_FROM_LEFT_AND_DOWN: React.CSSProperties = {
 export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, sourceId, animeId, source, related }: { anime: AnimeTitle; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[] }) {
   const { t, i18n } = useTranslation();
   const title = animeTitle(anime);
-  // The logo replaces the text heading (see titleHeading); a logo that fails to load gives the text back.
+  // Desktop: the logo replaces the text heading (see titleHeading); a logo that fails to load gives the text back.
   const { logo, pending: logoPending } = useTitleLogo(sourceId, animeId, true);
-  // The resized logo first, the original if that fails, the text heading if that fails too.
-  const [logoFailure, setLogoFailure] = useState<{ url: string; stage: 1 | 2 } | null>(null);
-  const logoStage = logo?.url && logoFailure?.url === logo.url ? logoFailure.stage : 0;
-  const shownLogo = logo?.url && logoStage < 2 ? { ...logo, url: logo.url } : null;
+  const logoSource = useLogoSource(logo?.url);
   // "announcement" and "announced" both show up across sources for the same status - see
   // searchFilters.ts's own STATUS_ID_ALIASES, which this reuses so both pages agree.
   const normalizedStatus = anime.status ? (STATUS_ID_ALIASES[anime.status] ?? anime.status) : null;
@@ -57,29 +53,10 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
     ? formatNextEpisode(anime.nextEpisodeAt, t, i18n.language)
     : null;
 
-  // The heading: the title's logo in the dark theme once there is one (logos are made for a dark page,
-  // so the light theme keeps the text), and the title itself for a screen reader either way. While the
-  // logo is still being looked for the dark theme shows nothing (the place is kept), so the text does not
-  // flash and then give way to the logo; it shows only once there is known to be no logo.
-  const titleHeading = shownLogo ? <>
-    <span className="dark:sr-only">{title}</span>
-    <img
-      src={logoStage === 0 ? resizedLogoUrl(shownLogo.url) : shownLogo.url}
-      alt=""
-      onError={() => setLogoFailure({ url: shownLogo.url, stage: logoStage === 0 ? 1 : 2 })}
-      style={shownLogo.aspect ? { aspectRatio: String(shownLogo.aspect) } : undefined}
-      className={cn("hidden w-auto object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block", isMobile ? "h-16 max-w-[min(100%,20rem)] object-left" : "h-24 max-w-[min(100%,30rem)] object-left")}
-    />
-  </> : <span className={cn(logoPending && "dark:invisible")}>{title}</span>;
-  const headingReserve = logoPending ? (isMobile ? "dark:min-h-16" : "dark:min-h-24") : "";
-
-  // Phone: the same composition as the desktop - the cover beside the title and its facts, over the artwork
-  // above (MobileTitleChrome) - then the rest at full width and the franchise as a strip of small covers.
-  // Watching is the pinned button at the bottom of the page, and the site link floats over the artwork, so
-  // neither is repeated here.
-  // Phone: the desktop's cinema header, stacked - the art across the top (MobileTitleChrome), and over its
-  // faded bottom the facts as one line, the logo (or the name), two lines of the description and the
-  // round glass buttons. The whole description and the genres are in "About" under the episodes
+  // Phone: the desktop's cinema header, stacked - the art across the top with the logo on it
+  // (MobileTitleChrome), and over its faded bottom the facts as one line, the name, two lines of the
+  // description and the round glass buttons. The name is always text: it is known at once, while the logo
+  // has to be looked up and downloaded. The whole description and the genres are in "About" under the episodes
   // (TitleAbout); watching and the library are the pinned buttons at the bottom of the page.
   if (isMobile) return <section className="px-4 pb-1 pt-[11.5rem]">
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] font-bold uppercase tracking-[.12em] text-text/60">
@@ -88,7 +65,7 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
       {episodesLabel && <><Dot /><span>{episodesLabel}</span></>}
       {statusLabel && <><Dot /><span className={cn("flex items-center gap-1", anime.status === "ongoing" && "text-accent-text")}>{anime.status === "ongoing" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}{statusLabel}</span></>}
     </div>
-    <h1 className={cn("mt-2 flex select-text items-center text-[28px] font-extrabold leading-[1.08] tracking-[-.03em] text-text", headingReserve)}>{titleHeading}</h1>
+    <h1 className="mt-2 select-text text-balance text-[28px] font-extrabold leading-[1.08] tracking-[-.03em] text-text">{title}</h1>
     {((anime.ratings?.length ?? 0) > 0 || nextEpisodeLabel) && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-text/65">
       <SourceRatings ratings={anime.ratings ?? []} />
       {nextEpisodeLabel && <span className="flex items-center gap-1 text-emerald-400"><Clock className="h-3.5 w-3.5" strokeWidth={2.5} />{nextEpisodeLabel}</span>}
@@ -111,6 +88,20 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
   const art = backdrop ?? anime.posterUrl ?? null;
   const ongoing = anime.status === "ongoing";
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[.07] text-sm font-semibold text-white/85 backdrop-blur-md transition-colors hover:bg-white/[.14] hover:text-white";
+  // The heading: the title's logo in the dark theme once there is one (logos are made for a dark page,
+  // so the light theme keeps the text), and the title itself for a screen reader either way. While the
+  // logo is still being looked for the dark theme shows nothing (the place is kept), so the text does not
+  // flash and then give way to the logo; it shows only once there is known to be no logo.
+  const titleHeading = logoSource.src ? <>
+    <span className="dark:sr-only">{title}</span>
+    <img
+      src={logoSource.src}
+      alt=""
+      onError={logoSource.onError}
+      style={logo?.aspect ? { aspectRatio: String(logo.aspect) } : undefined}
+      className="hidden h-24 w-auto max-w-[min(100%,30rem)] object-contain object-left drop-shadow-[0_2px_14px_rgba(0,0,0,.55)] dark:block"
+    />
+  </> : <span className={cn(logoPending && "dark:invisible")}>{title}</span>;
   const posterTint = usePosterTint(backdrop || logoPending ? null : anime.posterUrl);
   return <section className="relative isolate">
     <div className="relative">
@@ -144,7 +135,7 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
           {(anime.ratings?.length ?? 0) > 0 && <><Dot /><span className="flex items-center gap-3 normal-case tracking-normal text-[12px] font-semibold text-text/65"><SourceRatings ratings={anime.ratings ?? []} /></span></>}
           {nextEpisodeLabel && <><Dot /><span className="flex items-center gap-1 normal-case tracking-normal text-[12px] font-semibold text-emerald-400"><Clock className="h-3.5 w-3.5" strokeWidth={2.5} />{nextEpisodeLabel}</span></>}
         </div>
-        <h1 className={cn("mt-2.5 flex select-text items-center text-[2.75rem] font-extrabold leading-[1.04] tracking-[-.035em] text-text", headingReserve)}>
+        <h1 className={cn("mt-2.5 flex select-text items-center text-[2.75rem] font-extrabold leading-[1.04] tracking-[-.035em] text-text", logoPending && "dark:min-h-24")}>
           {titleHeading}
         </h1>
         {/* Two lines of the description; all of it, with the genres, is in "About" further down (TitleAbout). */}

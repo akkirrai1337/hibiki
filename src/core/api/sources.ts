@@ -63,9 +63,10 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
     skipTimes: (sourceId, animeId, episodeNumber, durationMs, knownMalId) =>
       skipTimesFor(sourceId, animeId, episodeNumber, durationMs, knownMalId, async () =>
         (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getById(sourceId, animeId).catch(() => null))),
-    // Same source of names as skipTimes: the cache the title page filled.
+    // Same source of names as skipTimes: the cache the title page filled. A title opened for the first time
+    // is not there yet: then the page's own request for it, still in flight, is shared instead of asking twice.
     titleLogo: (sourceId, animeId) =>
-      titleLogoFor(sourceId, animeId, async () => (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getById(sourceId, animeId).catch(() => null))),
+      titleLogoFor(sourceId, animeId, async () => (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getTitleCore(sourceId, animeId).catch(() => null))),
     cachedPlaybackGroups: (sourceId, titleId) => getCachedPlaybackGroupsEntry(sourceId, titleId),
 
     async playbackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
