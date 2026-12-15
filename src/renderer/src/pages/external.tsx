@@ -251,7 +251,7 @@ export function ExternalListsPage() {
         <EmptyState text={t("externalLists.categoryEmpty")} />
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-6 gap-x-3 gap-y-5 xl:grid-cols-7 mobile:grid-cols-4 mobile:gap-x-2.5 mobile:gap-y-4">
+          <div className="mt-4 grid grid-cols-5 gap-x-4 gap-y-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">
             {sorted.slice(0, limit).map((row) => <ExternalCard key={row.key} row={row} showServices={service === "all" || row.sources.length > 1} onOpen={() => setOpenedKey(row.key)} />)}
           </div>
           {loading && <div className="mt-4 flex justify-center"><Spinner className="h-5 w-5" /></div>}
@@ -315,7 +315,7 @@ function Cover({ url, className, markClassName }: { url: string | null; classNam
   );
 }
 
-/** One poster card - the library's card, a size smaller: 6/7 columns here against its 5. */
+/** One poster card - the library's card, at the library's grid rhythm. */
 function ExternalCard({ row, showServices, onOpen }: { row: MergedExternalEntry; showServices: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   const meta = [
@@ -325,7 +325,7 @@ function ExternalCard({ row, showServices, onOpen }: { row: MergedExternalEntry;
 
   return (
     <button type="button" onClick={onOpen} className="group min-w-0 text-left">
-      <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
         <Cover url={row.coverUrl} className="h-full w-full" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1 p-2 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
@@ -350,8 +350,8 @@ function ExternalCard({ row, showServices, onOpen }: { row: MergedExternalEntry;
           </span>
         )}
       </div>
-      <p className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text mobile:text-[12px]">{row.title}</p>
-      <p className="mt-0.5 line-clamp-1 text-[11px] text-muted">{meta}</p>
+      <p className="mt-3 line-clamp-2 text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text mobile:mt-2 mobile:text-[13px] mobile:leading-[1.25]">{row.title}</p>
+      <p className="mt-1 line-clamp-1 text-sm text-muted mobile:mt-0.5 mobile:text-[11.5px]">{meta}</p>
     </button>
   );
 }
