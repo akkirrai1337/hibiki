@@ -49,6 +49,12 @@ core/
 flow and push/link logic, and the new services plug in beside it. The DB and IPC contract were
 already tracker-agnostic (`trackerLinks` is keyed by `(tracker, sourceId, animeId)`).
 
+On the renderer side: the account cards live in `features/settings/TrackingSection.tsx`, the
+External Lists screen in `pages/external.tsx` (with `components/FilterChip.tsx` shared with the
+library), and the phone's entry into it in `features/profile/MobileProfileLayout.tsx`. Upstream
+split the old `pages/settings.tsx` and `pages/profile.tsx` into those feature folders, so this is
+where the tracking UI moved when `origin/main` was merged.
+
 ## 3. How it works
 
 ### 3.1 Sign-in
@@ -100,6 +106,10 @@ Opening a card shows a sheet with its poster, synopsis and every service's own n
 several services have the title, one is picked at the top, and the form writes **status, episodes
 and score** back to it through the provider's `save` (AniList mutation, Shikimori user rate, MAL
 `my_list_status`); the list is refreshed from the service afterwards.
+
+The title page's tracker chip ("Synchronize") uses the same account data two ways: entries from
+the account's own list (filterable, sharing the External Lists query cache) or a search. Picking
+either links the app title to that media entry.
 
 ### 3.3 Imports
 
@@ -168,10 +178,9 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 ## 5. Verified
 
 - `npm run typecheck` - clean.
-- `npm test` (renderer) - 671 passed.
-- `npm run test:main` - all suites pass except a timing-sensitive `sync.tcp.test.ts` case under
-  load; it passes when run alone (the same flake as before this work).
-- Tracking/shared subset: 58 tests, including the merge, the XML/JSON parsers and the list-cache TTL.
+- `npm test` (renderer) - 677 passed.
+- `npm run test:main` - 489 passed, 18 skipped (all suites).
+- Tracking/shared subset: 80 tests, including the merge, the XML/JSON parsers, the list-cache TTL and the sync planners.
 - `npx vite build` - production bundle builds.
 
 ## 6. Not done yet
@@ -195,3 +204,10 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 - `dd1a669c` CHANGE: tracker-scoped cache keys, single tracking subscription and list request deduplication
 - `fb631663` CHANGE: keep tracker lists on disk so a restart does not refetch them
 - `fd516809` ADD: vector app mark as the cover placeholder with session cover caches
+- `d09c7e75` FIX: clear the external list cache and validate the backup before restoring
+- `cac45317` FIX: refresh the entry number after saving and keep stale list fetches out of the cache
+- `242f048e` ADD: tracker sync schema and pure list/app sync planners
+- `1fdc4ad3` DOCS: sync design status and the tracker sync table name
+- `f62ac616` FIX: portal the shared modal and raise dialog layers above the page
+- `6f541bb7` FIX: keep the search spinner in place while it spins
+- `450a8019` Merge origin/main into dev (upstream split settings/profile/sources into features)
