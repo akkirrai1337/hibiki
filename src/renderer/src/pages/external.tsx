@@ -13,6 +13,7 @@ import { AniListLogo } from "@/components/AniListLogo";
 import { MalLogo } from "@/components/MalLogo";
 import { ShikimoriLogo } from "@/components/ShikimoriLogo";
 import { PosterImage } from "@/components/PosterImage";
+import { HibikiMark } from "@/components/HibikiMark";
 import { FilterChip } from "@/components/FilterChip";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SelectDropdown } from "@/components/SelectDropdown";
@@ -271,25 +272,46 @@ function LoadingState() {
   return <div className="flex min-h-[40vh] items-center justify-center"><Spinner /></div>;
 }
 
-// Posters that finished loading once stay visible when a card unmounts and comes back (filter or
-// tab switch) instead of fading in again; the browser cache holds the bytes either way.
+// Session memory for covers: a URL that loaded once fades instantly when its card comes back
+// (Chromium's HTTP cache holds the bytes), and one that failed is not retried on every render -
+// the app mark stays instead of a broken image flashing in.
 const loadedCovers = new Set<string>();
+const failedCovers = new Set<string>();
 
-function Cover({ url }: { url: string | null }) {
-  const { t } = useTranslation();
-  const [loaded, setLoaded] = useState(() => Boolean(url && loadedCovers.has(url)));
-  if (!url) return <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted">{t("common.noPoster")}</div>;
+/**
+ * A poster over the app mark: the mark fills the slot until the picture is really there, so a slow
+ * or broken image never shows as an empty or broken frame.
+ */
+function Cover({ url, className, markClassName }: { url: string | null; className?: string; markClassName?: string }) {
+  const [shown, setShown] = useState(false);
+  // Read once: on the first load the fade should play, on a remount it should not.
+  const [cachedAtMount] = useState(() => Boolean(url && loadedCovers.has(url)));
+  const failed = Boolean(url && failedCovers.has(url));
   return (
-    <PosterImage
-      lazy
-      src={url}
-      alt=""
-      onLoad={() => {
-        loadedCovers.add(url);
-        setLoaded(true);
-      }}
-      className={cn("h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.035]", loaded ? "opacity-100" : "opacity-0")}
-    />
+    <div className={cn("relative overflow-hidden bg-surface", className)}>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <HibikiMark className={cn("text-text/15", markClassName ?? "h-7 w-7")} />
+      </div>
+      {url && !failed && (
+        <PosterImage
+          lazy
+          src={url}
+          alt=""
+          onLoad={() => {
+            loadedCovers.add(url);
+            setShown(true);
+          }}
+          onError={() => {
+            failedCovers.add(url);
+          }}
+          className={cn(
+            "relative h-full w-full object-cover transition-[opacity,transform] ease-out group-hover:scale-[1.035]",
+            cachedAtMount ? "duration-0" : "duration-500",
+            shown ? "opacity-100" : "opacity-0",
+          )}
+        />
+      )}
+    </div>
   );
 }
 
@@ -304,7 +326,7 @@ function ExternalCard({ row, showServices, onOpen }: { row: MergedExternalEntry;
   return (
     <button type="button" onClick={onOpen} className="group min-w-0 text-left">
       <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
-        <Cover url={row.coverUrl} />
+        <Cover url={row.coverUrl} className="h-full w-full" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1 p-2 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           {row.sources.map((source) => (
@@ -411,9 +433,7 @@ function EntrySheet({ row, onClose }: { row: MergedExternalEntry | null; onClose
     <BottomSheet open onClose={onClose} title={row.title}>
       <div className="px-1 pb-2">
         <div className="flex gap-3">
-          {row.coverUrl
-            ? <img src={row.coverUrl} alt="" className="h-36 w-24 shrink-0 rounded-xl object-cover ring-1 ring-border" />
-            : <div className="h-36 w-24 shrink-0 rounded-xl bg-text/10" />}
+          <Cover url={row.coverUrl} className="h-36 w-24 shrink-0 rounded-xl ring-1 ring-border" markClassName="h-6 w-6" />
           <div className="min-w-0">
             <p className="text-base font-bold leading-tight text-text">{row.title}</p>
             {row.altTitle && <p className="mt-0.5 text-xs text-muted">{row.altTitle}</p>}

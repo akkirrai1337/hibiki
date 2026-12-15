@@ -20,6 +20,7 @@ import { SelectDropdown } from "@/components/SelectDropdown";
 import { hibiki, type LogEntry } from "@/lib/hibiki";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { AniListLogo } from "@/components/AniListLogo";
+import { HibikiMark } from "@/components/HibikiMark";
 import { MalLogo } from "@/components/MalLogo";
 import { ShikimoriLogo } from "@/components/ShikimoriLogo";
 import { DeviceSyncSection } from "@/components/DeviceSync";
@@ -641,7 +642,7 @@ function TrackerCard({ tracker, inApp }: { tracker: TrackerId; inApp: boolean })
               <div className="mt-2 flex items-center gap-2.5">
                 {user.avatarUrl
                   ? <img src={user.avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-                  : <span className="h-8 w-8 shrink-0 rounded-full bg-text/10" />}
+                  : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/10"><HibikiMark className="h-4 w-4 text-muted" /></span>}
                 <span className="truncate text-sm font-medium text-text">{user.name}</span>
               </div>
             ) : (
