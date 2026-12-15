@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownToLine, ExternalLink, TriangleAlert } from "lucide-react";
 import type { AppUpdate } from "@shared/types";
+import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { useUiStore } from "@/stores/uiStore";
@@ -27,18 +27,13 @@ export function formatBytes(bytes: number): string {
 export function UpdateButton() {
   const { t } = useTranslation();
   const autoUpdate = useUiStore((s) => s.autoUpdate);
-  const [open, setOpen] = useState(false);
+  // Shared, so "About" in the settings opens this same panel.
+  const open = useUpdateFlow((s) => s.sheetOpen);
+  const setOpen = (value: boolean) => useUpdateFlow.setState({ sheetOpen: value });
   const [progress, setProgress] = useState<{ received: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const updateQuery = useQuery({
-    queryKey: ["appUpdate"],
-    queryFn: () => hibiki.updates.check(),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    retry: false,
-  });
-  const update = updateQuery.data ?? null;
+  const update = useAppUpdate();
 
   useEffect(() => hibiki.updates.onProgress(({ receivedBytes, totalBytes }) => {
     setProgress({ received: receivedBytes, total: totalBytes });
@@ -73,7 +68,7 @@ export function UpdateButton() {
     // Never for a manual one: that would open the browser at every launch.
     if (!autoUpdate || !update || update.kind === "manual" || autoStarted) return;
     setAutoStarted(true);
-    setOpen(true);
+    useUpdateFlow.setState({ sheetOpen: true });
     void install(update);
   }, [autoUpdate, update, autoStarted, install]);
 
@@ -85,7 +80,7 @@ export function UpdateButton() {
     // out of the title bar's own height, which is fine since the bar sets no overflow.
     <div className="relative mr-2 flex shrink-0 items-center">
       <button
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
         aria-label={t("update.available")}
         title={t("update.availableVersion", { version: update.version })}
         className="app-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-400"

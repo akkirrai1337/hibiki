@@ -252,6 +252,7 @@
     },
     "settings": {
       "speed": "Швидкість",
+      "speedNormal": "Звичайна",
       "autoSkipSegments": "Пропускати опенінг/ендінг",
       "autoPlayNextEpisode": "Наступний епізод автоматично",
       "translation": "Озвучення",
@@ -491,6 +492,7 @@
     "repositoriesRemove": "Видалити",
     "repositoriesRemoveConfirmTitle": "Видалити репозиторій?",
     "repositoriesRemoveConfirmMessage": "Видалити {{name}} зі списку репозиторіїв? Встановлені розширення залишаться доступними.",
+    "repositoriesRemoveConfirmNote": "Встановлені розширення залишаться доступними.",
     "repositoriesEmpty": "Репозиторії ще не додано",
     "repositoriesExtensionCount": "{{count}} розширень",
     "openInBrowser": "Відкрити в браузері",
@@ -565,6 +567,10 @@
     "xpHistoryClear": "Очистити історію",
     "xpHistoryClearConfirmTitle": "Очистити історію XP?",
     "xpHistoryClearConfirmMessage": "Видалиться лише список нижче - рівень і XP залишаться як є.",
+    "xpHistoryCount_one": "{{count}} запис",
+    "xpHistoryCount_few": "{{count}} записи",
+    "xpHistoryCount_many": "{{count}} записів",
+    "xpHistoryCount_other": "{{count}} запису",
     "statWatchTime": "Час перегляду",
     "statPace": "Темп перегляду за тиждень",
     "continueWatchingTitle": "Продовжити перегляд",
@@ -786,10 +792,18 @@
     },
     "general": "Загальні",
     "language": "Мова",
-    "languageNames": {
-      "ru": "Русский",
-      "en": "English",
-      "uk": "Українська"
+    "about": {
+      "title": "Про застосунок",
+      "version": "Версія {{version}}",
+      "whatsNew": "Що нового в {{version}}",
+      "notesFailed": "Не вдалося завантажити список змін із GitHub.",
+      "notesExpand": "Показати повністю",
+      "notesCollapse": "Згорнути",
+      "github": "Проєкт на GitHub",
+      "sources": "Репозиторій джерел",
+      "report": "Повідомити про проблему",
+      "license": "Ліцензія GPL-3.0",
+      "disclaimer": "hibiki не зберігає і не поширює контент. Джерела підключаються із зовнішніх репозиторіїв."
     },
     "player": {
       "title": "Плеєр",

@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Download } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
+import { PAGE_AREA } from "@/components/pageArea";
+import { cn } from "@/lib/cn";
 
 /**
  * Handles a "hibiki://watch/..." deep link - what this app's own Discord Rich Presence "Watch"
@@ -37,10 +39,12 @@ export function DeepLinkHandler() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] bg-black/50"
+            className="fixed inset-0 z-[60]"
             onClick={() => setMissingSourceId(null)}
-          />
-          <div className="pointer-events-none fixed inset-0 z-[61] flex items-center justify-center p-6">
+          >
+            <div className={cn("absolute bg-black/50", PAGE_AREA)} />
+          </motion.div>
+          <div className={cn("pointer-events-none fixed z-[61] flex items-center justify-center p-6", PAGE_AREA)}>
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}

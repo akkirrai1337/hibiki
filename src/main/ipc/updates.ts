@@ -2,10 +2,11 @@ import { ipcMain, shell } from "electron";
 import { IPC } from "@shared/ipc";
 import type { AppUpdate, UpdateDownloadProgress } from "@shared/types";
 import { logger } from "../../core/logger";
-import { checkForUpdate, downloadAndInstall } from "../../core/updates";
+import { checkForUpdate, downloadAndInstall, releaseNotes } from "../../core/updates";
 
 export function registerUpdateHandlers(): void {
   ipcMain.handle(IPC.updatesCheck, () => checkForUpdate());
+  ipcMain.handle(IPC.updatesReleaseNotes, () => releaseNotes());
   // One handler for both halves on purpose - see downloadAndInstall in core/updates.ts.
   ipcMain.handle(IPC.updatesDownloadAndInstall, (event, update: AppUpdate) =>
     downloadAndInstall(update, (receivedBytes, totalBytes) => {

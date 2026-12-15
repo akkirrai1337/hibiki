@@ -4,13 +4,21 @@ import ru from "@/locales/ru.json";
 import en from "@/locales/en.json";
 import uk from "@/locales/uk.json";
 
-export const SUPPORTED_LOCALES = ["ru", "en", "uk"] as const;
-export type Locale = (typeof SUPPORTED_LOCALES)[number];
+/**
+ * Every language of the interface, in the order the settings list them. Adding one is its JSON file
+ * and a line here: the picker, the detection and i18next all read this list.
+ */
+export const LOCALES = [
+  { code: "ru", nativeName: "Русский", messages: ru },
+  { code: "en", nativeName: "English", messages: en },
+  { code: "uk", nativeName: "Українська", messages: uk },
+] as const;
+export type Locale = (typeof LOCALES)[number]["code"];
 
 const STORAGE_KEY = "hibiki-language";
 
 function isLocale(value: string): value is Locale {
-  return (SUPPORTED_LOCALES as readonly string[]).includes(value);
+  return LOCALES.some((locale) => locale.code === value);
 }
 
 function detectInitialLocale(): Locale {
@@ -22,11 +30,7 @@ function detectInitialLocale(): Locale {
 }
 
 i18n.use(initReactI18next).init({
-  resources: {
-    ru: { translation: ru },
-    en: { translation: en },
-    uk: { translation: uk },
-  },
+  resources: Object.fromEntries(LOCALES.map(({ code, messages }) => [code, { translation: messages }])),
   lng: detectInitialLocale(),
   fallbackLng: "ru",
   interpolation: { escapeValue: false },
@@ -35,6 +39,12 @@ i18n.use(initReactI18next).init({
 export function setLocale(locale: Locale): void {
   i18n.changeLanguage(locale);
   localStorage.setItem(STORAGE_KEY, locale);
+}
+
+/** A language's name in the interface's current language ("Английский" for en in Russian). */
+export function localeName(code: Locale, inLanguage: string): string {
+  const name = new Intl.DisplayNames([inLanguage], { type: "language" }).of(code) ?? code;
+  return name.charAt(0).toLocaleUpperCase(inLanguage) + name.slice(1);
 }
 
 export default i18n;

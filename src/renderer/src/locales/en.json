@@ -246,6 +246,7 @@
     },
     "settings": {
       "speed": "Speed",
+      "speedNormal": "Normal",
       "autoSkipSegments": "Skip opening/ending",
       "autoPlayNextEpisode": "Auto-play next episode",
       "translation": "Voiceover",
@@ -479,6 +480,7 @@
     "repositoriesRemove": "Remove",
     "repositoriesRemoveConfirmTitle": "Remove repository?",
     "repositoriesRemoveConfirmMessage": "Remove {{name}} from the repository list? Installed extensions will remain available.",
+    "repositoriesRemoveConfirmNote": "Installed extensions will remain available.",
     "repositoriesEmpty": "No repositories added yet",
     "repositoriesExtensionCount": "{{count}} extensions",
     "openInBrowser": "Open in browser",
@@ -553,6 +555,8 @@
     "xpHistoryClear": "Clear history",
     "xpHistoryClearConfirmTitle": "Clear XP history?",
     "xpHistoryClearConfirmMessage": "This only removes the log below - your level and XP stay exactly as they are.",
+    "xpHistoryCount_one": "{{count}} entry",
+    "xpHistoryCount_other": "{{count}} entries",
     "statWatchTime": "Watch time",
     "statPace": "Weekly watch pace",
     "continueWatchingTitle": "Continue watching",
@@ -764,10 +768,18 @@
     },
     "general": "General",
     "language": "Language",
-    "languageNames": {
-      "ru": "Русский",
-      "en": "English",
-      "uk": "Українська"
+    "about": {
+      "title": "About",
+      "version": "Version {{version}}",
+      "whatsNew": "What's new in {{version}}",
+      "notesFailed": "Couldn't load the changelog from GitHub.",
+      "notesExpand": "Show all",
+      "notesCollapse": "Show less",
+      "github": "Project on GitHub",
+      "sources": "Sources repository",
+      "report": "Report a problem",
+      "license": "GPL-3.0 license",
+      "disclaimer": "hibiki doesn't host or distribute any content. Sources come from external repositories."
     },
     "player": {
       "title": "Player",

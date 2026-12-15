@@ -174,6 +174,7 @@ export const IPC = {
 
   updatesCheck: "updates:check",
   updatesDownloadAndInstall: "updates:downloadAndInstall",
+  updatesReleaseNotes: "updates:releaseNotes",
   updatesOpenRelease: "updates:openRelease",
   // Pushed main -> renderer over the whole download, same shape as downloadsProgress above.
   updatesProgress: "updates:progress",

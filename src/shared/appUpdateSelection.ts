@@ -128,6 +128,21 @@ export function newerReleases(releases: GitHubRelease[], currentVersion: string)
     .map((entry) => entry.candidate);
 }
 
+/**
+ * The release the running build came from: its own tag, or the closest one below it - a build made
+ * before its version was published still has the prerelease (or the last release) leading up to it.
+ */
+export function releaseOfVersion(releases: GitHubRelease[], currentVersion: string): CandidateRelease | null {
+  const current = parseVersion(currentVersion);
+  if (!Array.isArray(releases) || !current) return null;
+  return releases
+    .filter((release) => !release.draft)
+    .map((release) => ({ release, version: String(release.tag_name ?? "").replace(/^v/i, "") }))
+    .map((candidate) => ({ candidate, parsed: parseVersion(candidate.version) }))
+    .filter((entry): entry is { candidate: CandidateRelease; parsed: NonNullable<ReturnType<typeof parseVersion>> } => entry.parsed !== null && compareVersions(entry.parsed, current) <= 0)
+    .sort((a, b) => compareVersions(b.parsed, a.parsed))[0]?.candidate ?? null;
+}
+
 /** The release's manifest asset, if it has one and it is hosted where it should be. */
 export function manifestAssetOf(release: GitHubRelease): GitHubReleaseAsset | null {
   const asset = release.assets?.find((a) => a.name === MANIFEST_NAME);

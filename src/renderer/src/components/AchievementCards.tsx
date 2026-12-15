@@ -6,6 +6,7 @@ import { Check, Lock, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { FAMILY_TIERS, type Achievement } from "@/lib/achievements";
+import { PAGE_AREA } from "@/components/pageArea";
 
 /** The profile's achievements: one card per family; a click opens every level of it. */
 export function AchievementGrid({ achievements }: { achievements: Achievement[] }) {
@@ -120,81 +121,83 @@ function AchievementDetail({ achievement, onClose }: { achievement: Achievement;
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 mobile:z-[90]">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} className="absolute inset-0 bg-black/55" />
-      <motion.div
-        // Opacity only: a scale/offset spring leaves the text on a fractional pixel while it settles and
-        // it visibly jumps into place at the end.
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
-        style={popoverTheme}
-        className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl"
-      >
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.08] hover:text-text">
-          <X className="h-4 w-4" strokeWidth={2.25} />
-        </button>
-        <div className="no-scrollbar overflow-y-auto p-6">
-          <div className="flex items-center gap-4 pr-8">
-            <ProgressRing fraction={fractionOf(achievement)} size={72} stroke={5}>
-              <ActiveIcon className="h-7 w-7 text-accent-text" strokeWidth={2} />
-            </ProgressRing>
-            <div className="min-w-0">
-              <h3 className="text-lg font-bold text-text">{t(achievement.titleKey)}</h3>
-              <p className="mt-1 text-sm text-text/65">{t(achievement.descriptionKey, { target: achievement.target })}</p>
-            </div>
-          </div>
-          {achievement.unlocked && (
-            <span className="mt-4 inline-block rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-fg">{t("profile.achievementMaxed")}</span>
-          )}
-          {tiers.length > 1 && (
-            <>
-              <p className="mb-3 mt-6 text-xs font-bold uppercase tracking-wide text-muted">{t("profile.achievementLevels")}</p>
-              <div>
-                {tiers.map((tier, index) => {
-                  const cleared = index < achievement.level;
-                  const current = index === activeIndex && !achievement.unlocked;
-                  const TierIcon = tier.icon;
-                  const last = index === tiers.length - 1;
-                  return (
-                    <div key={tier.id} className="flex gap-3.5">
-                      <div className="flex flex-col items-center">
-                        <div
-                          className={cn(
-                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-                            cleared ? "bg-accent text-accent-fg" : current ? "bg-accent/20 text-accent-text" : "bg-text/10 text-muted",
-                          )}
-                        >
-                          {cleared ? <Check className="h-4 w-4" strokeWidth={3} /> : current ? <TierIcon className="h-4 w-4" strokeWidth={2} /> : <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />}
-                        </div>
-                        {!last && <div className={cn("w-0.5 flex-1", cleared ? "bg-accent" : "bg-text/10")} />}
-                      </div>
-                      <div className={cn("min-w-0 flex-1", !last && "pb-5")}>
-                        <div className="flex items-center justify-between gap-2">
-                          <p className={cn("truncate text-sm font-semibold", cleared || current ? "text-text" : "text-text/60")}>{t(`profile.achievements.${tier.id}.title`)}</p>
-                          <span className="shrink-0 text-[11px] font-semibold text-accent-text">+{tier.xp} {t("profile.xp")}</span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-text/55">{t(`profile.achievements.${tier.id}.description`, { target: tier.target })}</p>
-                        {current && (
-                          <>
-                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-text/10">
-                              <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (achievement.current / tier.target) * 100)}%` }} />
-                            </div>
-                            <p className="mt-1 text-[11px] tabular-nums text-text/60">
-                              {achievement.current} / {tier.target}
-                            </p>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+    <div className="fixed inset-0 z-50 mobile:z-[90]" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className={cn("absolute flex items-center justify-center p-6", PAGE_AREA)}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} className="absolute inset-0 bg-black/55" />
+        <motion.div
+          // Opacity only: a scale/offset spring leaves the text on a fractional pixel while it settles and
+          // it visibly jumps into place at the end.
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          style={popoverTheme}
+          className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl"
+        >
+          <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.08] hover:text-text">
+            <X className="h-4 w-4" strokeWidth={2.25} />
+          </button>
+          <div className="no-scrollbar overflow-y-auto p-6">
+            <div className="flex items-center gap-4 pr-8">
+              <ProgressRing fraction={fractionOf(achievement)} size={72} stroke={5}>
+                <ActiveIcon className="h-7 w-7 text-accent-text" strokeWidth={2} />
+              </ProgressRing>
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-text">{t(achievement.titleKey)}</h3>
+                <p className="mt-1 text-sm text-text/65">{t(achievement.descriptionKey, { target: achievement.target })}</p>
               </div>
-            </>
-          )}
-        </div>
-      </motion.div>
+            </div>
+            {achievement.unlocked && (
+              <span className="mt-4 inline-block rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-fg">{t("profile.achievementMaxed")}</span>
+            )}
+            {tiers.length > 1 && (
+              <>
+                <p className="mb-3 mt-6 text-xs font-bold uppercase tracking-wide text-muted">{t("profile.achievementLevels")}</p>
+                <div>
+                  {tiers.map((tier, index) => {
+                    const cleared = index < achievement.level;
+                    const current = index === activeIndex && !achievement.unlocked;
+                    const TierIcon = tier.icon;
+                    const last = index === tiers.length - 1;
+                    return (
+                      <div key={tier.id} className="flex gap-3.5">
+                        <div className="flex flex-col items-center">
+                          <div
+                            className={cn(
+                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                              cleared ? "bg-accent text-accent-fg" : current ? "bg-accent/20 text-accent-text" : "bg-text/10 text-muted",
+                            )}
+                          >
+                            {cleared ? <Check className="h-4 w-4" strokeWidth={3} /> : current ? <TierIcon className="h-4 w-4" strokeWidth={2} /> : <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />}
+                          </div>
+                          {!last && <div className={cn("w-0.5 flex-1", cleared ? "bg-accent" : "bg-text/10")} />}
+                        </div>
+                        <div className={cn("min-w-0 flex-1", !last && "pb-5")}>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className={cn("truncate text-sm font-semibold", cleared || current ? "text-text" : "text-text/60")}>{t(`profile.achievements.${tier.id}.title`)}</p>
+                            <span className="shrink-0 text-[11px] font-semibold text-accent-text">+{tier.xp} {t("profile.xp")}</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-text/55">{t(`profile.achievements.${tier.id}.description`, { target: tier.target })}</p>
+                          {current && (
+                            <>
+                              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-text/10">
+                                <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (achievement.current / tier.target) * 100)}%` }} />
+                              </div>
+                              <p className="mt-1 text-[11px] tabular-nums text-text/60">
+                                {achievement.current} / {tier.target}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 }

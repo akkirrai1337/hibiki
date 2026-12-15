@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
+import { EmptyState } from "@/components/EmptyState";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -73,14 +74,7 @@ export function DownloadsPage() {
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
       {isMobile ? <LibrarySegments active="/downloads" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("downloads.title")}</h1>}
       {episodesQuery.isLoading ? null : groups.length === 0 ? (
-        <div className="flex min-h-[calc(100vh-220px)] items-center justify-center">
-          <div className="max-w-sm text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]">
-              <Download className="h-6 w-6 text-muted" strokeWidth={1.75} />
-            </div>
-            <p className="text-sm leading-6 text-muted">{t("downloads.empty")}</p>
-          </div>
-        </div>
+        <EmptyState icon={Download} text={t("downloads.empty")} noChips />
       ) : (
         <div className="grid items-start gap-4 mobile:gap-3 lg:grid-cols-2">
           {groups.map((group) => (

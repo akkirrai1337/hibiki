@@ -7,6 +7,7 @@ import { Bookmark, Trash2, TriangleAlert } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { AnimeCard, type AnimeCardSource } from "@/components/AnimeCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
+import { EmptyState } from "@/components/EmptyState";
 import { isMobile } from "@/lib/mobile";
 import { FilterChip } from "@/components/FilterChip";
 import { LibrarySegments } from "@/components/MobilePageHeader";
@@ -54,7 +55,7 @@ export function LibraryPage() {
       {visible.length === 0 ? (
         // The tabs are there either way; only the words under them differ: nothing at all yet, or
         // nothing in this one.
-        <EmptyState text={entries.length === 0 ? t("library.empty") : t("library.categoryEmpty")} />
+        <EmptyState icon={Bookmark} text={entries.length === 0 ? t("library.empty") : t("library.categoryEmpty")} />
       ) : (
         <div className="grid grid-cols-5 gap-x-4 gap-y-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">
           {visible.map((entry) => (
@@ -115,18 +116,7 @@ function LibraryCard({ entry, source }: { entry: LibraryEntry; source?: AnimeCar
   );
 }
 
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="flex min-h-[calc(100vh-220px)] items-center justify-center mobile:min-h-[40vh]">
-      <div className="max-w-sm text-center">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]">
-          <Bookmark className="h-6 w-6 text-muted" strokeWidth={1.75} />
-        </div>
-        <p className="text-sm leading-6 text-muted">{text}</p>
-      </div>
-    </div>
-  );
-}
+
 
 function ErrorBanner({ message }: { message: string }) {
   const { t } = useTranslation();

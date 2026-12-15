@@ -21,6 +21,7 @@ import {
   Sparkles,
   Timer,
   Type,
+  Minus,
 } from "lucide-react";
 import { isGenericDubTitle } from "@/lib/dubTitle";
 import {
@@ -35,7 +36,7 @@ import {
 } from "@/lib/subtitleStyle";
 import { formatSubtitleDelay, SUBTITLE_DELAY_STEPS_MS } from "@/lib/subtitleDelay";
 import { cn } from "@/lib/cn";
-import { PLAYBACK_SPEEDS, usePlayerPrefsStore, type PlayerOrientation } from "@/stores/playerPrefsStore";
+import { PLAYBACK_SPEED_MAX, PLAYBACK_SPEED_MIN, PLAYBACK_SPEED_PRESETS, PLAYBACK_SPEED_STEP, usePlayerPrefsStore, type PlaybackSpeed, type PlayerOrientation } from "@/stores/playerPrefsStore";
 import { isMobile } from "@/lib/mobile";
 import { minutesLeft, SLEEP_TIMER_CHOICES, useSleepTimerStore, type SleepTimerChoice } from "../sleepTimer";
 import { isWebGpuAvailable, type UpscaleMode } from "../upscaler";
@@ -216,6 +217,78 @@ function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, local
   </div>;
 }
 
+/** A speed as the menu row shows it: no trailing zeros (1×, 1.5×, 1.05×). */
+function speedLabel(speed: number): string {
+  return `${Number(speed.toFixed(2))}×`;
+}
+
+// Its own page rather than a ListPage: any speed in the range, not one of a few. The slider and the
+// -/+ buttons move in PLAYBACK_SPEED_STEP; the row below jumps straight to a common one.
+function SpeedPage({ title, speed, normalLabel, onChange, onBack }: {
+  title: string;
+  speed: number;
+  normalLabel: string;
+  onChange: (speed: number) => void;
+  onBack: () => void;
+}) {
+  const fill = ((speed - PLAYBACK_SPEED_MIN) / (PLAYBACK_SPEED_MAX - PLAYBACK_SPEED_MIN)) * 100;
+  const stepButton = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[.1] text-white transition-colors hover:bg-white/[.16] disabled:opacity-40 mobile:h-11 mobile:w-11";
+  const value = <p className="text-2xl font-semibold tabular-nums text-white">{speed.toFixed(2)}×</p>;
+  const minus = (
+    <button onClick={() => onChange(speed - PLAYBACK_SPEED_STEP)} disabled={speed <= PLAYBACK_SPEED_MIN} aria-label="-" className={stepButton}>
+      <Minus className="h-4 w-4" strokeWidth={2.5} />
+    </button>
+  );
+  const plus = (
+    <button onClick={() => onChange(speed + PLAYBACK_SPEED_STEP)} disabled={speed >= PLAYBACK_SPEED_MAX} aria-label="+" className={stepButton}>
+      <Plus className="h-4 w-4" strokeWidth={2.5} />
+    </button>
+  );
+  const slider = (
+    <input
+      type="range"
+      min={PLAYBACK_SPEED_MIN}
+      max={PLAYBACK_SPEED_MAX}
+      step={PLAYBACK_SPEED_STEP}
+      value={speed}
+      onChange={(event) => onChange(Number(event.target.value))}
+      style={{ "--fill": `${fill}%` } as React.CSSProperties}
+      className="range-slider min-w-0 flex-1"
+    />
+  );
+  return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+      <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+      {title}
+    </button>
+    {/* A phone's menu can be a narrow side panel: -/+ go beside the value there, so the slider gets
+        a row of its own instead of whatever is left between two buttons. */}
+    {isMobile ? <>
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1">{minus}{value}{plus}</div>
+      <div className="flex px-2.5">{slider}</div>
+    </> : <>
+      <div className="flex justify-center py-2">{value}</div>
+      <div className="flex items-center gap-2 px-2.5">{minus}{slider}{plus}</div>
+    </>}
+    <div className="mt-3 grid grid-cols-5 gap-1.5 px-2.5 pb-1">
+      {PLAYBACK_SPEED_PRESETS.map((preset) => (
+        <div key={preset} className="flex flex-col items-center gap-1">
+          <button
+            onClick={() => onChange(preset)}
+            className={cn(
+              "flex h-9 w-full items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors mobile:h-11 mobile:text-sm",
+              Math.abs(speed - preset) < 0.001 ? "bg-white text-black" : "bg-white/[.1] text-zinc-200 hover:bg-white/[.16]",
+            )}
+          >
+            {Number.isInteger(preset) ? preset.toFixed(1) : String(preset)}
+          </button>
+          {preset === 1 && <span className="text-[11px] text-zinc-500">{normalLabel}</span>}
+        </div>
+      ))}
+    </div>
+  </div>;
+}
+
 /** One labelled row of choices on the subtitle style page. */
 function StyleChoices<T extends string | number>({ label, options, selected, onSelect, render, columns }: {
   label: string;
@@ -312,7 +385,7 @@ export function PlayerSettingsMenu({
   t,
 }: {
   playbackSpeed: number;
-  onSelectSpeed: (speed: (typeof PLAYBACK_SPEEDS)[number]) => void;
+  onSelectSpeed: (speed: PlaybackSpeed) => void;
   autoSkipSegments: boolean;
   onToggleAutoSkip: () => void;
   autoPlayNextEpisode: boolean;
@@ -408,11 +481,11 @@ export function PlayerSettingsMenu({
   }
 
   if (page === "speed") {
-    return <ListPage
+    return <SpeedPage
       title={t("watch.settings.speed")}
-      options={PLAYBACK_SPEEDS.map((speed) => `${speed}×`)}
-      selected={`${playbackSpeed}×`}
-      onSelect={(value) => { onSelectSpeed(Number.parseFloat(value) as (typeof PLAYBACK_SPEEDS)[number]); setPage("main"); }}
+      speed={playbackSpeed}
+      normalLabel={t("watch.settings.speedNormal")}
+      onChange={onSelectSpeed}
       onBack={() => setPage("main")}
     />;
   }
@@ -500,7 +573,7 @@ export function PlayerSettingsMenu({
       ? selectedQuality && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality} />
       : qualityOptions.length > 1 && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality ?? "—"} onClick={() => setPage("quality")} />}
     {audioTrackOptions.length > 1 && <MenuRow icon={AudioLines} label={t("watch.settings.audioTrack")} value={selectedAudioTrack ?? "—"} onClick={() => setPage("audio")} />}
-    <MenuRow icon={Gauge} label={t("watch.settings.speed")} value={`${playbackSpeed}×`} onClick={() => setPage("speed")} />
+    <MenuRow icon={Gauge} label={t("watch.settings.speed")} value={speedLabel(playbackSpeed)} onClick={() => setPage("speed")} />
     <MenuRow
       icon={Moon}
       label={t("watch.settings.sleepTimer")}

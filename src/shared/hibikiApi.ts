@@ -6,6 +6,7 @@ import type {
   TrafficSnapshot,
   AnimeTitle,
   AppUpdate,
+  ReleaseNotes,
   CachedAnimeEntry,
   CachedPlaybackGroupsEntry,
   DailyActivity,
@@ -261,6 +262,8 @@ export interface HibikiApi {
   updates: {
     check(): Promise<AppUpdate | null>;
     downloadAndInstall(update: AppUpdate): Promise<void>;
+    /** The running version's release notes from GitHub; null when it has no release. Rejects when GitHub can't be reached. */
+    releaseNotes(): Promise<ReleaseNotes | null>;
     openRelease(url: string): Promise<void>;
     onProgress(callback: (progress: UpdateDownloadProgress) => void): () => void;
     /**

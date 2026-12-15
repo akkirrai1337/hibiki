@@ -17,7 +17,7 @@ import { clearTitleSnapshots, titleSnapshotsSize } from "../../core/extensions/t
 import { dataBytesThisSession, setNetworkConfig } from "../../core/networkConfig";
 import { log, recentEntries, renderLog } from "../../core/logger";
 import { installPlatform } from "../../core/platform";
-import { checkForUpdate, cleanUpdateLeftovers, downloadAndInstall } from "../../core/updates";
+import { checkForUpdate, cleanUpdateLeftovers, downloadAndInstall, releaseNotes } from "../../core/updates";
 import { createSyncServerApi } from "../../core/api/sync";
 import { deviceId } from "../../core/sync/changes";
 import { syncNow } from "../../core/sync/client";
@@ -153,6 +153,7 @@ export async function installAndroidHibiki(): Promise<void> {
         downloadAndInstall(update, (receivedBytes, totalBytes) => {
           events.emit(IPC.updatesProgress, { receivedBytes, totalBytes } satisfies UpdateDownloadProgress);
         }),
+      releaseNotes: () => releaseNotes(),
       openRelease: (url) => platform.app.openExternal(url),
       onProgress: (callback) => events.on(IPC.updatesProgress, (progress) => callback(progress as UpdateDownloadProgress)),
       installPermission: {
@@ -274,6 +275,19 @@ export async function installAndroidHibiki(): Promise<void> {
   // the first source call after the pause needs one.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") runtime.warmWorkers();
+  });
+  // MainActivity.onResume: the WebView may be showing nothing until something on the page changes.
+  // A change no eye can see to the root's opacity makes it draw the whole page anew. The log line is
+  // for the case that is not enough: a long wait here is a screen that stayed blank.
+  window.addEventListener("hibikiresume", () => {
+    const root = document.documentElement;
+    const asked = performance.now();
+    root.style.opacity = "0.999";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      root.style.opacity = "";
+      const waited = Math.round(performance.now() - asked);
+      if (waited > 1_000) log("warn", "app", `back on screen: the page drew only after ${waited} ms`);
+    }));
   });
   // What the pictures (posters, icons) cost so far this session, whenever that changed - every few
   // minutes and on leaving the screen, so an exported log always carries a recent count.

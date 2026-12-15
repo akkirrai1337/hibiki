@@ -15,10 +15,11 @@ import {
   manifestAssetOf,
   newerReleases,
   parseManifest,
+  releaseOfVersion,
   RELEASES_URL,
   type GitHubRelease,
 } from "@shared/appUpdateSelection";
-import type { AppUpdate } from "@shared/types";
+import type { AppUpdate, ReleaseNotes } from "@shared/types";
 import { logger } from "./logger";
 import { getPlatform } from "./platform";
 
@@ -56,12 +57,26 @@ function updatesDirectory(): string {
 /** How many newer releases to look through for one that carries this platform's build. */
 const MAX_CANDIDATES = 3;
 
+function releaseListHeaders(): Record<string, string> {
+  return { Accept: "application/vnd.github+json", "User-Agent": `hibiki/${getPlatform().app.version()}` };
+}
+
+/** What changed in the running version, as its GitHub release tells it. Throws when GitHub can't be
+ * reached, so the UI can offer a retry instead of saying there is nothing. */
+export async function releaseNotes(): Promise<ReleaseNotes | null> {
+  const { http, app } = getPlatform();
+  const response = await http.request({ url: RELEASES_URL, headers: releaseListHeaders(), timeoutMs: CHECK_TIMEOUT_MS });
+  if (response.status < 200 || response.status >= 300) throw new Error(`GitHub returned HTTP ${response.status} listing releases`);
+  const found = releaseOfVersion(JSON.parse(response.body) as GitHubRelease[], app.version());
+  return found && { version: found.version, releaseUrl: found.release.html_url, notes: found.release.body ?? "" };
+}
+
 /** The release this build should be offered, or null - also when GitHub could not be reached. */
 export async function checkForUpdate(): Promise<AppUpdate | null> {
   const platform = getPlatform();
   const current = platform.app.version();
   const key = platform.app.updateKey();
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": `hibiki/${current}` };
+  const headers = releaseListHeaders();
   try {
     const response = await platform.http.request({ url: RELEASES_URL, headers, timeoutMs: CHECK_TIMEOUT_MS });
     if (response.status < 200 || response.status >= 300) {
