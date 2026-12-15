@@ -15,6 +15,8 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -87,7 +89,21 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         redrawHandler.removeCallbacksAndMessages(null);
+        leaveFieldWithoutKeyboard();
         super.onPause();
+    }
+
+    /**
+     * A text field keeps its focus when the keyboard is put away, and for a focused field the keyboard opens
+     * again on coming back to the app. Put away before leaving, it stays away: the field lets the focus go.
+     * Left with the keyboard open, the app comes back with it open.
+     */
+    private void leaveFieldWithoutKeyboard() {
+        if (bridge == null) return;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(getWindow().getDecorView());
+        if (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) return;
+        bridge.getWebView().evaluateJavascript(
+            "(() => { const field = document.activeElement; if (field && field.matches('input, textarea')) field.blur(); })()", null);
     }
 
     /**

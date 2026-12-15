@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CornerDownRight, MessageSquare, Pencil, Send, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
@@ -278,6 +278,15 @@ function Composer({
   const queryClient = useQueryClient();
   const promptSignIn = useSignInPrompt();
   const [text, setText] = useState(edited?.text ?? "");
+  // One line high, and as many as the text takes from there; past max-h it scrolls.
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    // scrollHeight leaves the border out, the box's height counts it in.
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  }, [text]);
 
   const post = useMutation({
     mutationFn: async () => {
@@ -313,6 +322,7 @@ function Composer({
           thread being misaligned rather than as a form having a button. */}
       <div className="relative">
         <textarea
+          ref={fieldRef}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -323,10 +333,10 @@ function Composer({
               submit();
             } else if (event.key === "Escape") onCancel?.();
           }}
-          rows={compact ? 2 : 3}
+          rows={1}
           autoFocus={compact}
           placeholder={t(parentId ? "detail.comments.replyPlaceholder" : "detail.comments.placeholder")}
-          className="w-full resize-none rounded-xl border border-border bg-text/[.03] py-2.5 pl-3 pr-12 text-sm text-text outline-none transition-colors placeholder:text-muted focus:border-accent/70"
+          className="no-scrollbar block max-h-48 w-full resize-none rounded-[22px] border border-border bg-text/[.04] py-[11px] pl-4 pr-12 text-sm leading-5 text-text outline-none transition-colors placeholder:text-muted focus:border-accent/70"
         />
         <button
           type="submit"
@@ -334,8 +344,8 @@ function Composer({
           aria-label={t(edited ? "detail.comments.save" : "detail.comments.post")}
           title={t(edited ? "detail.comments.save" : "detail.comments.post")}
           className={cn(
-            "absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-            canSubmit ? "bg-accent text-accent-fg hover:brightness-110" : "bg-text/[.06] text-muted",
+            "absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full transition-colors",
+            canSubmit ? "bg-accent text-accent-fg hover:brightness-110" : "text-muted",
           )}
         >
           <Send className="h-4 w-4" strokeWidth={2.25} />
