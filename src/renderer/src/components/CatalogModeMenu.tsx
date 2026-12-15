@@ -10,15 +10,18 @@ export interface CatalogModeOption<T extends string> {
   label: string;
 }
 
-/** A small dropdown for picking one of several modes (the catalog's sort orders). */
+/** A small dropdown for picking one of several modes (sort orders: the catalog's, the comments'). */
 export function CatalogModeMenu<T extends string>({
   value,
   options,
   onChange,
+  label,
 }: {
   value: T;
   options: CatalogModeOption<T>[];
   onChange: (value: T) => void;
+  /** What is being picked, for screen readers: the button itself only shows the current choice. */
+  label?: string;
 }) {
   const popoverTheme = usePopoverTheme();
   const [open, setOpen] = useState(false);
@@ -50,7 +53,7 @@ export function CatalogModeMenu<T extends string>({
   if (isMobile) {
     return (
       <>
-        <button onClick={() => setOpen(true)} className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-text/[.07] px-3.5 text-[13px] font-semibold text-text/85 active:bg-text/[.12]">
+        <button type="button" onClick={() => setOpen(true)} aria-label={label && `${label}: ${selected.label}`} aria-expanded={open} className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-text/[.07] px-3.5 text-[13px] font-semibold text-text/85 active:bg-text/[.12]">
           <ArrowUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
           <span className="truncate">{selected.label}</span>
         </button>
@@ -66,7 +69,10 @@ export function CatalogModeMenu<T extends string>({
   return (
     <div ref={root} className="relative">
       <button
+        type="button"
         onClick={() => setOpen((current) => !current)}
+        aria-label={label && `${label}: ${selected.label}`}
+        aria-expanded={open}
         className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-text/80 transition-colors hover:bg-text/[.1]"
       >
         <ArrowUpDown className="h-4 w-4" strokeWidth={2} />

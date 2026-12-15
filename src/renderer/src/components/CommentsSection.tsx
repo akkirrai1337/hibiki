@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { CornerDownRight, MessageSquare, Pencil, Send, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
 import type { CommentSort, SourceComment, SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
+import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { splitMentions } from "@/lib/commentText";
 import { useSignInPrompt } from "@/components/SignInPrompt";
@@ -48,6 +49,9 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length === 0 ? undefined : allPages.reduce((count, page) => count + page.length, 0),
     enabled: hasComments,
+    // Another order of the same thread: the comments on screen stay, dimmed, until it arrives - an empty
+    // list in between made the page shorter and moved it under the finger.
+    placeholderData: (previous, query) => (query?.queryKey[1] === sourceId && query.queryKey[2] === animeId ? previous : undefined),
   });
 
   if (!hasComments) return null;
@@ -66,20 +70,13 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
           <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />
           {t("detail.comments.title")}
         </h2>
-        {sorts.length > 1 && (
-          <div role="group" aria-label={t("detail.comments.sort.title")} className="-mx-2.5 flex items-center mobile:-my-1.5">
-            {sorts.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === sort}
-                onClick={() => setSort(option)}
-                className={cn("rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors mobile:py-2.5", option === sort ? "text-text" : "text-muted hover:text-text")}
-              >
-                {t(`detail.comments.sort.${option}`)}
-              </button>
-            ))}
-          </div>
+        {sorts.length > 1 && sort && (
+          <CatalogModeMenu
+            label={t("detail.comments.sort.title")}
+            value={sort}
+            options={sorts.map((option) => ({ value: option, label: t(`detail.comments.sort.${option}`) }))}
+            onChange={setSort}
+          />
         )}
       </div>
 
@@ -91,7 +88,7 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
         <p className="py-6 text-sm text-muted">{t("detail.comments.empty")}</p>
       )}
 
-      <div className="flex flex-col gap-5">
+      <div className={cn("flex flex-col gap-5 transition-opacity", thread.isPlaceholderData && "opacity-50")}>
         {comments.map((comment) => (
           <Comment key={comment.id} comment={comment} source={source} animeId={animeId} signedIn={signedIn} viewerId={viewerId} />
         ))}
@@ -100,7 +97,7 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
       {thread.hasNextPage && (
         <button
           onClick={() => thread.fetchNextPage()}
-          disabled={thread.isFetchingNextPage}
+          disabled={thread.isFetchingNextPage || thread.isPlaceholderData}
           className="mt-6 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/[.06] hover:text-text disabled:opacity-60"
         >
           {thread.isFetchingNextPage ? t("detail.comments.loading") : t("detail.comments.loadMore")}
