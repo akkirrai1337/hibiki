@@ -1029,7 +1029,8 @@
     "fieldProgress": "Episodes",
     "fieldScore": "Score",
     "noScore": "No score",
-    "save": "Save"
+    "save": "Save",
+    "refresh": "Refresh lists"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",

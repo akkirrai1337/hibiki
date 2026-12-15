@@ -1053,7 +1053,8 @@
     "fieldProgress": "Серії",
     "fieldScore": "Оцінка",
     "noScore": "Без оцінки",
-    "save": "Зберегти"
+    "save": "Зберегти",
+    "refresh": "Оновити списки"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Завантажується {{count}} серія",

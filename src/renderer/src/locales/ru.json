@@ -1053,7 +1053,8 @@
     "fieldProgress": "Серии",
     "fieldScore": "Оценка",
     "noScore": "Без оценки",
-    "save": "Сохранить"
+    "save": "Сохранить",
+    "refresh": "Обновить списки"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Скачивается {{count}} серия",

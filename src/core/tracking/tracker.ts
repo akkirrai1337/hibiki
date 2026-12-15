@@ -39,6 +39,7 @@ import {
 import { anilistFormatToType, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
 import { categoryChange, favouriteChange, importedCategory, progressChange } from "./rules";
 import { loadSession, saveSession } from "./session";
+import { clearListCache } from "./listCache";
 
 const TRACKER: TrackerId = "anilist";
 const getDb = () => getPlatform().db.get();
@@ -134,6 +135,7 @@ export async function completeSignIn(url: string): Promise<void> {
       signInError: null,
     });
     logger.info("tracking", `AniList signed in as ${user.name}`);
+    await clearListCache(TRACKER);
     emitChanged();
   } catch (error) {
     await fail(error instanceof Error ? error.message : String(error));

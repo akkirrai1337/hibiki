@@ -178,7 +178,7 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.trackingSetFavourite, tracker, sourceId, animeId, favourite),
     importLibrary: (tracker: TrackerId, sourceId: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
-    list: (tracker: TrackerId): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker),
+    list: (tracker: TrackerId, refresh?: boolean): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker, refresh),
     media: (tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails | null> => ipcRenderer.invoke(IPC.trackingMedia, tracker, mediaId),
     saveEntry: (tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> => ipcRenderer.invoke(IPC.trackingSaveEntry, tracker, mediaId, change),
     importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>

@@ -112,14 +112,19 @@ keeps posters from fading in again after a tab switch.
 | Layer | What is cached | Lifetime | Invalidated by |
 | --- | --- | --- | --- |
 | Renderer (react-query) | account, per-service list, media details, links | lists 5 min stale, accounts 30 s; kept while the page is mounted | `tracking:changed` for that tracker; a save invalidates that tracker's list and the opened media |
-| Main process | one in-flight list fetch per tracker | until the fetch settles | - |
+| Main process - disk | the last list per tracker (`userData/tracking/lists/<tracker>.json`) | 12 h TTL | cleared on sign-out and after a new sign-in; `refresh` skips it; a save clears it |
+| Main process - memory | one in-flight list fetch per tracker | until the fetch settles | - |
 | Sessions | token, refresh token, user per tracker | until sign-out or a refused token | refresh / 401 |
 | Images | Chromium's HTTP cache, plus the loaded-cover set that keeps the fade state | browser-managed | - |
 
 Every tracking query key comes from `trackingKeys`, rooted at `["tracking", tracker]`, so one
 change event refreshes exactly one service's slice. The backend event carries the tracker id for
-that reason. Lists are deliberately not persisted across restarts: they are remote user data that
-can change on the sites, cheap to refetch, and a stale copy would need an explicit sync model.
+that reason.
+
+The disk cache is what makes a restart free: the screen shows the stored list at once and the
+service is only asked again after the 12-hour TTL or when the refresh button is pressed. A failed
+refresh falls back to the stored list. The cache is per tracker and dropped when the account
+changes, so one account never sees another's list.
 
 ### 3.5 Safety rules kept
 

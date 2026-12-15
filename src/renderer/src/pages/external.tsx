@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, Minus, Plus, Search } from "lucide-react";
+import { FileText, Minus, Plus, RefreshCw, Search } from "lucide-react";
 import { TRACKERS, TRACKER_IDS } from "@shared/trackers";
 import { mergeExternalEntries, type MergedExternalEntry } from "@shared/externalList";
 import type { LibraryCategory, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
@@ -72,6 +72,7 @@ function ServiceIcon({ tracker, className }: { tracker: TrackerId; className?: s
  */
 export function ExternalListsPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [service, setService] = useState<ServiceTab>("all");
   const [filter, setFilter] = useState<LibraryCategory | "all">("all");
   const [sort, setSort] = useState<SortMode>("updated");
@@ -94,6 +95,18 @@ export function ExternalListsPage() {
       enabled: Boolean(accounts[index].data?.user),
       staleTime: TRACKER_LIST_STALE_MS,
     })),
+  });
+
+  const connected = (tracker: TrackerId) => Boolean(accounts[TRACKER_IDS.indexOf(tracker)].data?.user);
+
+  // Skips the disk cache for the services on screen and puts the answers into the query cache.
+  const refresh = useMutation({
+    mutationFn: async () => {
+      const targets = service === "all" ? TRACKER_IDS.filter((tracker) => connected(tracker)) : [service];
+      for (const tracker of targets) {
+        queryClient.setQueryData(trackingKeys.list(tracker), await hibiki.tracking.list(tracker, true));
+      }
+    },
   });
 
   const entriesByTracker = new Map<TrackerId, TrackerListEntry[]>(
@@ -207,6 +220,15 @@ export function ExternalListsPage() {
             { id: "score", label: t("externalLists.sortScore") },
           ]}
         />
+        <button
+          type="button"
+          onClick={() => refresh.mutate()}
+          disabled={refresh.isPending || !anyConnected}
+          aria-label={t("externalLists.refresh")}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-text/[.03] text-muted transition-colors hover:text-text disabled:opacity-50"
+        >
+          <RefreshCw className={cn("h-4 w-4", refresh.isPending && "animate-spin")} strokeWidth={2} />
+        </button>
       </div>
 
       {failures.length > 0 && (

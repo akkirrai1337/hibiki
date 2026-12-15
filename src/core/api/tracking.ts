@@ -3,11 +3,13 @@
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import type { TrackerEntryChange, TrackerId, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
+import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
 import * as auth from "../tracking/auth";
 import { importFile as importFileIntoLibrary, importTracker } from "../tracking/import";
 import { trackerList } from "../tracking/list";
+import { clearListCache, isFresh, readListCache, writeListCache } from "../tracking/listCache";
 import { loadSession } from "../tracking/session";
 import { TrackerAuthError, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
@@ -66,10 +68,25 @@ async function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
   }
 }
 
-function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
+async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
+  const cached = await readListCache(tracker);
+  if (!refresh && isFresh(cached)) return cached.entries;
   const running = listRuns.get(tracker);
   if (running) return running;
-  const run = fetchList(tracker).finally(() => listRuns.delete(tracker));
+  const run = fetchList(tracker)
+    .then(async (entries) => {
+      await writeListCache(tracker, entries);
+      return entries;
+    })
+    .catch((error: unknown) => {
+      // A list from disk beats an error screen; auth problems still surface through the account.
+      if (cached) {
+        logger.warn("tracking", `${tracker} list not refreshed, showing the cached one: ${error instanceof Error ? error.message : String(error)}`);
+        return cached.entries;
+      }
+      throw error;
+    })
+    .finally(() => listRuns.delete(tracker));
   listRuns.set(tracker, run);
   return run;
 }
@@ -83,19 +100,28 @@ async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaD
 }
 
 async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
-  if (tracker === "anilist") return anilist.updateEntry(mediaId, change);
-  const provider = codeProvider(tracker);
-  const token = await auth.activeToken(tracker, provider);
-  const session = await loadSession(tracker);
-  if (!token || !session.user) throw new Error(`Not signed in to ${provider.name}`);
-  await provider.save(token, session.user.id, mediaId, change);
+  if (tracker === "anilist") {
+    await anilist.updateEntry(mediaId, change);
+  } else {
+    const provider = codeProvider(tracker);
+    const token = await auth.activeToken(tracker, provider);
+    const session = await loadSession(tracker);
+    if (!token || !session.user) throw new Error(`Not signed in to ${provider.name}`);
+    await provider.save(token, session.user.id, mediaId, change);
+  }
+  // The stored list is now behind: the next read must come from the service.
+  await clearListCache(tracker);
 }
 
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
     account: async (tracker) => tracker === "anilist" ? anilist.getAccount() : auth.getAccount(tracker, codeProvider(tracker)),
     signIn: async (tracker, inApp = false) => tracker === "anilist" ? anilist.beginSignIn() : auth.beginSignIn(tracker, codeProvider(tracker), inApp),
-    signOut: async (tracker) => tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker),
+    signOut: async (tracker) => {
+      await (tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker));
+      // The next account on this service must not see this one's list from disk.
+      await clearListCache(tracker);
+    },
     list,
     media,
     saveEntry,
