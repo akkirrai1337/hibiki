@@ -33,6 +33,21 @@
                 <data android:scheme="hibiki" android:host="anilist-auth" />
             </intent-filter>
 
+            <!-- The same round trip for the code-flow trackers (auth.ts). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hibiki" android:host="mal-auth" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hibiki" android:host="shikimori-auth" />
+            </intent-filter>
+
         </activity>
 
         <service

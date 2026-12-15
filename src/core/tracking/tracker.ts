@@ -14,7 +14,7 @@
 // by the next one, and opening the title page reconciles its progress (getLink).
 import { and, eq } from "drizzle-orm";
 import { IPC } from "@shared/ipc";
-import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerId, TrackerImportReport, TrackerLink, TrackerMedia } from "@shared/types";
+import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerId, TrackerImportReport, TrackerLink, TrackerListEntry, TrackerMedia } from "@shared/types";
 import { cachedAnime, library, trackerLinks, watchProgress } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -35,10 +35,10 @@ import {
   toTrackerMedia,
   toggleFavourite,
   type AniListMedia,
-  type AniListViewer,
 } from "./anilist";
 import { anilistFormatToType, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
 import { categoryChange, favouriteChange, importedCategory, progressChange } from "./rules";
+import { loadSession, saveSession } from "./session";
 
 const TRACKER: TrackerId = "anilist";
 const getDb = () => getPlatform().db.get();
@@ -50,68 +50,16 @@ const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
 
 // --- the account -----------------------------------------------------------------------------------
 
-interface Session {
-  accessToken?: string;
-  expiresAt?: number | null;
-  user?: AniListViewer | null;
-  /** Set when a request was refused: the account stays shown, asking to sign in again. */
-  needsSignIn?: boolean;
-  /** When a sign-in was started here. AniList echoes no state back, so this is what tells a redirect
-   * this app asked for from a hibiki://anilist-auth link someone else crafted. Kept on disk: Android
-   * may end the app while the browser is in front. */
-  pendingSince?: number | null;
-  signInError?: string | null;
-}
-
-const ENCRYPTED_PREFIX = "enc:";
-let sessionCache: Session | null = null;
-
-function sessionFile(): string {
-  const { files, paths } = getPlatform();
-  return files.join(paths.userData, "tracking", `${TRACKER}.json`);
-}
-
-async function loadSession(): Promise<Session> {
-  if (sessionCache) return sessionCache;
-  const { files, secureStore } = getPlatform();
-  let session: Session = {};
-  try {
-    if (await files.exists(sessionFile())) {
-      const raw = await files.readText(sessionFile());
-      const json = raw.startsWith(ENCRYPTED_PREFIX) ? await secureStore.decrypt(raw.slice(ENCRYPTED_PREFIX.length)) : raw;
-      session = JSON.parse(json) as Session;
-    }
-  } catch (error) {
-    logger.warn("tracking", `AniList session unreadable, signed out: ${String(error)}`);
-  }
-  sessionCache = session;
-  return session;
-}
-
-async function saveSession(session: Session): Promise<void> {
-  sessionCache = session;
-  const { files, secureStore, paths } = getPlatform();
-  await files.mkdir(files.join(paths.userData, "tracking"));
-  const json = JSON.stringify(session);
-  let payload = json;
-  try {
-    if (await secureStore.isAvailable()) payload = ENCRYPTED_PREFIX + (await secureStore.encrypt(json));
-  } catch (error) {
-    logger.warn("tracking", `AniList session saved unencrypted: ${String(error)}`);
-  }
-  await files.writeText(sessionFile(), payload);
-}
-
 function emitChanged(): void {
   getPlatform().events.emit(IPC.trackingChanged);
 }
 
 /** The token to send, or null when signed out, ran out, or refused before. */
 async function activeToken(): Promise<string | null> {
-  const session = await loadSession();
+  const session = await loadSession(TRACKER);
   if (!session.accessToken || session.needsSignIn) return null;
   if (session.expiresAt != null && session.expiresAt <= Date.now()) {
-    await saveSession({ ...session, needsSignIn: true });
+    await saveSession(TRACKER, { ...session, needsSignIn: true });
     logger.warn("tracking", "AniList token expired; sign-in needed");
     emitChanged();
     return null;
@@ -121,15 +69,15 @@ async function activeToken(): Promise<string | null> {
 
 /** A request was refused for the token: keep the account on screen, asking to sign in again. */
 async function markSignInNeeded(): Promise<void> {
-  const session = await loadSession();
+  const session = await loadSession(TRACKER);
   if (session.needsSignIn) return;
-  await saveSession({ ...session, needsSignIn: true });
+  await saveSession(TRACKER, { ...session, needsSignIn: true });
   logger.warn("tracking", "AniList refused the token; sign-in needed");
   emitChanged();
 }
 
 export async function getAccount(): Promise<TrackerAccount> {
-  const session = await loadSession();
+  const session = await loadSession(TRACKER);
   const expired = session.expiresAt != null && session.expiresAt <= Date.now();
   return {
     tracker: TRACKER,
@@ -144,8 +92,8 @@ export async function getAccount(): Promise<TrackerAccount> {
 export async function beginSignIn(): Promise<void> {
   const clientId = anilistClientId();
   if (!clientId) throw new Error("This build has no AniList client id");
-  const session = await loadSession();
-  await saveSession({ ...session, pendingSince: Date.now(), signInError: null });
+  const session = await loadSession(TRACKER);
+  await saveSession(TRACKER, { ...session, pendingSince: Date.now(), signInError: null });
   logger.info("tracking", "AniList sign-in started in the browser");
   await getPlatform().app.openExternal(anilistAuthorizeUrl(clientId));
 }
@@ -158,12 +106,12 @@ export function isAniListRedirect(url: string): boolean {
 /** Finishes a sign-in from the redirect the browser handed to the app. Never throws: the outcome is
  * in the account (user, or signInError) and announced through trackingChanged. */
 export async function completeSignIn(url: string): Promise<void> {
-  const session = await loadSession();
+  const session = await loadSession(TRACKER);
   const redirect = parseAniListRedirect(url);
   logger.info("tracking", `AniList sign-in redirect received (${redirect ? (redirect.ok ? "with a token" : "with an error") : "unreadable"})`);
   const fail = async (error: string) => {
     logger.warn("tracking", `AniList sign-in failed: ${error}`);
-    await saveSession({ ...session, pendingSince: null, signInError: error });
+    await saveSession(TRACKER, { ...session, pendingSince: null, signInError: error });
     emitChanged();
   };
   if (!redirect) return;
@@ -177,7 +125,7 @@ export async function completeSignIn(url: string): Promise<void> {
   }
   try {
     const user = await getViewer(redirect.accessToken);
-    await saveSession({
+    await saveSession(TRACKER, {
       accessToken: redirect.accessToken,
       expiresAt: redirect.expiresInSeconds != null ? Date.now() + redirect.expiresInSeconds * 1000 : null,
       user,
@@ -194,7 +142,7 @@ export async function completeSignIn(url: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   // Links stay: they describe titles, not the account, and are right for whoever signs in next.
-  await saveSession({});
+  await saveSession(TRACKER, {});
   logger.info("tracking", "AniList signed out");
   emitChanged();
 }
@@ -512,6 +460,32 @@ export function setFavourite(sourceId: string, animeId: string, favourite: boole
   }, null);
 }
 
+/** The account's AniList list alone, for the External Lists page (no merging across trackers). */
+export async function listEntries(): Promise<TrackerListEntry[]> {
+  return guarded(async (token) => {
+    const session = await loadSession(TRACKER);
+    const userId = session.user?.id ?? (await getViewer(token)).id;
+    const items = await getUserLibrary(token, userId);
+    return items.map((item) => {
+      const media = toTrackerMedia(item.media);
+      return {
+        tracker: TRACKER,
+        mediaId: item.media.id,
+        malId: item.media.idMal ?? null,
+        title: media.title,
+        altTitle: media.altTitle,
+        coverUrl: media.coverUrl,
+        status: item.entry?.status ?? null,
+        progress: item.entry?.progress ?? 0,
+        episodes: item.media.episodes ?? null,
+        score: null,
+        updatedAt: null,
+        url: media.url,
+      } satisfies TrackerListEntry;
+    });
+  }, []);
+}
+
 // --- import ----------------------------------------------------------------------------------------
 
 /** What the import needs of the extension runtime. */
@@ -533,7 +507,7 @@ const IMPORT_CONCURRENCY = 3;
 export async function importLibrary(runtime: ImportRuntime, sourceId: string, onProgress: (done: number, total: number) => void): Promise<TrackerImportReport> {
   const token = await activeToken();
   if (!token) throw new AniListAuthError();
-  const session = await loadSession();
+  const session = await loadSession(TRACKER);
   const userId = session.user?.id ?? (await getViewer(token)).id;
   let items;
   try {

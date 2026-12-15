@@ -1,37 +1,94 @@
-// The `window.hibiki.tracking` part both hosts share. Only AniList exists today; the tracker id is in
-// every call so MyAnimeList can join without the renderer changing shape.
+// The `window.hibiki.tracking` part both hosts share. The tracker id is in every call, so a new
+// service joins without the renderer changing shape.
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { TrackerId } from "@shared/types";
+import type { TrackerId, TrackerListEntry } from "@shared/types";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
+import * as auth from "../tracking/auth";
+import { importFile as importFileIntoLibrary, importTracker } from "../tracking/import";
+import { trackerList } from "../tracking/list";
+import { TrackerAuthError, type TrackerProvider } from "../tracking/provider";
+import { myAnimeListProvider } from "../tracking/providers/myanimelist";
+import { shikimoriProvider } from "../tracking/providers/shikimori";
 
 export type TrackingApi = Omit<HibikiApi["tracking"], "onChanged" | "onImportProgress">;
 
-function only(tracker: TrackerId): void {
-  if (tracker !== "anilist") throw new Error(`Unknown tracker: ${String(tracker)}`);
+// The trackers whose OAuth is the authorization-code flow (auth.ts). AniList keeps its own
+// implicit flow in tracker.ts.
+const CODE_FLOW: Partial<Record<TrackerId, TrackerProvider>> = {
+  shikimori: shikimoriProvider,
+  mal: myAnimeListProvider,
+};
+
+function codeProvider(tracker: TrackerId): TrackerProvider {
+  const provider = CODE_FLOW[tracker];
+  if (!provider) throw new Error(`Unknown tracker: ${String(tracker)}`);
+  return provider;
+}
+
+/** Linking and pushing still exist for AniList only; the lists and their accounts work for all. */
+function anilistOnly(tracker: TrackerId): void {
+  if (tracker !== "anilist") throw new Error(`${tracker} linking is not available yet`);
+}
+
+let importRunning = false;
+
+/** The services are someone else's servers: one import at a time, across every tracker. */
+async function oneImport<T>(work: () => Promise<T>): Promise<T> {
+  if (importRunning) throw new Error("Another import is already running");
+  importRunning = true;
+  try {
+    return await work();
+  } finally {
+    importRunning = false;
+  }
+}
+
+function progress(done: number, total: number): void {
+  getPlatform().events.emit(IPC.trackingImportProgress, { done, total });
+}
+
+async function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
+  if (tracker === "anilist") return anilist.listEntries();
+  const provider = codeProvider(tracker);
+  try {
+    return await trackerList(tracker, provider);
+  } catch (error) {
+    if (error instanceof TrackerAuthError) await auth.markSignInNeeded(tracker);
+    throw error;
+  }
 }
 
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
-    account: async (tracker) => (only(tracker), anilist.getAccount()),
-    signIn: async (tracker) => (only(tracker), anilist.beginSignIn()),
-    signOut: async (tracker) => (only(tracker), anilist.signOut()),
-    getLink: async (tracker, sourceId, animeId) => (only(tracker), anilist.getLink(sourceId, animeId)),
-    search: async (tracker, query) => (only(tracker), anilist.search(query)),
-    setLink: async (tracker, sourceId, animeId, mediaId) => (only(tracker), anilist.setLink(sourceId, animeId, mediaId)),
-    removeFromList: async (tracker, sourceId, animeId) => (only(tracker), anilist.removeFromList(sourceId, animeId)),
-    setFavourite: async (tracker, sourceId, animeId, favourite) => (only(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
-    importLibrary: async (tracker, sourceId) => {
-      only(tracker);
-      return anilist.importLibrary(runtime, sourceId, (done, total) => getPlatform().events.emit(IPC.trackingImportProgress, { done, total }));
-    },
+    account: async (tracker) => tracker === "anilist" ? anilist.getAccount() : auth.getAccount(tracker, codeProvider(tracker)),
+    signIn: async (tracker) => tracker === "anilist" ? anilist.beginSignIn() : auth.beginSignIn(tracker, codeProvider(tracker)),
+    signOut: async (tracker) => tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker),
+    list,
+    getLink: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.getLink(sourceId, animeId)),
+    search: async (tracker, query) => (anilistOnly(tracker), anilist.search(query)),
+    setLink: async (tracker, sourceId, animeId, mediaId) => (anilistOnly(tracker), anilist.setLink(sourceId, animeId, mediaId)),
+    removeFromList: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.removeFromList(sourceId, animeId)),
+    setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
+    importLibrary: async (tracker, sourceId) => oneImport(() => tracker === "anilist"
+      ? anilist.importLibrary(runtime, sourceId, progress)
+      : importTracker(tracker, codeProvider(tracker), runtime, sourceId, progress)),
+    importFile: async (sourceId, fileName, content) => oneImport(() => importFileIntoLibrary(runtime, sourceId, fileName, content, progress)),
   };
 }
 
-/** For the hosts' deep-link handlers: true when `url` was AniList's sign-in redirect (and is handled). */
+/** For the hosts' deep-link handlers: true when `url` was a tracker's sign-in redirect (and is handled). */
 export function handleTrackingRedirect(url: string): boolean {
-  if (!anilist.isAniListRedirect(url)) return false;
-  void anilist.completeSignIn(url);
-  return true;
+  if (anilist.isAniListRedirect(url)) {
+    void anilist.completeSignIn(url);
+    return true;
+  }
+  for (const [tracker, provider] of Object.entries(CODE_FLOW) as Array<[TrackerId, TrackerProvider]>) {
+    if (provider.parseRedirect(url)) {
+      void auth.completeSignIn(tracker, provider, url);
+      return true;
+    }
+  }
+  return false;
 }

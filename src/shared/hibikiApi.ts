@@ -49,6 +49,7 @@ import type {
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
+  TrackerListEntry,
   TrackerMedia,
   UpdateDownloadProgress,
   WatchProgress,
@@ -347,6 +348,8 @@ export interface HibikiApi {
     /** Opens the tracker's sign-in page in the system browser; the account arrives through onChanged. */
     signIn(tracker: TrackerId): Promise<void>;
     signOut(tracker: TrackerId): Promise<void>;
+    /** The account's whole list from the service, as it stands there (no merging across services). */
+    list(tracker: TrackerId): Promise<TrackerListEntry[]>;
     /** The title's link with the account's entry for it; a title in the library is linked first. */
     getLink(tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null>;
     search(tracker: TrackerId, query: string): Promise<TrackerMedia[]>;
@@ -357,6 +360,8 @@ export interface HibikiApi {
     setFavourite(tracker: TrackerId, sourceId: string, animeId: string, favourite: boolean): Promise<TrackerLink | null>;
     /** Brings the account's lists into the library, finding each title on `sourceId`. */
     importLibrary(tracker: TrackerId, sourceId: string): Promise<TrackerImportReport>;
+    /** Imports a MAL XML export or a JSON list export, matching each title on `sourceId`. */
+    importFile(sourceId: string, fileName: string, content: string): Promise<TrackerImportReport>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;
     onChanged(callback: () => void): () => void;
   };

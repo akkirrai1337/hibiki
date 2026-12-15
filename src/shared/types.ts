@@ -777,11 +777,12 @@ export interface MemorySnapshot {
   rendererCount: number;
 }
 
-// --- Tracking (AniList now, MyAnimeList later) ----------------------------------------------------
+// --- Tracking -------------------------------------------------------------------------------------
 // A tracker is a list site the library is mirrored to. Only tracking: a linked entry's names and
 // numbers are shown as what the tracker says, never written over the source's own title data.
+// "mal" is MyAnimeList; its id is the shared key between all three services.
 
-export type TrackerId = "anilist";
+export type TrackerId = "anilist" | "shikimori" | "mal";
 
 /** A list status on a tracker, in the app's own words (each tracker maps its own onto these). */
 export type TrackerStatus = "watching" | "planned" | "completed" | "dropped" | "on_hold" | "rewatching";
@@ -811,6 +812,25 @@ export interface TrackerMedia {
   episodes: number | null;
   coverUrl: string | null;
   url: string;
+}
+
+/** One title on a tracker's list, as the External Lists page shows it: what the service says,
+ * unmerged. The MAL id is what lets the services' rows be matched later. */
+export interface TrackerListEntry {
+  tracker: TrackerId;
+  /** The service's own id for the media. */
+  mediaId: number;
+  /** MAL id - the key the services share - when the service knows it. */
+  malId: number | null;
+  title: string;
+  altTitle: string | null;
+  coverUrl: string | null;
+  status: TrackerStatus | null;
+  progress: number;
+  episodes: number | null;
+  score: number | null;
+  updatedAt: number | null;
+  url: string | null;
 }
 
 /** Where a title of a source stands on a tracker. */

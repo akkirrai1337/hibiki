@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as DownloadsRouteImport } from './routes/downloads'
+import { Route as ExternalRouteImport } from './routes/external'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -34,6 +35,11 @@ const CatalogRoute = CatalogRouteImport.update({
 const DownloadsRoute = DownloadsRouteImport.update({
   id: '/downloads',
   path: '/downloads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExternalRoute = ExternalRouteImport.update({
+  id: '/external',
+  path: '/external',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoryRoute = HistoryRouteImport.update({
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/downloads': typeof DownloadsRoute
+  '/external': typeof ExternalRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
   '/profile': typeof ProfileRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/downloads': typeof DownloadsRoute
+  '/external': typeof ExternalRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
   '/profile': typeof ProfileRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/downloads': typeof DownloadsRoute
+  '/external': typeof ExternalRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
   '/profile': typeof ProfileRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/downloads'
+    | '/external'
     | '/history'
     | '/library'
     | '/profile'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/downloads'
+    | '/external'
     | '/history'
     | '/library'
     | '/profile'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/downloads'
+    | '/external'
     | '/history'
     | '/library'
     | '/profile'
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CatalogRoute: typeof CatalogRoute
   DownloadsRoute: typeof DownloadsRoute
+  ExternalRoute: typeof ExternalRoute
   HistoryRoute: typeof HistoryRoute
   LibraryRoute: typeof LibraryRoute
   ProfileRoute: typeof ProfileRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/downloads'
       fullPath: '/downloads'
       preLoaderRoute: typeof DownloadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/external': {
+      id: '/external'
+      path: '/external'
+      fullPath: '/external'
+      preLoaderRoute: typeof ExternalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/history': {
@@ -260,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CatalogRoute: CatalogRoute,
   DownloadsRoute: DownloadsRoute,
+  ExternalRoute: ExternalRoute,
   HistoryRoute: HistoryRoute,
   LibraryRoute: LibraryRoute,
   ProfileRoute: ProfileRoute,

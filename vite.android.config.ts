@@ -14,6 +14,9 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const shim = (name: string) => path.join(root, `src/platform/android/shims/${name}.ts`);
 // See vite.config.ts.
 const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
+const malClientId = buildSecret("MAL_CLIENT_ID", root);
+const shikimoriClientId = buildSecret("SHIKIMORI_CLIENT_ID", root);
+const shikimoriClientSecret = buildSecret("SHIKIMORI_CLIENT_SECRET", root);
 const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8")) as { version: string };
 
 const androidEntry: Plugin = {
@@ -48,7 +51,13 @@ const aliases = {
 
 export default defineConfig({
   root: "src/renderer",
-  define: { __APP_VERSION__: JSON.stringify(version), __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId),
+    __MAL_CLIENT_ID__: JSON.stringify(malClientId),
+    __SHIKIMORI_CLIENT_ID__: JSON.stringify(shikimoriClientId),
+    __SHIKIMORI_CLIENT_SECRET__: JSON.stringify(shikimoriClientSecret),
+  },
   resolve: { alias: aliases },
   plugins: [
     TanStackRouterVite({

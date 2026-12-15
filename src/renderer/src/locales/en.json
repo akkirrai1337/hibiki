@@ -4,6 +4,7 @@
     "home": "Home",
     "catalog": "Catalog",
     "sources": "Sources",
+    "externalLists": "External Lists",
     "yourSpace": "Your space",
     "profile": "Profile",
     "settings": "Settings",
@@ -942,22 +943,23 @@
   },
   "tracking": {
     "settings": {
-      "title": "Sync"
+      "title": "External Lists"
     },
-    "anilist": {
-      "notConfigured": "This build has no AniList key, so signing in isn't available.",
-      "signedOutHint": "Sign in, and the episodes you finish and the categories you pick will go to your AniList lists.",
-      "signIn": "Sign in with AniList",
+    "account": {
+      "notConfigured": "This build has no {{tracker}} key, so signing in isn't available.",
+      "signedOutHint": "Sign in, and the episodes you finish and the categories you pick will go to your {{tracker}} lists.",
+      "signIn": "Sign in with {{tracker}}",
       "signInAgain": "Sign in again",
       "signOut": "Sign out",
       "waiting": "Finish signing in in the browser, then come back here.",
-      "expired": "Your AniList sign-in has expired. Sign in again to keep syncing.",
+      "expired": "Your {{tracker}} sign-in has expired. Sign in again to keep syncing.",
       "signInFailed": "Couldn't sign in: {{error}}",
-      "howItWorks": "Progress goes up as you finish episodes, and picking a category here sets the status there. Syncing never deletes anything on AniList on its own."
+      "howItWorks": "Progress goes up as you finish episodes, and picking a category here sets the status there. Syncing never deletes anything on {{tracker}} on its own.",
+      "comingSoon": "{{tracker}} support is on the way. AniList works today."
     },
     "import": {
-      "title": "Import from AniList",
-      "hint": "Adds the titles on your AniList lists to the library, finding each one on the source you pick.",
+      "title": "Import from {{tracker}}",
+      "hint": "Adds the titles on your {{tracker}} lists to the library, finding each one on the source you pick.",
       "source": "Source",
       "action": "Import",
       "running": "Importing… {{done}} / {{total}}",
@@ -965,6 +967,11 @@
       "failed": "{{count}} couldn't be checked: the source didn't answer.",
       "unmatched": "Not found on {{source}}",
       "error": "Import failed: {{error}}"
+    },
+    "file": {
+      "title": "Import from a file",
+      "hint": "A MyAnimeList XML export or a JSON list export. Each title is matched on the source you pick.",
+      "action": "Pick a file"
     },
     "link": {
       "chipUnlinked": "Link AniList",
@@ -994,11 +1001,23 @@
       "rewatching": "Rewatching"
     }
   },
+  "externalLists": {
+    "title": "External Lists",
+    "hint": "Each service's own list, as it stands on its site. They stay separate here; merging and syncing them is a separate action.",
+    "signedOut": "Sign in to {{tracker}} in Settings → External Lists.",
+    "loading": "Loading…",
+    "error": "Couldn't load the list: {{error}}",
+    "empty": "Nothing on this list.",
+    "episodes": "ep.",
+    "noStatus": "No status",
+    "signInAgain": "Sign in again"
+  },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",
     "downloadingTitle_other": "Downloading {{count}} episodes"
   },
   "deviceSync": {
+    "title": "Sync",
     "hint": "Library and progress on all your devices on the same network.",
     "connectPhone": "Show a code",
     "connectComputer": "Connect to a device",

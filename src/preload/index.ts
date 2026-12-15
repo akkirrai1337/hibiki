@@ -51,6 +51,7 @@ import type {
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
+  TrackerListEntry,
   TrackerMedia,
 } from "@shared/types";
 
@@ -175,6 +176,9 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.trackingSetFavourite, tracker, sourceId, animeId, favourite),
     importLibrary: (tracker: TrackerId, sourceId: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
+    list: (tracker: TrackerId): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker),
+    importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>
+      ipcRenderer.invoke(IPC.trackingImportFile, sourceId, fileName, content),
     onImportProgress: (callback: (progress: TrackerImportProgress) => void): (() => void) => {
       const listener = (_e: Electron.IpcRendererEvent, progress: TrackerImportProgress) => callback(progress);
       ipcRenderer.on(IPC.trackingImportProgress, listener);

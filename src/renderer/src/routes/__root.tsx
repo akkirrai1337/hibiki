@@ -53,6 +53,7 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
   "/": lazyPage(() => import("@/pages/home").then((module) => module.CatalogPage)),
   "/catalog": lazyPage(() => import("@/pages/catalog").then((module) => module.CatalogBrowsePage)),
   "/library": lazyPage(() => import("@/pages/library").then((module) => module.LibraryPage)),
+  "/external": lazyPage(() => import("@/pages/external").then((module) => module.ExternalListsPage)),
   "/history": lazyPage(() => import("@/pages/history").then((module) => module.HistoryPage)),
   "/downloads": lazyPage(() => import("@/pages/downloads").then((module) => module.DownloadsPage)),
   "/profile": lazyPage(() => import("@/pages/profile").then((module) => module.ProfilePage)),

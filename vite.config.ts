@@ -11,6 +11,11 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 // (see scripts/buildSecret.ts). Not a secret - it is in every sign-in URL - but it belongs to
 // whoever registered it, so it stays out of the repository.
 const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
+// The list trackers' OAuth clients, same sources. Shikimori's secret is not truly secret in a
+// desktop app (it ships with it), but it stays out of the repository like the ids.
+const malClientId = buildSecret("MAL_CLIENT_ID", root);
+const shikimoriClientId = buildSecret("SHIKIMORI_CLIENT_ID", root);
+const shikimoriClientSecret = buildSecret("SHIKIMORI_CLIENT_SECRET", root);
 
 export default defineConfig({
   root: "src/renderer",
@@ -43,7 +48,12 @@ export default defineConfig({
           extensionWorker: path.join(root, "src/main/extensions/worker.ts"),
         },
         vite: {
-          define: { __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId) },
+          define: {
+            __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId),
+            __MAL_CLIENT_ID__: JSON.stringify(malClientId),
+            __SHIKIMORI_CLIENT_ID__: JSON.stringify(shikimoriClientId),
+            __SHIKIMORI_CLIENT_SECRET__: JSON.stringify(shikimoriClientSecret),
+          },
           resolve: {
             alias: {
               "@shared": fileURLToPath(new URL("./src/shared", import.meta.url)),

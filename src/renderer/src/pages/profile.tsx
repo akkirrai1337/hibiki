@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Pencil, User, Check, ChevronRight, Film, ImageUp, Library, Clock, CheckCircle2, Gauge, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { Pencil, User, Check, ChevronRight, FileText, Film, ImageUp, Library, Clock, CheckCircle2, Gauge, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { hibiki, profileBannerUrl } from "@/lib/hibiki";
 import { Modal } from "@/components/Modal";
 import { ImageCropper } from "@/components/ImageCropper";
@@ -386,6 +386,7 @@ function MobileProfileLayout({
         <div className="overflow-hidden rounded-2xl border border-border bg-text/[.03]">
           <MobileMenuRow icon={Sparkles} label={t("profile.xpHistoryTitle")} detail={xpEvents.length || undefined} onClick={() => setSheet("xp")} />
           <MobileMenuRow icon={Clock} label={t("profile.recentTitle")} detail={recent.length || undefined} onClick={() => setSheet("recent")} />
+          <MobileMenuRow icon={FileText} label={t("nav.externalLists")} to="/external" />
         </div>
       </div>
 
@@ -418,7 +419,7 @@ function MobileStat({ value, label }: { value: string | number; label: string })
   );
 }
 
-function MobileMenuRow({ icon: Icon, label, detail, badge, to, onClick }: { icon: typeof Film; label: string; detail?: number; badge?: number; to?: "/settings" | "/sources"; onClick?: () => void }) {
+function MobileMenuRow({ icon: Icon, label, detail, badge, to, onClick }: { icon: typeof Film; label: string; detail?: number; badge?: number; to?: "/settings" | "/sources" | "/external"; onClick?: () => void }) {
   const body = (
     <>
       <Icon className="h-[19px] w-[19px] shrink-0 text-accent-text" strokeWidth={2} />

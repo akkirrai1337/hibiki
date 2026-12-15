@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Home, LayoutGrid, Bookmark, Download, Radio, User, Settings } from "lucide-react";
+import { Check, FileText, Home, LayoutGrid, Bookmark, Download, Radio, User, Settings } from "lucide-react";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useUiStore } from "@/stores/uiStore";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
@@ -21,6 +21,7 @@ const navigation = [
   { to: "/", labelKey: "nav.home", icon: Home },
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid },
   { to: "/library", labelKey: "library.title", icon: Bookmark },
+  { to: "/external", labelKey: "nav.externalLists", icon: FileText },
   { to: "/downloads", labelKey: "downloads.title", icon: Download },
   { to: "/sources", labelKey: "nav.sources", icon: Radio },
 ] as const;
@@ -80,7 +81,7 @@ function NavLink({
   icon: Icon,
   badgeCount = 0,
 }: {
-  to: "/" | "/catalog" | "/library" | "/downloads" | "/sources" | "/settings" | "/profile";
+  to: "/" | "/catalog" | "/external" | "/library" | "/downloads" | "/sources" | "/settings" | "/profile";
   label: string;
   icon: typeof Home;
   badgeCount?: number;
