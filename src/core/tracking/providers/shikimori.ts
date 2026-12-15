@@ -239,8 +239,10 @@ async function search(token: string, query: string, limit: number): Promise<Trac
     url: `${BASE}/api/v1/animes?search=${encodeURIComponent(query)}&limit=${Math.min(limit, 50)}`,
     headers: token ? bearer(token) : {},
   }), "search");
-  const facts = await factsFor(token || null, animes.map((anime) => anime.id));
-  return animes.map((anime) => toMediaDetails(anime, facts.get(anime.id)?.malId ?? null));
+  // No GraphQL lookup here: matching only needs names and years, and a search runs many times
+  // during an import. The MAL id and description are resolved when a title is opened or the list
+  // is loaded, where they are actually used.
+  return animes.map((anime) => toMediaDetails(anime, null));
 }
 
 async function media(token: string, id: number): Promise<TrackerMediaDetails> {
