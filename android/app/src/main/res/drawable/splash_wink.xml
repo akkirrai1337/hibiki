@@ -13,25 +13,23 @@
                 android:scaleX="0.34"
                 android:scaleY="0.34"
                 android:translateX="51.86"
-                android:translateY="31.63">
-                <group>
-                    <clip-path android:pathData="M-300,-300H900V426H-300Z" />
+                android:translateY="27.04">
                 <group
-                    android:translateX="270"
-                    android:translateY="222"
+                    android:translateX="269.1"
+                    android:translateY="250.2"
                     android:rotation="-12"
                     android:scaleX="0.78"
                     android:scaleY="0.78">
                     <group
                         android:name="head"
                         android:pivotX="0"
-                        android:pivotY="260">
+                        android:pivotY="230">
                         <path
                             android:fillColor="@color/splash_cat"
                             android:strokeColor="@color/splash_cat"
                             android:strokeWidth="24"
                             android:strokeLineJoin="round"
-                            android:pathData="M-57,-80C-19,-89 19,-89 57,-80C112,-70 164,-50 182,0C198,104 180,220 140,340L126,480L-126,480L-140,340C-180,220 -198,104 -182,0C-164,-50 -112,-70 -57,-80Z" />
+                            android:pathData="M-57,-80C-19,-89 19,-89 57,-80C112,-70 166,-50 184,0C191,77 152,178 0,178C-152,178 -191,77 -184,0C-166,-50 -112,-70 -57,-80Z" />
                         <group
                             android:name="ear_left"
                             android:pivotX="-150"
@@ -41,7 +39,7 @@
                                 android:strokeColor="@color/splash_cat"
                                 android:strokeWidth="24"
                                 android:strokeLineJoin="round"
-                                android:pathData="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-104 -174,-52 -182,0L-60,20Z" />
+                                android:pathData="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-106 -179,-55 -184,0L-60,20Z" />
                         </group>
                         <group
                             android:name="ear_right"
@@ -52,7 +50,7 @@
                                 android:strokeColor="@color/splash_cat"
                                 android:strokeWidth="24"
                                 android:strokeLineJoin="round"
-                                android:pathData="M57,-80C78,-108 110,-135 140,-146C160,-104 174,-52 182,0L60,20Z" />
+                                android:pathData="M57,-80C78,-108 110,-135 140,-146C160,-106 179,-55 184,0L60,20Z" />
                         </group>
                         <path
                             android:fillColor="@color/splash_face"
@@ -117,7 +115,6 @@
                                 android:pathData="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" />
                         </group>
                     </group>
-                </group>
                 </group>
                 <path
                     android:strokeColor="@color/splash_mark"
