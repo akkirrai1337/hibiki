@@ -471,6 +471,8 @@
       "extensions": "Расширения",
       "repositories": "Репозитории"
     },
+    "builtInSection": "Встроенные",
+    "builtInAccount": "Аккаунт",
     "searchPlaceholder": "Поиск источников",
     "filterLanguages": "Языки",
     "refresh": "Обновить",
@@ -985,6 +987,10 @@
   "tracking": {
     "settings": {
       "title": "Синхронизация"
+    },
+    "source": {
+      "signedOutHint": "Войдите, чтобы писать комментарии, ставить оценки и держать списки и просмотры в профиле {{source}}.",
+      "signIn": "Войти через {{source}}"
     },
     "anilist": {
       "notConfigured": "В этой сборке нет ключа AniList, поэтому вход недоступен.",

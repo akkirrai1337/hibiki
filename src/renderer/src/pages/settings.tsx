@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { Bell, Wifi, ArrowDownToLine, CheckCircle2, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isMobile, useBackHandler } from "@/lib/mobile";
 import { motion } from "motion/react";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
+import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
 import { useUiStore } from "@/stores/uiStore";
 import { ACCENT_PRESETS, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss, DEFAULT_ACCENT, DEFAULT_MOBILE_ACCENT, DEFAULT_MOBILE_ACCENT_LIGHT } from "@/lib/theme";
 import { hibiki } from "@/lib/hibiki";
@@ -17,6 +19,7 @@ import { ThemeOption, AccentSwatch, BackgroundThemeSwatch, GradientStopSwatch, C
 import { DiagnosticsSection } from "@/features/settings/DiagnosticsSection";
 import { BackupSection } from "@/features/settings/BackupSection";
 import { TrackingSection } from "@/features/settings/TrackingSection";
+import { BuiltInSourceSections, builtInSectionId } from "@/features/settings/BuiltInSourceSection";
 import { HomeSortSection } from "@/features/settings/HomeSortSection";
 import { UpscaleRow } from "@/features/settings/UpscaleRow";
 import { LanguageSection } from "@/features/settings/LanguageSection";
@@ -79,16 +82,35 @@ export function SettingsPage() {
   const [mobileCategory, setMobileCategory] = useState<(typeof categories)[number]["id"] | null>(null);
   const mobileOpen = categories.find((c) => c.id === mobileCategory) ?? null;
   const activeCategory = isMobile ? mobileOpen?.id ?? null : desktopCategory;
-  useBackHandler(mobileOpen !== null, () => setMobileCategory(null));
+  const router = useRouter();
+  // Sent here to sign in: Back leads to where that was asked, not to the list of sections.
+  const [sentHere, setSentHere] = useState(false);
+  const leaveMobileCategory = () => {
+    if (sentHere) router.history.back();
+    setSentHere(false);
+    openMobileCategory(null);
+  };
+  useBackHandler(mobileOpen !== null, leaveMobileCategory);
   const openMobileCategory = (id: (typeof categories)[number]["id"] | null) => {
     setMobileCategory(id);
     // A section opens at its top, and the list comes back at its own.
     document.querySelector<HTMLElement>('[data-page-scroll="/settings"]')?.scrollTo({ top: 0 });
   };
+  const accountOf = useSettingsIntentStore((s) => s.accountOf);
+  const clearIntent = useSettingsIntentStore((s) => s.clear);
+  useEffect(() => {
+    if (!accountOf) return;
+    setCategory("tracking");
+    setMobileCategory("tracking");
+    setSentHere(true);
+    clearIntent();
+    // Once the sections above it have their height.
+    setTimeout(() => document.getElementById(builtInSectionId(accountOf))?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+  }, [accountOf, clearIntent]);
 
   return <div className="flex h-full bg-app-bg mobile:h-auto mobile:min-h-full mobile:flex-col">
     {isMobile && <div className="px-4 pt-2">
-      <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent="/profile" onBack={mobileOpen ? () => openMobileCategory(null) : undefined} />
+      <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent="/profile" onBack={mobileOpen ? leaveMobileCategory : undefined} />
     </div>}
     {isMobile && !mobileOpen && <MobileSettingsList categories={categories} onOpen={openMobileCategory} />}
     <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border px-3 py-8 mobile:hidden">
@@ -260,7 +282,7 @@ export function SettingsPage() {
       )}
 
       {activeCategory === "network" && <NetworkSection />}
-      {activeCategory === "tracking" && <div className="space-y-4"><DeviceSyncSection /><TrackingSection /></div>}
+      {activeCategory === "tracking" && <div className="space-y-4"><DeviceSyncSection /><TrackingSection /><BuiltInSourceSections /></div>}
       {activeCategory === "home" && <HomeSortSection />}
       {activeCategory === "data" && <BackupSection />}
       {activeCategory === "diagnostics" && <DiagnosticsSection />}

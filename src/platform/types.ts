@@ -231,6 +231,8 @@ export interface AppPort {
 
 export interface Platform {
   kind: PlatformKind;
+  /** The system's own language ("ru-RU"), whatever the app is set to. */
+  systemLanguage?: string;
   capabilities: Capabilities;
   paths: PlatformPaths;
   files: FilesPort;

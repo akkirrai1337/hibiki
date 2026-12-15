@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
  *   POST /trust        {packageName, fingerprint}
  *   POST /uninstall    {packageName}
  *   POST /clearance    {url, userAgent, cookies}   what a passed Cloudflare check earned
- *   POST /source/<id>/<method>  {…}        search, latest, getById, playbackGroups, playerLinks,
+ *   POST /source/<id>/<method>  {…}        search, latest, getById, playbackGroups, playerLinks, hosterLinks,
  *                                          filterCatalog, readSettings, writeSetting
  *   GET  /image?s=<source>&u=<url>        a picture fetched the way the source fetches
  *   GET  /icon?p=<package>                an extension's icon
@@ -119,6 +119,9 @@ class Server(private val host: ApkHost, private val token: String, private val p
             "getById" -> NetworkFailureLog.explaining { adapter.getById(body.getString("id")) }
             "playbackGroups" -> items(NetworkFailureLog.explaining { adapter.playbackGroups(body.getString("titleId")) })
             "playerLinks" -> items(NetworkFailureLog.explaining { adapter.playerLinks(body.optString("titleId").ifEmpty { null }, body.getString("episodeId")) })
+            "hosterLinks" -> items(NetworkFailureLog.explaining {
+                adapter.hosterLinks(body.getString("url"), body.getString("name"), if (body.isNull("episodeId")) null else body.getString("episodeId"))
+            })
             "filterCatalog" -> adapter.filterCatalog()
             "readSettings" -> ApkPreferences.values(host.application, adapter)
             "writeSetting" -> {

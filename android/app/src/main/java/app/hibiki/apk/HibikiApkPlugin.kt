@@ -228,6 +228,13 @@ class HibikiApkPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun hosterLinks(call: PluginCall) = run(call) {
+        val url = call.getString("url") ?: throw IllegalArgumentException("url is required")
+        val name = call.getString("name") ?: throw IllegalArgumentException("name is required")
+        items(NetworkFailureLog.explaining { adapter(call).hosterLinks(url, name, call.getString("episodeId")) })
+    }
+
+    @PluginMethod
     fun filterCatalog(call: PluginCall) = run(call) {
         JSObject.fromJSONObject(adapter(call).filterCatalog())
     }

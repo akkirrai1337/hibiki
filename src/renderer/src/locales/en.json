@@ -455,6 +455,8 @@
     "deleteEntry": "Remove from history"
   },
   "sources": {
+    "builtInSection": "Built in",
+    "builtInAccount": "Account",
     "tabs": {
       "extensions": "Extensions",
       "repositories": "Repositories"
@@ -959,6 +961,10 @@
   "tracking": {
     "settings": {
       "title": "Sync"
+    },
+    "source": {
+      "signedOutHint": "Sign in to comment, rate, and keep your lists and watching on your {{source}} profile.",
+      "signIn": "Sign in with {{source}}"
     },
     "anilist": {
       "notConfigured": "This build has no AniList key, so signing in isn't available.",

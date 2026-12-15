@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "@tanstack/react-router";
+import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
 import { LogIn, UserRound } from "lucide-react";
 import type { SourceInfo } from "@shared/types";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
@@ -35,6 +37,8 @@ export function useSignInPrompt(): (source: SourceInfo) => void {
 export function SignInPromptProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [source, setSource] = useState<SourceInfo | null>(null);
+  const navigate = useNavigate();
+  const requestAccount = useSettingsIntentStore((s) => s.requestAccount);
   // Two steps rather than one: the prompt says which source is being asked for and why, and only a
   // deliberate "sign in" opens the settings dialog. Dropping someone straight into a password form
   // they never asked for, over the page they were reading, is a lot to do to a misplaced click.
@@ -49,6 +53,14 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
     setSource(null);
     setSettingsOpen(false);
   }, []);
+
+  // A built-in source's account is in the app's settings rather than in a window of its own.
+  const signIn = () => {
+    if (!source?.builtIn) return setSettingsOpen(true);
+    requestAccount(source.id);
+    close();
+    void navigate({ to: "/settings" });
+  };
 
   const value = useMemo(() => prompt, [prompt]);
 
@@ -88,7 +100,7 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
                     {t("common.cancel")}
                   </button>
                   <button
-                    onClick={() => setSettingsOpen(true)}
+                    onClick={signIn}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-bold text-accent-fg transition-[filter] hover:brightness-110"
                   >
                     <LogIn className="h-4 w-4" strokeWidth={2.25} />

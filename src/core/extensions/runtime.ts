@@ -29,6 +29,12 @@ import { performNetFetch, performNetFetchAll } from "./netFetch";
 import { challengeUrlInError } from "./cloudflare";
 import { cloudflareCheckError, siteCheckError, splitNativePage, type SitePage } from "@shared/cloudflare";
 import { logger } from "../logger";
+import { BUILT_IN_SOURCES } from "@shared/builtInSources";
+import { builtInImplementation, builtInOfVideoPackage } from "../builtin";
+import { runBuiltIn } from "../builtin/run";
+import { enabledByDefault, readBuiltInState, updateBuiltInState } from "../builtin/state";
+import { dropVideoPackage, keepVideoPackage, type VideoPackageHost } from "../builtin/videoPackage";
+import { resolveWithVideoPackage } from "../builtin/resolve";
 import { ExtensionStorage } from "./extensionStorage";
 import { withPlainStory, withTitleFacts } from "./titleFacts";
 import { chronologicalGroups } from "./episodeOrder";
@@ -62,6 +68,10 @@ export class ExtensionRuntime {
   private readonly extensions = new Map<string, LoadedExtension>();
   /** The platform's own sources (APK sources on Android), as of the last reload. */
   private apkSources: Array<SourceInfo & { packageName: string }> = [];
+  /** The sources that are part of the app and switched on (core/builtin). */
+  private readonly builtIn = new Map<string, SourceInfo>();
+  /** The APK packages the app installed for them: not sources of their own in any list. */
+  private hiddenPackages = new Set<string>();
   private readonly resolvers = new Map<string, ResolverManifest>();
   private readonly inFlightReads = new Map<string, Promise<unknown>>();
   private readonly cancellations = new Map<string, () => void>();
@@ -81,6 +91,10 @@ export class ExtensionRuntime {
       this.run<T>(method, resolverId, args, options),
     attemptResolve: (resolver, link, attemptNo, of, deadline, dataSaver) => this.attemptResolve(resolver, link, attemptNo, of, deadline, dataSaver),
   });
+  private readonly videoHost: VideoPackageHost = {
+    apkSource: (packageName) => this.apkSources.find((source) => source.packageName === packageName) ?? null,
+    reload: () => this.reload(),
+  };
   private readonly snapshotHost: SnapshotHost = {
     run: <T>(method: ExtensionMethod, sourceId: string, args: unknown[], options: { snapshot: SnapshotSession }) =>
       this.run<T>(method, sourceId, args, options),
@@ -92,7 +106,7 @@ export class ExtensionRuntime {
       extensions: this.extensions,
       origins: this.origins,
       resolvers: this.resolvers,
-      apkSources: () => this.apkSources,
+      apkSources: () => this.listedApkSources(),
       reload: () => this.reload(),
       forgetStorage: (sourceId) => this.forgetStorage(sourceId),
     });
@@ -131,8 +145,11 @@ export class ExtensionRuntime {
 
   /** ACCOUNT rows are excluded: they stand for the sign-in block, not for a value. */
   private settingKeysOf(sourceId: string): string[] {
-    const manifest = this.extensions.get(sourceId)?.manifest;
-    return (manifest?.settings ?? []).filter((setting) => setting.type !== "ACCOUNT").map((setting) => setting.key);
+    return (this.declaredBy(sourceId)?.settings ?? []).filter((setting) => setting.type !== "ACCOUNT").map((setting) => setting.key);
+  }
+
+  private declaredBy(sourceId: string): { settings?: SourceInfo["settings"]; capabilities?: string[] } | undefined {
+    return this.builtIn.get(sourceId) ?? this.extensions.get(sourceId)?.manifest;
   }
 
   async reload(): Promise<void> {
@@ -145,6 +162,8 @@ export class ExtensionRuntime {
       if (!file.endsWith(".manifest.json")) continue;
       const manifestPath = files.join(this.extensionsDir, file);
       const manifest = JSON.parse(await files.readText(manifestPath)) as Manifest;
+      // The app's own takes the place of one installed from a repository, whose files stay as they were.
+      if (builtInImplementation(manifest.id)) continue;
       const scriptPath = manifestPath.replace(/\.manifest\.json$/, ".js");
       if (!(await files.exists(scriptPath))) continue;
       extensions.set(manifest.id, { manifest });
@@ -170,6 +189,23 @@ export class ExtensionRuntime {
       });
     }
 
+    const builtIn = new Map<string, SourceInfo>();
+    const hiddenPackages = new Set<string>();
+    for (const info of BUILT_IN_SOURCES) {
+      const state = await readBuiltInState(info.id);
+      let enabled = state.enabled;
+      if (enabled === undefined) {
+        const wasInstalled = await files.exists(files.join(this.extensionsDir, `${info.id}.manifest.json`));
+        enabled = enabledByDefault(info.lang, getPlatform().systemLanguage, wasInstalled);
+        // Kept, so that changing the system's language later doesn't take the source away.
+        if (enabled) await updateBuiltInState(info.id, { enabled });
+      }
+      if (!enabled) continue;
+      builtIn.set(info.id, { ...info, version: getPlatform().app.version() });
+      const videoPackage = builtInImplementation(info.id)?.videoPackage;
+      if (state.ownsVideo && videoPackage) hiddenPackages.add(videoPackage);
+    }
+
     // New source files/settings must not adopt a request that started against the previous loaded
     // extension. The old work may still finish for its original caller, but no new call shares it.
     const apkSources = await getPlatform().apkSources?.list().catch((error: unknown) => {
@@ -179,13 +215,40 @@ export class ExtensionRuntime {
 
     this.inFlightReads.clear();
     replaceMap(this.extensions, extensions);
+    replaceMap(this.builtIn, builtIn);
+    this.hiddenPackages = hiddenPackages;
     replaceMap(this.origins, origins);
     replaceMap(this.resolvers, resolvers);
     this.apkSources = apkSources;
   }
 
   list(): SourceInfo[] {
-    return [...this.jsSources(), ...this.apkSources];
+    return [...this.builtIn.values(), ...this.jsSources(), ...this.listedApkSources()];
+  }
+
+  private listedApkSources(): Array<SourceInfo & { packageName: string }> {
+    return this.apkSources.filter((source) => !this.hiddenPackages.has(source.packageName));
+  }
+
+  /** Switches a source that is part of the app on or off. Its account and settings stay stored. */
+  async setBuiltInEnabled(id: string, enabled: boolean): Promise<void> {
+    const source = builtInImplementation(id);
+    if (!source) throw new Error(`Unknown source: ${id}`);
+    await updateBuiltInState(id, { enabled });
+    if (!enabled) await dropVideoPackage(source, this.videoHost).catch((error: unknown) => logger.warn("sources", `${id}: video extension not removed: ${String(error)}`));
+    await this.reload();
+    if (enabled) void keepVideoPackage(source, this.videoHost);
+  }
+
+  /** In the background at startup: the extensions the built-in sources play their video through. */
+  async keepVideoPackages(): Promise<void> {
+    for (const id of this.builtIn.keys()) await keepVideoPackage(builtInImplementation(id)!, this.videoHost);
+  }
+
+  /** The person installed an extension themselves: from here on it is a source of theirs. */
+  async claimPackage(packageName: string): Promise<void> {
+    const source = builtInOfVideoPackage(packageName);
+    if (source) await updateBuiltInState(source.id, { ownsVideo: false });
   }
 
   private jsSources(): SourceInfo[] {
@@ -249,7 +312,8 @@ export class ExtensionRuntime {
     if (isApkSource(sourceId)) return this.runApk<T>(method, sourceId, args);
     const extensionsDir = options?.extensionsDir ?? this.extensionsDir;
     const timeoutMs = options?.timeoutMs ?? WORKER_TIMEOUT_MS;
-    if (!options?.extensionsDir && !this.extensions.has(sourceId)) return Promise.reject(new Error(`Unknown source: ${sourceId}`));
+    const builtIn = !options?.extensionsDir && this.builtIn.has(sourceId) ? builtInImplementation(sourceId) : null;
+    if (!options?.extensionsDir && !builtIn && !this.extensions.has(sourceId)) return Promise.reject(new Error(`Unknown source: ${sourceId}`));
 
     const startedAt = Date.now();
 
@@ -289,7 +353,9 @@ export class ExtensionRuntime {
     return this.storage
       .read(sourceId)
       .then((storage) =>
-        getPlatform().extensionHost.run({ extensionsDir, sourceId, method, args, storage }, bridge, { timeoutMs, signal: controller.signal }),
+        builtIn
+          ? runBuiltIn(builtIn, method, args, storage, bridge, { timeoutMs, signal: controller.signal })
+          : getPlatform().extensionHost.run({ extensionsDir, sourceId, method, args, storage }, bridge, { timeoutMs, signal: controller.signal }),
       )
       .then(
         async (message) => {
@@ -407,8 +473,7 @@ export class ExtensionRuntime {
   /** The ACCOUNT row's own `webLoginUrl`/`webLoginSuccessCookie` - a real sign-in window instead
    * of a login+password pair (see BrowserPort.login for what that actually opens). */
   async loginWeb(sourceId: string): Promise<SourceAccount> {
-    const manifest = this.extensions.get(sourceId)?.manifest;
-    const row = (manifest?.settings ?? []).find((setting) => setting.type === "ACCOUNT");
+    const row = (this.declaredBy(sourceId)?.settings ?? []).find((setting) => setting.type === "ACCOUNT");
     if (!row?.webLoginUrl || !row.webLoginSuccessCookie) {
       throw new Error(`Source "${sourceId}" does not declare a web login`);
     }
@@ -464,9 +529,9 @@ export class ExtensionRuntime {
 
   /** A capability the source declares, plus the switch of the same type being on. */
   private async isSwitchOn(sourceId: string, kind: "LIBRARY_SYNC" | "ACTIVITY_SYNC"): Promise<boolean> {
-    const manifest = this.extensions.get(sourceId)?.manifest;
-    if (!manifest || !(manifest.capabilities ?? []).includes(kind)) return false;
-    const row = (manifest.settings ?? []).find((setting) => setting.type === kind);
+    const declared = this.declaredBy(sourceId);
+    if (!(declared?.capabilities ?? []).includes(kind)) return false;
+    const row = (declared?.settings ?? []).find((setting) => setting.type === kind);
     if (!row) return false;
     const stored = (await this.storage.read(sourceId))[row.key];
     return stored === undefined ? row.default === true : stored === "true";
@@ -591,6 +656,7 @@ export class ExtensionRuntime {
   }
 
   private attemptResolve(resolver: ResolverManifest, link: PlayerLink, attemptNo: number, of: number, deadline: number, dataSaver = false): Promise<PlayerLink[]> {
+    if (link.resolver) return resolveWithVideoPackage(link, this.videoHost, (apkSourceId, hoster) => this.runApk<PlayerLink[]>("getHosterLinks", apkSourceId, [hoster]), deadline);
     return this.links.attemptResolve(resolver, link, attemptNo, of, deadline, dataSaver);
   }
 

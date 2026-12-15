@@ -229,6 +229,8 @@ export function apkSourcesPort(host: ApkHostProcess): ApkSourcesPort {
         // (titleId, groupId, episodeId): an Aniyomi episode is found by its own id; the title is
         // for reading its number and name when the episode list hasn't been loaded this run.
         case "getPlayerLinks": return items(sourceId, "playerLinks", { titleId: String(args[0]), episodeId: String(args[2]) });
+        // One player of an episode, opened on its own (core/builtin): { url, name, episodeId }.
+        case "getHosterLinks": return items(sourceId, "hosterLinks", args[0] as Record<string, unknown>);
         case "getSettings": return call(sourceId, "filterCatalog");
         case "readSettings": return call(sourceId, "readSettings");
         case "writeSetting": return call(sourceId, "writeSetting", { key: String(args[0]), value: args[1] == null ? null : String(args[1]) });

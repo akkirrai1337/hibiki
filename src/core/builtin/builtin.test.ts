@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+
+import type { PlayerLink } from "@shared/types";
+import type { Platform } from "../../platform/types";
+import { ExtensionRuntime } from "../extensions/runtime";
+import { installPlatform } from "../platform";
+import { asLinksOf, qualityIn } from "./resolve";
+import { runBuiltIn } from "./run";
+import { enabledByDefault, updateBuiltInState } from "./state";
+import { yummy } from "./yummy";
+import { groupsOf, linksOf, type YummyVideo } from "./yummy/playback";
+
+const PACKAGE = yummy.videoPackage;
+const video = (player: string, dub: string, number = "1", iframe_url = `//host.test/${player}/${number}`): YummyVideo => ({
+  video_id: 7, number, iframe_url, data: { player: `Плеер ${player}`, dubbing: `Озвучка ${dub}` }, skips: { opening: { time: 10, length: 90 }, ending: null },
+});
+
+describe("YummyAnime's players", () => {
+  it("offers only the dubs and episodes the extension can open", () => {
+    const groups = groupsOf([video("Alloha", "A"), video("Kodik", "B", "10"), video("Kodik", "B", "2"), video("Alloha", "B", "3")]);
+    expect(groups.map((group) => [group.id, group.episodes.map((episode) => episode.id)])).toEqual([["B", ["2", "10"]]]);
+  });
+
+  it("puts the players in order and names them as the extension does", () => {
+    const links = linksOf([
+      video("CVH", "B"), video("VK", "B", "1", "//ru.yummyani.me/iframeVK.html?id=-5_6"), video("Kodik", "B"), video("Alloha", "B"), video("Kodik", "C"), video("Kodik", "B", "2"),
+    ], "15", "B", "1");
+    expect(links.map((link) => link.playerName)).toEqual(["Kodik", "VK", "CVH"]);
+    expect(links[0]).toMatchObject({ type: "EMBED", url: "https://host.test/Kodik/1", translation: "B", videoId: "7", segments: [{ type: "OPENING", startMs: 10_000, endMs: 100_000 }] });
+    expect(links[0].resolver).toMatchObject({ hosterName: "Озвучка B (Kodik)", episodeId: null });
+    // VK's page on the site goes over as VK's own; CVH is looked up in the episode's list.
+    expect(links[1].url).toBe("https://vk.com/video_ext.php?id=-5_6");
+    expect(links[2].resolver).toMatchObject({ hosterName: "Озвучка B (CVH)", episodeId: "15|1" });
+  });
+
+  it("makes the extension's streams this episode's", () => {
+    const [link] = linksOf([video("Kodik", "B")], "15", "B", "1");
+    const stream = (quality: string, type: PlayerLink["type"] = "DIRECT_HLS"): PlayerLink => ({ url: `https://cdn/${quality}`, type, quality, playerName: "Озвучка B (Kodik)" });
+    const links = asLinksOf(link, [stream("Озвучка B (480p Kodik)"), stream("Озвучка B (1080p Kodik)"), stream("page", "EMBED")]);
+    expect(links.map((item) => item.quality)).toEqual(["1080p", "480p"]);
+    expect(links[0]).toMatchObject({ playerName: "Kodik", translation: "B", videoId: "7" });
+    expect(links[0].resolver).toBeUndefined();
+    expect(qualityIn("AniLibria (VK) ")).toBeNull();
+  });
+});
+
+describe("a call of a built-in source", () => {
+  const bridge = (answer: { status: number; body: unknown }) => vi.fn(async () => ({ ok: answer.status < 400, status: answer.status, body: JSON.stringify(answer.body) }));
+  const call = (method: "loginWeb" | "postComment", args: unknown[], answer: ReturnType<typeof bridge>) =>
+    runBuiltIn(yummy, method, args, {}, answer as never, { timeoutMs: 1000 });
+
+  it("keeps the session the sign-in window brought back", async () => {
+    const result = await call("loginWeb", [[{ name: "yummy_token", value: "t" }]], bridge({ status: 200, body: { response: { id: 5, nickname: "me" } } }));
+    expect(result).toMatchObject({ ok: true, result: { id: "5", name: "me" }, storageWrites: { session_token: "t" } });
+  });
+
+  it("drops a session that cannot read its own profile", async () => {
+    const result = await call("loginWeb", [[{ name: "yummy_token", value: "t" }]], bridge({ status: 403, body: { error: "Нет доступа" } }));
+    expect(result).toMatchObject({ ok: false, error: "Нет доступа", storageWrites: { session_token: null } });
+  });
+
+  it("refuses to write as nobody, without asking the site", async () => {
+    const asked = bridge({ status: 200, body: {} });
+    expect((await call("postComment", [{ animeId: "1", text: "hi" }], asked)).ok).toBe(false);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("gives up when its time is out or it is cancelled", async () => {
+    const never = (() => new Promise(() => undefined)) as never;
+    await expect(runBuiltIn(yummy, "getSettings", [], {}, never, { timeoutMs: 5 })).rejects.toMatchObject({ name: "TimeoutError" });
+    const controller = new AbortController();
+    const running = runBuiltIn(yummy, "getSettings", [], {}, never, { timeoutMs: 1000, signal: controller.signal });
+    controller.abort();
+    await expect(running).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("the built-in source among the installed ones", () => {
+  let files: Map<string, string>;
+  let packages: string[];
+  const uninstall = vi.fn(async (name: string) => { packages = packages.filter((item) => item !== name); });
+
+  function start(systemLanguage: string) {
+    installPlatform({
+      systemLanguage,
+      app: { version: () => "9.9.9" },
+      paths: { userData: "data" },
+      events: { emit: vi.fn() },
+      files: {
+        join: (...parts: string[]) => parts.join("/"),
+        exists: async (path: string) => files.has(path),
+        list: async (dir: string) => [...files.keys()].filter((path) => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes("/")).map((path) => path.slice(dir.length + 1)),
+        readText: async (path: string) => files.get(path)!,
+        writeText: async (path: string, text: string) => { files.set(path, text); },
+        remove: async (path: string) => { files.delete(path); },
+      },
+      apkSources: { list: async () => packages.map((packageName) => ({ id: `apk:${packageName}`, name: packageName, version: "1", packageName, settings: [], capabilities: [], isNsfw: false })), uninstall },
+    } as unknown as Platform);
+    return new ExtensionRuntime("ext");
+  }
+  const ids = (runtime: ExtensionRuntime) => runtime.list().map((source) => source.id);
+
+  beforeEach(() => { files = new Map(); packages = []; uninstall.mockClear(); });
+
+  it("is on from the start where the system is in Russian, and only there", async () => {
+    expect(enabledByDefault("ru", "ru-RU", false)).toBe(true);
+    expect(enabledByDefault("ru", "uk-UA", false)).toBe(false);
+    expect(enabledByDefault("ru", "en-US", true)).toBe(true);
+    const runtime = start("ru-RU");
+    await runtime.reload();
+    expect(ids(runtime)).toEqual(["yummy-anime"]);
+    // The system's language changing afterwards does not take it away.
+    const later = start("en-US");
+    await later.reload();
+    expect(ids(later)).toEqual(["yummy-anime"]);
+  });
+
+  it("takes the place of the one installed from a repository, whose files stay", async () => {
+    files.set("ext/yummy-anime.manifest.json", JSON.stringify({ id: "yummy-anime", name: "Old", version: "1.3.20" }));
+    files.set("ext/yummy-anime.js", "var Provider = {};");
+    const runtime = start("en-US");
+    await runtime.reload();
+    expect(runtime.list()).toMatchObject([{ id: "yummy-anime", builtIn: true, version: "9.9.9" }]);
+    expect(runtime.installedVersions().size).toBe(0);
+    expect(files.has("ext/yummy-anime.js")).toBe(true);
+  });
+
+  it("hides the video extension the app installed, and removes it when switched off", async () => {
+    packages = [PACKAGE, "other"];
+    const runtime = start("ru-RU");
+    await updateBuiltInState("yummy-anime", { ownsVideo: true });
+    await runtime.reload();
+    expect(ids(runtime)).toEqual(["yummy-anime", "apk:other"]);
+    await runtime.setBuiltInEnabled("yummy-anime", false);
+    expect(uninstall).toHaveBeenCalledWith(PACKAGE);
+    expect(ids(runtime)).toEqual(["apk:other"]);
+  });
+
+  it("leaves a video extension the person installed alone", async () => {
+    packages = [PACKAGE];
+    const runtime = start("ru-RU");
+    await runtime.reload();
+    expect(ids(runtime)).toEqual(["yummy-anime", `apk:${PACKAGE}`]);
+    await runtime.setBuiltInEnabled("yummy-anime", false);
+    expect(uninstall).not.toHaveBeenCalled();
+  });
+});

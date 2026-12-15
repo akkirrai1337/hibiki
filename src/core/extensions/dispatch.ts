@@ -82,6 +82,8 @@ export function invokeProvider(provider: Record<string, unknown>, sourceId: stri
       const fn = provider.browserScript as (json: string) => string;
       return fn.call(provider, args[0] as string);
     }
+    case "getHosterLinks":
+      throw new Error(`${method}() is asked of APK sources only`);
     default:
       throw new Error(`Unknown extension method: ${method satisfies never}`);
   }

@@ -57,11 +57,12 @@ export function pickDefaultLink<T extends { type: string }>(links: T[] | undefin
 export function pickPreferredLink(links: PlayerLink[], preference: PlaybackPreference): PlayerLink | undefined {
   const { translation, playerName, variant, audioTrack } = preference;
   if (!translation && !playerName && !variant && !audioTrack) return undefined;
-  // CVH/Sibnet were removed because they ultimately hand Chromium their unstable iframe page.
+  // A source that does offer the player (YummyAnime's CVH, through its extension) keeps the choice.
+  // Elsewhere CVH/Sibnet were removed because they ultimately hand Chromium their unstable iframe page.
   // A persisted choice for either must not degrade into a translation-only partial match: that
   // would make an old saved player silently dictate the next provider instead of using the
   // source's current priority (Kodik is first for YummyAnime, for example).
-  if (playerName && RETIRED_PLAYER_NAMES.has(playerName.trim().toLowerCase())) return undefined;
+  if (playerName && RETIRED_PLAYER_NAMES.has(playerName.trim().toLowerCase()) && !links.some((link) => link.playerName === playerName)) return undefined;
   return links
     .map((link) => ({
       link,

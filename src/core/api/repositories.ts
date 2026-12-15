@@ -4,6 +4,7 @@ import type { RepositoryFetchResult } from "@shared/types";
 import { sourceRepositories } from "../db/schema";
 import { repositoryAlreadyAddedError } from "@shared/repositoryErrors";
 import { DEFAULT_APK_REPOSITORY_URL, DEFAULT_REPOSITORY_URL, fetchRepositoryResult, repositoryIndexCandidates, repositoryKey, resolveRepositoryUrl } from "../marketplace";
+import { builtInSource } from "@shared/builtInSources";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -91,7 +92,8 @@ export function createRepositoriesApi(): Pick<HibikiApi["sources"], "repositorie
       for (const result of results) {
         if (!result.ok) logger.warn("sources", `repository unavailable, ${result.url}: ${result.error ?? "?"}`);
       }
-      return results;
+      // A source the app has itself is not offered from a repository as well.
+      return results.map((result) => (result.ok ? { ...result, extensions: result.extensions.filter((extension) => !builtInSource(extension.id)) } : result));
     },
   };
 }

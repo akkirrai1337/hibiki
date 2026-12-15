@@ -271,6 +271,7 @@ export async function installAndroidHibiki(): Promise<void> {
     HibikiApp.keepAwake({ value: false }),
   ]).catch((error) => log("warn", "app", `screen state not reset: ${error instanceof Error ? error.message : String(error)}`));
   runtime.warmWorkers();
+  void runtime.keepVideoPackages();
   // Android may stop a backgrounded WebView's workers; coming back tops the pool up again before
   // the first source call after the pause needs one.
   document.addEventListener("visibilitychange", () => {

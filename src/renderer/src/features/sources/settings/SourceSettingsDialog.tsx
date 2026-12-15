@@ -150,7 +150,7 @@ function UninstallButton({ actions }: { actions: SourceActions }) {
   </button>;
 }
 
-function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetting }) {
+export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetting }) {
   const queryClient = useQueryClient();
   const stored = useQuery({
     queryKey: ["sourceSettings", sourceId],

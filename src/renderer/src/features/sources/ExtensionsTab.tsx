@@ -9,7 +9,7 @@ import type { MarketplaceExtension } from "@shared/types";
 import { ExtensionCard } from "./ExtensionCard";
 import { CenteredMessage } from "./parts";
 
-function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
+export function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <div className="mb-2 mt-6 flex items-center justify-between first:mt-0">
       <h2 className="text-sm font-bold text-text">{title}</h2>

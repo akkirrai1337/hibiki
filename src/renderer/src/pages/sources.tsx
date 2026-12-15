@@ -8,6 +8,8 @@ import { Search, RefreshCw, Filter, Plus, ChevronLeft } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { cn } from "@/lib/cn";
+import { BUILT_IN_SOURCES } from "@shared/builtInSources";
+import { BuiltInSources } from "@/features/sources/BuiltInSources";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
 import { isExtensionUpdateAvailable } from "@/lib/version";
 import { TabButton } from "@/components/TabButton";
@@ -92,7 +94,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     const listed = mergedExtensions.filter((e) => e.type === "source");
     const known = new Set(mergedExtensions.map((e) => e.id));
     const unlisted: MarketplaceExtension[] = (installedSources.data ?? [])
-      .filter((source) => !known.has(source.id))
+      .filter((source) => !source.builtIn && !known.has(source.id))
       .map((source) => ({
         id: source.id,
         name: source.name,
@@ -126,7 +128,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       : sourceExtensions.filter((e) => installedVersions.has(e.id)),
     [openRepository, openRepositoryResult, sourceExtensions, installedVersions],
   );
-  const languages = useMemo(() => [...new Set(pool.map((e) => e.lang).filter(Boolean))].sort(), [pool]);
+  const languages = useMemo(() => [...new Set([...pool, ...(openRepository ? [] : BUILT_IN_SOURCES)].map((e) => e.lang ?? "").filter(Boolean))].sort(), [pool, openRepository]);
   // One snapshot of everything installed, sources and resolvers together. They used to be two
   // queries, and that is what let them drift: the resolver half was read once at app start and
   // nothing refreshed it, so a source that had genuinely just updated stayed under "updates
@@ -143,14 +145,17 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   }), [queryClient]);
 
   const trimmedQuery = query.trim().toLowerCase();
-  const visibleExtensions = pool.filter((extension) => {
+  const matchesFilters = (extension: { id: string; name: string; lang?: string | null }) => {
     const matchesQuery =
       !trimmedQuery ||
       extension.name.toLowerCase().includes(trimmedQuery) ||
       extension.id.toLowerCase().includes(trimmedQuery);
-    const matchesLanguage = selectedLanguages.size === 0 || selectedLanguages.has(extension.lang);
+    const matchesLanguage = selectedLanguages.size === 0 || selectedLanguages.has(extension.lang ?? "");
     return matchesQuery && matchesLanguage;
-  });
+  };
+  const visibleExtensions = pool.filter(matchesFilters);
+  const visibleBuiltIn = openRepository ? [] : BUILT_IN_SOURCES.filter(matchesFilters);
+  const builtInAnswers = visibleBuiltIn.length > 0 && (pool.length > 0 || !!installedSources.data?.some((source) => source.builtIn));
   const installedExtensions = visibleExtensions.filter((e) => installedVersions.has(e.id));
   const updateAvailableExtensions = installedExtensions.filter((e) =>
     isExtensionUpdateAvailable(e, installedVersions, installed.data?.resolvers ?? {}, mergedExtensions),
@@ -386,7 +391,15 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.18, ease: "easeOut" }}
             >
-              <ExtensionsTab
+              {installedSources.data && <BuiltInSources
+                sources={visibleBuiltIn}
+                installed={installedSources.data}
+                activeSourceId={activeSourceId ?? installedSources.data[0]?.id ?? null}
+                onSelect={setActiveSourceId}
+                accountLink={!embedded}
+              />}
+              {/* "Nothing found" or "nothing installed" would contradict a built-in source right above it. */}
+              {!(visibleExtensions.length === 0 && builtInAnswers) && <ExtensionsTab
                 state={listState}
                 errorMessage={openRepositoryResult && !openRepositoryResult.ok ? openRepositoryResult.error : ""}
                 onRetry={() => setRefreshSignal((v) => v + 1)}
@@ -404,7 +417,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onUpdateAll={() => void updateAll()}
                 updateAllInProgress={updateAllInProgress}
                 onSelect={setActiveSourceId}
-              />
+              />}
             </motion.div>
           ) : (
             <motion.div

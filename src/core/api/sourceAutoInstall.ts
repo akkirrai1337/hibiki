@@ -4,6 +4,7 @@
 // The carry-over installs them on its own (installMissingSources). Sync only offers them
 // (findMissingSources, shown on the Sync screen): what another device uses is not necessarily wanted
 // here, and installing it is the person's call.
+import { builtInAsExtension } from "@shared/builtInSources";
 import { library, titleRatings, watchProgress } from "../db/schema";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { logger } from "../logger";
@@ -29,6 +30,11 @@ export async function findMissingSources(runtime: ExtensionRuntime, sourceIds: I
   const unavailable: string[] = [];
   const packages = new Set<string>();
   for (const id of missing) {
+    const builtIn = builtInAsExtension(id);
+    if (builtIn) {
+      available.push({ extension: builtIn, repositoryUrl: "" });
+      continue;
+    }
     const found = results
       .flatMap((result) => (result.ok ? result.extensions.filter((extension) => extension.id === id).map((extension) => ({ extension, repositoryUrl: result.url })) : []))
       .find(({ extension, repositoryUrl }) => !extension.apkPackage || !options.apkFromDefaultOnly || repositoryUrl === DEFAULT_APK_REPOSITORY_URL);

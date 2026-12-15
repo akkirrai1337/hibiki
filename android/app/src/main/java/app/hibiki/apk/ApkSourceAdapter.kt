@@ -25,6 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -249,7 +250,30 @@ class ApkSourceAdapter(
             episode_number = episodeNumber.toFloat()
         }
         val startedAt = System.currentTimeMillis()
-        val videos = loadVideos(episode)
+        return playable(loadVideos(sortedHosters(episode)), startedAt)
+    }
+
+    /**
+     * One player of an episode, for a source built into the app that lists the players itself
+     * (core/builtin): opened by its page's address, or, when that is not enough for the extension,
+     * found by name among the hosters of `episodeId`.
+     */
+    suspend fun hosterLinks(url: String, name: String, episodeId: String?): JSONArray {
+        val startedAt = System.currentTimeMillis()
+        val hoster = if (episodeId == null) {
+            Hoster(hosterUrl = url, hosterName = name, internalData = url, memo = JsonObject(emptyMap()))
+        } else {
+            val episode = SEpisode.create().apply {
+                this.url = episodeId
+                this.name = name
+            }
+            guarded("hoster list") { source.getHosterList(episode) }.firstOrNull { it.hosterName.trim() == name.trim() }
+                ?: throw ApkSourceException("${source.name} does not list $name")
+        }
+        return playable(loadVideos(listOf(hoster)), startedAt)
+    }
+
+    private suspend fun playable(videos: List<HostedVideo>, startedAt: Long): JSONArray {
         val links = coroutineScope { videos.map { hosted -> async { toPlayerLinks(hosted) } }.awaitAll() }.flatten()
         if (links.isEmpty()) {
             // Extensions swallow their own network errors and return nothing; the client kept them.
@@ -407,13 +431,11 @@ class ApkSourceAdapter(
     }
 
     /**
-     * The v16 flow: the episode's hosters, then each hoster's videos, then lazy videos finished by the
+     * The v16 flow: each hoster's videos, then lazy videos finished by the
      * source. One failing hoster must not hide the others; its error surfaces only if nothing worked.
      */
-    private suspend fun loadVideos(episode: SEpisode): List<HostedVideo> {
+    private suspend fun loadVideos(hosters: List<Hoster>): List<HostedVideo> {
         val http = source as? AnimeHttpSource
-        val hosters = guarded("hoster list") { source.getHosterList(episode) }
-            .let { list -> http?.let { runCatching { it.sortedHosters(list) }.getOrDefault(list) } ?: list }
         var firstError: Throwable? = null
         val listed = coroutineScope {
             hosters.map { hoster ->
@@ -476,6 +498,11 @@ class ApkSourceAdapter(
             val port = httpServerPort(http) ?: return@map null
             hosted.copy(video = hosted.video.copyHttpServer(port))
         }.filterNotNull()
+    }
+
+    private suspend fun sortedHosters(episode: SEpisode): List<Hoster> {
+        val hosters = guarded("hoster list") { source.getHosterList(episode) }
+        return (source as? AnimeHttpSource)?.let { runCatching { it.sortedHosters(hosters) }.getOrNull() } ?: hosters
     }
 
     private fun Video.withStreamUrl(streamUrl: String) = copy(videoUrl = streamUrl, initialized = true, memo = memo)

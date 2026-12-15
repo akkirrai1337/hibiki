@@ -56,6 +56,7 @@ export async function createAndroidPlatform(version: string): Promise<{ platform
   const events = new AndroidEvents();
   const platform: Platform = {
     kind: "android",
+    systemLanguage: navigator.language,
     capabilities: {
       windowControls: false,
       zoom: false,
@@ -125,6 +126,8 @@ export async function createAndroidPlatform(version: string): Promise<{ platform
           // (titleId, groupId, episodeId): an Aniyomi episode is found by its own id; the title is
           // for reading its number and name when the episode list hasn't been loaded this run.
           case "getPlayerLinks": return (await HibikiApk.playerLinks({ sourceId, titleId: String(args[0]), episodeId: String(args[2]) })).items;
+          // One player of an episode, opened on its own (core/builtin): { url, name, episodeId }.
+          case "getHosterLinks": return (await HibikiApk.hosterLinks({ sourceId, ...(args[0] as { url: string; name: string; episodeId: string | null }) })).items;
           case "getSettings": return HibikiApk.filterCatalog({ sourceId });
           // The source's own settings rows (SourceInfo.settings), read and written in the extension's preferences.
           case "readSettings": return HibikiApk.readSettings({ sourceId });

@@ -24,20 +24,21 @@ describe("sources the synced data needs", () => {
       db: { get: () => db },
       paths: { userData: "data" },
       files: { join: (...parts: string[]) => parts.join("/"), exists: async () => true, writeText: async () => undefined },
-      http: { request: async ({ url }: { url: string }) => ({ status: 200, url, headers: {}, body: JSON.stringify({ extensions: [entry("yummy-anime"), entry("installed")] }) }) },
+      http: { request: async ({ url }: { url: string }) => ({ status: 200, url, headers: {}, body: JSON.stringify({ extensions: [entry("yummy-anime"), entry("ani-liberty"), entry("installed")] }) }) },
     } as unknown as Platform);
     await db.insert(schema.sourceRepositories).values({ url: DEFAULT_REPOSITORY_URL, addedAt: 1 }).run();
     await db.insert(library).values({ sourceId: "installed", animeId: "a", category: "watching", addedAt: 1, animeJson: "{}" }).run();
     await db.insert(watchProgress).values({ sourceId: "yummy-anime", titleId: "4689", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
+    await db.insert(watchProgress).values({ sourceId: "ani-liberty", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
     await db.insert(watchProgress).values({ sourceId: "gone", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
     await db.insert(watchProgress).values({ sourceId: "apk:42", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
 
-    expect((await sourcesInData()).sort()).toEqual(["apk:42", "gone", "installed", "yummy-anime"]);
+    expect((await sourcesInData()).sort()).toEqual(["ani-liberty", "apk:42", "gone", "installed", "yummy-anime"]);
     const runtime = { list: () => [{ id: "installed" }] } as unknown as ExtensionRuntime;
     const missing = await findMissingSources(runtime, await sourcesInData(), { apkFromDefaultOnly: false });
     // No APK sources on this platform: apk:42 is neither offered nor counted.
-    expect(missing.available.map((item) => item.extension.id)).toEqual(["yummy-anime"]);
-    expect(missing.available[0].repositoryUrl).toBe(DEFAULT_REPOSITORY_URL);
+    // The built-in one is offered as such, to switch on; a repository listing it as well changes nothing.
+    expect(Object.fromEntries(missing.available.map((item) => [item.extension.id, item.repositoryUrl]))).toEqual({ "yummy-anime": "", "ani-liberty": DEFAULT_REPOSITORY_URL });
     expect(missing.unavailable).toEqual(["gone"]);
   });
 });

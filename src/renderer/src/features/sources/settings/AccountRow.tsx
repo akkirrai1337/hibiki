@@ -2,11 +2,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, UserRound } from "lucide-react";
-import { hibiki } from "@/lib/hibiki";
 import type { SourceSetting } from "@shared/types";
-import { RowHeader, messageOf } from "./rowParts";
+import { RowHeader } from "./rowParts";
+import { useSourceAccount } from "./useSourceAccount";
 
 /** Same per-language fallback as useSourceText, for the ACCOUNT row's own field labels - most
  * sources leave both unset and get the app's generic "Login"/"Password" wording. */
@@ -22,48 +21,9 @@ function useAccountFieldLabels(row: SourceSetting): { login: string; password: s
 export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSetting }) {
   const { t } = useTranslation();
   const fieldLabels = useAccountFieldLabels(row);
-  const queryClient = useQueryClient();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const account = useQuery({
-    queryKey: ["sourceAccount", sourceId],
-    queryFn: () => hibiki.sources.account.get(sourceId),
-    // Asking the source means a network round trip through the extension worker; the answer only
-    // changes when someone signs in or out here, both of which invalidate it themselves.
-    staleTime: 5 * 60_000,
-  });
-
-  const signIn = useMutation({
-    mutationFn: () => hibiki.sources.account.login(sourceId, { login, password }),
-    onSuccess: (signedIn) => {
-      setPassword("");
-      setError(null);
-      queryClient.setQueryData(["sourceAccount", sourceId], signedIn);
-    },
-    onError: (failure: unknown) => setError(messageOf(failure)),
-  });
-
-  // The site's own login page, in a real window, instead of a login+password pair this app never
-  // collects - see webLoginUrl on SourceSetting. Mutually exclusive with the form above: a source
-  // declares one path or the other, never both at once.
-  const signInWeb = useMutation({
-    mutationFn: () => hibiki.sources.account.loginWeb(sourceId),
-    onSuccess: (signedIn) => {
-      setError(null);
-      queryClient.setQueryData(["sourceAccount", sourceId], signedIn);
-    },
-    onError: (failure: unknown) => setError(messageOf(failure)),
-  });
-
-  const signOut = useMutation({
-    mutationFn: () => hibiki.sources.account.logout(sourceId),
-    onSuccess: () => queryClient.setQueryData(["sourceAccount", sourceId], null),
-    onError: (failure: unknown) => setError(messageOf(failure)),
-  });
-
-  const busy = signIn.isPending || signInWeb.isPending || signOut.isPending;
+  const { account, signIn, signInWeb, signOut, error, busy } = useSourceAccount(sourceId);
   const signedIn = account.data ?? null;
 
   return (
@@ -116,7 +76,7 @@ export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSet
             exit={{ opacity: 0 }}
             onSubmit={(event) => {
               event.preventDefault();
-              if (login.trim().length > 0 && password.length > 0) signIn.mutate();
+              if (login.trim().length > 0 && password.length > 0) signIn.mutate({ login, password }, { onSuccess: () => setPassword("") });
             }}
             className="flex flex-col gap-2"
           >

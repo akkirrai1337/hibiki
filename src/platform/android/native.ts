@@ -154,6 +154,7 @@ export interface HibikiApkPlugin {
   getById(options: { sourceId: string; id: string }): Promise<unknown>;
   playbackGroups(options: { sourceId: string; titleId: string }): Promise<{ items: unknown[] }>;
   playerLinks(options: { sourceId: string; titleId?: string; episodeId: string }): Promise<{ items: unknown[] }>;
+  hosterLinks(options: { sourceId: string; url: string; name: string; episodeId: string | null }): Promise<{ items: unknown[] }>;
   /** Expires Anubis's pass cookies on the sites a source met its wall on, and on `urls`. */
   resetClearances(options: { urls: string[] }): Promise<{ expired: number }>;
   filterCatalog(options: { sourceId: string }): Promise<unknown>;

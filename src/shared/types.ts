@@ -170,6 +170,9 @@ export interface PlayerLink {
   /** How long this stream's URL keeps working after being handed out (its CDN token), as the player's
    * resolver declares it (its manifest's `streamLifetimeMs`). Unset: the app's cautious default. */
   tokenLifetimeMs?: number | null;
+  /** An EMBED of a built-in source: its video extension opens it, not an installed resolver. `episodeId`
+   * is there for a player that is looked up among its episode's, not opened by its page's address. */
+  resolver?: { sourceId: string; player: string; hosterName: string; episodeId?: string | null } | null;
 }
 
 /** DNS-over-HTTPS provider for the desktop app's requests; "off" uses the system's DNS. */
@@ -429,6 +432,8 @@ export interface SourceInfo {
   /** The source's own homepage, from its manifest - the fallback for a title page's "open on site"
    * button when the source doesn't supply that specific title's own pageUrl (see AnimeTitle). */
   website?: string | null;
+  /** Part of the app (shared/builtInSources.ts): switched on and off, never installed or removed. */
+  builtIn?: boolean;
 }
 
 // A source-declared (id, display title) pair - options come from the source itself (e.g. its own

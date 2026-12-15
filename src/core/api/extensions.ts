@@ -3,6 +3,7 @@ import { IPC } from "@shared/ipc";
 import type { InstalledVersions, MarketplaceExtension, SourceInfo } from "@shared/types";
 import { fetchExtensionFiles, fetchRepositoryIndex } from "../marketplace";
 import { isApkSource, isRetiredResolver, type ExtensionRuntime } from "../extensions/runtime";
+import { builtInImplementation } from "../builtin";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -126,10 +127,17 @@ export function createExtensionsApi(runtime: ExtensionRuntime): Pick<HibikiApi["
   };
 
   async function installExtension(extension: MarketplaceExtension, originUrl: string): Promise<SourceInfo[]> {
+    // Part of the app: there is nothing to download, only to switch on.
+    if (builtInImplementation(extension.id)) {
+      await runtime.setBuiltInEnabled(extension.id, true);
+      notifyChanged();
+      return runtime.list();
+    }
     if (extension.apkPackage) {
       const port = getPlatform().apkSources;
       if (!port) throw new Error("APK sources are not available in this build");
       await port.install(extension.manifestUrl, extension.apkPackage);
+      await runtime.claimPackage(extension.apkPackage);
       await runtime.reload();
       notifyChanged();
       return runtime.list();
@@ -142,6 +150,11 @@ export function createExtensionsApi(runtime: ExtensionRuntime): Pick<HibikiApi["
   }
 
   async function uninstallExtension(id: string): Promise<SourceInfo[]> {
+    if (builtInImplementation(id)) {
+      await runtime.setBuiltInEnabled(id, false);
+      notifyChanged();
+      return runtime.list();
+    }
     const apkPackage = isApkSource(id) ? runtime.apkPackageOf(id) : null;
     if (apkPackage) {
       // The whole package goes: its other sources (a mirror, say) were installed with it.

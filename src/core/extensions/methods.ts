@@ -8,6 +8,9 @@ export type ExtensionMethod =
   | "getPlaybackGroups"
   | "getPlayerLinks"
   | "getSettings"
+  // One player of an episode opened on its own, asked of an APK source only: how a built-in
+  // source's video is played (core/builtin).
+  | "getHosterLinks"
   | "resolve"
   | "browserScript"
   // Account and the things an account unlocks. Every one of these is optional on the script side:

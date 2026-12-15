@@ -467,6 +467,8 @@
     "deleteEntry": "Видалити з історії"
   },
   "sources": {
+    "builtInSection": "Вбудовані",
+    "builtInAccount": "Акаунт",
     "tabs": {
       "extensions": "Розширення",
       "repositories": "Репозиторії"
@@ -985,6 +987,10 @@
   "tracking": {
     "settings": {
       "title": "Синхронізація"
+    },
+    "source": {
+      "signedOutHint": "Увійдіть, щоб писати коментарі, ставити оцінки й тримати списки та перегляди у профілі {{source}}.",
+      "signIn": "Увійти через {{source}}"
     },
     "anilist": {
       "notConfigured": "У цій збірці немає ключа AniList, тому вхід недоступний.",

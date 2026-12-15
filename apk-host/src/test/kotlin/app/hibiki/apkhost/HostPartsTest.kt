@@ -40,6 +40,21 @@ class HostPartsTest {
         assertEquals("x=1", js<Any?>("(function () { var o = { x: 1 }; return 'x=' + o.x; })()"))
     }
 
+    interface Greeter { fun greet(name: String, times: Int): String }
+
+    @Test
+    fun `QuickJs keeps its scope between scripts and binds interfaces both ways`() {
+        app.cash.quickjs.QuickJs.create().use { js ->
+            js.evaluate("var t = 'abc'; var api = { greet: function (name, times) { return name + times; } };")
+            assertEquals("cba", js.evaluate("t.split('').reverse().join('')"))
+            assertEquals(listOf<Any?>(1, "b", null), (js.evaluate("[1, 'b', null]") as Array<*>).toList())
+            assertEquals("hi2", js.get("api", Greeter::class.java).greet("hi", 2))
+            js.set("host", Greeter::class.java, object : Greeter { override fun greet(name: String, times: Int) = name.repeat(times) })
+            assertEquals("yoyo!", js.evaluate("host.greet('yo', 2) + '!'"))
+            kotlin.test.assertFailsWith<app.cash.quickjs.QuickJsException> { js.evaluate("missing()") }
+        }
+    }
+
     @Test
     fun `a packed script unpacks like the sources expect`() {
         // The shape of a p,a,c,k,e,d script: eval of a function applied to a dictionary.

@@ -400,6 +400,7 @@ app.whenReady().then(async () => {
       if (changed && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.sourcesChanged);
     })
     .catch((error) => logger.warn("resolvers", `startup repair failed: ${error instanceof Error ? error.message : String(error)}`));
+  void runtime.keepVideoPackages();
   // After the window exists, not before: warming the worker pool parses a bundle on new threads,
   // and doing that while Chromium is still bringing up the renderer only slows down first paint.
   // Source queries arriving before warm-up finishes still take the normal fresh-worker path.

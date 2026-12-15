@@ -69,6 +69,7 @@ export function ExtensionCard({
   onInstall,
   onManage,
   onSelect,
+  action,
 }: {
   extension: MarketplaceExtension;
   installedVersion: string | null;
@@ -79,6 +80,8 @@ export function ExtensionCard({
   onInstall: () => void;
   onManage: () => void;
   onSelect: () => void;
+  /** In place of the card's own install or manage button. */
+  action?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   // Decided by the parent, not recomputed here: an update can come from one of this source's
@@ -144,7 +147,7 @@ export function ExtensionCard({
             </div>
             <div className="flex items-center gap-1.5">
               <p className={cn("truncate text-[11px] font-medium", installedVersion && !upToDate ? "text-accent-text" : "text-muted")}>
-                {languageBadge(extension.lang)} · {versionLabel}
+                {languageBadge(extension.lang)}{versionLabel && ` · ${versionLabel}`}
                 {extension.isNsfw && <span className="ml-1 font-bold text-rose-400">· {t("sources.nsfwBadge")}</span>}
               </p>
               {/* An Aniyomi extension (Android): runs natively, installed as one package with its sibling sources. */}
@@ -174,7 +177,7 @@ export function ExtensionCard({
             </div>
           </div>
         </div>
-        {installedVersion === null ? (
+        {action ?? (installedVersion === null ? (
           <button
             onClick={onInstall}
             disabled={installing || needsNewerApp}
@@ -192,7 +195,7 @@ export function ExtensionCard({
           >
             {t("sources.manage")}
           </button>
-        )}
+        ))}
       </div>
       {(blockedUpdate || (installedVersion === null && needsNewerApp)) && (
         <p className="pl-[46px] text-xs text-muted">

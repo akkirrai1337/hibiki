@@ -29,6 +29,7 @@ export function createElectronPlatform(getWindow: () => BrowserWindow | null): P
   if (apkHost) new PageBridge(apkHost, createElectronPageDriver);
   return {
     kind: "electron",
+    systemLanguage: app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
     capabilities: {
       windowControls: true,
       zoom: true,

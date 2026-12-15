@@ -97,6 +97,8 @@ function parseBrowserResolverPayload(value: string): BrowserResolverPayload {
 }
 
 export function isRetiredPlayerLink(link: PlayerLink): boolean {
+  // A built-in source's links are opened by its extension, which plays these players as streams.
+  if (link.resolver) return false;
   if (link.playerName && RETIRED_PLAYER_NAMES.has(link.playerName.trim().toLowerCase())) return true;
   try {
     const host = new URL(link.url).hostname.toLowerCase();
@@ -128,7 +130,13 @@ export class LinkResolver {
   // rather than a link that leads to a page. One a resolver does claim stays - it is resolved when
   // picked, and reported as failed if it can't be.
   withoutUnplayableEmbeds(links: PlayerLink[]): PlayerLink[] {
-    return links.filter((link) => link.type !== "EMBED" || this.findResolverForUrl(link.url) !== null);
+    return links.filter((link) => link.type !== "EMBED" || this.resolverOf(link) !== null);
+  }
+
+  private resolverOf(link: PlayerLink): ResolverManifest | null {
+    // Each player of a built-in source keeps a health of its own, as separate resolvers do.
+    if (link.resolver) return getPlatform().apkSources ? { id: `${link.resolver.sourceId}/${link.resolver.player}`, version: "", hosts: [] } : null;
+    return this.findResolverForUrl(link.url);
   }
 
   private findResolverForUrl(url: string): ResolverManifest | null {
@@ -148,7 +156,7 @@ export class LinkResolver {
     if (!preference?.translation && !preference?.playerName) return -1;
     // A persisted pick can outlive the player it names. Treat a retired player as no preference
     // at all rather than letting a translation-only partial match jump to a different mirror.
-    if (preference.playerName && RETIRED_PLAYER_NAMES.has(preference.playerName.trim().toLowerCase())) return -1;
+    if (preference.playerName && RETIRED_PLAYER_NAMES.has(preference.playerName.trim().toLowerCase()) && !links.some((link) => link.playerName === preference.playerName)) return -1;
     let bestIndex = -1;
     let bestScore = 0;
     for (let i = 0; i < links.length; i++) {
@@ -232,7 +240,7 @@ export class LinkResolver {
     // failing, put untouched/working resolvers ahead of it on subsequent episodes instead of
     // repeatedly paying its timeout first. The failed resolver remains in the list as fallback.
     const failuresByIndex = links.map((link) => {
-      const resolver = link.type === "EMBED" ? this.findResolverForUrl(link.url) : null;
+      const resolver = link.type === "EMBED" ? this.resolverOf(link) : null;
       return resolver ? this.recentFailures(resolver.id) : 0;
     });
     orderedIndexes.sort((a, b) => {
@@ -248,7 +256,7 @@ export class LinkResolver {
       if (plan.length >= MAX_ATTEMPTS) break;
       const link = links[index];
       if (link.type !== "EMBED") continue;
-      const resolver = this.findResolverForUrl(link.url);
+      const resolver = this.resolverOf(link);
       if (!resolver) continue;
       const used = plannedByResolver.get(resolver.id) ?? 0;
       if (used >= MAX_ATTEMPTS_PER_RESOLVER) continue;
