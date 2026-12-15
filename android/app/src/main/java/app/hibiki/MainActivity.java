@@ -15,6 +15,9 @@ public class MainActivity extends BridgeActivity {
     /** Longest the launch splash waits for the page, should it never say it has drawn. */
     private static final long SPLASH_TIMEOUT_MS = 10_000;
 
+    private static final long REDRAW_AGAIN_MS = 400;
+
+    private final Handler redrawHandler = new Handler(Looper.getMainLooper());
     private volatile boolean pageDrawn = false;
 
     @Override
@@ -57,6 +60,30 @@ public class MainActivity extends BridgeActivity {
                 bridge.triggerWindowJSEvent("hibikiback");
             }
         });
+    }
+
+    /**
+     * Back on screen, the WebView can come up with nothing drawn (the bare background) until a touch
+     * makes the page draw again. So it is asked to draw at once, and once more a moment later in case
+     * its surface was not ready yet. The page does its half on "hibikiresume" (see bootstrap.ts).
+     */
+    @Override
+    public void onResume() {
+        super.onResume();
+        redrawPage();
+        redrawHandler.postDelayed(this::redrawPage, REDRAW_AGAIN_MS);
+    }
+
+    @Override
+    public void onPause() {
+        redrawHandler.removeCallbacksAndMessages(null);
+        super.onPause();
+    }
+
+    private void redrawPage() {
+        if (bridge == null || !pageDrawn) return;
+        bridge.getWebView().invalidate();
+        bridge.triggerWindowJSEvent("hibikiresume");
     }
 
     /** The page has drawn its first screen: let the launch splash go. */

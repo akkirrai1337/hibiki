@@ -276,6 +276,19 @@ export async function installAndroidHibiki(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") runtime.warmWorkers();
   });
+  // MainActivity.onResume: the WebView may be showing nothing until something on the page changes.
+  // A change no eye can see to the root's opacity makes it draw the whole page anew. The log line is
+  // for the case that is not enough: a long wait here is a screen that stayed blank.
+  window.addEventListener("hibikiresume", () => {
+    const root = document.documentElement;
+    const asked = performance.now();
+    root.style.opacity = "0.999";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      root.style.opacity = "";
+      const waited = Math.round(performance.now() - asked);
+      if (waited > 1_000) log("warn", "app", `back on screen: the page drew only after ${waited} ms`);
+    }));
+  });
   // What the pictures (posters, icons) cost so far this session, whenever that changed - every few
   // minutes and on leaving the screen, so an exported log always carries a recent count.
   let lastImageStats = "";
