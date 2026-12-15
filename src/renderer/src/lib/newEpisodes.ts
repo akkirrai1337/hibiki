@@ -19,9 +19,6 @@ const RESUME_GAP_MS = 30 * 60 * 1000;
 interface NewEpisodesPrefs {
   enabled: boolean;
   setEnabled: (enabled: boolean) => void;
-  /** The battery note (title page's bell) was shown: it is not shown again. */
-  batteryHintSeen: boolean;
-  setBatteryHintSeen: () => void;
 }
 
 /** Settings' "New episodes" switch (phone). */
@@ -30,8 +27,6 @@ export const useNewEpisodesPrefs = create<NewEpisodesPrefs>()(
     (set) => ({
       enabled: true,
       setEnabled: (enabled) => set({ enabled }),
-      batteryHintSeen: false,
-      setBatteryHintSeen: () => set({ batteryHintSeen: true }),
     }),
     { name: "hibiki-new-episodes" },
   ),

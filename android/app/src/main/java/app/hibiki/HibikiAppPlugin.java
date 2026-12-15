@@ -40,6 +40,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -55,8 +57,12 @@ import java.util.Set;
  * Back has nowhere left to go, keeping the screen on while a video plays, and turning the screen
  * for the player. The Back key itself arrives as a "hibikiback" window event (see MainActivity).
  */
-@CapacitorPlugin(name = "HibikiApp")
+@CapacitorPlugin(
+    name = "HibikiApp",
+    permissions = @Permission(alias = HibikiAppPlugin.NOTIFICATIONS, strings = { "android.permission.POST_NOTIFICATIONS" })
+)
 public class HibikiAppPlugin extends Plugin {
+    static final String NOTIFICATIONS = "notifications";
 
     /**
      * What the Kotlin hibiki left behind - the same package, so its private files are this app's now:
@@ -383,37 +389,30 @@ public class HibikiAppPlugin extends Plugin {
             || ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Asks for the notification permission (Android 13+) if it is not granted; answers whether it is now. */
+    /** Asks for the notification permission (Android 13+) if it is missing; answers, once the user has, whether notices are allowed. */
     @PluginMethod
     public void ensureNotifications(PluginCall call) {
-        boolean granted = notificationsAllowed();
-        if (!granted && getActivity() != null) {
-            androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 7303);
-        }
+        if (notificationsAllowed()) notificationsAnswered(call);
+        else requestPermissionForAlias(NOTIFICATIONS, call, "notificationsAnswered");
+    }
+
+    /** Asks the system rather than the permission: notices can also be switched off in its settings. */
+    @PermissionCallback
+    private void notificationsAnswered(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("granted", granted);
+        result.put("granted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         call.resolve(result);
     }
 
-    /** Whether the system's battery optimization is lifted for the app (it may then work in the background freely). */
+    /** The system's notification settings of the app; its general page on Android 7, which has no such screen to open. */
     @PluginMethod
-    public void batteryUnrestricted(PluginCall call) {
-        android.os.PowerManager power = getContext().getSystemService(android.os.PowerManager.class);
-        JSObject result = new JSObject();
-        result.put("unrestricted", power != null && power.isIgnoringBatteryOptimizations(getContext().getPackageName()));
-        call.resolve(result);
-    }
-
-    /** The system's own request to lift battery optimization for the app; the list of apps where that request is missing. */
-    @PluginMethod
-    public void openBatterySettings(PluginCall call) {
+    public void openNotificationSettings(PluginCall call) {
+        Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
         try {
-            getContext().startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException | SecurityException error) {
-            try {
-                getContext().startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (ActivityNotFoundException ignored) {
-            }
+            getContext().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException ignored) {
         }
         call.resolve();
     }

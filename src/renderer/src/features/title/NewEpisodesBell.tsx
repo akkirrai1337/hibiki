@@ -19,9 +19,7 @@ import { Modal } from "./Modal";
 export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatching, variant }: { sourceId: string; animeId: string; groupId: string | null; ongoing: boolean; inWatching: boolean; variant: "floating" | "glass" }) {
   const { t } = useTranslation();
   const enabled = useNewEpisodesPrefs((s) => s.enabled);
-  const batteryHintSeen = useNewEpisodesPrefs((s) => s.batteryHintSeen);
-  const setBatteryHintSeen = useNewEpisodesPrefs((s) => s.setBatteryHintSeen);
-  const [batteryHint, setBatteryHint] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const api = hibiki.newEpisodes;
   const bellQuery = useQuery({
     queryKey: ["episodeBell", sourceId, animeId],
@@ -41,11 +39,11 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
   const on = byHand || (bell === "auto" && ongoing && inWatching);
   const toggle = useMutation({
     mutationFn: async () => {
-      if (!on) await api?.ensurePermission?.();
+      // Answers once the system's request has been answered; the bell is switched on either way.
+      const allowed = on || ((await api?.ensurePermission?.()) ?? true);
       if (bell) await api!.setBell(sourceId, animeId, on ? "off" : "on");
       if (site && (on ? site.groupIds.length > 0 : groupId !== null)) await hibiki.sources.subscription.set(sourceId, animeId, on ? null : groupId);
-      // Once, on the first bell switched on: phones' battery savers may hold notices back.
-      if (!on && !batteryHintSeen && api?.batteryUnrestricted && !(await api.batteryUnrestricted().catch(() => true))) setBatteryHint(true);
+      if (!allowed) setBlocked(true);
     },
     onError: (error) => log.warn("episodes", "the bell was not switched:", error),
     // Asked again either way, so the bell shows what is really on.
@@ -55,20 +53,19 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
   if (!ongoing && !byHand) return null;
   // With only the site to ask there is nothing to follow until the dubs are known.
   if (!bell && !on && groupId === null) return null;
-  const closeBatteryHint = (openSettings: boolean) => {
-    setBatteryHint(false);
-    setBatteryHintSeen();
-    if (openSettings) void api?.openBatterySettings?.();
+  const closeBlocked = (openSettings: boolean) => {
+    setBlocked(false);
+    if (openSettings) void api?.openNotificationSettings?.();
   };
   return (<>
     <AnimatePresence>
-      {batteryHint && (
-        <Modal onDismiss={() => closeBatteryHint(false)}>
-          <h2 className="text-base font-bold text-text">{t("newEpisodes.battery.title")}</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">{t("newEpisodes.battery.hint")}</p>
+      {blocked && (
+        <Modal onDismiss={() => closeBlocked(false)}>
+          <h2 className="text-base font-bold text-text">{t("newEpisodes.blocked.title")}</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{t("newEpisodes.blocked.hint")}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => closeBatteryHint(false)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("newEpisodes.battery.later")}</button>
-            <button type="button" onClick={() => closeBatteryHint(true)} className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90">{t("newEpisodes.battery.open")}</button>
+            <button type="button" onClick={() => closeBlocked(false)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("newEpisodes.blocked.later")}</button>
+            <button type="button" onClick={() => closeBlocked(true)} className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90">{t("newEpisodes.blocked.open")}</button>
           </div>
         </Modal>
       )}

@@ -90,12 +90,10 @@ export interface HibikiApi {
     setBell(sourceId: string, animeId: string, bell: EpisodeBell): Promise<void>;
     /** Shows the notices (texts are the renderer's, in the app's language); whether they could be. */
     notify?(items: Array<{ key: string; title: string; text: string; url: string }>, labels: { channel?: "site"; channelName: string; summary: string }): Promise<boolean>;
-    /** Asks for the notification permission where it is missing; whether it is granted now. */
+    /** Asks for the notification permission where it is missing; once that is answered, whether notices are allowed. */
     ensurePermission?(): Promise<boolean>;
-    /** Whether the system's battery optimization is already lifted for the app. */
-    batteryUnrestricted?(): Promise<boolean>;
-    /** Opens the system's screen to lift battery optimization for the app. */
-    openBatterySettings?(): Promise<void>;
+    /** Opens the system's notification settings of the app. */
+    openNotificationSettings?(): Promise<void>;
   };
   sources: {
     list(): Promise<SourceInfo[]>;

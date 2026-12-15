@@ -52,10 +52,11 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
             {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-muted">{meta}</p>}
           </div>
         </>;
-        const base = "flex w-[11.5rem] shrink-0 items-center gap-2.5 rounded-xl p-1.5";
+        // The ring is drawn inside the card: outside it, the scroller would cut its top edge off.
+        const base = "flex w-[11.5rem] shrink-0 items-center gap-2.5 rounded-xl p-1.5 ring-1 ring-inset";
         return item.id === animeId
-          ? <div key={item.id} ref={currentRef as React.RefObject<HTMLDivElement>} aria-current="true" className={cn(base, "bg-accent/15 ring-1 ring-accent/60")}>{inner}</div>
-          : <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} title={item.title} className={cn(base, "bg-text/[.04] opacity-75 ring-1 ring-border transition hover:bg-text/[.08] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none")}>{inner}</Link>;
+          ? <div key={item.id} ref={currentRef as React.RefObject<HTMLDivElement>} aria-current="true" className={cn(base, "bg-accent/15 ring-accent/60")}>{inner}</div>
+          : <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} title={item.title} className={cn(base, "bg-text/[.04] opacity-75 ring-border transition hover:bg-text/[.08] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none")}>{inner}</Link>;
       })}
     </div>
   </div>;
