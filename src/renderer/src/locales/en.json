@@ -43,6 +43,7 @@
     "readDescription": "Read description",
     "hideDescription": "Hide description",
     "typeFallback": "ANIME",
+    "close": "Close",
     "cancel": "Cancel",
     "retry": "Retry",
     "save": "Save",
@@ -498,8 +499,6 @@
       "librarySync": "Library sync",
       "activitySync": "Watch activity"
     },
-    "settings": "Settings",
-    "settingsTitle": "Source settings",
     "settingsEmpty": "This source has nothing to configure.",
     "accountSignIn": "Sign in",
     "accountSignInOnSite": "Sign in on the site",

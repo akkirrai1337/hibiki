@@ -104,7 +104,7 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
           after a successful sign-in rather than closing itself - the same source usually has a
           library-sync switch worth a look at that moment, and the refused action is already live
           behind it. */}
-      {source && settingsOpen && <SourceSettingsDialog source={source} onClose={close} />}
+      <SourceSettingsDialog source={settingsOpen ? source : null} onClose={close} />
     </SignInPromptContext.Provider>
   );
 }

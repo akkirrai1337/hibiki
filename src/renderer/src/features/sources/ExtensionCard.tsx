@@ -1,13 +1,13 @@
 // One source in the Extensions tab: icon, name, language, capabilities and its install/update actions.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { isMobile } from "@/lib/mobile";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { RefreshCw, Radio, Check, Trash2, Sparkles, Play, Layers, Shuffle, Activity, UserRound, MessageSquare, Star, Settings2 } from "lucide-react";
+import { RefreshCw, Radio, Check, Sparkles, Play, Layers, Shuffle, Activity, UserRound, MessageSquare, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isExtensionVersionNewer } from "@/lib/version";
 import { supportsHostApi } from "@shared/hostApi";
-import { BottomSheet, SheetOption } from "@/components/BottomSheet";
+import { languageBadge } from "./language";
 import type { MarketplaceExtension, SourceCapability } from "@shared/types";
 
 const CAPABILITY_ICONS: Record<SourceCapability, typeof Sparkles> = {
@@ -57,11 +57,6 @@ const CAPABILITY_LABEL_KEYS: Record<SourceCapability, string> = {
   ACTIVITY_SYNC: "sources.capability.activitySync",
 };
 
-/** The short code shown next to a version: the tag in capitals, with Ukrainian as UA (the country people know it by). */
-function languageBadge(lang: string): string {
-  return lang.toLowerCase() === "uk" ? "UA" : lang.toUpperCase();
-}
-
 const MOBILE_CARD_STYLE: React.CSSProperties = { contentVisibility: "auto", containIntrinsicSize: "auto 104px" };
 
 export function ExtensionCard({
@@ -72,9 +67,7 @@ export function ExtensionCard({
   errorMessage,
   selected,
   onInstall,
-  onUninstall,
-  onOpenSettings,
-  hasSettings,
+  onManage,
   onSelect,
 }: {
   extension: MarketplaceExtension;
@@ -84,9 +77,7 @@ export function ExtensionCard({
   errorMessage?: string;
   selected: boolean;
   onInstall: () => void;
-  onUninstall: () => void;
-  onOpenSettings: () => void;
-  hasSettings: boolean;
+  onManage: () => void;
   onSelect: () => void;
 }) {
   const { t } = useTranslation();
@@ -103,7 +94,6 @@ export function ExtensionCard({
   const versionLabel = installedVersion && !upToDate && installedVersion !== extension.version
     ? `${installedVersion} → ${extension.version}`
     : installedVersion ?? extension.version;
-  const [menuOpen, setMenuOpen] = useState(false);
   const clickable = installedVersion !== null && !installing;
   // Ordered by what a person actually chooses a source on, then cut - see CAPABILITY_PRIORITY.
   const orderedCapabilities = useMemo(
@@ -194,47 +184,14 @@ export function ExtensionCard({
             {t("sources.install")}
           </button>
         ) : (
-          <div className="relative shrink-0">
-            <button
-              onClick={() => setMenuOpen((v) => !v)}
-              disabled={installing}
-              className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/[.06] disabled:opacity-50"
-            >
-              {t("sources.manage")}
-            </button>
-            {/* Phone: a sheet. The dropdown below sits inside the card, whose content-visibility clips
-                whatever leaves its box - the menu opened out of sight and the button seemed dead. */}
-            {isMobile && (
-              <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={extension.name}>
-                {!upToDate && <SheetOption icon={<RefreshCw className="h-5 w-5" strokeWidth={2} />} label={t("sources.update")} onClick={() => { setMenuOpen(false); onInstall(); }} />}
-                {hasSettings && <SheetOption icon={<Settings2 className="h-5 w-5" strokeWidth={2} />} label={t("sources.settings")} onClick={() => { setMenuOpen(false); onOpenSettings(); }} />}
-                <SheetOption danger icon={<Trash2 className="h-5 w-5" strokeWidth={2} />} label={t("sources.uninstall")} onClick={() => { setMenuOpen(false); onUninstall(); }} />
-              </BottomSheet>
-            )}
-            <AnimatePresence>
-              {menuOpen && !isMobile && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                  {/* No `scale` - see LibraryButton in anime.$sourceId.$animeId.tsx for why. */}
-                  <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 45 }}
-                    className="absolute right-0 top-9 z-50 w-40 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
-                  >
-                    {!upToDate && (
-                      <button onClick={() => { setMenuOpen(false); onInstall(); }} className="block w-full px-3 py-2 text-left text-sm text-text hover:bg-text/[.06]">{t("sources.update")}</button>
-                    )}
-                    {hasSettings && (
-                      <button onClick={() => { setMenuOpen(false); onOpenSettings(); }} className="block w-full px-3 py-2 text-left text-sm text-text hover:bg-text/[.06]">{t("sources.settings")}</button>
-                    )}
-                    <button onClick={() => { setMenuOpen(false); onUninstall(); }} className="block w-full px-3 py-2 text-left text-sm text-rose-400 hover:bg-text/[.06]">{t("sources.uninstall")}</button>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
+          // Opens everything about the source in one window: its update, settings and removal.
+          <button
+            onClick={onManage}
+            disabled={installing}
+            className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/[.06] disabled:opacity-50"
+          >
+            {t("sources.manage")}
+          </button>
         )}
       </div>
       {(blockedUpdate || (installedVersion === null && needsNewerApp)) && (

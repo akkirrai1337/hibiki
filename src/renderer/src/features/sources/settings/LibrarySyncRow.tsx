@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Clock,
 import { hibiki } from "@/lib/hibiki";
 import { Switch } from "@/components/Switch";
 import { cn } from "@/lib/cn";
+import { useBackHandler } from "@/lib/mobile";
 import { DialogTitle } from "@/components/dialogParts";
 import { planSize, planSync, type SyncDirection } from "@/lib/librarySync";
 import type { SourceSetting } from "@shared/types";
@@ -250,6 +251,8 @@ function SyncChoiceDialog({
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
+  // The phone's Back answers this question, not the sheet under it (and nothing while a run is on).
+  useBackHandler(true, () => onDismiss?.());
   useEffect(() => {
     if (!onDismiss) return;
     const onKey = (event: KeyboardEvent) => {
@@ -265,10 +268,10 @@ function SyncChoiceDialog({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[70]" onClick={onDismiss}>
+      <div className="fixed inset-0 z-[90]" onClick={onDismiss}>
         <div className={cn("absolute bg-black/50", PAGE_AREA)} />
       </div>
-      <div className={cn("pointer-events-none fixed z-[71] flex items-center justify-center p-6", PAGE_AREA)}>
+      <div className={cn("pointer-events-none fixed z-[91] flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}

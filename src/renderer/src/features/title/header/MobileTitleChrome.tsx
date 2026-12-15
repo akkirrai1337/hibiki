@@ -10,6 +10,11 @@ import { cn } from "@/lib/cn";
 import { resizedBackdropUrl } from "@/lib/titleLogo";
 import { TitleLogoImage } from "./TitleLogoImage";
 
+function fadeDown(solid: number): React.CSSProperties {
+  const mask = `linear-gradient(to bottom, #000 ${solid}%, transparent)`;
+  return { maskImage: mask, WebkitMaskImage: mask };
+}
+
 /**
  * Phone only: the title's art across the top of its page, running under the status bar and fading into
  * the page, plus round Back and open-on-site buttons that stay over it.
@@ -24,31 +29,26 @@ export function MobileTitleChrome({ posterUrl, backdropUrl, logoUrl, siteUrl, be
   const navigate = useNavigate();
   // Kept by address, so moving on to another title starts from its poster again.
   const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
+  const wide = backdropUrl !== null && loadedBackdrop === backdropUrl;
   const fade = "transition-opacity duration-500 ease-out motion-reduce:transition-none";
   // Dense enough to read over the page's text once it scrolls underneath, not only over artwork.
   const button = "flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/10 backdrop-blur-md active:bg-black/80";
   return <>
-    {/* Dissolves into whatever is behind the page (a mask, as the profile banner does) - a fade to the
-        plain background colour cut off hard against a background theme's own tint. */}
-    <div
-      className="absolute inset-x-0 -z-10 overflow-hidden"
-      style={{
-        top: "calc(-1 * var(--safe-top))",
-        height: "calc(19rem + var(--safe-top))",
-        maskImage: "linear-gradient(to bottom, #000 50%, transparent)",
-        WebkitMaskImage: "linear-gradient(to bottom, #000 50%, transparent)",
-      }}
-    >
-      {/* In each layer, dark only at the top, behind the status bar and the round buttons; below, a wash of
-          the page's own colour, so the title over it reads in either theme. */}
-      {posterUrl && <PosterImage src={posterUrl} alt="" className="h-full w-full object-cover object-[center_22%] opacity-75" />}
-      <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.45), rgb(var(--color-bg) / 0.3) 40%, rgb(var(--color-bg) / 0.65))" }} />
-      {backdropUrl && <div key={backdropUrl} className={cn("absolute inset-0", fade, loadedBackdrop === backdropUrl ? "opacity-100" : "opacity-0")}>
-        <SmoothImage src={resizedBackdropUrl(backdropUrl)} alt="" onLoad={() => setLoadedBackdrop(backdropUrl)} className="h-full w-full object-cover object-[center_22%]" />
-        {/* Wide art is busy where the header's text lies over it: the page's colour comes in sooner and deeper. */}
-        <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.5), rgb(var(--color-bg) / 0.1) 22%, rgb(var(--color-bg) / 0.5) 52%, rgb(var(--color-bg) / 0.93) 82%)" }} />
-      </div>}
-    </div>
+    {/* Each picture dissolves into whatever is behind the page (a mask, as the profile banner does) - a fade
+        to the plain background colour cut off hard against a background theme's own tint. In each, dark only
+        at the top, behind the status bar and the round buttons. */}
+    {/* The poster is tall and is shown from its top, with room to run on behind the text, under a wash of the
+        page's own colour so that reads in either theme. */}
+    {posterUrl && <div className={cn("absolute inset-x-0 -z-10 h-[calc(26rem+var(--safe-top))] overflow-hidden", fade, wide && "opacity-0")} style={{ top: "calc(-1 * var(--safe-top))", ...fadeDown(40) }}>
+      <PosterImage src={posterUrl} alt="" className="h-full w-full object-cover object-top" />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.4), transparent 20%, rgb(var(--color-bg) / 0.55) 40%, rgb(var(--color-bg) / 0.85) 54%, rgb(var(--color-bg) / 0.92))" }} />
+    </div>}
+    {/* The wide art keeps its own 16:9, so nothing is cut off its sides: it ends about where the name
+        begins. Only a screen much narrower or wider than a phone's crops it. */}
+    {backdropUrl && <div key={backdropUrl} className={cn("absolute inset-x-0 -z-10 aspect-video max-h-[calc(19rem+var(--safe-top))] min-h-[calc(12.5rem+var(--safe-top))] overflow-hidden", fade, !wide && "opacity-0")} style={{ top: "calc(-1 * var(--safe-top))", ...fadeDown(62) }}>
+      <SmoothImage src={resizedBackdropUrl(backdropUrl)} alt="" onLoad={() => setLoadedBackdrop(backdropUrl)} className="h-full w-full object-cover object-[center_22%]" />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.45), transparent 35%)" }} />
+    </div>}
     {/* The logo, centred on the clear part of the art: between the round buttons' row and the name
         (Overview starts it at 11.5rem). */}
     <TitleLogoImage url={logoUrl} className="absolute inset-x-0 top-12 -z-10 h-32 items-center justify-center" imageClassName="h-24 w-[min(70%,18rem)] object-contain" />

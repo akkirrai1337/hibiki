@@ -43,6 +43,7 @@
     "readDescription": "Читать описание",
     "hideDescription": "Скрыть описание",
     "typeFallback": "АНИМЕ",
+    "close": "Закрыть",
     "cancel": "Отмена",
     "retry": "Повторить",
     "save": "Сохранить",
@@ -510,8 +511,6 @@
       "librarySync": "Синхронизация списков",
       "activitySync": "Активность просмотра"
     },
-    "settings": "Настройки",
-    "settingsTitle": "Настройки источника",
     "settingsEmpty": "У этого источника нечего настраивать.",
     "accountSignIn": "Войти",
     "accountSignInOnSite": "Войти через сайт",

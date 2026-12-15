@@ -90,3 +90,8 @@ export function LanguageRows({ languages, selected, onToggle }: { languages: str
     </>
   );
 }
+
+/** The short code shown next to a version: the tag in capitals, with Ukrainian as UA (the country people know it by). */
+export function languageBadge(lang: string): string {
+  return lang.toLowerCase() === "uk" ? "UA" : lang.toUpperCase();
+}

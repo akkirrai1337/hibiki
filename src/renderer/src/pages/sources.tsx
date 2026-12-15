@@ -26,7 +26,7 @@ const UPDATE_ALL_CONCURRENCY = 3;
 /** `embedded`: shown inside another screen (Settings' category, onboarding) - on the phone that
  * screen already has the header and the side padding. */
 export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
-  // Which source's settings screen is open, if any. One at a time: the screen is modal, and a
+  // Which source's window is open, if any. One at a time: the screen is modal, and a
   // source is identified by id so it survives the list refreshing underneath it.
   const [settingsSourceId, setSettingsSourceId] = useState<string | null>(null);
   const { t } = useTranslation();
@@ -51,19 +51,8 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   const installedSources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const repositories = useQuery({ queryKey: ["repositories"], queryFn: () => hibiki.sources.repositories.list() });
-  // Which installed sources have anything to configure. The cards below are built from marketplace
-  // entries, which carry no settings - only the installed manifest does.
-  const sourcesWithSettings = useMemo(
-    () =>
-      new Set(
-        (installedSources.data ?? [])
-          .filter((source) => (source.settings?.length ?? 0) > 0)
-          .map((source) => source.id),
-      ),
-    [installedSources.data],
-  );
   const settingsSource = useMemo(
-    () => (installedSources.data ?? []).find((source) => source.id === settingsSourceId),
+    () => (installedSources.data ?? []).find((source) => source.id === settingsSourceId) ?? null,
     [installedSources.data, settingsSourceId],
   );
   const marketplace = useQuery({
@@ -166,6 +155,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const updateAvailableExtensions = installedExtensions.filter((e) =>
     isExtensionUpdateAvailable(e, installedVersions, installed.data?.resolvers ?? {}, mergedExtensions),
   );
+  const settingsUpdate = updateAvailableExtensions.find((extension) => extension.id === settingsSourceId);
   const upToDateExtensions = installedExtensions.filter((e) => !updateAvailableExtensions.includes(e));
   const availableExtensions = visibleExtensions.filter((e) => !installedVersions.has(e.id));
 
@@ -409,12 +399,10 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 installingIds={installingIds}
                 installErrors={installErrors}
                 activeSourceId={activeSourceId ?? installedSources.data?.[0]?.id ?? null}
-                onOpenSettings={setSettingsSourceId}
-                sourcesWithSettings={sourcesWithSettings}
+                onManage={setSettingsSourceId}
                 onInstall={installExtension}
                 onUpdateAll={() => void updateAll()}
                 updateAllInProgress={updateAllInProgress}
-                onUninstall={uninstallExtension}
                 onSelect={setActiveSourceId}
               />
             </motion.div>
@@ -449,10 +437,19 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
             onDismiss={() => setRepositoryPendingRemoval(null)}
           />
         )}
-        {settingsSource && (
-          <SourceSettingsDialog source={settingsSource} onClose={() => setSettingsSourceId(null)} />
-        )}
       </AnimatePresence>
+      <SourceSettingsDialog
+        source={settingsSource}
+        actions={settingsSource ? {
+          updateTo: settingsUpdate?.version ?? null,
+          updating: installingIds.has(settingsSource.id),
+          error: installErrors[settingsSource.id],
+          isApk: !!sourceExtensions.find((extension) => extension.id === settingsSource.id)?.apkPackage,
+          onUpdate: () => { if (settingsUpdate) void installExtension(settingsUpdate); },
+          onUninstall: () => { setSettingsSourceId(null); void uninstallExtension(settingsSource.id); },
+        } : undefined}
+        onClose={() => setSettingsSourceId(null)}
+      />
     </div>
   );
 }

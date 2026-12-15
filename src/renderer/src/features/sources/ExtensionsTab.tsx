@@ -32,11 +32,9 @@ export function ExtensionsTab({
   installErrors,
   activeSourceId,
   onInstall,
-  onOpenSettings,
-  sourcesWithSettings,
+  onManage,
   onUpdateAll,
   updateAllInProgress,
-  onUninstall,
   onSelect,
 }: {
   state: "loading" | "error" | "loaded";
@@ -55,11 +53,9 @@ export function ExtensionsTab({
   onInstall: (extension: MarketplaceExtension) => void;
   onUpdateAll: () => void;
   updateAllInProgress: boolean;
-  onUninstall: (id: string) => void;
-  onOpenSettings: (id: string) => void;
+  onManage: (id: string) => void;
   /** Ids whose installed manifest declares any settings - the marketplace entries these cards are
    * built from carry no settings of their own. */
-  sourcesWithSettings: Set<string>;
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -79,7 +75,7 @@ export function ExtensionsTab({
           <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
             <AnimatePresence initial={false}>
               {updateAvailable.map((extension) => (
-                <ExtensionCard key={extension.id} extension={extension} installedVersion={installedVersions.get(extension.id) ?? null} updateAvailable installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={extension.id === activeSourceId} onInstall={() => onInstall(extension)} onUninstall={() => onUninstall(extension.id)} onOpenSettings={() => onOpenSettings(extension.id)} hasSettings={sourcesWithSettings.has(extension.id)} onSelect={() => onSelect(extension.id)} />
+                <ExtensionCard key={extension.id} extension={extension} installedVersion={installedVersions.get(extension.id) ?? null} updateAvailable installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={extension.id === activeSourceId} onInstall={() => onInstall(extension)} onManage={() => onManage(extension.id)} onSelect={() => onSelect(extension.id)} />
               ))}
             </AnimatePresence>
           </div>
@@ -91,7 +87,7 @@ export function ExtensionsTab({
           <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
             <AnimatePresence initial={false}>
               {upToDate.map((extension) => (
-                <ExtensionCard key={extension.id} extension={extension} installedVersion={installedVersions.get(extension.id) ?? null} updateAvailable={false} installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={extension.id === activeSourceId} onInstall={() => onInstall(extension)} onUninstall={() => onUninstall(extension.id)} onOpenSettings={() => onOpenSettings(extension.id)} hasSettings={sourcesWithSettings.has(extension.id)} onSelect={() => onSelect(extension.id)} />
+                <ExtensionCard key={extension.id} extension={extension} installedVersion={installedVersions.get(extension.id) ?? null} updateAvailable={false} installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={extension.id === activeSourceId} onInstall={() => onInstall(extension)} onManage={() => onManage(extension.id)} onSelect={() => onSelect(extension.id)} />
               ))}
             </AnimatePresence>
           </div>
@@ -103,7 +99,7 @@ export function ExtensionsTab({
           <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
             <AnimatePresence initial={false}>
               {available.slice(0, availableShown).map((extension) => (
-                <ExtensionCard key={extension.id} extension={extension} installedVersion={null} installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={false} onInstall={() => onInstall(extension)} onUninstall={() => onUninstall(extension.id)} onOpenSettings={() => onOpenSettings(extension.id)} hasSettings={sourcesWithSettings.has(extension.id)} onSelect={() => onSelect(extension.id)} />
+                <ExtensionCard key={extension.id} extension={extension} installedVersion={null} installing={installingIds.has(extension.id)} errorMessage={installErrors[extension.id]} selected={false} onInstall={() => onInstall(extension)} onManage={() => onManage(extension.id)} onSelect={() => onSelect(extension.id)} />
               ))}
             </AnimatePresence>
           </div>

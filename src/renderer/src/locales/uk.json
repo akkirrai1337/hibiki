@@ -43,6 +43,7 @@
     "readDescription": "Читати опис",
     "hideDescription": "Приховати опис",
     "typeFallback": "АНІМЕ",
+    "close": "Закрити",
     "cancel": "Скасувати",
     "retry": "Повторити",
     "save": "Зберегти",
@@ -510,8 +511,6 @@
       "librarySync": "Синхронізація списків",
       "activitySync": "Активність перегляду"
     },
-    "settings": "Налаштування",
-    "settingsTitle": "Налаштування джерела",
     "settingsEmpty": "У цього джерела нічого налаштовувати.",
     "accountSignIn": "Увійти",
     "accountSignInOnSite": "Увійти через сайт",
