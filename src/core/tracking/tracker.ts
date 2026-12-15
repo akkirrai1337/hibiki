@@ -476,6 +476,7 @@ export async function listEntries(): Promise<TrackerListEntry[]> {
         altTitle: media.altTitle,
         coverUrl: media.coverUrl,
         status: item.entry?.status ?? null,
+        favourite: item.favourite,
         progress: item.entry?.progress ?? 0,
         episodes: item.media.episodes ?? null,
         score: null,

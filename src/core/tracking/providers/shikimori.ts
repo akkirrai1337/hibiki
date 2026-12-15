@@ -332,6 +332,7 @@ export const shikimoriProvider: TrackerProvider = {
   id: "shikimori",
   name: "Shikimori",
   capabilities: { favourite: true, import: true, refresh: true },
+  redirectUri: SHIKIMORI_REDIRECT,
   configured: () => shikimoriClientId() !== "" && clientSecret() !== "",
   authorizeUrl: (state) => shikimoriAuthorizeUrl(state),
   parseRedirect,

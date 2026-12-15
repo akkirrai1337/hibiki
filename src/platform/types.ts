@@ -226,6 +226,12 @@ export interface AppPort {
   updateKey(): string;
   /** Hands a URL to the system browser. */
   openExternal(url: string): Promise<void>;
+  /**
+   * Opens an in-app window at `url` and resolves with the URL once it navigates to
+   * `redirectPrefix` (the OAuth redirect), or null when the person closes it first. Absent where
+   * the system browser plus a deep link is the only path (Android).
+   */
+  openSignIn?(url: string, redirectPrefix: string): Promise<string | null>;
   relaunch(): void;
 }
 

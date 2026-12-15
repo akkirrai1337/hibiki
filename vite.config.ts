@@ -14,6 +14,7 @@ const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
 // The list trackers' OAuth clients, same sources. Shikimori's secret is not truly secret in a
 // desktop app (it ships with it), but it stays out of the repository like the ids.
 const malClientId = buildSecret("MAL_CLIENT_ID", root);
+const malClientSecret = buildSecret("MAL_CLIENT_SECRET", root);
 const shikimoriClientId = buildSecret("SHIKIMORI_CLIENT_ID", root);
 const shikimoriClientSecret = buildSecret("SHIKIMORI_CLIENT_SECRET", root);
 
@@ -51,6 +52,7 @@ export default defineConfig({
           define: {
             __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId),
             __MAL_CLIENT_ID__: JSON.stringify(malClientId),
+            __MAL_CLIENT_SECRET__: JSON.stringify(malClientSecret),
             __SHIKIMORI_CLIENT_ID__: JSON.stringify(shikimoriClientId),
             __SHIKIMORI_CLIENT_SECRET__: JSON.stringify(shikimoriClientSecret),
           },

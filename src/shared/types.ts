@@ -826,6 +826,7 @@ export interface TrackerListEntry {
   altTitle: string | null;
   coverUrl: string | null;
   status: TrackerStatus | null;
+  favourite: boolean;
   progress: number;
   episodes: number | null;
   score: number | null;

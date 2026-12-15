@@ -1,37 +1,16 @@
-// The MAL and Shikimori lists shown as one. At best the two services hold the same list (Shikimori
-// can import MAL's once), but each knows things the other does not: a score set on one site,
-// progress on the other, a Russian title only Shikimori has.
+// Several trackers' lists shown as one, for the "All" view and (later) the sync button. At best the
+// services hold the same list (Shikimori can import MAL's once), but each knows things the others
+// do not: a score set on one site, progress on another, a Russian title only Shikimori has.
 //
 // The merge is therefore additive: it takes the furthest progress and fills every missing field
-// from the other entry. It never copies one service's whole entry over the other's, and when two
+// from the other entries. It never copies one service's whole entry over another's, and when two
 // non-null values disagree it keeps the more recently updated one (a later edit is the intent),
 // falling back to the larger number when neither service says when it changed.
 //
-// Pure, so the rules are tested without a network - the same reason rules.ts and matching.ts are.
-import type { ExternalListTracker } from "@shared/trackers";
-import type { TrackerStatus } from "@shared/types";
+// Pure and in shared/, so the main process and the renderer merge the same way.
+import type { TrackerListEntry, TrackerStatus } from "./types";
 
-/** One service's entry for a title, as the combined list gets it. */
-export interface ExternalEntry {
-  tracker: ExternalListTracker;
-  /** The service's own id for the title. */
-  id: number;
-  /** The MAL id when the service knows it - what lets two entries be seen as the same title. */
-  malId: number | null;
-  title: string;
-  altTitle: string | null;
-  coverUrl: string | null;
-  status: TrackerStatus | null;
-  progress: number;
-  /** Total episodes, when the service says. */
-  episodes: number | null;
-  /** 0-10, or null when not rated. */
-  score: number | null;
-  /** Epoch ms of the service's last change, when it says. */
-  updatedAt: number | null;
-}
-
-/** One row of the combined list: what both services together know about a title. */
+/** One row of the combined list: what all the services together know about a title. */
 export interface MergedExternalEntry {
   /** Stable identity for the UI: the MAL id when shared, the service's own id otherwise. */
   key: string;
@@ -46,21 +25,21 @@ export interface MergedExternalEntry {
   /** The newest change across the services, for sorting. */
   updatedAt: number | null;
   /** The entries this was made from: which services have the title, and what each says. */
-  sources: ExternalEntry[];
+  sources: TrackerListEntry[];
 }
 
-function identityOf(entry: ExternalEntry): string {
-  return entry.malId != null ? `mal:${entry.malId}` : `${entry.tracker}:${entry.id}`;
+function identityOf(entry: TrackerListEntry): string {
+  return entry.malId != null ? `mal:${entry.malId}` : `${entry.tracker}:${entry.mediaId}`;
 }
 
 /** Whether `a` was changed more recently than `b`; ties and unknown times go to `a`. */
-function newer(a: ExternalEntry, b: ExternalEntry): boolean {
+function newer(a: TrackerListEntry, b: TrackerListEntry): boolean {
   if (a.updatedAt == null || b.updatedAt == null) return true;
   return a.updatedAt >= b.updatedAt;
 }
 
-/** The status both entries agree on: the newer service's, then the one with more progress. */
-function mergedStatus(entries: ExternalEntry[], progress: number, episodes: number | null): TrackerStatus | null {
+/** The status the services agree on: the newer service's, then the one with more progress. */
+function mergedStatus(entries: TrackerListEntry[], progress: number, episodes: number | null): TrackerStatus | null {
   const known = entries.filter((entry) => entry.status != null);
   if (known.length === 0) return null;
   if (episodes != null && episodes > 0 && progress >= episodes) return "completed";
@@ -79,7 +58,7 @@ function mergedStatus(entries: ExternalEntry[], progress: number, episodes: numb
   return best.status;
 }
 
-function mergedScore(entries: ExternalEntry[]): number | null {
+function mergedScore(entries: TrackerListEntry[]): number | null {
   const rated = entries.filter((entry) => entry.score != null);
   if (rated.length === 0) return null;
   const [first, ...rest] = rated;
@@ -90,14 +69,14 @@ function mergedScore(entries: ExternalEntry[]): number | null {
   return best.score;
 }
 
-function mergeGroup(entries: ExternalEntry[]): MergedExternalEntry {
+function mergeGroup(entries: TrackerListEntry[]): MergedExternalEntry {
   const progress = Math.max(...entries.map((entry) => entry.progress));
   const episodes = entries.reduce<number | null>(
     (max, entry) => (entry.episodes == null ? max : Math.max(max ?? 0, entry.episodes)),
     null,
   );
-  // MAL first: its title is the canonical English one. Shikimori's, which may be Russian, becomes
-  // the alternative name rather than replacing it.
+  // MAL first: its title is the canonical English one. Another service's title, which may be
+  // Russian, becomes the alternative name rather than replacing it.
   const mal = entries.find((entry) => entry.tracker === "mal");
   const other = entries.find((entry) => entry !== mal);
   const title = mal?.title || other?.title || entries[0].title;
@@ -124,12 +103,12 @@ function mergeGroup(entries: ExternalEntry[]): MergedExternalEntry {
 }
 
 /**
- * Combines both services' entries into one row per title. Entries the services know no shared id
- * for stay rows of their own - guessing that two titles are the same from their names is exactly
- * what this list must not do.
+ * Combines the services' entries into one row per title. Entries the services share no id for stay
+ * rows of their own - guessing that two titles are the same from their names is exactly what this
+ * must not do.
  */
-export function mergeExternalEntries(entries: ExternalEntry[]): MergedExternalEntry[] {
-  const groups = new Map<string, ExternalEntry[]>();
+export function mergeExternalEntries(entries: TrackerListEntry[]): MergedExternalEntry[] {
+  const groups = new Map<string, TrackerListEntry[]>();
   for (const entry of entries) {
     const key = identityOf(entry);
     const group = groups.get(key);

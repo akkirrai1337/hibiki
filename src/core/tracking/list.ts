@@ -15,6 +15,7 @@ export function toListEntry(tracker: TrackerId, item: TrackerLibraryItem): Track
     altTitle: item.media.altTitle,
     coverUrl: item.media.coverUrl,
     status: item.entry?.status ?? null,
+    favourite: item.entry?.favourite ?? false,
     progress: item.entry?.progress ?? 0,
     episodes: item.media.episodes,
     score: item.entry?.score ?? null,

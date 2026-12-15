@@ -38,7 +38,16 @@ export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider)
   const session = await loadSession(tracker);
   await saveSession(tracker, { ...session, pendingSince: Date.now(), pendingState: state, pendingVerifier: verifier, signInError: null });
   logger.info("tracking", `${provider.name} sign-in started in the browser`);
-  await getPlatform().app.openExternal(provider.authorizeUrl(state, verifier));
+  const app = getPlatform().app;
+  // Desktop: the login page in a window we can watch for the redirect. Elsewhere (Android) the
+  // system browser comes back through the deep link handler instead.
+  if (app.openSignIn) {
+    const redirect = await app.openSignIn(provider.authorizeUrl(state, verifier), provider.redirectUri);
+    if (redirect) await completeSignIn(tracker, provider, redirect);
+    else logger.info("tracking", `${provider.name} sign-in window closed`);
+    return;
+  }
+  await app.openExternal(provider.authorizeUrl(state, verifier));
 }
 
 /** Finishes a sign-in from the redirect the browser handed to the app. Never throws: the outcome

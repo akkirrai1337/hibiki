@@ -16,6 +16,7 @@ import { electronHttp } from "./http";
 import { electronPaths } from "./paths";
 import { electronPlayer } from "./player";
 import { electronSecureStore } from "./secureStore";
+import { openSignInWindow } from "./signInWindow";
 
 /** `getWindow` is read at emit time: the window can be recreated (macOS `activate`) while the
  * backend keeps running. */
@@ -54,6 +55,7 @@ export function createElectronPlatform(getWindow: () => BrowserWindow | null): P
       version: () => app.getVersion(),
       updateKey: () => desktopUpdateKey(process.platform, process.arch),
       openExternal: (url) => shell.openExternal(url),
+      openSignIn: (url, redirectPrefix) => openSignInWindow(url, redirectPrefix),
       relaunch() {
         app.relaunch();
         app.exit();

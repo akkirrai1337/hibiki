@@ -1034,7 +1034,16 @@
     "empty": "У списку порожньо.",
     "episodes": "еп.",
     "noStatus": "Без статусу",
-    "signInAgain": "Увійдіть знову"
+    "signInAgain": "Увійдіть знову",
+    "allServices": "Усі",
+    "search": "Пошук за назвою",
+    "sort": "Сортування",
+    "sortUpdated": "За оновленням",
+    "sortTitle": "За назвою",
+    "sortScore": "За оцінкою",
+    "noAccounts": "Поки не підключено жодного сервісу списків. Увійдіть у AniList, Shikimori або MyAnimeList у налаштуваннях.",
+    "categoryEmpty": "У цій категорії порожньо.",
+    "openSettings": "Відкрити налаштування"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Завантажується {{count}} серія",

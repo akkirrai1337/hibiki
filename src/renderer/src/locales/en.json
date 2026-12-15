@@ -1010,7 +1010,16 @@
     "empty": "Nothing on this list.",
     "episodes": "ep.",
     "noStatus": "No status",
-    "signInAgain": "Sign in again"
+    "signInAgain": "Sign in again",
+    "allServices": "All",
+    "search": "Search titles",
+    "sort": "Sort",
+    "sortUpdated": "Last updated",
+    "sortTitle": "Title",
+    "sortScore": "Score",
+    "noAccounts": "No list service is connected yet. Sign in to AniList, Shikimori or MyAnimeList in Settings.",
+    "categoryEmpty": "Nothing in this category.",
+    "openSettings": "Open settings"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",

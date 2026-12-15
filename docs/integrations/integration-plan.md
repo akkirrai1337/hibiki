@@ -258,7 +258,8 @@ fanned out to every linked tracker - not one merged remote entry.
 
 ### 5.3 MyAnimeList
 
-- Auth: code flow + PKCE (`plain`), `state`, public client (`MAL_CLIENT_ID` only).
+- Auth: code flow + PKCE (`plain`), `state`, public client (`MAL_CLIENT_ID`; `MAL_CLIENT_SECRET`
+  only when the registered client has one).
 - Refresh rotation as described in 4.3 - the highest-risk part of this phase.
 - List: `GET /users/@me/animelist?fields=list_status&limit=1000&status=...`, follow
   `paging.next`; `PUT/DELETE /anime/{id}/my_list_status`.

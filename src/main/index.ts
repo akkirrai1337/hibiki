@@ -12,6 +12,7 @@ import { ExtensionRuntime } from "../core/extensions/runtime";
 import { destroyAllPooledWindows } from "./extensions/browserFetchHost";
 import { destroyIdleResolverWindows } from "./extensions/browserResolveHost";
 import { destroyAllLoginWindows } from "./extensions/webLogin";
+import { destroyAllSignInWindows } from "../platform/electron/signInWindow";
 import { registerSourceHandlers } from "./ipc/sources";
 import { registerLibraryHandlers } from "./ipc/library";
 import { registerTrackingHandlers } from "./ipc/tracking";
@@ -431,6 +432,7 @@ app.on("before-quit", () => {
   destroyAllPooledWindows();
   destroyIdleResolverWindows();
   destroyAllLoginWindows();
+  destroyAllSignInWindows();
   // Idle extension worker threads would otherwise keep the process alive past the last window.
   extensionRuntime?.dispose();
   shutdownDiscordRpc();

@@ -67,6 +67,8 @@ export interface TrackerProvider {
   };
 
   // --- auth ------------------------------------------------------------------------------------
+  /** The hibiki:// URL the service redirects back to (registered with the OAuth app). */
+  readonly redirectUri: string;
   /** Whether this build has the client id/secret for it. */
   configured(): boolean;
   authorizeUrl(state: string, codeChallenge: string | null): string;

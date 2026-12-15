@@ -17,6 +17,7 @@ import {
 } from "../provider";
 
 declare const __MAL_CLIENT_ID__: string | undefined;
+declare const __MAL_CLIENT_SECRET__: string | undefined;
 
 const BASE = "https://api.myanimelist.net/v2";
 const OAUTH_AUTHORIZE = "https://myanimelist.net/v1/oauth2/authorize";
@@ -27,6 +28,11 @@ const client = createJsonClient({ minGapMs: 1000 });
 
 export function malClientId(): string {
   return typeof __MAL_CLIENT_ID__ === "string" ? __MAL_CLIENT_ID__.trim() : "";
+}
+
+/** Only some MAL clients are issued a secret; a public PKCE client has none. */
+function clientSecret(): string {
+  return typeof __MAL_CLIENT_SECRET__ === "string" ? __MAL_CLIENT_SECRET__.trim() : "";
 }
 
 interface OAuthTokens {
@@ -131,6 +137,7 @@ async function exchangeCode(code: string, codeVerifier: string | null): Promise<
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       client_id: malClientId(),
+      ...(clientSecret() ? { client_secret: clientSecret() } : {}),
       grant_type: "authorization_code",
       code,
       redirect_uri: MAL_REDIRECT,
@@ -147,6 +154,7 @@ async function refreshTokens(refreshToken: string): Promise<TrackerTokens> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       client_id: malClientId(),
+      ...(clientSecret() ? { client_secret: clientSecret() } : {}),
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     }).toString(),
@@ -274,6 +282,7 @@ export const myAnimeListProvider: TrackerProvider = {
   id: "mal",
   name: "MyAnimeList",
   capabilities: { favourite: false, import: true, refresh: true },
+  redirectUri: MAL_REDIRECT,
   configured: () => malClientId() !== "",
   authorizeUrl,
   parseRedirect,

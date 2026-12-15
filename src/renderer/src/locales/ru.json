@@ -1034,7 +1034,16 @@
     "empty": "В списке пусто.",
     "episodes": "эп.",
     "noStatus": "Без статуса",
-    "signInAgain": "Войдите снова"
+    "signInAgain": "Войдите снова",
+    "allServices": "Все",
+    "search": "Поиск по названию",
+    "sort": "Сортировка",
+    "sortUpdated": "По обновлению",
+    "sortTitle": "По названию",
+    "sortScore": "По оценке",
+    "noAccounts": "Пока не подключён ни один сервис списков. Войдите в AniList, Shikimori или MyAnimeList в настройках.",
+    "categoryEmpty": "В этой категории пусто.",
+    "openSettings": "Открыть настройки"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Скачивается {{count}} серия",
