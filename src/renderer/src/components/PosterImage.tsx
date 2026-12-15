@@ -72,6 +72,9 @@ export function PosterImage({ src, srcSet, lazy = false, alt, onError, ...props 
   return (
     <img
       {...props}
+      // A new element once there is a picture to show: an <img> that has stood without one draws the
+      // browser's broken-image mark until the download is through, a fresh one draws nothing.
+      key={shown ? "shown" : "waiting"}
       ref={ref}
       src={shown}
       srcSet={shown ? usingSrcSet : undefined}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PullToRefresh, refetchFromFirstPage } from "@/components/PullToRefresh";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { measureElement, observeElementOffset, observeElementRect, useVirtualizer, type VirtualizerOptions } from "@tanstack/react-virtual";
 import { useTranslation } from "react-i18next";
 import { Radio } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
@@ -191,6 +191,22 @@ function useGridColumnCount(): number {
   return columns;
 }
 
+// A page behind another tab is display:none, so everything in it measures zero. Taken at face value,
+// that emptied the grid each time the tab was left, and coming back to it showed a blank page first
+// and then every card built anew: a flicker. What was measured while the page was on screen stands.
+const KEEP_WHILE_HIDDEN: Pick<VirtualizerOptions<HTMLElement, HTMLDivElement>, "observeElementRect" | "observeElementOffset" | "measureElement"> = {
+  observeElementRect: (instance, onRect) => observeElementRect(instance, (rect) => { if (rect.height > 0) onRect(rect); }),
+  observeElementOffset: (instance, onOffset) => observeElementOffset(instance, (offset, isScrolling) => {
+    if (instance.scrollElement?.clientHeight) onOffset(offset, isScrolling);
+  }),
+  measureElement: (element, entry, instance) => {
+    const size = measureElement(element, entry, instance);
+    if (size > 0) return size;
+    const index = instance.indexFromElement(element);
+    return instance.measurementsCache[index]?.size ?? instance.options.estimateSize(index);
+  },
+};
+
 // Row-virtualized version of PosterGrid, for the actual (potentially hundreds-of-cards-deep, once
 // enough pages have loaded) catalog list - `content-visibility: auto` on each AnimeCard (see that
 // component) already skips paint/layout for off-screen cards, but every one of them still exists
@@ -209,13 +225,22 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
     return out;
   }, [items, columns]);
 
-  // The virtualizer needs the actual scrolling element, but this page doesn't own one itself -
-  // it's rendered straight inside __root.tsx's own per-page `overflow-y-auto` wrapper (see that
-  // file), which is also what remembers scroll position across a page revisit by simply never
-  // unmounting. Reaching up to `parentElement` piggybacks on that existing scroll container
-  // instead of introducing a second, nested one (which would need its own scroll-position story).
+  // The page's own scroll box (__root.tsx gives every persisted page one), and how far down it the
+  // grid starts - below the page's header.
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  const containerRef = useCallback((node: HTMLDivElement | null) => setScrollElement(node?.parentElement ?? null), []);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const containerRef = useCallback((node: HTMLDivElement | null) => {
+    const box = node?.closest<HTMLElement>("[data-page-scroll]");
+    if (!node || !box) return;
+    setScrollElement(box);
+    // The header can change height (the genres wrap to another line), which resizes the page around the grid.
+    const observer = new ResizeObserver(() => {
+      if (box.clientHeight > 0) setScrollMargin(Math.round(node.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop));
+    });
+    observer.observe(box);
+    if (node.parentElement) observer.observe(node.parentElement);
+    return () => observer.disconnect();
+  }, []);
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
@@ -226,6 +251,8 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
     estimateSize: () => (isMobile ? 360 : 400),
     overscan: 4,
     gap: GRID_GAP_Y,
+    scrollMargin,
+    ...KEEP_WHILE_HIDDEN,
   });
 
   // `containerRef` has to be attached in both branches below (it's what resolves `scrollElement`
@@ -245,7 +272,7 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
             key={virtualRow.key}
             ref={rowVirtualizer.measureElement}
             data-index={virtualRow.index}
-            style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${virtualRow.start}px)` }}
+            style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${virtualRow.start - scrollMargin}px)` }}
           >
             <div className="grid gap-x-4 mobile:gap-x-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
               {rows[virtualRow.index].map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}

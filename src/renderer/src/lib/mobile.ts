@@ -65,22 +65,20 @@ export function installBackButton(goBack: () => void, goUp: () => boolean): () =
 
 // --- page transitions ---------------------------------------------------------------------------
 // Only the incoming page moves - the outgoing one is already gone (hidden or unmounted) by the
-// time the route resolves. Switching tabs is a short fade in place; going
+// time the route resolves. Switching tabs does not move at all; going
 // to a title slides in from the right, coming back from the left. Nothing for the player: the screen
 // turns on the way in and out, and a slide on top of that only reads as a stutter.
 // Never from fully transparent: the WebView does not draw a layer at opacity 0, so the new page
 // stayed blank for the whole animation and only popped in after it - a flash on every switch.
 
 // Tabs, and the screens that are part of one (the library's views; settings and sources under the
-// profile): moving between them fades in place rather than sliding.
+// profile): moving between them just shows the other one. Each is kept ready, so it appears whole;
+// fading it in from a dimmed page made the screen blink dark at every switch.
 const TOP_LEVEL = new Set(["/", "/catalog", "/search", "/library", "/history", "/downloads", "/profile", "/settings", "/sources"]);
-// The library's three views share one switch at their top: picking one only slides that switch's
-// highlight (see LibrarySegments) - the page itself doesn't move.
-const LIBRARY_VIEWS = new Set(["/library", "/history", "/downloads"]);
 
 // Tab pages already shown once. A tab's first visit builds it from nothing - its first render, its
 // data, its images - which on a phone outlasts the transition, so it played out unseen over a
-// skeleton and the page popped in after. The first visit just shows the page; later visits fade.
+// skeleton and the page popped in after. The first visit just shows the page.
 const shownPages = new WeakSet<HTMLElement>();
 
 function tabPageBox(pathname: string): HTMLElement | null {
@@ -108,25 +106,19 @@ export function usePageTransition(pathname: string): void {
     if (tabBox) shownPages.add(tabBox);
     if (!from || from.pathname === pathname || firstVisit) return;
     if (pathname.startsWith("/watch/") || from.pathname.startsWith("/watch/")) return;
-    if (LIBRARY_VIEWS.has(pathname) && LIBRARY_VIEWS.has(from.pathname)) return;
+    if (TOP_LEVEL.has(pathname) && TOP_LEVEL.has(from.pathname)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const box = tabBox ?? document.querySelector<HTMLElement>('[data-scroll-restoration-id="app-main"]');
     if (!box) return;
 
-    const fade = TOP_LEVEL.has(pathname) && TOP_LEVEL.has(from.pathname);
-    // A tab fades in place - a place of its own, not something arriving from anywhere.
-    const start: Keyframe = fade
-      ? { opacity: 0.4 }
-      : { opacity: 0.5, transform: `translateX(${index < from.index ? -32 : 32}px)` };
-    const options: KeyframeAnimationOptions = fade
-      ? { duration: 160, easing: "ease-out" }
-      : { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+    const start: Keyframe = { opacity: 0.5, transform: `translateX(${index < from.index ? -32 : 32}px)` };
+    const options: KeyframeAnimationOptions = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 
     // A page shown for the first time can take longer to lay out and draw than the whole animation,
     // which then ran out before anything was on screen - no transition at all. So the page is first
     // drawn as the animation's first frame, and the animation starts once that frame is up.
     box.style.opacity = String(start.opacity);
-    if (start.transform) box.style.transform = String(start.transform);
+    box.style.transform = String(start.transform);
     const reset = () => {
       box.style.opacity = "";
       box.style.transform = "";

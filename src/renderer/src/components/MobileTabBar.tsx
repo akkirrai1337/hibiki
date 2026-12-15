@@ -29,17 +29,19 @@ function tabFor(pathname: string): TabPath | null {
 
 /**
  * The page colour behind the status bar, so nothing scrolls visibly under the clock and icons. Solid
- * everywhere except the screens whose artwork is meant to run under the bar (the home hero, a title's
- * poster, the profile's banner): there it fades in over the first stretch of scrolling, as the
- * artwork leaves. Solid, it is the page's own colour, so a header continues under the bar unbroken.
+ * everywhere except the screens whose artwork is meant to run under the bar (a title's poster, the
+ * profile's banner): there it fades in over the first stretch of scrolling, as the artwork leaves.
+ * Home never has it: the whole page runs under the bar, however far it is scrolled. Solid, it is the page's own colour, so a header continues under the bar unbroken.
  */
 export function MobileStatusScrim() {
   const scrim = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
-  const artwork = pathname === "/" || pathname === "/profile" || pathname.startsWith("/anime/");
+  const artwork = pathname === "/profile" || pathname.startsWith("/anime/");
   const artworkRef = useRef(artwork);
   artworkRef.current = artwork;
-  const opacityFor = (scrollTop: number) => (artworkRef.current ? Math.min(1, scrollTop / 160) : 1);
+  const bareRef = useRef(false);
+  bareRef.current = pathname === "/";
+  const opacityFor = (scrollTop: number) => bareRef.current ? 0 : (artworkRef.current ? Math.min(1, scrollTop / 160) : 1);
   useEffect(() => {
     // scroll does not bubble, but capturing on the document sees every page's own scroll box.
     const onScroll = (event: Event) => {
