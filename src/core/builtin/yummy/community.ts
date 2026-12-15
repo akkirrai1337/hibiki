@@ -1,5 +1,5 @@
 // Comments and reviews. Reading is public; writing needs the account.
-import type { SourceComment, SourceReview } from "@shared/types";
+import type { CommentSort, SourceComment, SourceReview } from "@shared/types";
 import type { SourceContext } from "../types";
 import { avatarOf } from "./account";
 import { callApi, requireAccount, text } from "./api";
@@ -8,6 +8,7 @@ type Avatars = Parameters<typeof avatarOf>[0];
 
 interface YummyComment {
   id: number;
+  user_id?: number | null;
   name?: string | null;
   avatars?: Avatars;
   text?: string | null;
@@ -22,6 +23,7 @@ interface YummyComment {
 
 const toComment = (item: YummyComment): SourceComment => ({
   id: String(item.id),
+  authorId: item.user_id ? String(item.user_id) : null,
   authorName: text(item.name) ?? "",
   authorAvatarUrl: avatarOf(item.avatars),
   text: item.text ?? "",
@@ -34,15 +36,16 @@ const toComment = (item: YummyComment): SourceComment => ({
   parentId: item.parent_id ? String(item.parent_id) : null,
 });
 
-export async function listComments(context: SourceContext, request: { animeId: string; parentId?: string | null; offset?: number }): Promise<SourceComment[]> {
+export async function listComments(context: SourceContext, request: { animeId: string; parentId?: string | null; offset?: number; sort?: CommentSort }): Promise<SourceComment[]> {
   const skip = request.offset ?? 0;
   const path = request.parentId
     ? `/comments/${encodeURIComponent(request.parentId)}/children?skip=${skip}`
-    : `/comments/anime/${encodeURIComponent(request.animeId)}?skip=${skip}&sort=new`;
-  // A thread answers with an object, a comment's replies with a bare array.
+    : `/comments/anime/${encodeURIComponent(request.animeId)}?skip=${skip}&sort=${request.sort ?? "new"}`;
   const answer = await callApi<{ comments?: YummyComment[] | null } | YummyComment[] | null>(context, "GET", path);
   const items = Array.isArray(answer) ? answer : answer?.comments ?? [];
-  return items.filter((item) => item && !item.deleted_at).map(toComment);
+  // Replies arrive all at once, newest first; they are read as a conversation, from the first one.
+  const ordered = request.parentId ? [...items].reverse() : items;
+  return ordered.filter((item) => item && !item.deleted_at).map(toComment);
 }
 
 /** 1 to like, -1 to dislike, 0 to take the vote back. */
@@ -68,6 +71,18 @@ export async function postComment(context: SourceContext, request: { animeId: st
     viewerVote: 0,
     parentId: request.parentId ?? null,
   };
+}
+
+export async function editComment(context: SourceContext, request: { commentId: string; text: string }): Promise<boolean> {
+  requireAccount(context);
+  await callApi(context, "PATCH", `/comments/${encodeURIComponent(request.commentId)}`, { text: request.text });
+  return true;
+}
+
+export async function deleteComment(context: SourceContext, request: { commentId: string }): Promise<boolean> {
+  requireAccount(context);
+  await callApi(context, "DELETE", `/comments/${encodeURIComponent(request.commentId)}`);
+  return true;
 }
 
 interface YummyReview {

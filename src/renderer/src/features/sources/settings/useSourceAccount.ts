@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
+import { syncSiteHistory } from "@/lib/historySync";
+import { forgetPersisted } from "@/lib/persistedQuery";
 import { messageOf } from "./rowParts";
 
 export function useSourceAccount(sourceId: string) {
@@ -13,6 +15,13 @@ export function useSourceAccount(sourceId: string) {
   const settled = (account: unknown) => {
     setError(null);
     queryClient.setQueryData(queryKey, account);
+    // A source may offer more to a signed-in account (a filter over its lists), and its threads know
+    // whose comments are whose.
+    forgetPersisted(sourceId);
+    queryClient.removeQueries({ queryKey: ["filterCatalog", sourceId], type: "inactive" });
+    void queryClient.invalidateQueries({ queryKey: ["filterCatalog", sourceId] });
+    void queryClient.invalidateQueries({ queryKey: ["comments", sourceId] });
+    if (account) void syncSiteHistory(queryClient);
   };
 
   const account = useQuery({

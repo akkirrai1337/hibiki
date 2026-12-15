@@ -17,7 +17,7 @@ let phone: Db;
 
 const progress = (overrides: Partial<ProgressRow> = {}): ProgressRow => ({
   sourceId: "s", titleId: "t", episodeId: "e1", episodeNumber: 1, groupId: "g", quality: null, translation: null, playerName: null,
-  positionMs: 1000, durationMs: 1_400_000, watched: false, updatedAt: 1000, thumbnailDataUrl: null, ...overrides,
+  positionMs: 1000, durationMs: 1_400_000, watched: false, updatedAt: 1000, thumbnailDataUrl: null, imported: false, ...overrides,
 });
 
 beforeEach(async () => {

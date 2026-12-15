@@ -7,6 +7,7 @@ import { recommendationsForSource } from "../recommendations/forSource";
 import { skipTimesFor } from "../skipTimes";
 import { titleLogoFor } from "../titleLogo";
 import { cacheAnime, cachePlaybackGroups, getCachedAnime, getCachedAnimeMany, getCachedPlaybackGroups, getCachedPlaybackGroupsEntry } from "../offlineCache";
+import { syncWatchHistory } from "../watchHistory";
 import { forCache, mergeKnownExtras, withExtras } from "../titleParts";
 
 /** Everything `window.hibiki.sources` asks of an installed source: catalog, playback, account. */
@@ -98,7 +99,18 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
       list: (sourceId, request) => runtime.listComments(sourceId, request),
       post: (sourceId, request) => runtime.postComment(sourceId, request),
       vote: (sourceId, request) => runtime.voteComment(sourceId, request),
+      edit: (sourceId, request) => runtime.editComment(sourceId, request),
+      remove: (sourceId, request) => runtime.deleteComment(sourceId, request),
     },
+    notifications: {
+      list: (sourceId) => runtime.listNotifications(sourceId),
+      read: (sourceId, ids) => runtime.readNotifications(sourceId, { ids }),
+    },
+    subscription: {
+      get: (sourceId, animeId) => runtime.getSubscription(sourceId, { animeId }),
+      set: (sourceId, animeId, groupId) => runtime.setSubscription(sourceId, { animeId, groupId }),
+    },
+    syncHistory: (sourceId, watchedShare) => syncWatchHistory(runtime, sourceId, watchedShare),
     reviews: {
       list: (sourceId, request) => runtime.listReviews(sourceId, request),
       post: (sourceId, request) => runtime.postReview(sourceId, request),

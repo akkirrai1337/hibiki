@@ -12,7 +12,7 @@ import type {
   DailyActivity,
   StatsEpisode,
   TitleRatingEntry,
-  DeepLinkWatchTarget,
+  DeepLinkTarget,
   DiscordPresence,
   DownloadedEpisode,
   DownloadedEpisodeFile,
@@ -37,6 +37,9 @@ import type {
   SearchRequest,
   SourceAccount,
   SourceComment,
+  SourceNotification,
+  EpisodeSubscription,
+  CommentSort,
   SourceInfo,
   MissingSources,
   SourceLibraryEntry,
@@ -93,14 +96,28 @@ const api: HibikiApi = {
       logout: (sourceId: string): Promise<void> => ipcRenderer.invoke(IPC.sourceLogout, sourceId),
     },
     comments: {
-      list: (sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number }): Promise<SourceComment[]> =>
+      list: (sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number; sort?: CommentSort }): Promise<SourceComment[]> =>
         ipcRenderer.invoke(IPC.sourceComments, sourceId, request),
       post: (sourceId: string, request: { animeId: string; text: string; parentId?: string | null }): Promise<SourceComment> =>
         ipcRenderer.invoke(IPC.sourcePostComment, sourceId, request),
       /** 1 to like, -1 to dislike, 0 to take a vote back. */
       vote: (sourceId: string, request: { commentId: string; vote: number }): Promise<boolean> =>
         ipcRenderer.invoke(IPC.sourceVoteComment, sourceId, request),
+      edit: (sourceId: string, request: { commentId: string; text: string }): Promise<boolean> =>
+        ipcRenderer.invoke(IPC.sourceEditComment, sourceId, request),
+      remove: (sourceId: string, request: { commentId: string }): Promise<boolean> =>
+        ipcRenderer.invoke(IPC.sourceDeleteComment, sourceId, request),
     },
+    notifications: {
+      list: (sourceId: string): Promise<SourceNotification[]> => ipcRenderer.invoke(IPC.sourceNotifications, sourceId),
+      read: (sourceId: string, ids: string[]): Promise<boolean> => ipcRenderer.invoke(IPC.sourceReadNotifications, sourceId, ids),
+    },
+    subscription: {
+      get: (sourceId: string, animeId: string): Promise<EpisodeSubscription> => ipcRenderer.invoke(IPC.sourceSubscription, sourceId, animeId),
+      set: (sourceId: string, animeId: string, groupId: string | null): Promise<EpisodeSubscription> =>
+        ipcRenderer.invoke(IPC.sourceSetSubscription, sourceId, animeId, groupId),
+    },
+    syncHistory: (sourceId: string, watchedShare: number): Promise<number> => ipcRenderer.invoke(IPC.sourceSyncHistory, sourceId, watchedShare),
     reviews: {
       list: (sourceId: string, request: { animeId: string; offset?: number }): Promise<SourceReview[]> =>
         ipcRenderer.invoke(IPC.sourceReviews, sourceId, request),
@@ -302,8 +319,8 @@ const api: HibikiApi = {
     setHardwareAcceleration: (enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.appSetHardwareAcceleration, enabled),
     // A friend's "Watch" button on this app's own Discord Rich Presence card (see discordRpc.ts)
     // opened a "hibiki://watch/..." link, and main finished parsing and routing it here.
-    onDeepLinkWatch: (callback: (target: DeepLinkWatchTarget) => void): (() => void) => {
-      const listener = (_e: Electron.IpcRendererEvent, target: DeepLinkWatchTarget) => callback(target);
+    onDeepLinkWatch: (callback: (target: DeepLinkTarget) => void): (() => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, target: DeepLinkTarget) => callback(target);
       ipcRenderer.on(IPC.appDeepLinkWatch, listener);
       return () => ipcRenderer.removeListener(IPC.appDeepLinkWatch, listener);
     },

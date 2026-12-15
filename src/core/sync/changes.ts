@@ -212,6 +212,8 @@ export function mergeProgress(local: ProgressRow | undefined, incoming: Progress
   const merged: ProgressRow = {
     ...later,
     watched: local.watched || incoming.watched,
+    // Absent from devices that predate it: they only have what was watched in the app.
+    imported: later.imported ?? false,
     thumbnailDataUrl: later.thumbnailDataUrl ?? (later === incoming ? local.thumbnailDataUrl : incoming.thumbnailDataUrl),
   };
   const same = merged.updatedAt === local.updatedAt && merged.watched === local.watched && merged.thumbnailDataUrl === local.thumbnailDataUrl;

@@ -12,7 +12,7 @@ import type {
   DailyActivity,
   StatsEpisode,
   TitleRatingEntry,
-  DeepLinkWatchTarget,
+  DeepLinkTarget,
   DiscordPresence,
   DownloadedEpisode,
   DownloadedEpisodeFile,
@@ -40,6 +40,9 @@ import type {
   SearchRequest,
   SourceAccount,
   SourceComment,
+  SourceNotification,
+  EpisodeSubscription,
+  CommentSort,
   SourceInfo,
   MissingSources,
   SourceLibraryEntry,
@@ -86,7 +89,7 @@ export interface HibikiApi {
     getBell(sourceId: string, animeId: string): Promise<EpisodeBell>;
     setBell(sourceId: string, animeId: string, bell: EpisodeBell): Promise<void>;
     /** Shows the notices (texts are the renderer's, in the app's language); whether they could be. */
-    notify?(items: Array<{ key: string; title: string; text: string; url: string }>, labels: { channelName: string; summary: string }): Promise<boolean>;
+    notify?(items: Array<{ key: string; title: string; text: string; url: string }>, labels: { channel?: "site"; channelName: string; summary: string }): Promise<boolean>;
     /** Asks for the notification permission where it is missing; whether it is granted now. */
     ensurePermission?(): Promise<boolean>;
     /** Whether the system's battery optimization is already lifted for the app. */
@@ -129,10 +132,23 @@ export interface HibikiApi {
       logout(sourceId: string): Promise<void>;
     };
     comments: {
-      list(sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number }): Promise<SourceComment[]>;
+      list(sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number; sort?: CommentSort }): Promise<SourceComment[]>;
       post(sourceId: string, request: { animeId: string; text: string; parentId?: string | null }): Promise<SourceComment>;
       /** 1 to like, -1 to dislike, 0 to take a vote back. */
       vote(sourceId: string, request: { commentId: string; vote: number }): Promise<boolean>;
+      edit(sourceId: string, request: { commentId: string; text: string }): Promise<boolean>;
+      remove(sourceId: string, request: { commentId: string }): Promise<boolean>;
+    };
+    notifications: {
+      /** The latest of what the site told the account, newest first. */
+      list(sourceId: string): Promise<SourceNotification[]>;
+      read(sourceId: string, ids: string[]): Promise<boolean>;
+    };
+    /** The site's own notices about a title's new episodes. */
+    subscription: {
+      get(sourceId: string, animeId: string): Promise<EpisodeSubscription>;
+      /** Follows this dub as well; with null, stops following the title altogether. */
+      set(sourceId: string, animeId: string, groupId: string | null): Promise<EpisodeSubscription>;
     };
     reviews: {
       list(sourceId: string, request: { animeId: string; offset?: number }): Promise<SourceReview[]>;
@@ -146,6 +162,9 @@ export interface HibikiApi {
       write(sourceId: string, key: string, value: string | null): Promise<void>;
     };
     listLibrary(sourceId: string): Promise<SourceLibraryEntry[]>;
+    /** Brings what was watched on the site into the history here; how many episodes changed. `watchedShare`
+     * is how much of an episode counts as watched. Nothing while the source's switch is off. */
+    syncHistory(sourceId: string, watchedShare: number): Promise<number>;
     reportPlayback(sourceId: string, request: { videoId: string; positionSeconds: number; durationSeconds: number; watchedSeconds: number[] }): Promise<boolean>;
     pingOnline(sourceId: string): Promise<boolean>;
     syncLibraryEntry(sourceId: string, request: { animeId: string; category: string | null; rating?: number | null }): Promise<void>;
@@ -313,7 +332,7 @@ export interface HibikiApi {
     getHardwareAcceleration(): Promise<boolean>;
     /** Takes effect on the next start. */
     setHardwareAcceleration(enabled: boolean): Promise<void>;
-    onDeepLinkWatch(callback: (target: DeepLinkWatchTarget) => void): () => void;
+    onDeepLinkWatch(callback: (target: DeepLinkTarget) => void): () => void;
   };
   network: {
     /** Settings > Network, handed over at start and on every change. */

@@ -12,6 +12,7 @@ import { CloudflareCheckButton, useCloudflareText } from "@/components/Cloudflar
 import { HERO_ACTION_CLASS, HeroCarousel, type HeroSlide } from "@/components/Hero";
 import { PosterBackdrop } from "@/components/PosterBackdrop";
 import { MobileHero } from "@/components/MobileHero";
+import { NotificationsButton } from "@/components/NotificationsButton";
 import { isMobile } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
 import { useContinueWatching } from "@/lib/continueWatching";
@@ -205,6 +206,7 @@ export function CatalogPage() {
   ]);
   return <div className="relative min-h-full bg-app-bg pb-12">
     <PullToRefresh onRefresh={refreshHome} />
+    {isMobile && <NotificationsButton variant="floating" className="absolute right-3 top-1.5 z-30" />}
     {source && <PosterBackdrop posterUrl={backdropPoster} />}
     {sources.isLoading && <HeroSkeleton />}{sources.data?.length === 0 && <EmptySources />}{sources.isError && <ErrorBanner message={(sources.error as Error).message} className="m-8" />}
     {source && <>

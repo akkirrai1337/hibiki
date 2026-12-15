@@ -169,7 +169,17 @@
       "loadMore": "Показати ще",
       "reply": "Відповісти",
       "showReplies": "Показати відповіді ({{count}})",
-      "hideReplies": "Сховати відповіді"
+      "hideReplies": "Сховати відповіді",
+      "edit": "Змінити",
+      "save": "Зберегти",
+      "delete": "Видалити",
+      "deleteConfirm": "Точно видалити?",
+      "sort": {
+        "title": "Порядок коментарів",
+        "new": "Нові",
+        "nice": "Популярні",
+        "old": "Старі"
+      }
     },
     "rating": {
       "rate": "Оцінити",
@@ -355,7 +365,9 @@
         "ona": "ONA",
         "ova": "OVA",
         "movie": "Фільм",
-        "special": "Спешл"
+        "special": "Спешл",
+        "shortfilm": "Короткий фільм",
+        "shorttv": "Короткий серіал"
       },
       "statusLabels": {
         "ongoing": "Онгоінг",
@@ -365,7 +377,27 @@
         "hiatus": "Призупинено"
       },
       "findOption": "Знайти…",
-      "done": "Готово"
+      "done": "Готово",
+      "season": "Сезон",
+      "rating": "Рейтинг",
+      "episodes": "Кількість серій",
+      "ageRating": "Віковий рейтинг",
+      "dub": "Переклад",
+      "hideListed": "Приховати з моїх списків",
+      "seasonLabels": {
+        "winter": "Зима",
+        "spring": "Весна",
+        "summer": "Літо",
+        "autumn": "Осінь",
+        "fall": "Осінь"
+      },
+      "dubLabels": {
+        "full": "Повний дубляж",
+        "multivoice": "Багатоголосий",
+        "twovoice": "Двоголосий",
+        "onevoice": "Одноголосий",
+        "subtitles": "Субтитри"
+      }
     },
     "recent": "Нещодавні запити",
     "clearRecent": "Очистити",
@@ -514,7 +546,9 @@
       "comments": "Коментарі",
       "reviews": "Відгуки",
       "librarySync": "Синхронізація списків",
-      "activitySync": "Активність перегляду"
+      "activitySync": "Активність перегляду",
+      "historySync": "Історія перегляду",
+      "notifications": "Сповіщення"
     },
     "settingsEmpty": "У цього джерела нічого налаштовувати.",
     "accountSignIn": "Увійти",
@@ -1157,5 +1191,21 @@
     "completed_few": "Завантажено {{count}} серії",
     "completed_many": "Завантажено {{count}} серій",
     "completed_other": "Завантажено {{count}} серії"
+  },
+  "notifications": {
+    "title": "Сповіщення",
+    "titleUnread_one": "Сповіщення, {{count}} непрочитане",
+    "titleUnread_few": "Сповіщення, {{count}} непрочитані",
+    "titleUnread_many": "Сповіщення, {{count}} непрочитаних",
+    "titleUnread_other": "Сповіщення, {{count}} непрочитаних",
+    "unread": "Не прочитано",
+    "readAll": "Прочитати всі",
+    "loading": "Завантаження…",
+    "empty": "Тут з’являться нові серії озвучень, за якими ви стежите, і відповіді на ваші коментарі.",
+    "channel": "Сповіщення {{source}}",
+    "summary_one": "{{count}} нове сповіщення",
+    "summary_few": "{{count}} нові сповіщення",
+    "summary_many": "{{count}} нових сповіщень",
+    "summary_other": "{{count}} нових сповіщень"
   }
 }

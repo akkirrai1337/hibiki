@@ -184,6 +184,17 @@ function AnimeDetailPage() {
     queryClient.invalidateQueries({ queryKey: ["library"] });
   };
 
+  const bell = anime && (
+    <NewEpisodesBell
+      sourceId={sourceId}
+      animeId={animeId}
+      groupId={activeGroup?.id ?? null}
+      ongoing={anime.status === "ongoing" || /^announce/i.test(anime.status ?? "")}
+      inWatching={libraryEntry?.category === "watching"}
+      variant={isMobile ? "floating" : "glass"}
+    />
+  );
+
   // `isolate` forces this page to establish its own CSS stacking context - without it,
   // `position: relative` alone does NOT create one (only position+z-index, opacity<1, transform,
   // isolation, etc. do), so the backdrop's `-z-10` below would fall through to the nearest
@@ -214,7 +225,7 @@ function AnimeDetailPage() {
       backdropUrl={titleArt.logo?.background ?? null}
       logoUrl={titleArt.logo?.url ?? null}
       siteUrl={anime ? anime.pageUrl || source?.website : undefined}
-      bell={anime ? <NewEpisodesBell sourceId={sourceId} animeId={animeId} ongoing={anime.status === "ongoing" || /^announce/i.test(anime.status ?? "")} inWatching={libraryEntry?.category === "watching"} /> : null}
+      bell={bell}
     />}
     {/* Skipped entirely once a background theme is active (see the comment on `backgroundTheme`
         above) - the flat tint above takes over instead. */}
@@ -233,7 +244,7 @@ function AnimeDetailPage() {
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
-      <Overview anime={anime} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} />
+      <Overview anime={anime} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
       <EpisodesSection
         sourceId={sourceId}
         animeId={animeId}

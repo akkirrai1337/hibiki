@@ -106,7 +106,7 @@ export interface HibikiAppPlugin {
   networkState(): Promise<{ metered: boolean }>;
   addListener(event: "networkChange", listener: (event: { metered: boolean }) => void): Promise<PluginListenerHandle>;
   /** New-episode notices, one per title (key), opening `url` when tapped; a summary for several. */
-  notifyNewEpisodes(options: { items: Array<{ key: string; title: string; text: string; url: string }>; channelName: string; summary: string }): Promise<{ shown: boolean }>;
+  notifyNewEpisodes(options: { items: Array<{ key: string; title: string; text: string; url: string }>; channel?: "site"; channelName: string; summary: string }): Promise<{ shown: boolean }>;
   /** Asks for the notification permission when it is missing (Android 13+); whether it is granted now. */
   ensureNotifications(): Promise<{ granted: boolean }>;
   /** Whether the system's battery optimization is already lifted for the app. */

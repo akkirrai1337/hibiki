@@ -8,6 +8,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { useSpotlightStore } from "@/stores/spotlightStore";
 import { UpdateButton } from "@/components/UpdateButton";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
+import { NotificationsButton } from "@/components/NotificationsButton";
 import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks, StreakBadge } from "@/components/StreakBadge";
 import { cn } from "@/lib/cn";
 import appIcon from "@/assets/app-icon.png";
@@ -138,6 +139,7 @@ export function TitleBar() {
       <div className="ml-auto flex h-full shrink-0 items-center">
         {onboardingCompleted && <TitleBarStreak />}
         <DownloadsButton variant="titlebar" className="mr-2" />
+        {onboardingCompleted && <NotificationsButton variant="titlebar" className="mr-2" />}
         <UpdateButton />
         <WindowControls />
       </div>

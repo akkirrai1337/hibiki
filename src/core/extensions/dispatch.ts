@@ -62,6 +62,13 @@ export function invokeProvider(provider: Record<string, unknown>, sourceId: stri
     case "listComments":
     case "postComment":
     case "voteComment":
+    case "editComment":
+    case "deleteComment":
+    case "listNotifications":
+    case "readNotifications":
+    case "getSubscription":
+    case "setSubscription":
+    case "listWatched":
     case "listReviews":
     case "postReview":
     case "syncLibraryEntry":

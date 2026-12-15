@@ -30,6 +30,8 @@ export interface NetFetchOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Past every cache, and into none: an answer about a signed-in account changes with what was just done. */
+  fresh?: boolean;
 }
 
 export interface NetFetchResult {
@@ -208,7 +210,7 @@ export async function performNetFetch(url: string, options: NetFetchOptions = {}
   const cleared = withClearance(url, requested);
   const headers = cleared ?? requested;
   const method = (options.method ?? "GET").toUpperCase();
-  const cacheable = method === "GET";
+  const cacheable = method === "GET" && !options.fresh;
   const key = cacheKey(url, headers);
 
   if (cacheable) {

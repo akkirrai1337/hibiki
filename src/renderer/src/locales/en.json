@@ -165,7 +165,17 @@
       "loadMore": "Show more",
       "reply": "Reply",
       "showReplies": "Show replies ({{count}})",
-      "hideReplies": "Hide replies"
+      "hideReplies": "Hide replies",
+      "edit": "Edit",
+      "save": "Save",
+      "delete": "Delete",
+      "deleteConfirm": "Delete for good?",
+      "sort": {
+        "title": "Comment order",
+        "new": "Newest",
+        "nice": "Popular",
+        "old": "Oldest"
+      }
     },
     "rating": {
       "rate": "Rate",
@@ -349,7 +359,9 @@
         "ona": "ONA",
         "ova": "OVA",
         "movie": "Movie",
-        "special": "Special"
+        "special": "Special",
+        "shortfilm": "Short film",
+        "shorttv": "Short series"
       },
       "statusLabels": {
         "ongoing": "Ongoing",
@@ -359,7 +371,27 @@
         "hiatus": "Hiatus"
       },
       "findOption": "Find…",
-      "done": "Done"
+      "done": "Done",
+      "season": "Season",
+      "rating": "Rating",
+      "episodes": "Episodes",
+      "ageRating": "Age rating",
+      "dub": "Translation",
+      "hideListed": "Hide from my lists",
+      "seasonLabels": {
+        "winter": "Winter",
+        "spring": "Spring",
+        "summer": "Summer",
+        "autumn": "Autumn",
+        "fall": "Fall"
+      },
+      "dubLabels": {
+        "full": "Full dub",
+        "multivoice": "Multi-voice",
+        "twovoice": "Two voices",
+        "onevoice": "One voice",
+        "subtitles": "Subtitles"
+      }
     },
     "recent": "Recent searches",
     "clearRecent": "Clear",
@@ -502,7 +534,9 @@
       "comments": "Comments",
       "reviews": "Reviews",
       "librarySync": "Library sync",
-      "activitySync": "Watch activity"
+      "activitySync": "Watch activity",
+      "historySync": "Watch history",
+      "notifications": "Notifications"
     },
     "settingsEmpty": "This source has nothing to configure.",
     "accountSignIn": "Sign in",
@@ -1117,5 +1151,17 @@
     "allDone": "All downloaded",
     "completed_one": "{{count}} episode downloaded",
     "completed_other": "{{count}} episodes downloaded"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "titleUnread_one": "Notifications, {{count}} unread",
+    "titleUnread_other": "Notifications, {{count}} unread",
+    "unread": "Unread",
+    "readAll": "Mark all as read",
+    "loading": "Loading…",
+    "empty": "New episodes of the dubs you follow and replies to your comments will show up here.",
+    "channel": "{{source}} notifications",
+    "summary_one": "{{count}} new notification",
+    "summary_other": "{{count}} new notifications"
   }
 }

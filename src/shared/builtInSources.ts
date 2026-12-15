@@ -15,7 +15,8 @@ export const BUILT_IN_SOURCES: BuiltInSourceInfo[] = [
     isNsfw: false,
     builtIn: true,
     website: "https://ru.yummyani.me",
-    capabilities: ["LATEST_RELEASES", "PLAYBACK", "RELATED_TITLES", "SIMILAR_TITLES", "ACCOUNT", "COMMENTS", "REVIEWS", "LIBRARY_SYNC", "ACTIVITY_SYNC"],
+    capabilities: ["LATEST_RELEASES", "PLAYBACK", "RELATED_TITLES", "SIMILAR_TITLES", "ACCOUNT", "COMMENTS", "REVIEWS", "LIBRARY_SYNC", "ACTIVITY_SYNC", "HISTORY_SYNC", "NOTIFICATIONS"],
+    commentSorts: ["new", "nice", "old"],
     settings: [
       {
         key: "account",
@@ -47,6 +48,18 @@ export const BUILT_IN_SOURCES: BuiltInSourceInfo[] = [
         descriptionI18n: {
           ru: "Засчитывает эпизод и реально просмотренные минуты в вашем профиле YummyAnime и поддерживает его дневной стрик.",
           uk: "Зараховує епізод і справді переглянуті хвилини у вашому профілі YummyAnime та підтримує його денний стрик.",
+        },
+      },
+      {
+        key: "syncHistory",
+        type: "HISTORY_SYNC",
+        title: "Add what you watched on the site to History",
+        description: "Episodes watched on YummyAnime appear in History and Continue watching, with the place you stopped at. They do not count towards your level or statistics.",
+        default: false,
+        titleI18n: { ru: "Добавлять просмотренное на сайте в историю", uk: "Додавати переглянуте на сайті до історії" },
+        descriptionI18n: {
+          ru: "Серии, которые вы смотрели на YummyAnime, появятся в истории и в «Продолжить просмотр» с местом, где вы остановились. На уровень и статистику они не влияют.",
+          uk: "Серії, які ви дивилися на YummyAnime, з’являться в історії та в «Продовжити перегляд» із місцем, де ви зупинилися. На рівень і статистику вони не впливають.",
         },
       },
     ],

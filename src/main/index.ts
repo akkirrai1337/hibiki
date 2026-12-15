@@ -33,7 +33,7 @@ import { installPlayerHeaderInjector } from "./playerHeaders";
 import { installImageStats } from "./imageStats";
 import { readSnapshotPlan, runSnapshotPlan } from "./snapshot";
 import { shutdownDiscordRpc } from "./discordRpc";
-import { DEEP_LINK_SCHEME, findDeepLinkInArgv, parseWatchDeepLink } from "../core/deepLink";
+import { DEEP_LINK_SCHEME, findDeepLinkInArgv, parseDeepLink } from "../core/deepLink";
 import { logger } from "../core/logger";
 import { initLogger } from "./logFile";
 import { isHardwareAccelerationEnabled } from "./hardwareAcceleration";
@@ -127,7 +127,7 @@ function handleDeepLink(rawUrl: string): void {
   // AniList coming back from a sign-in started in Settings (see core/tracking): the account is
   // finished in core and announced to the renderer through tracking:changed.
   if (handleTrackingRedirect(rawUrl)) return;
-  const target = parseWatchDeepLink(rawUrl);
+  const target = parseDeepLink(rawUrl);
   if (!target) return;
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
     mainWindow.webContents.send(IPC.appDeepLinkWatch, target);

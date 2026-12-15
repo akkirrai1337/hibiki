@@ -1,13 +1,24 @@
 // Search, the filters it takes, the latest releases and a title's page.
 import type { AnimeTitle, FilterValue, SearchFilterCatalog, SearchFilterOption, SearchRequest, TitleExtras } from "@shared/types";
 import type { SourceContext } from "../types";
-import { get, text } from "./api";
+import { LISTS } from "./account";
+import { callApi, get, isSignedIn, text, withQuery } from "./api";
 import { scheduleToTitle, toSimilar, toTitle, type YummyTitle } from "./titles";
 
-// Checked against the live API: "votes" and "comments" answer HTTP 400, as do the short_* types.
+// Checked against the live API: "votes" and "comments" answer HTTP 400.
 const SORTS = ["top", "title", "year", "rating", "rating_counters", "views", "random", "id"];
-const TYPES = ["tv", "movie", "ova", "special", "ona"];
+/** The ones the API would run from the lowest up: the least watched first, the oldest first. */
+const HIGHEST_FIRST = ["year", "rating", "rating_counters", "views", "id"];
+const TYPES = ["tv", "movie", "ova", "special", "ona", "shortfilm", "shorttv"];
 const STATUSES = ["released", "ongoing", "announcement"];
+
+const SEASONS = ["winter", "spring", "summer", "autumn"];
+const DUBS = ["full", "multivoice", "twovoice", "onevoice", "subtitles"];
+/** By the numbers the API takes, named as it names them. */
+const AGE_RATINGS = ["G", "PG", "PG-13", "R-17+", "R+"];
+/** The slider's end; from there on it means "and more". */
+const MAX_EPISODES = 100;
+const FAVORITES = "favourite";
 
 const option = (id: string): SearchFilterOption => ({ id, title: id });
 
@@ -30,23 +41,33 @@ export async function search(context: SourceContext, request: SearchRequest): Pr
   // A text search comes ordered by relevance already; browsing wants the top list.
   const sort = request.sort && request.sort !== "relevance" ? (SORTS.includes(request.sort) ? request.sort : null) : query ? null : "top";
   const year = rangeOf(filters.year);
+  const rating = rangeOf(filters.rating);
+  const episodes = rangeOf(filters.episodes);
+  // Only an account has lists to hide; left over from one that signed out, it would be an error.
+  const hidden = isSignedIn(context) ? picked(filters.hideListed).map((category) => (category === "favorite" ? FAVORITES : LISTS.find((list) => list.category === category)?.href ?? "")) : [];
   const params = {
     limit: request.limit || 20,
     offset: request.offset || 0,
     q: query || null,
     sort,
+    sort_forward: sort && HIGHEST_FIRST.includes(sort) ? "false" : null,
+    status: csv(picked(filters.status)),
     types: csv(picked(filters.type)),
     genres: csv(picked(filters.genres)),
     exclude_genres: csv(excluded(filters.genres)),
     from_year: year.from || null,
     to_year: year.to || null,
+    season: csv(picked(filters.season)),
+    translates: csv(picked(filters.dub)),
+    min_age: csv(picked(filters.ageRating)),
+    min_rating: rating.from || null,
+    max_rating: rating.to || null,
+    ep_from: episodes.from || null,
+    ep_to: episodes.to || null,
+    exclude_list: csv(hidden),
   };
-  // `status` takes one value and ignores a list without a word, so several are several requests.
-  const statuses = picked(filters.status);
-  const pages = await Promise.all((statuses.length > 0 ? statuses : [null]).map((status) => get<YummyTitle[]>(context, "/anime", { ...params, status })));
-  const byId = new Map<number, YummyTitle>();
-  for (const item of pages.flat()) if (!byId.has(item.anime_id)) byId.set(item.anime_id, item);
-  return [...byId.values()].map(toTitle);
+  const found = params.exclude_list ? await callApi<YummyTitle[]>(context, "GET", withQuery("/anime", params)) : await get<YummyTitle[]>(context, "/anime", params);
+  return found.map(toTitle);
 }
 
 /** Aired most recently first; titles announced but not aired stand by the date they start. */
@@ -92,6 +113,12 @@ export async function filterCatalog(context: SourceContext): Promise<SearchFilte
       { id: "status", title: "Status", type: "multi", options: STATUSES.map(option) },
       { id: "genres", title: "Genres", type: "tristate", options: [...byId.values()] },
       { id: "year", title: "Year", type: "range", min: 1940, max: new Date().getFullYear() + 1 },
+      { id: "season", title: "Season", type: "multi", options: SEASONS.map(option) },
+      { id: "rating", title: "Rating", type: "range", min: 0, max: 10 },
+      { id: "episodes", title: "Episodes", type: "range", min: 1, max: MAX_EPISODES },
+      { id: "ageRating", title: "Age rating", type: "multi", options: AGE_RATINGS.map((title, index) => ({ id: String(index + 1), title })) },
+      { id: "dub", title: "Dub", type: "multi", options: DUBS.map(option) },
+      ...(isSignedIn(context) ? [{ id: "hideListed", title: "Hide what is in my lists", type: "multi" as const, options: [...LISTS.map((list) => list.category), "favorite"].map(option) }] : []),
     ],
   };
 }

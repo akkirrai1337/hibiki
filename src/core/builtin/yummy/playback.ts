@@ -32,13 +32,18 @@ const withoutPrefix = (value: string | null | undefined, prefix: string) => {
   const trimmed = text(value) ?? "";
   return trimmed.startsWith(prefix) ? trimmed.slice(prefix.length).trim() : trimmed;
 };
-const dubOf = (video: YummyVideo) => withoutPrefix(video.data.dubbing, "Озвучка");
+export const dubOf = (video: YummyVideo) => withoutPrefix(video.data.dubbing, "Озвучка");
 const playerOf = (video: YummyVideo) => {
   const name = withoutPrefix(video.data.player, "Плеер").toLowerCase();
   return PLAYERS.find((player) => player.id === name) ?? null;
 };
+/** Its place in the order above; last for one the extension does not open. */
+export const playerRank = (video: YummyVideo) => {
+  const player = playerOf(video);
+  return player ? PLAYERS.indexOf(player) : PLAYERS.length;
+};
 
-function episodeNumber(value: string): number | null {
+export function episodeNumber(value: string): number | null {
   const match = /\d+(?:\.\d+)?/.exec(String(value).replace(",", "."));
   return match ? Number(match[0]) : null;
 }

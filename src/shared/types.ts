@@ -296,7 +296,11 @@ export type SourceCapability =
   | "LIBRARY_SYNC"
   // Reports watching itself - an episode counted and the minutes actually spent in it - to the
   // account, rather than only what is in a list.
-  | "ACTIVITY_SYNC";
+  | "ACTIVITY_SYNC"
+  // Brings what was watched on the site into this app's history.
+  | "HISTORY_SYNC"
+  // What the site tells the account: new episodes of the dubs it follows, answers to its comments.
+  | "NOTIFICATIONS";
 
 /**
  * One row on a source's settings page, as the source itself declares it.
@@ -315,6 +319,8 @@ export type SourceSettingType =
   // watching is reported at all, which the player has to be able to ask without knowing the
   // source.
   | "ACTIVITY_SYNC"
+  // Like TOGGLE, and known to the app as the one that does the bringing in.
+  | "HISTORY_SYNC"
   | "TOGGLE"
   | "TEXT"
   | "SELECT";
@@ -389,8 +395,43 @@ export interface SourceLibraryEntry {
   rating?: number | null;
 }
 
+/** Newest first, oldest first, best rated first. */
+export type CommentSort = "new" | "old" | "nice";
+
+/** One thing a site tells its signed-in account. */
+export interface SourceNotification {
+  id: string;
+  kind: "episode" | "comment" | "review";
+  title: string;
+  text: string;
+  createdAt: number;
+  read: boolean;
+  /** The title it is about, in whatever form `getById` takes; null when it is about none. */
+  animeId: string | null;
+  /** Its own page on the site. */
+  url: string | null;
+}
+
+/** The dubs of a title whose new episodes the site tells the account about. */
+export interface EpisodeSubscription {
+  groupIds: string[];
+}
+
+/** One episode from an account's watch history on its site. */
+export interface SourceWatch {
+  animeId: string;
+  episodeId: string;
+  episodeNumber: number;
+  groupId: string | null;
+  positionMs: number;
+  durationMs: number;
+  watchedAt: number;
+}
+
 export interface SourceComment {
   id: string;
+  /** The author's account (SourceAccount.id), from a source whose comments can be edited: what is yours is told by it. */
+  authorId?: string | null;
   authorName: string;
   authorAvatarUrl?: string | null;
   text: string;
@@ -425,6 +466,8 @@ export interface SourceInfo {
   lang?: string | null;
   /** Whether this installed source is marked 18+ by its manifest. */
   isNsfw: boolean;
+  /** The orders its comments can be read in; absent where there is only one. */
+  commentSorts?: CommentSort[];
   capabilities: SourceCapability[];
   runtime?: "NODE" | "BROWSER";
   /** Empty for every source that does not declare any - which is all of them until one does. */
@@ -688,6 +731,9 @@ export interface DiscordPresence {
 
 /** What a "hibiki://watch/<sourceId>/<animeId>/<groupId>/<episodeId>" deep link resolves to - see
  * main/deepLink.ts (parsing) and components/DeepLinkHandler.tsx (acting on it). */
+/** What a link of the app's own opens: an episode, or only a title. */
+export type DeepLinkTarget = DeepLinkWatchTarget | { sourceId: string; animeId: string };
+
 export interface DeepLinkWatchTarget {
   sourceId: string;
   animeId: string;

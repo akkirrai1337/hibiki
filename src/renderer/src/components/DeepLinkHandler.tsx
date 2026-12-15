@@ -8,7 +8,7 @@ import { PAGE_AREA } from "@/components/pageArea";
 import { cn } from "@/lib/cn";
 
 /**
- * Handles a "hibiki://watch/..." deep link - what this app's own Discord Rich Presence "Watch"
+ * Handles a "hibiki://watch/..." or "hibiki://title/..." (a system notice) deep link - what this app's own Discord Rich Presence "Watch"
  * button opens (see main/discordRpc.ts and main/deepLink.ts). Goes straight to the exact
  * episode/dub when the source it came from is installed; otherwise asks to install that source
  * first, the same two-step shape as SignInPrompt (say what's missing, then a deliberate action to
@@ -23,7 +23,8 @@ export function DeepLinkHandler() {
     return hibiki.app.onDeepLinkWatch((target) => {
       void hibiki.sources.list().then((sources) => {
         if (sources.some((source) => source.id === target.sourceId)) {
-          navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: target });
+          if ("episodeId" in target) navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: target });
+          else navigate({ to: "/anime/$sourceId/$animeId", params: target });
         } else {
           setMissingSourceId(target.sourceId);
         }

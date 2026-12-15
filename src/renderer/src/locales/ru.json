@@ -169,7 +169,17 @@
       "loadMore": "Показать ещё",
       "reply": "Ответить",
       "showReplies": "Показать ответы ({{count}})",
-      "hideReplies": "Скрыть ответы"
+      "hideReplies": "Скрыть ответы",
+      "edit": "Изменить",
+      "save": "Сохранить",
+      "delete": "Удалить",
+      "deleteConfirm": "Точно удалить?",
+      "sort": {
+        "title": "Порядок комментариев",
+        "new": "Новые",
+        "nice": "Популярные",
+        "old": "Старые"
+      }
     },
     "rating": {
       "rate": "Оценить",
@@ -443,7 +453,9 @@
         "ona": "ONA",
         "ova": "OVA",
         "movie": "Фильм",
-        "special": "Спешл"
+        "special": "Спешл",
+        "shortfilm": "Короткий фильм",
+        "shorttv": "Короткий сериал"
       },
       "statusLabels": {
         "ongoing": "Онгоинг",
@@ -453,7 +465,27 @@
         "hiatus": "Приостановлен"
       },
       "findOption": "Найти…",
-      "done": "Готово"
+      "done": "Готово",
+      "season": "Сезон",
+      "rating": "Рейтинг",
+      "episodes": "Количество серий",
+      "ageRating": "Возрастной рейтинг",
+      "dub": "Перевод",
+      "hideListed": "Скрыть из моих списков",
+      "seasonLabels": {
+        "winter": "Зима",
+        "spring": "Весна",
+        "summer": "Лето",
+        "autumn": "Осень",
+        "fall": "Осень"
+      },
+      "dubLabels": {
+        "full": "Полный дубляж",
+        "multivoice": "Многоголосый",
+        "twovoice": "Двухголосый",
+        "onevoice": "Одноголосый",
+        "subtitles": "Субтитры"
+      }
     },
     "recent": "Недавние запросы",
     "clearRecent": "Очистить",
@@ -514,7 +546,9 @@
       "comments": "Комментарии",
       "reviews": "Отзывы",
       "librarySync": "Синхронизация списков",
-      "activitySync": "Активность просмотра"
+      "activitySync": "Активность просмотра",
+      "historySync": "История просмотра",
+      "notifications": "Уведомления"
     },
     "settingsEmpty": "У этого источника нечего настраивать.",
     "accountSignIn": "Войти",
@@ -1157,5 +1191,21 @@
     "completed_few": "Скачаны {{count}} серии",
     "completed_many": "Скачано {{count}} серий",
     "completed_other": "Скачано {{count}} серии"
+  },
+  "notifications": {
+    "title": "Уведомления",
+    "titleUnread_one": "Уведомления, {{count}} непрочитанное",
+    "titleUnread_few": "Уведомления, {{count}} непрочитанных",
+    "titleUnread_many": "Уведомления, {{count}} непрочитанных",
+    "titleUnread_other": "Уведомления, {{count}} непрочитанных",
+    "unread": "Не прочитано",
+    "readAll": "Прочитать все",
+    "loading": "Загрузка…",
+    "empty": "Здесь появятся новые серии озвучек, за которыми вы следите, и ответы на ваши комментарии.",
+    "channel": "Уведомления {{source}}",
+    "summary_one": "{{count}} новое уведомление",
+    "summary_few": "{{count}} новых уведомления",
+    "summary_many": "{{count}} новых уведомлений",
+    "summary_other": "{{count}} новых уведомлений"
   }
 }

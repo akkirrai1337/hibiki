@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CornerDownRight, MessageSquare, Send, ThumbsDown, ThumbsUp, UserRound } from "lucide-react";
-import type { SourceComment, SourceInfo } from "@shared/types";
+import { CornerDownRight, MessageSquare, Pencil, Send, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
+import type { CommentSort, SourceComment, SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { splitMentions } from "@/lib/commentText";
@@ -36,10 +36,13 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
     enabled: hasComments && source.capabilities.includes("ACCOUNT"),
   });
 
+  const sorts = source.commentSorts ?? [];
+  const [sort, setSort] = useState<CommentSort | undefined>(sorts[0]);
+
   const thread = useInfiniteQuery({
-    queryKey: ["comments", sourceId, animeId],
+    queryKey: ["comments", sourceId, animeId, "thread", sort ?? null],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => hibiki.sources.comments.list(sourceId, { animeId, offset: pageParam }),
+    queryFn: ({ pageParam }) => hibiki.sources.comments.list(sourceId, { animeId, offset: pageParam, sort }),
     // The source decides its own page size, and says it is done by answering with nothing - so the
     // next offset is however many have arrived, not a page count times a size this end guessed.
     getNextPageParam: (lastPage, allPages) =>
@@ -52,14 +55,33 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
   // A source with comments but no account of its own has nobody to sign in as: there is nothing to
   // prompt for, so its actions go straight through and it answers for them itself.
   const signedIn = !!account.data || !source.capabilities.includes("ACCOUNT");
-  const comments = thread.data?.pages.flat() ?? [];
+  const viewerId = account.data?.id ?? null;
+  // By id: a comment posted since the first page arrived moves the next page by one.
+  const comments = [...new Map((thread.data?.pages.flat() ?? []).map((comment) => [comment.id, comment])).values()];
 
   return (
     <section className="px-8 pt-10 mobile:px-4 mobile:pt-8">
-      <h2 className="mb-4 flex items-center gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
-        <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />
-        {t("detail.comments.title")}
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="flex items-center gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
+          <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />
+          {t("detail.comments.title")}
+        </h2>
+        {sorts.length > 1 && (
+          <div role="group" aria-label={t("detail.comments.sort.title")} className="-mx-2.5 flex items-center mobile:-my-1.5">
+            {sorts.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={option === sort}
+                onClick={() => setSort(option)}
+                className={cn("rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors mobile:py-2.5", option === sort ? "text-text" : "text-muted hover:text-text")}
+              >
+                {t(`detail.comments.sort.${option}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Composer source={source} animeId={animeId} signedIn={signedIn} />
 
@@ -71,7 +93,7 @@ export function CommentsSection({ source, animeId }: { source: SourceInfo; anime
 
       <div className="flex flex-col gap-5">
         {comments.map((comment) => (
-          <Comment key={comment.id} comment={comment} source={source} animeId={animeId} signedIn={signedIn} />
+          <Comment key={comment.id} comment={comment} source={source} animeId={animeId} signedIn={signedIn} viewerId={viewerId} />
         ))}
       </div>
 
@@ -93,12 +115,14 @@ function Comment({
   source,
   animeId,
   signedIn,
+  viewerId,
   isReply = false,
 }: {
   comment: SourceComment;
   source: SourceInfo;
   animeId: string;
   signedIn: boolean;
+  viewerId: string | null;
   isReply?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -106,6 +130,8 @@ function Comment({
   const promptSignIn = useSignInPrompt();
   const [repliesOpen, setRepliesOpen] = useState(false);
   const [replying, setReplying] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const own = viewerId !== null && comment.authorId === viewerId;
 
   // Replies are their own request, made only when someone asks for them: a thread page already
   // carries the count, and fetching every branch of every comment up front would be one request per
@@ -126,21 +152,30 @@ function Comment({
             {new Date(comment.createdAt).toLocaleDateString(i18n.language, { day: "numeric", month: "short", year: "numeric" })}
           </span>
         </div>
-        <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">
-          <CommentText text={comment.text} />
-        </div>
+        {editing ? (
+          <Composer source={source} animeId={animeId} signedIn={signedIn} edited={comment} compact onPosted={() => setEditing(false)} onCancel={() => setEditing(false)} />
+        ) : (
+          <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">
+            <CommentText text={comment.text} />
+          </div>
+        )}
 
-        <div className="mt-1.5 flex items-center gap-4">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Votes source={source} animeId={animeId} comment={comment} signedIn={signedIn} />
-          {
-            <button
-              onClick={() => (signedIn ? setReplying((open) => !open) : promptSignIn(source))}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted transition-colors hover:text-text"
-            >
-              <CornerDownRight className="h-3 w-3" strokeWidth={2.5} />
-              {t("detail.comments.reply")}
+          <button
+            onClick={() => (signedIn ? setReplying((open) => !open) : promptSignIn(source))}
+            className={ACTION}
+          >
+            <CornerDownRight className="h-3 w-3" strokeWidth={2.5} />
+            {t("detail.comments.reply")}
+          </button>
+          {own && !editing && (
+            <button onClick={() => setEditing(true)} className={ACTION}>
+              <Pencil className="h-3 w-3" strokeWidth={2.5} />
+              {t("detail.comments.edit")}
             </button>
-          }
+          )}
+          {own && !editing && <DeleteButton sourceId={sourceId} animeId={animeId} commentId={comment.id} />}
           {(comment.replyCount ?? 0) > 0 && (
             <button
               onClick={() => setRepliesOpen((open) => !open)}
@@ -172,12 +207,44 @@ function Comment({
             {replies.isPending && <p className="text-xs text-muted">{t("detail.comments.loading")}</p>}
             {replies.isError && <ErrorBanner message={(replies.error as Error).message} />}
             {(replies.data ?? []).map((reply) => (
-              <Comment key={reply.id} comment={reply} source={source} animeId={animeId} signedIn={signedIn} isReply />
+              <Comment key={reply.id} comment={reply} source={source} animeId={animeId} signedIn={signedIn} viewerId={viewerId} isReply />
             ))}
           </div>
         )}
       </div>
     </article>
+  );
+}
+
+const ACTION = "inline-flex items-center gap-1 text-xs font-semibold text-muted transition-colors hover:text-text mobile:py-1.5";
+
+/** Asks once more in place: the second press deletes, anything else within a few seconds forgets the first. */
+function DeleteButton({ sourceId, animeId, commentId }: { sourceId: string; animeId: string; commentId: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = window.setTimeout(() => setAsking(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+  const remove = useMutation({
+    mutationFn: () => hibiki.sources.comments.remove(sourceId, { commentId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["comments", sourceId, animeId] }),
+    onSettled: () => setAsking(false),
+  });
+  return (
+    <>
+      <button
+        onClick={() => (asking ? remove.mutate() : setAsking(true))}
+        disabled={remove.isPending}
+        className={cn(ACTION, (asking || remove.isPending) && "text-rose-500 hover:text-rose-500")}
+      >
+        <Trash2 className="h-3 w-3" strokeWidth={2.5} />
+        {t(asking || remove.isPending ? "detail.comments.deleteConfirm" : "detail.comments.delete")}
+      </button>
+      {remove.isError && <span className="text-xs text-rose-500">{(remove.error as Error).message}</span>}
+    </>
   );
 }
 
@@ -191,26 +258,34 @@ function Composer({
   animeId,
   signedIn,
   parentId,
+  edited,
   compact = false,
   onPosted,
+  onCancel,
 }: {
   source: SourceInfo;
   animeId: string;
   signedIn: boolean;
   parentId?: string;
+  /** The comment being rewritten, instead of a new one being written. */
+  edited?: SourceComment;
   compact?: boolean;
   onPosted?: () => void;
+  onCancel?: () => void;
 }) {
   const { t } = useTranslation();
   const sourceId = source.id;
   const queryClient = useQueryClient();
   const promptSignIn = useSignInPrompt();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(edited?.text ?? "");
 
   const post = useMutation({
-    mutationFn: () => hibiki.sources.comments.post(sourceId, { animeId, text: text.trim(), parentId: parentId ?? null }),
+    mutationFn: async () => {
+      if (edited) await hibiki.sources.comments.edit(sourceId, { commentId: edited.id, text: text.trim() });
+      else await hibiki.sources.comments.post(sourceId, { animeId, text: text.trim(), parentId: parentId ?? null });
+    },
     onSuccess: async () => {
-      setText("");
+      if (!edited) setText("");
       // Refetched rather than spliced in: the source assigns the id, the timestamp and the author
       // name, and a locally invented row would differ from the one everyone else sees.
       await queryClient.invalidateQueries({ queryKey: ["comments", sourceId, animeId] });
@@ -246,17 +321,18 @@ function Composer({
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               submit();
-            }
+            } else if (event.key === "Escape") onCancel?.();
           }}
           rows={compact ? 2 : 3}
+          autoFocus={compact}
           placeholder={t(parentId ? "detail.comments.replyPlaceholder" : "detail.comments.placeholder")}
           className="w-full resize-none rounded-xl border border-border bg-text/[.03] py-2.5 pl-3 pr-12 text-sm text-text outline-none transition-colors placeholder:text-muted focus:border-accent/70"
         />
         <button
           type="submit"
           disabled={!canSubmit}
-          aria-label={t("detail.comments.post")}
-          title={t("detail.comments.post")}
+          aria-label={t(edited ? "detail.comments.save" : "detail.comments.post")}
+          title={t(edited ? "detail.comments.save" : "detail.comments.post")}
           className={cn(
             "absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
             canSubmit ? "bg-accent text-accent-fg hover:brightness-110" : "bg-text/[.06] text-muted",
@@ -265,6 +341,9 @@ function Composer({
           <Send className="h-4 w-4" strokeWidth={2.25} />
         </button>
       </div>
+      {onCancel && (
+        <button type="button" onClick={onCancel} className={cn(ACTION, "mt-1.5")}>{t("common.cancel")}</button>
+      )}
       {post.isError && <ErrorBanner className="mt-2" message={(post.error as Error).message} />}
     </form>
   );

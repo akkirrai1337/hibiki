@@ -35,6 +35,13 @@ export function registerSourceHandlers(runtime: ExtensionRuntime): void {
   ipcMain.handle(IPC.sourceComments, (_e, sourceId: string, request: Parameters<SourcesApi["comments"]["list"]>[1]) => sources.comments.list(sourceId, request));
   ipcMain.handle(IPC.sourcePostComment, (_e, sourceId: string, request: Parameters<SourcesApi["comments"]["post"]>[1]) => sources.comments.post(sourceId, request));
   ipcMain.handle(IPC.sourceVoteComment, (_e, sourceId: string, request: Parameters<SourcesApi["comments"]["vote"]>[1]) => sources.comments.vote(sourceId, request));
+  ipcMain.handle(IPC.sourceEditComment, (_e, sourceId: string, request: Parameters<SourcesApi["comments"]["edit"]>[1]) => sources.comments.edit(sourceId, request));
+  ipcMain.handle(IPC.sourceDeleteComment, (_e, sourceId: string, request: Parameters<SourcesApi["comments"]["remove"]>[1]) => sources.comments.remove(sourceId, request));
+  ipcMain.handle(IPC.sourceNotifications, (_e, sourceId: string) => sources.notifications.list(sourceId));
+  ipcMain.handle(IPC.sourceReadNotifications, (_e, sourceId: string, ids: string[]) => sources.notifications.read(sourceId, ids));
+  ipcMain.handle(IPC.sourceSubscription, (_e, sourceId: string, animeId: string) => sources.subscription.get(sourceId, animeId));
+  ipcMain.handle(IPC.sourceSetSubscription, (_e, sourceId: string, animeId: string, groupId: string | null) => sources.subscription.set(sourceId, animeId, groupId));
+  ipcMain.handle(IPC.sourceSyncHistory, (_e, sourceId: string, watchedShare: number) => sources.syncHistory(sourceId, watchedShare));
   ipcMain.handle(IPC.sourceReviews, (_e, sourceId: string, request: Parameters<SourcesApi["reviews"]["list"]>[1]) => sources.reviews.list(sourceId, request));
   ipcMain.handle(IPC.sourcePostReview, (_e, sourceId: string, request: Parameters<SourcesApi["reviews"]["post"]>[1]) => sources.reviews.post(sourceId, request));
   ipcMain.handle(IPC.sourceReportPlayback, (_e, sourceId: string, request: Parameters<SourcesApi["reportPlayback"]>[1]) => sources.reportPlayback(sourceId, request));

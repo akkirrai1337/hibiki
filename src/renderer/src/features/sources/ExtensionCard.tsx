@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { isMobile } from "@/lib/mobile";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { RefreshCw, Radio, Check, Sparkles, Play, Layers, Shuffle, Activity, UserRound, MessageSquare, Star } from "lucide-react";
+import { Bell, History, RefreshCw, Radio, Check, Sparkles, Play, Layers, Shuffle, Activity, UserRound, MessageSquare, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isExtensionVersionNewer } from "@/lib/version";
 import { supportsHostApi } from "@shared/hostApi";
@@ -20,6 +20,8 @@ const CAPABILITY_ICONS: Record<SourceCapability, typeof Sparkles> = {
   REVIEWS: Star,
   LIBRARY_SYNC: RefreshCw,
   ACTIVITY_SYNC: Activity,
+  HISTORY_SYNC: History,
+  NOTIFICATIONS: Bell,
 };
 
 /*
@@ -37,6 +39,8 @@ const CAPABILITY_PRIORITY: SourceCapability[] = [
   "LATEST_RELEASES",
   "LIBRARY_SYNC",
   "ACTIVITY_SYNC",
+  "HISTORY_SYNC",
+  "NOTIFICATIONS",
   "COMMENTS",
   "REVIEWS",
   "RELATED_TITLES",
@@ -55,6 +59,8 @@ const CAPABILITY_LABEL_KEYS: Record<SourceCapability, string> = {
   REVIEWS: "sources.capability.reviews",
   LIBRARY_SYNC: "sources.capability.librarySync",
   ACTIVITY_SYNC: "sources.capability.activitySync",
+  HISTORY_SYNC: "sources.capability.historySync",
+  NOTIFICATIONS: "sources.capability.notifications",
 };
 
 const MOBILE_CARD_STYLE: React.CSSProperties = { contentVisibility: "auto", containIntrinsicSize: "auto 104px" };

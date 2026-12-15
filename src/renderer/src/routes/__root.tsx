@@ -13,6 +13,7 @@ import { MissingSourcesPrompt } from "@/components/MissingSourcesPrompt";
 import { Sidebar } from "@/components/Sidebar";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
+import { useSystemSiteNotices } from "@/lib/siteNotifications";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
@@ -95,9 +96,16 @@ function RootLayout() {
   return (
     <SignInPromptProvider>
       <DeepLinkHandler />
+      {isMobile && <SystemSiteNotices />}
       <RootLayoutContent />
     </SignInPromptProvider>
   );
+}
+
+/** Draws nothing: here so the phone's system notices come whatever screen is open. */
+function SystemSiteNotices() {
+  useSystemSiteNotices();
+  return null;
 }
 
 function RootLayoutContent() {

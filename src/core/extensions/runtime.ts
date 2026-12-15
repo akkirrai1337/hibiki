@@ -17,6 +17,10 @@ import type {
   SearchRequest,
   SourceAccount,
   SourceComment,
+  SourceNotification,
+  SourceWatch,
+  EpisodeSubscription,
+  CommentSort,
   SourceInfo,
   SourceLibraryEntry,
   SourceReview,
@@ -489,7 +493,7 @@ export class ExtensionRuntime {
     return this.run("getAccount", sourceId, []);
   }
 
-  listComments(sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number }): Promise<SourceComment[]> {
+  listComments(sourceId: string, request: { animeId: string; parentId?: string | null; offset?: number; sort?: CommentSort }): Promise<SourceComment[]> {
     return this.run("listComments", sourceId, [request]);
   }
 
@@ -500,6 +504,35 @@ export class ExtensionRuntime {
   /** 1 to like, -1 to dislike, 0 to take a vote back. */
   voteComment(sourceId: string, request: { commentId: string; vote: number }): Promise<boolean> {
     return this.run("voteComment", sourceId, [request]);
+  }
+
+  editComment(sourceId: string, request: { commentId: string; text: string }): Promise<boolean> {
+    return this.run("editComment", sourceId, [request]);
+  }
+
+  deleteComment(sourceId: string, request: { commentId: string }): Promise<boolean> {
+    return this.run("deleteComment", sourceId, [request]);
+  }
+
+  listNotifications(sourceId: string): Promise<SourceNotification[]> {
+    return this.run("listNotifications", sourceId, []);
+  }
+
+  readNotifications(sourceId: string, request: { ids: string[] }): Promise<boolean> {
+    return this.run("readNotifications", sourceId, [request]);
+  }
+
+  getSubscription(sourceId: string, request: { animeId: string }): Promise<EpisodeSubscription> {
+    return this.run("getSubscription", sourceId, [request]);
+  }
+
+  setSubscription(sourceId: string, request: { animeId: string; groupId: string | null }): Promise<EpisodeSubscription> {
+    return this.run("setSubscription", sourceId, [request]);
+  }
+
+  /** The account's watch history on its site, newest first. */
+  listWatched(sourceId: string, request: { offset: number; limit: number }): Promise<SourceWatch[]> {
+    return this.run("listWatched", sourceId, [request]);
   }
 
   listReviews(sourceId: string, request: { animeId: string; offset?: number }): Promise<SourceReview[]> {
@@ -527,8 +560,13 @@ export class ExtensionRuntime {
     return this.isSwitchOn(sourceId, "ACTIVITY_SYNC");
   }
 
+  /** Whether what was watched on the site is to be brought into the history here. */
+  isHistorySyncEnabled(sourceId: string): Promise<boolean> {
+    return this.isSwitchOn(sourceId, "HISTORY_SYNC");
+  }
+
   /** A capability the source declares, plus the switch of the same type being on. */
-  private async isSwitchOn(sourceId: string, kind: "LIBRARY_SYNC" | "ACTIVITY_SYNC"): Promise<boolean> {
+  private async isSwitchOn(sourceId: string, kind: "LIBRARY_SYNC" | "ACTIVITY_SYNC" | "HISTORY_SYNC"): Promise<boolean> {
     const declared = this.declaredBy(sourceId);
     if (!(declared?.capabilities ?? []).includes(kind)) return false;
     const row = (declared?.settings ?? []).find((setting) => setting.type === kind);

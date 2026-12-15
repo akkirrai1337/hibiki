@@ -44,6 +44,9 @@ export const watchProgress = sqliteTable(
     // onCaptureThumbnail) - powers the history page's per-episode thumbnails. Null until the first
     // capture, and for episodes saved before this column existed.
     thumbnailDataUrl: text("thumbnail_data_url"),
+    // Taken from a source account's history on its site (core/watchHistory.ts): shown like any other, but
+    // not this app's viewing, so statistics leave it out until the episode is watched here.
+    imported: integer("imported", { mode: "boolean" }).notNull().default(false),
     changeSeq: integer("change_seq").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.sourceId, t.titleId, t.episodeId] }), index("watch_progress_change_seq").on(t.changeSeq)],

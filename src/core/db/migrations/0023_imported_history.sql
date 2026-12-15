@@ -1,0 +1,1 @@
+ALTER TABLE `watch_progress` ADD `imported` integer DEFAULT false NOT NULL;

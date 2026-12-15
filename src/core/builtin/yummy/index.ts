@@ -7,6 +7,8 @@ import type { BuiltInSource, SourceContext } from "../types";
 import * as account from "./account";
 import * as catalog from "./catalog";
 import * as community from "./community";
+import * as history from "./history";
+import * as notifications from "./notifications";
 import * as playback from "./playback";
 
 const own = (title: AnimeTitle): AnimeTitle => ({ ...title, sourceId: YUMMY_ID });
@@ -31,6 +33,13 @@ const handlers: Partial<Record<ExtensionMethod, Handler>> = {
   listComments: community.listComments,
   postComment: community.postComment,
   voteComment: community.voteComment,
+  editComment: community.editComment,
+  deleteComment: community.deleteComment,
+  listNotifications: notifications.listNotifications,
+  readNotifications: notifications.readNotifications,
+  getSubscription: notifications.getSubscription,
+  setSubscription: notifications.setSubscription,
+  listWatched: history.listWatched,
   listReviews: community.listReviews,
   postReview: community.postReview,
 };

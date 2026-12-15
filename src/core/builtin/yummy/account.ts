@@ -8,7 +8,7 @@ const ONLINE_HASH_KEY = "online_hash";
 
 // The site's lists by number, as its own client sends them, and the names it answers with.
 // Favourites (4) are not a list there but a flag with an endpoint of its own.
-const LISTS: Array<{ category: LibraryCategory; id: number; href: string }> = [
+export const LISTS: Array<{ category: LibraryCategory; id: number; href: string }> = [
   { category: "watching", id: 0, href: "watch_now" },
   { category: "planned", id: 1, href: "will" },
   { category: "completed", id: 2, href: "watched" },

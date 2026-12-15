@@ -255,6 +255,8 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
               // value interpolated straight into a raw sql`` template bypasses that conversion).
               watched: sql`${watchProgress.watched} OR ${progress.watched ? 1 : 0}`,
               updatedAt: progress.updatedAt,
+              // Watched through here, it is this app's own (see the column).
+              ...(progress.watched ? { imported: false } : {}),
             },
           })
           .run();
@@ -345,6 +347,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
             translation: watchProgress.translation,
           })
           .from(watchProgress)
+          .where(eq(watchProgress.imported, false))
           .all();
       },
 

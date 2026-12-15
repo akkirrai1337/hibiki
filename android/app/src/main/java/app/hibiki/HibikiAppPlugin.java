@@ -302,6 +302,9 @@ public class HibikiAppPlugin extends Plugin {
     private static final String EPISODES_CHANNEL = "new-episodes";
     private static final String EPISODES_GROUP = "app.hibiki.NEW_EPISODES";
     private static final int EPISODES_SUMMARY_ID = 7310;
+    private static final String SITE_CHANNEL = "site-notifications";
+    private static final String SITE_GROUP = "app.hibiki.SITE_NOTIFICATIONS";
+    private static final int SITE_SUMMARY_ID = 7311;
 
     /**
      * New-episode notices (core/newEpisodes): one per title, replaced when more come out, opening the
@@ -312,6 +315,10 @@ public class HibikiAppPlugin extends Plugin {
     @PluginMethod
     public void notifyNewEpisodes(PluginCall call) {
         Context context = getContext();
+        // What a source's site tells its account has a channel of its own, so either can be switched off alone.
+        boolean site = "site".equals(call.getString("channel"));
+        String channelId = site ? SITE_CHANNEL : EPISODES_CHANNEL;
+        String group = site ? SITE_GROUP : EPISODES_GROUP;
         if (!notificationsAllowed()) {
             JSObject result = new JSObject();
             result.put("shown", false);
@@ -320,8 +327,8 @@ public class HibikiAppPlugin extends Plugin {
         }
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager manager = context.getSystemService(NotificationManager.class);
-            if (manager != null && manager.getNotificationChannel(EPISODES_CHANNEL) == null) {
-                NotificationChannel channel = new NotificationChannel(EPISODES_CHANNEL, call.getString("channelName", "New episodes"), NotificationManager.IMPORTANCE_DEFAULT);
+            if (manager != null && manager.getNotificationChannel(channelId) == null) {
+                NotificationChannel channel = new NotificationChannel(channelId, call.getString("channelName", "New episodes"), NotificationManager.IMPORTANCE_DEFAULT);
                 manager.createNotificationChannel(channel);
             }
         }
@@ -339,13 +346,13 @@ public class HibikiAppPlugin extends Plugin {
                 Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(item.optString("url")), context, MainActivity.class);
                 open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 PendingIntent tap = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                notifications.notify(id, new NotificationCompat.Builder(context, EPISODES_CHANNEL)
+                notifications.notify(id, new NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_notification_episode)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setAutoCancel(true)
                     .setContentIntent(tap)
-                    .setGroup(EPISODES_GROUP)
+                    .setGroup(group)
                     .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
                     .build());
                 inbox.addLine(title + " — " + text);
@@ -353,11 +360,11 @@ public class HibikiAppPlugin extends Plugin {
             }
             if (shown > 1) {
                 String summary = call.getString("summary", shown + " titles");
-                notifications.notify(EPISODES_SUMMARY_ID, new NotificationCompat.Builder(context, EPISODES_CHANNEL)
+                notifications.notify(site ? SITE_SUMMARY_ID : EPISODES_SUMMARY_ID, new NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_notification_episode)
                     .setContentTitle(summary)
                     .setStyle(inbox.setSummaryText(summary))
-                    .setGroup(EPISODES_GROUP)
+                    .setGroup(group)
                     .setGroupSummary(true)
                     .setAutoCancel(true)
                     .build());

@@ -4,8 +4,8 @@
 // lib/hibiki.ts reads window.hibiki once at import time.
 import type { HibikiApi, PipAction } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { AppUpdate, DeepLinkWatchTarget, DownloadProgress, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
-import { parseWatchDeepLink } from "../../core/deepLink";
+import type { AppUpdate, DeepLinkTarget, DownloadProgress, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
+import { parseDeepLink } from "../../core/deepLink";
 import { createCoreApi } from "../../core/api";
 import { installMissingSources } from "../../core/api/sourceAutoInstall";
 import { importLegacyData } from "../../core/legacyImport";
@@ -101,10 +101,10 @@ export async function installAndroidHibiki(): Promise<void> {
   const nothing = () => () => {};
   // hibiki://watch/... links - what a new-episode notice opens. One that started the app waits here
   // until the page is listening.
-  const watchListeners = new Set<(target: DeepLinkWatchTarget) => void>();
-  let pendingWatch: DeepLinkWatchTarget | null = null;
+  const watchListeners = new Set<(target: DeepLinkTarget) => void>();
+  let pendingWatch: DeepLinkTarget | null = null;
   const openLink = (url: string) => {
-    const target = parseWatchDeepLink(url);
+    const target = parseDeepLink(url);
     if (!target) return void handleTrackingRedirect(url);
     if (watchListeners.size === 0) pendingWatch = target;
     for (const listener of watchListeners) listener(target);

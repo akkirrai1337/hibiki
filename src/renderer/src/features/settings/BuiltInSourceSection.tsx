@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Library, LogIn, LogOut, UserRound } from "lucide-react";
+import { Activity, History, Library, LogIn, LogOut, UserRound } from "lucide-react";
 import type { SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { LibrarySyncRow } from "@/features/sources/settings/LibrarySyncRow";
@@ -76,6 +76,8 @@ function BuiltInSourceSection({ source }: { source: SourceInfo }) {
           <SettingsRow key={row.key} icon={<Library className="h-[18px] w-[18px]" strokeWidth={2} />}><LibrarySyncRow sourceId={source.id} row={row} /></SettingsRow>
         ) : row.type === "ACTIVITY_SYNC" ? (
           <SettingsRow key={row.key} icon={<Activity className="h-[18px] w-[18px]" strokeWidth={2} />}><ValueRow sourceId={source.id} row={row} /></SettingsRow>
+        ) : row.type === "HISTORY_SYNC" ? (
+          <SettingsRow key={row.key} icon={<History className="h-[18px] w-[18px]" strokeWidth={2} />}><ValueRow sourceId={source.id} row={row} /></SettingsRow>
         ) : null)}
       </SettingsSection>
     </div>

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Radio, RefreshCw, Trash2, X } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
+import { syncSiteHistory } from "@/lib/historySync";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Switch } from "@/components/Switch";
 import { cn } from "@/lib/cn";
@@ -160,14 +161,15 @@ export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetti
 
   const save = useMutation({
     mutationFn: (next: string | null) => hibiki.sources.settings.write(sourceId, row.key, next),
-    onSuccess: () => {
+    onSuccess: (_, next) => {
+      if (row.type === "HISTORY_SYNC" && next === "true") void syncSiteHistory(queryClient);
       // A changed setting (mirror, language, ...) can change what the source answers.
       forgetPersisted(sourceId);
       return queryClient.invalidateQueries({ queryKey: ["sourceSettings", sourceId] });
     },
   });
 
-  if (row.type === "TOGGLE" || row.type === "ACTIVITY_SYNC") {
+  if (row.type === "TOGGLE" || row.type === "ACTIVITY_SYNC" || row.type === "HISTORY_SYNC") {
     // A stored value wins; the manifest's default only decides what an untouched toggle shows.
     const checked = value === undefined ? row.default === true : value === "true";
     return (

@@ -56,6 +56,71 @@ describe("YummyAnime's search", () => {
   });
 });
 
+describe("YummyAnime's filters and account", () => {
+  /** Answers each request by its path, remembering what was asked. */
+  function site(answers: Record<string, unknown> = {}) {
+    const asked: Array<{ method: string; path: string; params: URLSearchParams; body?: string }> = [];
+    const bridge = async (_method: string, { url, options }: { url: string; options?: { method?: string; body?: string } }) => {
+      const { pathname, searchParams } = new URL(url);
+      asked.push({ method: options?.method ?? "GET", path: pathname, params: searchParams, body: options?.body });
+      return { ok: true, status: 200, body: JSON.stringify({ response: answers[pathname] ?? [] }) };
+    };
+    return { asked, bridge: bridge as never };
+  }
+  const signedIn = { session_token: "t", session_token_at: String(Date.now()) };
+  const run = async (method: Parameters<typeof runBuiltIn>[1], args: unknown[], { bridge }: ReturnType<typeof site>, storage: Record<string, string> = signedIn) => {
+    const result = await runBuiltIn(yummy, method, args, storage, bridge, { timeoutMs: 1000 });
+    if (!result.ok) throw new Error(result.error);
+    return result.result as never;
+  };
+
+  it("asks for the best first, and leaves out the account's lists only when there is an account", async () => {
+    const request = { sort: "rating", filters: { hideListed: ["completed"] } };
+    const out = site();
+    await run("search", [request], out, {});
+    expect(out.asked[0].params.get("sort_forward")).toBe("false");
+    expect(out.asked[0].params.get("exclude_list")).toBeNull();
+    const signed = site();
+    await run("search", [request], signed);
+    expect(signed.asked[0].params.get("exclude_list")).toBeTruthy();
+  });
+
+  it("reads replies from the first one, and edits with a PATCH", async () => {
+    const thread = site({ "/comments/9/children": { comments: [{ id: 3, user_id: 5 }, { id: 2, deleted_at: 1 }, { id: 1 }] } });
+    expect(await run("listComments", [{ animeId: "1", parentId: "9" }], thread)).toMatchObject([{ id: "1", authorId: null }, { id: "3", authorId: "5" }]);
+    await run("editComment", [{ commentId: "3", text: "x" }], thread);
+    expect(thread.asked[1]).toMatchObject({ method: "PATCH", path: "/comments/3", body: JSON.stringify({ text: "x" }) });
+  });
+
+  it("makes plain notices of the site's, with the title each is about", async () => {
+    const page = site({ "/profile/notifications": [
+      { id: 1, date: 10, title_html: "<b>Наруто</b>", text_html: "<p>Вышла&nbsp;5 серия</p>\n<p>&laquo;B&raquo; &#33;</p>", click_uri: "/catalog/item/naruto", type: "anime_episode", viewed: false },
+      { id: 2, date: 9, title_html: "Ответ", click_uri: "/blog/1", type: "comment", viewed: true },
+      { id: 3, date: 8, type: "friend" },
+    ] });
+    expect(await run("listNotifications", [], page)).toMatchObject([
+      { id: "1", kind: "episode", title: "Наруто", text: "Вышла 5 серия\n«B» !", createdAt: 10_000, read: false, animeId: "naruto", url: "https://ru.yummyani.me/catalog/item/naruto" },
+      { id: "2", kind: "comment", read: true, animeId: null },
+    ]);
+  });
+
+  it("renews a token a few days old", async () => {
+    const page = site({ "/profile/token": { token: "fresh" } });
+    const result = await runBuiltIn(yummy, "listNotifications", [], { session_token: "t" }, page.bridge, { timeoutMs: 1000 });
+    expect(result).toMatchObject({ ok: true, storageWrites: { session_token: "fresh" } });
+  });
+
+  it("follows the dub on the player that is furthest, and unfollows each once", async () => {
+    const videos = [{ ...video("Kodik", "B", "3"), video_id: 1 }, { ...video("CVH", "B", "4"), video_id: 2 }, { ...video("Kodik", "B", "4"), video_id: 3 }];
+    const free = site({ "/anime/15/videos": videos });
+    expect(await run("setSubscription", [{ animeId: "15", groupId: "B" }], free)).toEqual({ groupIds: ["B"] });
+    expect(free.asked[1]).toMatchObject({ method: "PUT", path: "/video/3/subscribe" });
+    const followed = site({ "/anime/15/videos": videos.map((item) => ({ ...item, subscribed: item.data.player!.includes("Kodik") })) });
+    expect(await run("setSubscription", [{ animeId: "15", groupId: null }], followed)).toEqual({ groupIds: [] });
+    expect(followed.asked.filter((request) => request.method === "DELETE")).toHaveLength(1);
+  });
+});
+
 describe("a call of a built-in source", () => {
   const bridge = (answer: { status: number; body: unknown }) => vi.fn(async () => ({ ok: answer.status < 400, status: answer.status, body: JSON.stringify(answer.body) }));
   const call = (method: "loginWeb" | "postComment", args: unknown[], answer: ReturnType<typeof bridge>) =>

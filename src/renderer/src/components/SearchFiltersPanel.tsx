@@ -46,10 +46,13 @@ function groupByLetter(options: SearchFilterOption[]): { letter: string; options
     .map(([letter, groupOptions]) => ({ letter, options: [...groupOptions].sort((a, b) => a.title.localeCompare(b.title, "ru")) }));
 }
 
+// Other filters whose options are known words rather than the source's own titles.
+const OPTION_LABELS: Record<string, string> = { season: "search.filters.seasonLabels", dub: "search.filters.dubLabels", hideListed: "library.categories" };
+
 // Type and status labels come from a short fixed vocabulary many sources report as raw ids
 // ("short_movie"), so those two get a translated label; everything else shows what the source said.
 export function optionLabel(def: SearchFilterDef, option: SearchFilterOption, t: ReturnType<typeof useTranslation>["t"]): string {
-  const label = def.id === "type" ? prettifyTypeLabel(option.id, option.title, t) : def.id === "status" ? prettifyStatusLabel(option.id, option.title, t) : option.title;
+  const label = def.id === "type" ? prettifyTypeLabel(option.id, option.title, t) : def.id === "status" ? prettifyStatusLabel(option.id, option.title, t) : OPTION_LABELS[def.id] ? t(`${OPTION_LABELS[def.id]}.${option.id.toLowerCase()}`, { defaultValue: option.title }) : option.title;
   return tidyLabel(label);
 }
 
