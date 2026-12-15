@@ -2,12 +2,13 @@
 // service joins without the renderer changing shape.
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { TrackerId, TrackerListEntry } from "@shared/types";
+import type { TrackerEntryChange, TrackerId, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
 import * as auth from "../tracking/auth";
 import { importFile as importFileIntoLibrary, importTracker } from "../tracking/import";
 import { trackerList } from "../tracking/list";
+import { loadSession } from "../tracking/session";
 import { TrackerAuthError, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
@@ -60,12 +61,31 @@ async function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
   }
 }
 
+async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails | null> {
+  if (tracker === "anilist") return anilist.mediaDetails(mediaId);
+  const provider = codeProvider(tracker);
+  const token = await auth.activeToken(tracker, provider);
+  if (!token) return null;
+  return provider.media(token, mediaId);
+}
+
+async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
+  if (tracker === "anilist") return anilist.updateEntry(mediaId, change);
+  const provider = codeProvider(tracker);
+  const token = await auth.activeToken(tracker, provider);
+  const session = await loadSession(tracker);
+  if (!token || !session.user) throw new Error(`Not signed in to ${provider.name}`);
+  await provider.save(token, session.user.id, mediaId, change);
+}
+
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
     account: async (tracker) => tracker === "anilist" ? anilist.getAccount() : auth.getAccount(tracker, codeProvider(tracker)),
     signIn: async (tracker, inApp = false) => tracker === "anilist" ? anilist.beginSignIn() : auth.beginSignIn(tracker, codeProvider(tracker), inApp),
     signOut: async (tracker) => tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker),
     list,
+    media,
+    saveEntry,
     getLink: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.getLink(sourceId, animeId)),
     search: async (tracker, query) => (anilistOnly(tracker), anilist.search(query)),
     setLink: async (tracker, sourceId, animeId, mediaId) => (anilistOnly(tracker), anilist.setLink(sourceId, animeId, mediaId)),

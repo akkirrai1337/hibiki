@@ -153,6 +153,8 @@ export const IPC = {
   trackingSetFavourite: "tracking:setFavourite",
   trackingImport: "tracking:import",
   trackingList: "tracking:list",
+  trackingMedia: "tracking:media",
+  trackingSaveEntry: "tracking:saveEntry",
   trackingImportFile: "tracking:importFile",
   // Pushed backend -> renderer: an account signed in or out, or a title's link changed.
   trackingChanged: "tracking:changed",

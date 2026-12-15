@@ -1,6 +1,6 @@
 import { ipcMain } from "electron";
 import { IPC } from "@shared/ipc";
-import type { TrackerId } from "@shared/types";
+import type { TrackerEntryChange, TrackerId } from "@shared/types";
 import { createTrackingApi } from "../../core/api/tracking";
 import type { ExtensionRuntime } from "../../core/extensions/runtime";
 
@@ -20,5 +20,7 @@ export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
   );
   ipcMain.handle(IPC.trackingImport, (_e, tracker: TrackerId, sourceId: string) => tracking.importLibrary(tracker, sourceId));
   ipcMain.handle(IPC.trackingList, (_e, tracker: TrackerId) => tracking.list(tracker));
+  ipcMain.handle(IPC.trackingMedia, (_e, tracker: TrackerId, mediaId: number) => tracking.media(tracker, mediaId));
+  ipcMain.handle(IPC.trackingSaveEntry, (_e, tracker: TrackerId, mediaId: number, change: TrackerEntryChange) => tracking.saveEntry(tracker, mediaId, change));
   ipcMain.handle(IPC.trackingImportFile, (_e, sourceId: string, fileName: string, content: string) => tracking.importFile(sourceId, fileName, content));
 }

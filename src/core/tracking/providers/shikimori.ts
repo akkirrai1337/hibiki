@@ -57,6 +57,7 @@ interface ShikimoriAnime {
   status?: string | null;
   episodes: number;
   aired_on?: string | null;
+  description?: string | null;
   image?: { original?: string | null; preview?: string | null } | null;
   url?: string | null;
 }
@@ -180,26 +181,32 @@ function chunks<T>(values: T[], size: number): T[][] {
   return result;
 }
 
+interface ShikimoriFacts {
+  malId: number | null;
+  description: string | null;
+}
+
 /**
- * MAL ids for Shikimori anime ids, in batches of the GraphQL limit. Best effort: a failed lookup
- * leaves the titles without a shared id (they then stay separate rows) rather than failing the list.
+ * The MAL id and description for Shikimori anime ids, in batches of the GraphQL limit. Best
+ * effort: a failed lookup leaves the titles without a shared id (they then stay separate rows) and
+ * without a synopsis rather than failing the list.
  */
-async function malIdsFor(token: string | null, ids: number[]): Promise<Map<number, number | null>> {
-  const result = new Map<number, number | null>();
-  const query = "query ($ids: String) { animes(ids: $ids, limit: 50) { id malId } }";
+async function factsFor(token: string | null, ids: number[]): Promise<Map<number, ShikimoriFacts>> {
+  const result = new Map<number, ShikimoriFacts>();
+  const query = "query ($ids: String) { animes(ids: $ids, limit: 50) { id malId description } }";
   for (const batch of chunks(ids, 50)) {
     try {
-      const response = await client.request<{ data?: { animes?: Array<{ id: string; malId?: string | null }> } }>({
+      const response = await client.request<{ data?: { animes?: Array<{ id: string; malId?: string | null; description?: string | null }> } }>({
         url: GRAPHQL_URL,
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? bearer(token) : {}) },
         body: JSON.stringify({ query, variables: { ids: batch.join(",") } }),
       });
-      for (const anime of ensureOk(response, "GraphQL malId lookup").data?.animes ?? []) {
-        result.set(Number(anime.id), anime.malId ? Number(anime.malId) : null);
+      for (const anime of ensureOk(response, "GraphQL facts lookup").data?.animes ?? []) {
+        result.set(Number(anime.id), { malId: anime.malId ? Number(anime.malId) : null, description: anime.description ?? null });
       }
     } catch (error) {
-      logger.warn("tracking", `Shikimori malId lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+      logger.warn("tracking", `Shikimori GraphQL lookup failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return result;
@@ -221,6 +228,7 @@ function toMediaDetails(anime: ShikimoriAnime, malId: number | null): TrackerMed
     year: yearOf(anime.aired_on),
     format: anime.kind ?? null,
     episodes: anime.episodes > 0 ? anime.episodes : null,
+    description: anime.description ?? null,
     coverUrl: anime.image?.original ?? anime.image?.preview ?? null,
     url: anime.url ? (anime.url.startsWith("http") ? anime.url : `${BASE}${anime.url}`) : `${BASE}/animes/${anime.id}`,
   };
@@ -231,8 +239,8 @@ async function search(token: string, query: string, limit: number): Promise<Trac
     url: `${BASE}/api/v1/animes?search=${encodeURIComponent(query)}&limit=${Math.min(limit, 50)}`,
     headers: token ? bearer(token) : {},
   }), "search");
-  const malIds = await malIdsFor(token || null, animes.map((anime) => anime.id));
-  return animes.map((anime) => toMediaDetails(anime, malIds.get(anime.id) ?? null));
+  const facts = await factsFor(token || null, animes.map((anime) => anime.id));
+  return animes.map((anime) => toMediaDetails(anime, facts.get(anime.id)?.malId ?? null));
 }
 
 async function media(token: string, id: number): Promise<TrackerMediaDetails> {
@@ -240,7 +248,9 @@ async function media(token: string, id: number): Promise<TrackerMediaDetails> {
     url: `${BASE}/api/v1/animes/${id}`,
     headers: token ? bearer(token) : {},
   }), "anime");
-  return toMediaDetails(anime, (await malIdsFor(token || null, [id])).get(id) ?? null);
+  const facts = (await factsFor(token || null, [id])).get(id);
+  const card = toMediaDetails(anime, facts?.malId ?? null);
+  return { ...card, description: card.description ?? facts?.description ?? null };
 }
 
 function namesOfTitle(anime: AnimeTitle): string[] {
@@ -274,10 +284,11 @@ async function entry(token: string, viewerId: number, mediaId: number): Promise<
   return rate ? entryFromRate(rate) : null;
 }
 
-async function save(token: string, viewerId: number, mediaId: number, change: { status?: TrackerStatus; progress?: number }): Promise<TrackerEntry | null> {
+async function save(token: string, viewerId: number, mediaId: number, change: { status?: TrackerStatus; progress?: number; score?: number }): Promise<TrackerEntry | null> {
   const userRate: Record<string, unknown> = { user_id: viewerId, target_id: mediaId, target_type: "Anime" };
   if (change.status) userRate.status = STATUS_TO_SHIKIMORI[change.status];
   if (change.progress != null) userRate.episodes = change.progress;
+  if (change.score != null) userRate.score = change.score;
   const rate = ensureOk(await client.request<ShikimoriRate>({
     url: `${BASE}/api/v2/user_rates`,
     method: "POST",
@@ -311,7 +322,7 @@ async function library(token: string, viewerId: number): Promise<TrackerLibraryI
     headers: bearer(token),
   }), "list");
   const wanted = [...new Set((rates ?? []).map((rate) => rate.target_id))];
-  const malIds = await malIdsFor(token, wanted);
+  const facts = await factsFor(token, wanted);
   const animes = new Map<number, ShikimoriAnime>();
   for (const batch of chunks(wanted, 50)) {
     const page = ensureOk(await client.request<ShikimoriAnime[]>({
@@ -323,7 +334,7 @@ async function library(token: string, viewerId: number): Promise<TrackerLibraryI
   return (rates ?? [])
     .map((rate): TrackerLibraryItem | null => {
       const anime = animes.get(rate.target_id);
-      return anime ? { media: toMediaDetails(anime, malIds.get(anime.id) ?? null), entry: entryFromRate(rate) } : null;
+      return anime ? { media: toMediaDetails(anime, facts.get(anime.id)?.malId ?? null), entry: entryFromRate(rate) } : null;
     })
     .filter((item): item is TrackerLibraryItem => item !== null);
 }

@@ -787,6 +787,14 @@ export type TrackerId = "anilist" | "shikimori" | "mal";
 /** A list status on a tracker, in the app's own words (each tracker maps its own onto these). */
 export type TrackerStatus = "watching" | "planned" | "completed" | "dropped" | "on_hold" | "rewatching";
 
+/** What a write to a tracker's entry may change. Omitted fields stay as they are there. */
+export interface TrackerEntryChange {
+  status?: TrackerStatus;
+  progress?: number;
+  /** 0-10; 0 clears the score on services that allow it. */
+  score?: number;
+}
+
 export interface TrackerAccount {
   tracker: TrackerId;
   /** Whether this build can sign in at all (AniList needs a client id baked in at build time). */
@@ -832,6 +840,16 @@ export interface TrackerListEntry {
   score: number | null;
   updatedAt: number | null;
   url: string | null;
+}
+
+/** A media result with everything matching needs. */
+export interface TrackerMediaDetails extends TrackerMedia {
+  /** The MAL id - the shared key between AniList, Shikimori and MAL itself. */
+  malId: number | null;
+  /** Every name the service files it under. */
+  names: string[];
+  /** The service's synopsis, when the details endpoint returns one. */
+  description: string | null;
 }
 
 /** Where a title of a source stands on a tracker. */

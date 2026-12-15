@@ -14,7 +14,7 @@
 // by the next one, and opening the title page reconciles its progress (getLink).
 import { and, eq } from "drizzle-orm";
 import { IPC } from "@shared/ipc";
-import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerId, TrackerImportReport, TrackerLink, TrackerListEntry, TrackerMedia } from "@shared/types";
+import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerEntryChange, TrackerId, TrackerImportReport, TrackerLink, TrackerListEntry, TrackerMedia, TrackerMediaDetails } from "@shared/types";
 import { cachedAnime, library, trackerLinks, watchProgress } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -479,12 +479,33 @@ export async function listEntries(): Promise<TrackerListEntry[]> {
         favourite: item.favourite,
         progress: item.entry?.progress ?? 0,
         episodes: item.media.episodes ?? null,
-        score: null,
+        score: item.entry?.score ?? null,
         updatedAt: null,
         url: media.url,
       } satisfies TrackerListEntry;
     });
   }, []);
+}
+
+/** Full details of one title, for the External Lists detail sheet. */
+export async function mediaDetails(mediaId: number): Promise<TrackerMediaDetails | null> {
+  return guarded(async (token) => {
+    const { media } = await getMediaWithEntry(token, mediaId);
+    const card = toTrackerMedia(media);
+    return {
+      ...card,
+      malId: media.idMal ?? null,
+      names: aniListNames(media),
+      description: media.description ?? null,
+    } satisfies TrackerMediaDetails;
+  }, null);
+}
+
+/** Writes progress/status/score to the account's entry. */
+export async function updateEntry(mediaId: number, change: TrackerEntryChange): Promise<void> {
+  await guarded(async (token) => {
+    await saveEntry(token, mediaId, change);
+  }, undefined);
 }
 
 // --- import ----------------------------------------------------------------------------------------

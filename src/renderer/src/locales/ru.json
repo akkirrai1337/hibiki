@@ -1047,7 +1047,13 @@
     "sortScore": "По оценке",
     "noAccounts": "Пока не подключён ни один сервис списков. Войдите в AniList, Shikimori или MyAnimeList в настройках.",
     "categoryEmpty": "В этой категории пусто.",
-    "openSettings": "Открыть настройки"
+    "openSettings": "Открыть настройки",
+    "edit": "Изменить на {{tracker}}",
+    "fieldStatus": "Статус",
+    "fieldProgress": "Серии",
+    "fieldScore": "Оценка",
+    "noScore": "Без оценки",
+    "save": "Сохранить"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Скачивается {{count}} серия",

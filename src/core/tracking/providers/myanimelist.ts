@@ -50,6 +50,7 @@ interface MalUser {
 interface MalAnime {
   id: number;
   title: string;
+  synopsis?: string | null;
   main_picture?: { medium?: string | null; large?: string | null } | null;
   alternative_titles?: { synonyms?: string[]; en?: string | null; ja?: string | null } | null;
   media_type?: string | null;
@@ -170,7 +171,7 @@ async function viewer(token: string): Promise<{ id: number; name: string; avatar
   return { id: user.id, name: user.name, avatarUrl: user.picture ?? null };
 }
 
-const MEDIA_FIELDS = "alternative_titles,main_picture,media_type,start_date,num_episodes";
+const MEDIA_FIELDS = "alternative_titles,main_picture,media_type,start_date,num_episodes,synopsis";
 
 function namesOf(anime: MalAnime): string[] {
   return [
@@ -193,6 +194,7 @@ function toMediaDetails(anime: MalAnime): TrackerMediaDetails {
     year: anime.start_date ? Number(anime.start_date.slice(0, 4)) || null : null,
     format: anime.media_type ?? null,
     episodes: anime.num_episodes && anime.num_episodes > 0 ? anime.num_episodes : null,
+    description: anime.synopsis ?? null,
     coverUrl: anime.main_picture?.large ?? anime.main_picture?.medium ?? null,
     url: `https://myanimelist.net/anime/${anime.id}`,
   };
@@ -237,7 +239,7 @@ async function entry(token: string, _viewerId: number, mediaId: number): Promise
   return entryFrom(anime.my_list_status);
 }
 
-async function save(token: string, _viewerId: number, mediaId: number, change: { status?: TrackerStatus; progress?: number }): Promise<TrackerEntry | null> {
+async function save(token: string, _viewerId: number, mediaId: number, change: { status?: TrackerStatus; progress?: number; score?: number }): Promise<TrackerEntry | null> {
   const form = new URLSearchParams();
   if (change.status) {
     form.set("status", STATUS_TO_MAL[change.status]);
@@ -245,6 +247,7 @@ async function save(token: string, _viewerId: number, mediaId: number, change: {
     form.set("is_rewatching", change.status === "rewatching" ? "true" : "false");
   }
   if (change.progress != null) form.set("num_watched_episodes", String(change.progress));
+  if (change.score != null) form.set("score", String(change.score));
   const status = ensureOk(await client.request<MalListStatus>({
     url: `${BASE}/anime/${mediaId}/my_list_status`,
     method: "PUT",

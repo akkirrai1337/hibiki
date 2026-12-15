@@ -45,12 +45,14 @@ import type {
   SourceReview,
   TitleExtras,
   TrackerAccount,
+  TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
   TrackerListEntry,
   TrackerMedia,
+  TrackerMediaDetails,
   UpdateDownloadProgress,
   WatchProgress,
   XpEvent,
@@ -350,6 +352,10 @@ export interface HibikiApi {
     signOut(tracker: TrackerId): Promise<void>;
     /** The account's whole list from the service, as it stands there (no merging across services). */
     list(tracker: TrackerId): Promise<TrackerListEntry[]>;
+    /** Details of one title on the service (description, episodes, ...), for the entry sheet. */
+    media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails | null>;
+    /** Writes status/progress/score to the account's entry on the service. */
+    saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void>;
     /** The title's link with the account's entry for it; a title in the library is linked first. */
     getLink(tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null>;
     search(tracker: TrackerId, query: string): Promise<TrackerMedia[]>;

@@ -47,12 +47,14 @@ import type {
   XpEvent,
   MemorySnapshot,
   TrackerAccount,
+  TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
   TrackerListEntry,
   TrackerMedia,
+  TrackerMediaDetails,
 } from "@shared/types";
 
 const api: HibikiApi = {
@@ -177,6 +179,8 @@ const api: HibikiApi = {
     importLibrary: (tracker: TrackerId, sourceId: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
     list: (tracker: TrackerId): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker),
+    media: (tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails | null> => ipcRenderer.invoke(IPC.trackingMedia, tracker, mediaId),
+    saveEntry: (tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> => ipcRenderer.invoke(IPC.trackingSaveEntry, tracker, mediaId, change),
     importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImportFile, sourceId, fileName, content),
     onImportProgress: (callback: (progress: TrackerImportProgress) => void): (() => void) => {

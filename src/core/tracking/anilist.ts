@@ -67,7 +67,7 @@ const STATUS_TO_ANILIST: Record<TrackerStatus, string> = {
   rewatching: "REPEATING",
 };
 
-const MEDIA_FIELDS = "id idMal title { romaji english native userPreferred } synonyms seasonYear startDate { year } format episodes coverImage { large } siteUrl";
+const MEDIA_FIELDS = "id idMal title { romaji english native userPreferred } synonyms seasonYear startDate { year } format episodes description coverImage { large } siteUrl";
 
 export interface AniListMedia {
   id: number;
@@ -79,6 +79,7 @@ export interface AniListMedia {
   startDate?: { year?: number | null } | null;
   format?: string | null;
   episodes?: number | null;
+  description?: string | null;
   coverImage?: { large?: string | null } | null;
   siteUrl?: string | null;
 }
@@ -86,6 +87,8 @@ export interface AniListMedia {
 export interface AniListEntry {
   status: TrackerStatus | null;
   progress: number;
+  /** 0-10 as the account has it, or null when unrated. */
+  score?: number | null;
   /** The list entry's own id, which deleting it needs; absent where AniList did not send it. */
   id?: number;
 }
@@ -121,9 +124,9 @@ export function toTrackerMedia(media: AniListMedia): TrackerMedia {
   };
 }
 
-function entryFrom(raw: { id?: number | null; status?: string | null; progress?: number | null } | null | undefined): AniListEntry | null {
+function entryFrom(raw: { id?: number | null; status?: string | null; progress?: number | null; score?: number | null } | null | undefined): AniListEntry | null {
   if (!raw) return null;
-  return { status: raw.status ? (STATUS_FROM_ANILIST[raw.status] ?? null) : null, progress: raw.progress ?? 0, ...(raw.id != null ? { id: raw.id } : {}) };
+  return { status: raw.status ? (STATUS_FROM_ANILIST[raw.status] ?? null) : null, progress: raw.progress ?? 0, score: raw.score ?? null, ...(raw.id != null ? { id: raw.id } : {}) };
 }
 
 // AniList allows 90 requests a minute (30 while it is under load). Everything this app sends goes
@@ -233,23 +236,24 @@ export async function searchMedia(token: string | null, query: string, perPage =
 
 /** A title with the signed-in account's own entry for it and whether it is a favourite there. */
 export async function getMediaWithEntry(token: string, mediaId: number): Promise<{ media: AniListMedia; entry: AniListEntry | null; favourite: boolean }> {
-  const data = await anilistQuery<{ Media: AniListMedia & { isFavourite?: boolean; mediaListEntry?: { status?: string | null; progress?: number | null } | null } }>(
+  const data = await anilistQuery<{ Media: AniListMedia & { isFavourite?: boolean; mediaListEntry?: { status?: string | null; progress?: number | null; score?: number | null } | null } }>(
     token,
-    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} isFavourite mediaListEntry { id status progress } } }`,
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} isFavourite mediaListEntry { id status progress score } } }`,
     { id: mediaId },
   );
   return { media: data.Media, entry: entryFrom(data.Media.mediaListEntry), favourite: data.Media.isFavourite ?? false };
 }
 
 /** Creates or updates the account's entry. An omitted field stays as it is on AniList. */
-export async function saveEntry(token: string, mediaId: number, change: { status?: TrackerStatus; progress?: number }): Promise<AniListEntry> {
-  const data = await anilistQuery<{ SaveMediaListEntry: { status?: string | null; progress?: number | null } }>(
+export async function saveEntry(token: string, mediaId: number, change: { status?: TrackerStatus; progress?: number; score?: number }): Promise<AniListEntry> {
+  const data = await anilistQuery<{ SaveMediaListEntry: { status?: string | null; progress?: number | null; score?: number | null } }>(
     token,
-    "mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress) { status progress } }",
+    "mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $score: Float) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, score: $score) { status progress score } }",
     {
       mediaId,
       status: change.status ? STATUS_TO_ANILIST[change.status] : undefined,
       progress: change.progress,
+      score: change.score,
     },
   );
   return entryFrom(data.SaveMediaListEntry) ?? { status: change.status ?? null, progress: change.progress ?? 0 };
@@ -278,7 +282,7 @@ export async function getUserLibrary(token: string, userId: number): Promise<Ani
     MediaListCollection: { lists: Array<{ isCustomList?: boolean | null; entries?: Array<{ status?: string | null; progress?: number | null; media: AniListMedia }> | null }> | null };
   }>(
     token,
-    `query ($userId: Int) { MediaListCollection(userId: $userId, type: ANIME) { lists { isCustomList entries { status progress media { ${MEDIA_FIELDS} } } } } }`,
+    `query ($userId: Int) { MediaListCollection(userId: $userId, type: ANIME) { lists { isCustomList entries { status progress score media { ${MEDIA_FIELDS} } } } } }`,
     { userId },
   );
   const items = new Map<number, AniListListItem>();

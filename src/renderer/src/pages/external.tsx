@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, Search } from "lucide-react";
+import { FileText, Minus, Plus, Search } from "lucide-react";
 import { TRACKERS, TRACKER_IDS } from "@shared/trackers";
 import { mergeExternalEntries, type MergedExternalEntry } from "@shared/externalList";
 import type { LibraryCategory, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
@@ -14,6 +14,7 @@ import { MalLogo } from "@/components/MalLogo";
 import { ShikimoriLogo } from "@/components/ShikimoriLogo";
 import { PosterImage } from "@/components/PosterImage";
 import { FilterChip } from "@/components/FilterChip";
+import { BottomSheet } from "@/components/BottomSheet";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { cn } from "@/lib/cn";
 
@@ -27,10 +28,11 @@ const SHOW_FAVOURITE_FILTER = false;
 /** Cards mounted at first; the sentinel at the bottom adds another page as it nears the screen. */
 const PAGE_SIZE = 48;
 
-const SERVICE_BADGE: Record<TrackerId, { short: string; className: string }> = {
-  anilist: { short: "AL", className: "bg-[#02a9ff]/85" },
-  shikimori: { short: "Shiki", className: "bg-[#f7a500]/85" },
-  mal: { short: "MAL", className: "bg-[#2e51a2]/85" },
+/** Brand colour behind each service's mark, on posters and in the sheet. */
+const SERVICE_BADGE: Record<TrackerId, string> = {
+  anilist: "bg-[#02a9ff]/90",
+  shikimori: "bg-[#f7a500]/90",
+  mal: "bg-[#2e51a2]/90",
 };
 
 /** The library category a tracker status belongs to (rewatching is watching, as in the library). */
@@ -75,6 +77,7 @@ export function ExternalListsPage() {
   const [filter, setFilter] = useState<LibraryCategory | "all">("all");
   const [sort, setSort] = useState<SortMode>("updated");
   const [query, setQuery] = useState("");
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
 
   useEffect(
     () => hibiki.tracking.onChanged(() => {
@@ -110,6 +113,9 @@ export function ExternalListsPage() {
     ? TRACKER_IDS.flatMap((tracker) => entriesByTracker.get(tracker) ?? [])
     : entriesByTracker.get(service) ?? [];
   const merged = mergeExternalEntries(shown);
+  // The sheet reads the fresh row, not a snapshot: after a save the list refetches and the open
+  // sheet shows the new status/progress.
+  const opened = openedKey ? merged.find((row) => row.key === openedKey) ?? null : null;
 
   const counts = new Map<LibraryCategory, number>();
   for (const row of merged) {
@@ -232,12 +238,13 @@ export function ExternalListsPage() {
       ) : (
         <>
           <div className="mt-4 grid grid-cols-6 gap-x-3 gap-y-5 xl:grid-cols-7 mobile:grid-cols-4 mobile:gap-x-2.5 mobile:gap-y-4">
-            {sorted.slice(0, limit).map((row) => <ExternalCard key={row.key} row={row} showServices={service === "all" || row.sources.length > 1} />)}
+            {sorted.slice(0, limit).map((row) => <ExternalCard key={row.key} row={row} showServices={service === "all" || row.sources.length > 1} onOpen={() => setOpenedKey(row.key)} />)}
           </div>
           {loading && <div className="mt-4 flex justify-center"><Spinner className="h-5 w-5" /></div>}
           {limit < sorted.length && <div ref={sentinel} className="h-1" />}
         </>
       )}
+      <EntrySheet row={opened} onClose={() => setOpenedKey(null)} />
     </div>
   );
 }
@@ -274,7 +281,7 @@ function Cover({ url }: { url: string | null }) {
 }
 
 /** One poster card - the library's card, a size smaller: 6/7 columns here against its 5. */
-function ExternalCard({ row, showServices }: { row: MergedExternalEntry; showServices: boolean }) {
+function ExternalCard({ row, showServices, onOpen }: { row: MergedExternalEntry; showServices: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   const meta = [
     `${row.progress}${row.episodes ? ` / ${row.episodes}` : ""} ${t("externalLists.episodes")}`,
@@ -282,7 +289,7 @@ function ExternalCard({ row, showServices }: { row: MergedExternalEntry; showSer
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="group min-w-0">
+    <button type="button" onClick={onOpen} className="group min-w-0 text-left">
       <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
         <Cover url={row.coverUrl} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
@@ -296,8 +303,8 @@ function ExternalCard({ row, showServices }: { row: MergedExternalEntry; showSer
         {showServices && (
           <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-3rem)] flex-wrap gap-1">
             {row.sources.map((source) => (
-              <span key={source.tracker} className={cn("rounded px-1 py-px text-[9px] font-bold leading-[1.4] text-white shadow-sm", SERVICE_BADGE[source.tracker].className)}>
-                {SERVICE_BADGE[source.tracker].short}
+              <span key={source.tracker} title={TRACKERS[source.tracker].name} className={cn("flex h-4 w-4 items-center justify-center rounded-sm text-white shadow-sm", SERVICE_BADGE[source.tracker])}>
+                <ServiceIcon tracker={source.tracker} className="h-2.5 w-2.5" />
               </span>
             ))}
           </div>
@@ -310,7 +317,185 @@ function ExternalCard({ row, showServices }: { row: MergedExternalEntry; showSer
       </div>
       <p className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text mobile:text-[12px]">{row.title}</p>
       <p className="mt-0.5 line-clamp-1 text-[11px] text-muted">{meta}</p>
-    </div>
+    </button>
+  );
+}
+
+/** Statuses the sheet offers. No rewatching: Shikimori resets episodes for it and MAL treats it
+ * as a flag on top of a status, so it needs its own design. */
+const EDITABLE_STATUSES: TrackerStatus[] = ["watching", "planned", "completed", "dropped", "on_hold"];
+
+/** Synopsis text as the services send it (HTML tags, entities) turned into plain lines. */
+function plainText(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
+/**
+ * One title across the services it is on: poster, synopsis and every service's own numbers, and a
+ * form that writes status/episodes/score to the service picked at the top. The write goes through
+ * the same provider the list came from, so each service's own rules apply.
+ */
+function EntrySheet({ row, onClose }: { row: MergedExternalEntry | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const sources = row?.sources ?? [];
+  const [picked, setPicked] = useState<TrackerId | null>(null);
+  const active = sources.find((source) => source.tracker === picked) ?? sources[0] ?? null;
+
+  const media = useQuery({
+    queryKey: ["trackerMedia", active?.tracker, active?.mediaId],
+    queryFn: () => {
+      if (!active) throw new Error("no entry selected");
+      return hibiki.tracking.media(active.tracker, active.mediaId);
+    },
+    enabled: Boolean(active),
+    staleTime: 5 * 60_000,
+  });
+
+  const [status, setStatus] = useState("");
+  const [progress, setProgress] = useState("0");
+  const [score, setScore] = useState("0");
+  // A new entry (or a refetched one) starts the form from what the service says.
+  useEffect(() => {
+    if (!active) return;
+    setStatus(active.status ?? "");
+    setProgress(String(active.progress));
+    setScore(active.score != null ? String(active.score) : "0");
+  }, [active?.tracker, active?.mediaId, active?.status, active?.progress, active?.score]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (!active) throw new Error("no entry selected");
+      return hibiki.tracking.saveEntry(active.tracker, active.mediaId, {
+        status: status === "" ? undefined : (status as TrackerStatus),
+        progress: Math.max(0, Number(progress) || 0),
+        score: Math.max(0, Math.min(10, Number(score) || 0)),
+      });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["trackerList"] });
+      void queryClient.invalidateQueries({ queryKey: ["trackerMedia"] });
+    },
+  });
+
+  if (!row) return null;
+  const total = active?.episodes ?? media.data?.episodes ?? null;
+  const description = plainText(media.data?.description);
+  const fieldLabel = "w-16 shrink-0 text-xs text-muted";
+
+  return (
+    <BottomSheet open onClose={onClose} title={row.title}>
+      <div className="px-1 pb-2">
+        <div className="flex gap-3">
+          {row.coverUrl
+            ? <img src={row.coverUrl} alt="" className="h-36 w-24 shrink-0 rounded-xl object-cover ring-1 ring-border" />
+            : <div className="h-36 w-24 shrink-0 rounded-xl bg-text/10" />}
+          <div className="min-w-0">
+            <p className="text-base font-bold leading-tight text-text">{row.title}</p>
+            {row.altTitle && <p className="mt-0.5 text-xs text-muted">{row.altTitle}</p>}
+            <div className="mt-2 flex flex-wrap gap-1">
+              {sources.map((source) => (
+                <span key={source.tracker} className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-white", SERVICE_BADGE[source.tracker])}>
+                  <ServiceIcon tracker={source.tracker} className="h-2.5 w-2.5" />
+                  {TRACKERS[source.tracker].name}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 text-xs tabular-nums leading-relaxed text-muted">
+              {row.progress}{total ? ` / ${total}` : ""} {t("externalLists.episodes")}
+              {row.score != null ? ` · ${row.score}/10` : ""}
+              {row.status ? ` · ${t(`tracking.status.${row.status}`)}` : ""}
+            </p>
+          </div>
+        </div>
+
+        {description ? (
+          <p className="mt-3 line-clamp-5 whitespace-pre-line text-xs leading-relaxed text-muted">{description}</p>
+        ) : media.isPending ? (
+          <div className="mt-3 flex justify-center"><Spinner className="h-5 w-5" /></div>
+        ) : null}
+
+        {sources.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {sources.map((source) => (
+              <FilterChip
+                key={source.tracker}
+                active={active?.tracker === source.tracker}
+                onClick={() => setPicked(source.tracker)}
+                label={TRACKERS[source.tracker].name}
+                icon={<ServiceIcon tracker={source.tracker} className="h-3 w-3" />}
+              />
+            ))}
+          </div>
+        )}
+
+        {active && (
+          <div className="mt-4 rounded-2xl border border-border bg-text/[.03] p-3.5">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{t("externalLists.edit", { tracker: TRACKERS[active.tracker].name })}</p>
+            <div className="mt-3 flex items-center gap-2">
+              <span className={fieldLabel}>{t("externalLists.fieldStatus")}</span>
+              <SelectDropdown
+                className="min-w-0 flex-1"
+                value={status}
+                onChange={setStatus}
+                placeholder={t("externalLists.noStatus")}
+                options={EDITABLE_STATUSES.map((value) => ({ id: value, label: t(`tracking.status.${value}`) }))}
+              />
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className={fieldLabel}>{t("externalLists.fieldProgress")}</span>
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <button type="button" onClick={() => setProgress(String(Math.max(0, (Number(progress) || 0) - 1)))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-text transition-colors hover:bg-text/[.12]">
+                  <Minus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </button>
+                <input
+                  value={progress}
+                  onChange={(event) => setProgress(event.target.value.replace(/[^0-9]/g, ""))}
+                  inputMode="numeric"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-text/[.03] px-2 py-1.5 text-center text-sm tabular-nums text-text outline-none focus:border-text/30"
+                />
+                <button type="button" onClick={() => setProgress(String((Number(progress) || 0) + 1))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-text transition-colors hover:bg-text/[.12]">
+                  <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </button>
+                {total != null && <span className="shrink-0 text-xs tabular-nums text-muted">/ {total}</span>}
+              </div>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className={fieldLabel}>{t("externalLists.fieldScore")}</span>
+              <SelectDropdown
+                className="min-w-0 flex-1"
+                value={score}
+                onChange={setScore}
+                placeholder={t("externalLists.fieldScore")}
+                options={[
+                  { id: "0", label: t("externalLists.noScore") },
+                  ...Array.from({ length: 10 }, (_, index) => ({ id: String(index + 1), label: `${index + 1}/10` })),
+                ]}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => save.mutate()}
+              disabled={save.isPending}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-accent-fg transition-opacity disabled:opacity-60"
+            >
+              {save.isPending && <Spinner className="h-4 w-4 border-accent-fg/30 border-t-accent-fg" />}
+              {t("externalLists.save")}
+            </button>
+            {save.isError && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{save.error instanceof Error ? save.error.message : String(save.error)}</p>}
+          </div>
+        )}
+      </div>
+    </BottomSheet>
   );
 }
 

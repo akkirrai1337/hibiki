@@ -1,6 +1,6 @@
 // What a change here means for the account's entry on a tracker - the decisions tracker.ts acts on,
 // kept pure so the rules that protect someone's account are tested on their own.
-import type { LibraryCategory, TrackerStatus } from "@shared/types";
+import type { LibraryCategory, TrackerEntryChange, TrackerStatus } from "@shared/types";
 
 export interface RemoteEntry {
   status: TrackerStatus | null;
@@ -8,10 +8,7 @@ export interface RemoteEntry {
 }
 
 /** What to write, or null to write nothing. An omitted field stays as it is on the tracker. */
-export interface EntryChange {
-  status?: TrackerStatus;
-  progress?: number;
-}
+export type EntryChange = TrackerEntryChange;
 
 /**
  * Episodes watched to the end here, against the entry there. Only ever forward: a lower count is

@@ -1023,7 +1023,13 @@
     "sortScore": "Score",
     "noAccounts": "No list service is connected yet. Sign in to AniList, Shikimori or MyAnimeList in Settings.",
     "categoryEmpty": "Nothing in this category.",
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "edit": "Edit on {{tracker}}",
+    "fieldStatus": "Status",
+    "fieldProgress": "Episodes",
+    "fieldScore": "Score",
+    "noScore": "No score",
+    "save": "Save"
   },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",

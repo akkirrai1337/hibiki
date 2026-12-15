@@ -4,7 +4,7 @@
 // Transport and field mapping stay inside each provider module (providers/*.ts); links, queues and
 // the safety rules stay in tracker.ts. The renderer never sees a provider: it goes through the IPC
 // API, which already carries a TrackerId on every call.
-import type { AnimeTitle, TrackerId, TrackerMedia, TrackerStatus } from "@shared/types";
+import type { AnimeTitle, TrackerId, TrackerMediaDetails, TrackerStatus } from "@shared/types";
 import type { EntryChange } from "./rules";
 
 /** What a sign-in leaves behind. `expiresAt` is epoch ms, null when the service does not say. */
@@ -34,13 +34,7 @@ export interface TrackerEntry {
   updatedAt?: number | null;
 }
 
-/** A media result with everything matching needs. */
-export interface TrackerMediaDetails extends TrackerMedia {
-  /** The MAL id - the shared key between AniList, Shikimori and MAL itself. */
-  malId: number | null;
-  /** Every name the service files it under. */
-  names: string[];
-}
+export type { TrackerMediaDetails };
 
 /** One line of the account's list, for the library import. */
 export interface TrackerLibraryItem {
