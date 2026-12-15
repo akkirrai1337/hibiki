@@ -74,8 +74,9 @@ where the tracking UI moved when `origin/main` was merged.
 Refresh rules: an access token is refreshed shortly before it expires, or when the service
 answers 401. Refreshes are **single-flight per tracker** and the new refresh token is persisted
 before use - MAL rotates it and revokes the old one, so a concurrent double refresh could sign the
-user out for a month. A refresh failure is the only thing that sets "sign in again"; an expired
-`expiresAt` alone does not.
+user out for a month. A losing refresh never overwrites the token a winning one stored. Only a
+refused token (a failed refresh, or a 401 on any call - list, media, save, import) sets "sign in
+again"; an expired `expiresAt` alone does not.
 
 ### 3.2 Lists
 
@@ -100,7 +101,8 @@ says. Filtering by status, search and sorting (updated/title/score) happen in th
 
 Card loading is lazy twice over: the grid mounts 48 cards, adds another page when a sentinel nears
 the viewport, and each cover only downloads when its card is near the screen. A loaded-cover set
-keeps posters from fading in again after a tab switch.
+keeps posters from fading in again after a tab switch. The cards themselves use the library's
+poster size and grid (5 columns on desktop, 3 on a phone).
 
 Opening a card shows a sheet with its poster, synopsis and every service's own numbers. When
 several services have the title, one is picked at the top, and the form writes **status, episodes
@@ -211,3 +213,5 @@ cookies - fragile, dependent on their pages, and against their terms - so it was
 - `f62ac616` FIX: portal the shared modal and raise dialog layers above the page
 - `6f541bb7` FIX: keep the search spinner in place while it spins
 - `450a8019` Merge origin/main into dev (upstream split settings/profile/sources into features)
+- `d5274505` FIX: mark refused tokens on every tracker call, keep refresh races from overwriting tokens, merge every title and drop the dead lint script
+- `fefe0d15` CHANGE: use the library's card size and grid on External Lists
