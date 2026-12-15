@@ -129,7 +129,11 @@ function refresh(tracker: TrackerId, provider: TrackerProvider): Promise<string 
       return tokens.accessToken;
     } catch (error) {
       logger.warn("tracking", `${provider.name} refresh failed, sign-in needed: ${error instanceof Error ? error.message : String(error)}`);
-      await saveSession(tracker, { ...session, needsSignIn: true });
+      // Another refresh may have won the race and stored a new token meanwhile: never overwrite it
+      // with the old session this attempt started from.
+      const latest = await loadSession(tracker);
+      if (!latest.needsSignIn && latest.accessToken && latest.accessToken !== session.accessToken) return latest.accessToken;
+      await saveSession(tracker, { ...latest, needsSignIn: true });
       emitChanged(tracker);
       return null;
     } finally {

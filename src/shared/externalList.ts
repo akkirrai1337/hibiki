@@ -76,12 +76,15 @@ function mergeGroup(entries: TrackerListEntry[]): MergedExternalEntry {
     null,
   );
   // MAL first: its title is the canonical English one. Another service's title, which may be
-  // Russian, becomes the alternative name rather than replacing it.
+  // Russian, becomes the alternative name rather than replacing it - from whichever service has
+  // one, not just the first.
   const mal = entries.find((entry) => entry.tracker === "mal");
-  const other = entries.find((entry) => entry !== mal);
-  const title = mal?.title || other?.title || entries[0].title;
+  const title = mal?.title || entries.find((entry) => entry.title)?.title || entries[0].title;
   const altTitle =
-    [other?.title, mal?.altTitle, other?.altTitle].find((name) => name && name !== title) ?? null;
+    [
+      ...entries.filter((entry) => entry !== mal).map((entry) => entry.title),
+      ...entries.map((entry) => entry.altTitle),
+    ].find((name) => name && name !== title) ?? null;
   const updatedAt = entries.reduce<number | null>(
     (max, entry) => (entry.updatedAt == null ? max : Math.max(max ?? 0, entry.updatedAt)),
     null,

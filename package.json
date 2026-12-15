@@ -13,7 +13,6 @@
     "build": "tsc -b && vite build && electron-builder",
     "build:unpack": "tsc -b && vite build && electron-builder --dir",
     "preview": "vite preview",
-    "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:main": "vitest run --config vitest.main.config.ts",

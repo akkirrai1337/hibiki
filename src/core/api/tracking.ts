@@ -57,15 +57,19 @@ function progress(done: number, total: number): void {
 // share its promise. The entry goes away as soon as it settles, so the next call is fresh.
 const listRuns = new Map<TrackerId, Promise<TrackerListEntry[]>>();
 
-async function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
-  if (tracker === "anilist") return anilist.listEntries();
-  const provider = codeProvider(tracker);
+/** Runs a provider call and, on a refused token, puts the account into "sign in again". */
+async function withAuth<T>(tracker: TrackerId, work: () => Promise<T>): Promise<T> {
   try {
-    return await trackerList(tracker, provider);
+    return await work();
   } catch (error) {
     if (error instanceof TrackerAuthError) await auth.markSignInNeeded(tracker);
     throw error;
   }
+}
+
+async function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
+  if (tracker === "anilist") return anilist.listEntries();
+  return withAuth(tracker, () => trackerList(tracker, codeProvider(tracker)));
 }
 
 async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
@@ -98,7 +102,7 @@ async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaD
   const provider = codeProvider(tracker);
   const token = await auth.activeToken(tracker, provider);
   if (!token) return null;
-  return provider.media(token, mediaId);
+  return withAuth(tracker, () => provider.media(token, mediaId));
 }
 
 async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
@@ -109,7 +113,8 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
     const token = await auth.activeToken(tracker, provider);
     const session = await loadSession(tracker);
     if (!token || !session.user) throw new Error(`Not signed in to ${provider.name}`);
-    await provider.save(token, session.user.id, mediaId, change);
+    const viewerId = session.user.id;
+    await withAuth(tracker, () => provider.save(token, viewerId, mediaId, change));
   }
   // The stored list is now behind: the next read must come from the service, and a fetch
   // already in flight must not write its older answer afterwards.
@@ -137,7 +142,7 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
     importLibrary: async (tracker, sourceId) => oneImport(() => tracker === "anilist"
       ? anilist.importLibrary(runtime, sourceId, progress)
-      : importTracker(tracker, codeProvider(tracker), runtime, sourceId, progress)),
+      : withAuth(tracker, () => importTracker(tracker, codeProvider(tracker), runtime, sourceId, progress))),
     importFile: async (sourceId, fileName, content) => oneImport(() => importFileIntoLibrary(runtime, sourceId, fileName, content, progress)),
   };
 }
