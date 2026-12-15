@@ -499,8 +499,7 @@
     "deleteEntry": "Видалити з історії"
   },
   "sources": {
-    "builtInSection": "Вбудовані",
-    "builtInAccount": "Акаунт",
+    "builtInRepository": "Вбудовані джерела",
     "tabs": {
       "extensions": "Розширення",
       "repositories": "Репозиторії"
@@ -532,8 +531,10 @@
     "repositoriesRemoveConfirmTitle": "Видалити репозиторій?",
     "repositoriesRemoveConfirmMessage": "Видалити {{name}} зі списку репозиторіїв? Встановлені розширення залишаться доступними.",
     "repositoriesRemoveConfirmNote": "Встановлені розширення залишаться доступними.",
-    "repositoriesEmpty": "Репозиторії ще не додано",
-    "repositoriesExtensionCount": "{{count}} розширень",
+    "repositoriesExtensionCount_one": "{{count}} розширення",
+    "repositoriesExtensionCount_few": "{{count}} розширення",
+    "repositoriesExtensionCount_many": "{{count}} розширень",
+    "repositoriesExtensionCount_other": "{{count}} розширення",
     "openInBrowser": "Відкрити в браузері",
     "copyUrl": "Скопіювати посилання",
     "nsfwBadge": "18+",

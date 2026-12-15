@@ -1,6 +1,6 @@
 // Sources that are part of the app rather than installed from a repository (core/builtin). What the
 // interface has to know of one even while it is switched off.
-import type { MarketplaceExtension, SourceInfo } from "./types";
+import type { MarketplaceExtension, RepositoryFetchResult, SourceInfo } from "./types";
 
 export const YUMMY_ID = "yummy-anime";
 
@@ -88,3 +88,12 @@ export function builtInAsExtension(id: string): MarketplaceExtension | null {
     manifestUrl: "",
   };
 }
+
+/** Stands where a repository's address does: the built-in sources are listed as a repository of their own. */
+export const BUILT_IN_REPOSITORY = "built-in";
+
+export const builtInRepository: RepositoryFetchResult & { ok: true } = {
+  url: BUILT_IN_REPOSITORY,
+  ok: true,
+  extensions: BUILT_IN_SOURCES.map((source) => builtInAsExtension(source.id)!),
+};

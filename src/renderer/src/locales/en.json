@@ -487,8 +487,7 @@
     "deleteEntry": "Remove from history"
   },
   "sources": {
-    "builtInSection": "Built in",
-    "builtInAccount": "Account",
+    "builtInRepository": "Built-in sources",
     "tabs": {
       "extensions": "Extensions",
       "repositories": "Repositories"
@@ -520,8 +519,8 @@
     "repositoriesRemoveConfirmTitle": "Remove repository?",
     "repositoriesRemoveConfirmMessage": "Remove {{name}} from the repository list? Installed extensions will remain available.",
     "repositoriesRemoveConfirmNote": "Installed extensions will remain available.",
-    "repositoriesEmpty": "No repositories added yet",
-    "repositoriesExtensionCount": "{{count}} extensions",
+    "repositoriesExtensionCount_one": "{{count}} extension",
+    "repositoriesExtensionCount_other": "{{count}} extensions",
     "openInBrowser": "Open in browser",
     "copyUrl": "Copy link",
     "nsfwBadge": "18+",

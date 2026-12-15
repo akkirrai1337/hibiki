@@ -8,15 +8,14 @@ import { Search, RefreshCw, Filter, Plus, ChevronLeft } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { cn } from "@/lib/cn";
-import { BUILT_IN_SOURCES } from "@shared/builtInSources";
-import { BuiltInSources } from "@/features/sources/BuiltInSources";
+import { BUILT_IN_REPOSITORY, builtInRepository } from "@shared/builtInSources";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
 import { isExtensionUpdateAvailable } from "@/lib/version";
 import { TabButton } from "@/components/TabButton";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { MarketplaceExtension } from "@shared/types";
 import { isRepositoryAlreadyAdded } from "@shared/repositoryErrors";
-import { repositoryDisplayName, RepositoriesTab, AddRepositoryDialog, RemoveRepositoryDialog } from "@/features/sources/repositories";
+import { repositoryTitle, RepositoriesTab, AddRepositoryDialog, RemoveRepositoryDialog } from "@/features/sources/repositories";
 import { ToolbarButton } from "@/features/sources/parts";
 import { LanguageFilterPopover, LanguageRows } from "@/features/sources/language";
 import { ExtensionsTab } from "@/features/sources/ExtensionsTab";
@@ -65,7 +64,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   const repositoryUrls = repositories.data ?? [];
   const repoResults = marketplace.data ?? [];
-  const resultByUrl = useMemo(() => new Map(repoResults.map((r) => [r.url, r])), [repoResults]);
+  const resultByUrl = useMemo(() => new Map([builtInRepository, ...repoResults].map((r) => [r.url, r])), [repoResults]);
 
   // First repository (in stored order) to list an id owns it - mirrors the Android client, and
   // matters for ScriptExtensionRepository's origin guard (see runtime.ts install()).
@@ -73,7 +72,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     const origins = new Map<string, string>();
     const seen = new Set<string>();
     const merged: MarketplaceExtension[] = [];
-    for (const url of repositoryUrls) {
+    for (const url of [BUILT_IN_REPOSITORY, ...repositoryUrls]) {
       const result = resultByUrl.get(url);
       if (!result?.ok) continue;
       for (const extension of result.extensions) {
@@ -94,7 +93,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     const listed = mergedExtensions.filter((e) => e.type === "source");
     const known = new Set(mergedExtensions.map((e) => e.id));
     const unlisted: MarketplaceExtension[] = (installedSources.data ?? [])
-      .filter((source) => !source.builtIn && !known.has(source.id))
+      .filter((source) => !known.has(source.id))
       .map((source) => ({
         id: source.id,
         name: source.name,
@@ -114,9 +113,13 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     queryKey: ["installedVersions"],
     queryFn: () => hibiki.sources.installedVersions(),
   });
+  // A built-in source has no version of its own: it is updated with the app.
   const installedVersions = useMemo(
-    () => new Map(Object.entries(installed.data?.sources ?? {})),
-    [installed.data],
+    () => new Map([
+      ...(installedSources.data ?? []).filter((source) => source.builtIn).map((source) => [source.id, ""] as const),
+      ...Object.entries(installed.data?.sources ?? {}),
+    ]),
+    [installed.data, installedSources.data],
   );
 
   // The Extensions tab lists only what is installed; everything a repository offers is under that
@@ -128,7 +131,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       : sourceExtensions.filter((e) => installedVersions.has(e.id)),
     [openRepository, openRepositoryResult, sourceExtensions, installedVersions],
   );
-  const languages = useMemo(() => [...new Set([...pool, ...(openRepository ? [] : BUILT_IN_SOURCES)].map((e) => e.lang ?? "").filter(Boolean))].sort(), [pool, openRepository]);
+  const languages = useMemo(() => [...new Set(pool.map((e) => e.lang ?? "").filter(Boolean))].sort(), [pool]);
   // One snapshot of everything installed, sources and resolvers together. They used to be two
   // queries, and that is what let them drift: the resolver half was read once at app start and
   // nothing refreshed it, so a source that had genuinely just updated stayed under "updates
@@ -154,8 +157,6 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     return matchesQuery && matchesLanguage;
   };
   const visibleExtensions = pool.filter(matchesFilters);
-  const visibleBuiltIn = openRepository ? [] : BUILT_IN_SOURCES.filter(matchesFilters);
-  const builtInAnswers = visibleBuiltIn.length > 0 && (pool.length > 0 || !!installedSources.data?.some((source) => source.builtIn));
   const installedExtensions = visibleExtensions.filter((e) => installedVersions.has(e.id));
   const updateAvailableExtensions = installedExtensions.filter((e) =>
     isExtensionUpdateAvailable(e, installedVersions, installed.data?.resolvers ?? {}, mergedExtensions),
@@ -264,7 +265,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         {/* An open repository is one level deeper: the header names it and its arrow goes back to the list. */}
         {headerActions && (
           <MobilePageHeader
-            title={openRepository ? repositoryDisplayName(openRepository) : t("nav.sources")}
+            title={openRepository ? repositoryTitle(t, openRepository) : t("nav.sources")}
             onBack={openRepository ? () => showRepository(null) : undefined}
             actions={<>
               {!searching && (
@@ -282,7 +283,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
           !headerActions && (
             <button onClick={() => showRepository(null)} className="-ml-1 flex h-[46px] max-w-full items-center gap-1 rounded-lg pr-2 text-base font-bold text-text transition-colors hover:text-accent-text">
               <ChevronLeft className="h-5 w-5 shrink-0" strokeWidth={2} />
-              <span className="truncate">{repositoryDisplayName(openRepository)}</span>
+              <span className="truncate">{repositoryTitle(t, openRepository)}</span>
             </button>
           )
         ) : (
@@ -391,15 +392,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.18, ease: "easeOut" }}
             >
-              {installedSources.data && <BuiltInSources
-                sources={visibleBuiltIn}
-                installed={installedSources.data}
-                activeSourceId={activeSourceId ?? installedSources.data[0]?.id ?? null}
-                onSelect={setActiveSourceId}
-                accountLink={!embedded}
-              />}
-              {/* "Nothing found" or "nothing installed" would contradict a built-in source right above it. */}
-              {!(visibleExtensions.length === 0 && builtInAnswers) && <ExtensionsTab
+              <ExtensionsTab
                 state={listState}
                 errorMessage={openRepositoryResult && !openRepositoryResult.ok ? openRepositoryResult.error : ""}
                 onRetry={() => setRefreshSignal((v) => v + 1)}
@@ -417,7 +410,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onUpdateAll={() => void updateAll()}
                 updateAllInProgress={updateAllInProgress}
                 onSelect={setActiveSourceId}
-              />}
+              />
             </motion.div>
           ) : (
             <motion.div

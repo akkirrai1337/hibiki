@@ -75,7 +75,6 @@ export function ExtensionCard({
   onInstall,
   onManage,
   onSelect,
-  action,
 }: {
   extension: MarketplaceExtension;
   installedVersion: string | null;
@@ -86,8 +85,6 @@ export function ExtensionCard({
   onInstall: () => void;
   onManage: () => void;
   onSelect: () => void;
-  /** In place of the card's own install or manage button. */
-  action?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   // Decided by the parent, not recomputed here: an update can come from one of this source's
@@ -183,7 +180,7 @@ export function ExtensionCard({
             </div>
           </div>
         </div>
-        {action ?? (installedVersion === null ? (
+        {installedVersion === null ? (
           <button
             onClick={onInstall}
             disabled={installing || needsNewerApp}
@@ -201,7 +198,7 @@ export function ExtensionCard({
           >
             {t("sources.manage")}
           </button>
-        ))}
+        )}
       </div>
       {(blockedUpdate || (installedVersion === null && needsNewerApp)) && (
         <p className="pl-[46px] text-xs text-muted">

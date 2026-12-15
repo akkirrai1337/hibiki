@@ -22,7 +22,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // The launch theme's pulsing dot (splash_dot) stays up until the page has drawn its first
+        // The launch theme's cat (splash_mark) stays up until the page has drawn its first
         // screen (hideSplash, called through HibikiApp), then fades out like the page's own #splash.
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> !pageDrawn);

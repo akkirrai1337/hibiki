@@ -3,16 +3,21 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Globe, Copy, Trash2, ChevronRight } from "lucide-react";
+import { Check, Globe, Copy, Package, Trash2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/Modal";
 import { DialogObjectCard, DialogTitle } from "@/components/dialogParts";
 import type { RepositoryFetchResult } from "@shared/types";
-import { CenteredMessage } from "./parts";
+import { BUILT_IN_REPOSITORY, builtInRepository } from "@shared/builtInSources";
 
 export function repositoryDisplayName(url: string): string {
   const match = url.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\//);
   return match ? `${match[1]}/${match[2]}` : url;
+}
+
+/** A repository's name on screen, the built-in sources' one included. */
+export function repositoryTitle(t: TFunction, url: string): string {
+  return url === BUILT_IN_REPOSITORY ? t("sources.builtInRepository") : repositoryDisplayName(url);
 }
 
 export function RepositoriesTab({
@@ -26,10 +31,9 @@ export function RepositoriesTab({
   onOpen: (url: string) => void;
   onRemove: (url: string) => void;
 }) {
-  const { t } = useTranslation();
-  if (urls.length === 0) return <CenteredMessage text={t("sources.repositoriesEmpty")} />;
   return (
     <div className="flex max-w-2xl flex-col gap-2">
+      <BuiltInRepositoryCard onOpen={() => onOpen(BUILT_IN_REPOSITORY)} />
       <AnimatePresence initial={false}>
         {urls.map((url) => (
           <RepositoryCard key={url} url={url} result={resultByUrl.get(url)} onOpen={() => onOpen(url)} onRemove={() => onRemove(url)} />
@@ -46,6 +50,21 @@ function repositoryStatusText(t: TFunction, result: RepositoryFetchResult | unde
     : result.ok
       ? t("sources.repositoriesExtensionCount", { count: result.extensions.filter((e) => e.type === "source").length })
       : result.error;
+}
+
+/** The sources that come with the app: opened like any repository, with no address to copy and nothing to remove. */
+function BuiltInRepositoryCard({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button onClick={onOpen} className="flex items-start gap-3 rounded-2xl border border-border bg-text/[.03] p-4 text-left transition-colors hover:border-accent/40 hover:bg-text/[.05]">
+      <Package className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-text">{repositoryTitle(t, BUILT_IN_REPOSITORY)}</p>
+        <p className="mt-0.5 text-xs text-muted">{repositoryStatusText(t, builtInRepository)}</p>
+      </div>
+      <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
+    </button>
+  );
 }
 
 function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result: RepositoryFetchResult | undefined; onOpen: () => void; onRemove: () => void }) {
