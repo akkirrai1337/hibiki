@@ -251,7 +251,11 @@ function MediaSearch({ initialQuery, currentId, busy, onPick }: { initialQuery: 
           placeholder={t("tracking.link.search")}
           className="select-text h-9 w-full rounded-lg bg-text/[.06] pl-9 pr-9 text-sm text-text outline-none ring-1 ring-transparent placeholder:text-muted focus:ring-accent/50 mobile:h-10 mobile:rounded-xl"
         />
-        {(results.isFetching || busy) && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted" strokeWidth={2} />}
+        {(results.isFetching || busy) && (
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+            <Loader2 className="h-4 w-4 animate-spin text-muted" strokeWidth={2} />
+          </span>
+        )}
       </div>
       <div className="mt-2 max-h-[22rem] space-y-0.5 overflow-y-auto mobile:max-h-none">
         {results.data?.map((media) => (
@@ -297,7 +301,11 @@ function MediaFromList({ currentId, busy, onPick }: { currentId: number | null; 
           placeholder={t("tracking.link.listFilter")}
           className="select-text h-9 w-full rounded-lg bg-text/[.06] pl-9 pr-9 text-sm text-text outline-none ring-1 ring-transparent placeholder:text-muted focus:ring-accent/50 mobile:h-10 mobile:rounded-xl"
         />
-        {(list.isFetching || busy) && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted" strokeWidth={2} />}
+        {(list.isFetching || busy) && (
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+            <Loader2 className="h-4 w-4 animate-spin text-muted" strokeWidth={2} />
+          </span>
+        )}
       </div>
       <div className="mt-2 max-h-[22rem] space-y-0.5 overflow-y-auto mobile:max-h-none">
         {shown.map((entry) => (
