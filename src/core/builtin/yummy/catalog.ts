@@ -37,7 +37,7 @@ export async function search(context: SourceContext, request: SearchRequest): Pr
     sort,
     types: csv(picked(filters.type)),
     genres: csv(picked(filters.genres)),
-    genres_exclude: csv(excluded(filters.genres)),
+    exclude_genres: csv(excluded(filters.genres)),
     from_year: year.from || null,
     to_year: year.to || null,
   };

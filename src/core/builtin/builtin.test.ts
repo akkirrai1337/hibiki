@@ -46,6 +46,16 @@ describe("YummyAnime's players", () => {
   });
 });
 
+describe("YummyAnime's search", () => {
+  it("leaves out the excluded genres by the name the API knows", async () => {
+    const asked: string[] = [];
+    const bridge = async (_method: string, { url }: { url: string }) => { asked.push(url); return { ok: true, status: 200, body: JSON.stringify({ response: [] }) }; };
+    await runBuiltIn(yummy, "search", [{ filters: { genres: { include: ["drama"], exclude: ["komediya"] } } }], {}, bridge as never, { timeoutMs: 1000 });
+    const params = new URL(asked[0]).searchParams;
+    expect([params.get("genres"), params.get("exclude_genres")]).toEqual(["drama", "komediya"]);
+  });
+});
+
 describe("a call of a built-in source", () => {
   const bridge = (answer: { status: number; body: unknown }) => vi.fn(async () => ({ ok: answer.status < 400, status: answer.status, body: JSON.stringify(answer.body) }));
   const call = (method: "loginWeb" | "postComment", args: unknown[], answer: ReturnType<typeof bridge>) =>
