@@ -39,7 +39,7 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className={cn("inline-flex h-12 w-12 items-center justify-center rounded-full border backdrop-blur-md transition-colors", category ? "border-accent/40 bg-accent/20 text-accent-text" : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white")}
+        className={cn("inline-flex h-12 w-12 items-center justify-center rounded-full border backdrop-blur-md transition-colors", category ? "border-accent/40 bg-accent/20 text-accent-text" : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text")}
         aria-label={category ? t("detail.removeFromLibrary") : t("detail.addToLibrary")}
       >
         <Icon className="h-[18px] w-[18px]" strokeWidth={2} />

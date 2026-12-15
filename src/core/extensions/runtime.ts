@@ -30,7 +30,7 @@ import { challengeUrlInError } from "./cloudflare";
 import { cloudflareCheckError, siteCheckError, splitNativePage, type SitePage } from "@shared/cloudflare";
 import { logger } from "../logger";
 import { ExtensionStorage } from "./extensionStorage";
-import { withTitleFacts } from "./titleFacts";
+import { withPlainStory, withTitleFacts } from "./titleFacts";
 import { chronologicalGroups } from "./episodeOrder";
 import { forgetSnapshot, type TitleSnapshot } from "./titleSnapshots";
 import { ExtensionStore, type InstalledResolverRequirement, type LoadedExtension, type Manifest } from "./extensionStore";
@@ -301,6 +301,9 @@ export class ExtensionRuntime {
             logger.debug("ext", `${sourceId}.${method}() ok in ${Date.now() - startedAt}ms`);
             const blocked = isEmptyResult(message.result) ? challengeError() : null;
             if (blocked) throw blocked;
+            // A title's story reaches the page as plain text: the markup a site stores it with comes off here.
+            if (method === "getById" && message.result) return withPlainStory(message.result as AnimeTitle) as T;
+            if ((method === "search" || method === "latest") && Array.isArray(message.result)) return (message.result as AnimeTitle[]).map(withPlainStory) as T;
             return message.result as T;
           }
           logger.warn("ext", `${sourceId}.${method}() failed in ${Date.now() - startedAt}ms: ${message.error}`);

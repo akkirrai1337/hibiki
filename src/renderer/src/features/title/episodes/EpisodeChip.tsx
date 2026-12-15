@@ -93,12 +93,12 @@ export function EpisodeChip({
             picking && !picking.pickable && "pointer-events-none opacity-35",
             picking?.selected && "!border-accent !bg-accent/[.14] !opacity-100",
             picking?.pickable && !picking.selected && "hover:border-text/30",
-            view === "tiles" ? "h-[76px] flex-col items-center justify-center px-2 text-center" : "h-[62px] items-center gap-3.5 px-3.5",
+            view === "tiles" ? "h-[76px] flex-col items-center justify-center px-2 text-center" : "h-[62px] items-center gap-3.5 px-3.5 mobile:h-[50px] mobile:gap-3 mobile:px-2.5",
             isNext ? "border-accent/70 bg-accent/[.09]" : watched ? "border-border bg-text/[.02] opacity-60 hover:opacity-100" : "border-border bg-text/[.04] hover:border-accent/40 hover:bg-text/[.07]",
           )}
         >
           {view === "list" ? (
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-bold tabular-nums transition-colors", isNext || percent > 0 ? "bg-accent/20 text-accent-text" : "bg-text/[.07] text-text/80 group-hover:bg-accent/15 group-hover:text-accent-text")}>{episode.number}</span>
+            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-bold tabular-nums mobile:h-8 mobile:w-8 mobile:rounded-lg mobile:text-sm transition-colors", isNext || percent > 0 ? "bg-accent/20 text-accent-text" : "bg-text/[.07] text-text/80 group-hover:bg-accent/15 group-hover:text-accent-text")}>{episode.number}</span>
           ) : (
             // The number gives way to a play button under the pointer, in the same spot.
             <span className="relative flex h-9 w-full items-center justify-center">
@@ -113,7 +113,7 @@ export function EpisodeChip({
               <span className="line-clamp-1 select-text text-sm font-semibold text-text/90">{subtitle ?? t("detail.episodeFallback", { number: episode.number })}</span>
               {/* What became of it, in words: the row has room for one short line and this is the one worth having. */}
               {(watched || percent > 0 || isNext || isDownloaded || download?.status === "done") && (
-                <span className="mt-0.5 line-clamp-1 text-[11px] text-muted">
+                <span className="mt-0.5 line-clamp-1 text-[11px] text-muted mobile:mt-0 mobile:leading-tight">
                   {watched ? t("detail.episodeStatus.watched") : percent > 0 ? t("detail.episodeStatus.progress", { percent: Math.round(percent) }) : isNext ? t("detail.episodeStatus.next") : t("detail.episodeStatus.downloaded")}
                 </span>
               )}

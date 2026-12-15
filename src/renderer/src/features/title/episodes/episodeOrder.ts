@@ -1,10 +1,8 @@
 import { isMobile } from "@/lib/mobile";
 import type { Episode } from "@shared/types";
 
-/** How many episodes a folded list shows on the phone: two full rows of tiles (four across), or six rows. */
-export function foldedCount(view: "tiles" | "list"): number {
-  return view === "tiles" ? 8 : 6;
-}
+/** How many episodes a folded list shows on the phone: two full rows of tiles (four across), or eight rows. */
+export const FOLDED_COUNT = 8;
 
 /**
  * The episodes in the chosen order, by their numbers: sources list them either way round (Aniyomi
@@ -22,8 +20,7 @@ export function orderEpisodes(episodes: Episode[], newestFirst: boolean): Episod
  * as the order says. (It once jumped to the episode to watch next, which read as a broken sort -
  * "oldest first" opening on episode 286; that episode is the Continue button's anyway.)
  */
-export function foldEpisodes(episodes: Episode[], view: "tiles" | "list", expanded: boolean): Episode[] {
-  const count = foldedCount(view);
-  if (!isMobile || expanded || episodes.length <= count) return episodes;
-  return episodes.slice(0, count);
+export function foldEpisodes(episodes: Episode[], expanded: boolean): Episode[] {
+  if (!isMobile || expanded || episodes.length <= FOLDED_COUNT) return episodes;
+  return episodes.slice(0, FOLDED_COUNT);
 }

@@ -10,14 +10,12 @@ import { findListedTitle, withKnownPoster } from "@/lib/listedTitles";
 import { usePlaybackGroups } from "@/lib/playbackGroups";
 import { useTitleExtras } from "@/lib/titleExtras";
 import { animeTitle } from "@/components/AnimeCard";
-import { PosterImage } from "@/components/PosterImage";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { useUiStore } from "@/stores/uiStore";
 import { useTitleLogo } from "@/lib/titleLogo";
 import { usePosterTint } from "@/lib/posterTint";
 import type { Episode, LibraryCategory } from "@shared/types";
-import { TitleAbout } from "@/features/title/about/TitleAbout";
 import { resolveContinue } from "@/features/title/continue";
 import { DownloadDialog } from "@/features/title/download/DownloadDialog";
 import { useTitleDownloads } from "@/features/title/download/useTitleDownloads";
@@ -133,11 +131,10 @@ function AnimeDetailPage() {
     [animeQuery.data, titleKey],
   );
   useTitleExtras(sourceId, animeId, anime);
-  // The desktop backdrop of a title without wide art is a flat tint of its poster's color, like its
-  // header (see Overview): the same query, so this asks nothing more.
-  const titleArt = useTitleLogo(sourceId, animeId, true);
-  const flatBackdrop = !isMobile && !titleArt.pending && !titleArt.logo?.background;
-  const flatTint = usePosterTint(flatBackdrop ? anime?.posterUrl : null);
+  const titleArt = useTitleLogo(sourceId, animeId, isMobile);
+  // The desktop page takes a little of its poster's colour. A flat one: the poster itself, blurred, came
+  // out as muddy blotches under the episodes.
+  const tint = usePosterTint(isMobile || backgroundTheme ? null : anime?.posterUrl);
   const groups = groupsQuery.data ?? [];
   const activeGroup = groups.find((g) => g.id === requestedGroupId) ?? groups[0];
   const setActiveGroupId = (id: string) => navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, search: { group: id }, replace: true });
@@ -230,28 +227,13 @@ function AnimeDetailPage() {
       // own current (possibly user-resized) width, kept in sync via that CSS var (see Sidebar.tsx),
       // keeps this confined to the content area it's actually painted behind.
       <div className="fixed bottom-0 right-0 top-10 -z-10 overflow-hidden bg-bg" style={{ left: "var(--sidebar-width, 236px)" }}>
-        {/* Held back with the rest of the page: this backdrop is the poster, blurred, so painting
-            the source's while a skeleton stands in front of it would change the whole page's tint
-            the moment the real one arrives. */}
-        {flatBackdrop && flatTint && <div className="absolute inset-0" style={{ backgroundImage: `radial-gradient(ellipse 80% 70% at 75% 20%, rgb(${flatTint.join(" ")} / .16), transparent 80%)` }} />}
-        {anime?.posterUrl && !flatBackdrop && <>
-          <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover opacity-30 blur-2xl dark:opacity-60" />
-          {/* Reads --color-bg straight off the root element (see globals.css) rather than a
-              hardcoded hex, same trick as ContinueWatchingRow's own PAGE_BG - so this scrim keeps
-              matching the page's real background through the light/dark toggle instead of staying
-              permanently dark underneath text that's now theme-aware too. */}
-          <div className="absolute inset-0" style={{ backgroundImage: [
-            "linear-gradient(180deg, rgb(var(--color-bg)) 0px, transparent 96px)",
-            "linear-gradient(0deg, rgb(var(--color-bg)) 0px, transparent 160px)",
-            "linear-gradient(90deg, rgb(var(--color-bg) / .7) 0%, rgb(var(--color-bg) / .15) 50%, rgb(var(--color-bg) / .7) 100%)",
-          ].join(", ") }} />
-        </>}
+        {tint && <div className="absolute inset-0" style={{ backgroundImage: `radial-gradient(ellipse 90% 80% at 75% 10%, rgb(${tint.join(" ")} / .2), transparent 80%)` }} />}
       </div>
     )}
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
-      <Overview anime={anime} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} sourceId={sourceId} animeId={animeId} source={source} related={related} />
+      <Overview anime={anime} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} />
       <EpisodesSection
         sourceId={sourceId}
         animeId={animeId}
@@ -275,7 +257,6 @@ function AnimeDetailPage() {
         setDownloadEpisode={setDownloadEpisode}
       />
       {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
-      {anime && <TitleAbout anime={anime} sourceId={sourceId} animeId={animeId} />}
       <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
         <TitleStrip
           items={similar}
@@ -292,7 +273,7 @@ function AnimeDetailPage() {
           transition moves the page's box, which carries fixed children along with it - they blinked
           out and back on every switch between titles. */}
       {isMobile && selecting && activeGroup && <MobilePickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
-      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} />}
+      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} />}
       <AnimatePresence>
         {downloadEpisode && (
           <DownloadDialog

@@ -136,8 +136,7 @@
     },
     "relatedTitles": "Связанные тайтлы",
     "relatedCurrentTitle": "Вы сейчас здесь",
-    "genresLabel": "Жанры",
-    "about": "О тайтле",
+    "readMore": "Подробнее",
     "similarTitles": "Похожие тайтлы",
     "openOnSite": "Открыть на сайте",
     "episodeMenu": {
@@ -198,6 +197,9 @@
     },
     "episodesNewestFirst": "Сначала новые",
     "episodesOldestFirst": "Сначала старые",
+    "episodesOptions": "Вид и порядок серий",
+    "episodesViewLabel": "Вид",
+    "episodesOrderLabel": "Порядок",
     "episodesView": {
       "tiles": "Плитки",
       "list": "Список"

@@ -132,8 +132,7 @@
     },
     "relatedTitles": "Related titles",
     "relatedCurrentTitle": "You're currently here",
-    "genresLabel": "Genres",
-    "about": "About",
+    "readMore": "Read more",
     "similarTitles": "Similar titles",
     "openOnSite": "Open on the site",
     "episodeMenu": {
@@ -194,6 +193,9 @@
     },
     "episodesNewestFirst": "Newest first",
     "episodesOldestFirst": "Oldest first",
+    "episodesOptions": "Episode view and order",
+    "episodesViewLabel": "View",
+    "episodesOrderLabel": "Order",
     "episodesView": {
       "tiles": "Tiles",
       "list": "List"

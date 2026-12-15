@@ -6,7 +6,9 @@ import { Star } from "lucide-react";
 import type { RatingSyncResult, SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { useSignInPrompt } from "@/components/SignInPrompt";
+import { BottomSheet } from "@/components/BottomSheet";
 import { cn } from "@/lib/cn";
+import { isMobile } from "@/lib/mobile";
 
 // Most sources score out of ten, so that is the fallback - but only that, not an assumption every
 // source is held to regardless of what its own site actually uses. A source says otherwise via its
@@ -77,6 +79,80 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
   // What the panel is currently talking about: the star under the pointer, or the saved score.
   const shown = hovered ?? current;
 
+  const panel = (
+    <>
+      {/* The number being considered, said out loud. Ten bare buttons gave no answer to
+          "what does a 7 mean here", and the row below reads as a scale only once something
+          names its ends. */}
+      <div className="mb-2 flex items-baseline gap-2 px-1">
+        <span className={cn("text-2xl font-bold leading-none tabular-nums", shown == null ? "text-muted/50" : toneText(shown))}>
+          {shown ?? "–"}
+        </span>
+        <span className="text-xs font-semibold text-muted">
+          {shown == null ? t("detail.rating.pick") : t(`detail.rating.labels.${shown}`)}
+        </span>
+      </div>
+
+      <div className="flex gap-0.5">
+        {Array.from({ length: maxRating }, (_, index) => index + 1).map((value) => {
+          // Filled up to whatever is being considered - the hovered value while a pointer is
+          // in the row, the saved one otherwise. A rating scale that only lights the single
+          // number under the cursor reads as ten separate choices rather than one scale.
+          const filled = shown != null && value <= shown;
+          return (
+            <button
+              key={value}
+              onMouseEnter={() => setHovered(value)}
+              onFocus={() => setHovered(value)}
+              onClick={() => save.mutate(value)}
+              aria-label={String(value)}
+              className="group/star flex h-9 w-7 mobile:h-12 mobile:w-auto mobile:flex-1 mobile:items-center mobile:pb-0 items-end justify-center rounded-md pb-1 transition-colors hover:bg-text/[.06]"
+            >
+              <Star
+                className={cn(
+                  "h-[18px] w-[18px] transition-[color,transform] duration-150 mobile:h-6 mobile:w-6",
+                  filled ? cn(toneText(shown!), "fill-current") : "text-muted/40",
+                  "group-hover/star:scale-110",
+                )}
+                strokeWidth={2}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-4 border-t border-border pt-2">
+        {/* The signed-out case is the one with something to do about it, so it is the one
+            that is pressable: the same note as before, leading to the source's sign-in.
+            "unsupported" and "failed" are not the viewer's to fix, and stay plain text. */}
+        {current != null && sync && !sync.synced && sync.reason === "signed-out" ? (
+          <button
+            onClick={() => promptSignIn(source)}
+            className="rounded-lg px-1 py-0.5 text-left text-[11px] font-semibold text-accent-text transition-colors hover:bg-text/[.06]"
+          >
+            {t("detail.rating.localOnly.signed-out")}
+          </button>
+        ) : (
+          <span className="px-1 text-[11px] text-muted">
+            {current == null
+              ? t("detail.rating.notRated")
+              : sync && !sync.synced
+                ? t(`detail.rating.localOnly.${sync.reason ?? "failed"}`)
+                : t("detail.rating.yours", { rating: current })}
+          </span>
+        )}
+        {current != null && (
+          <button
+            onClick={() => save.mutate(null)}
+            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-400"
+          >
+            {t("detail.rating.clear")}
+          </button>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="relative">
       <button
@@ -84,17 +160,18 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           // Phone: a chip that sits in the line of scores, not a button of its own.
-          "mobile:h-10 mobile:gap-1.5 mobile:px-4 mobile:text-[13px]",
+          "mobile:h-9 mobile:gap-1.5 mobile:px-3 mobile:text-[13px]",
           current != null
             ? "border-amber-400/40 bg-amber-400/15 text-amber-500 dark:text-amber-300"
-            : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white",
+            : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text",
         )}
         aria-label={t("detail.rating.rate")}
       >
         <Star className={cn("h-[18px] w-[18px] mobile:h-4 mobile:w-4", current != null && "fill-current")} strokeWidth={2} />
         {current != null ? current : t("detail.rating.rate")}
       </button>
-      <AnimatePresence>
+      {/* Phone: a sheet, as its other choices - the row of stars is wider than what is left beside the chip. */}
+      {isMobile ? <BottomSheet open={open} onClose={() => setOpen(false)} title={t("detail.rating.rate")}><div className="px-3 pt-2">{panel}</div></BottomSheet> : <AnimatePresence>
         {open && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
@@ -103,82 +180,14 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15 }}
-              className="absolute left-0 top-[54px] z-50 w-max rounded-2xl border border-border bg-surface p-3 shadow-2xl mobile:top-12"
+              className="absolute left-0 top-[54px] z-50 w-max rounded-2xl border border-border bg-surface p-3 shadow-2xl"
               onMouseLeave={() => setHovered(null)}
             >
-              {/* The number being considered, said out loud. Ten bare buttons gave no answer to
-                  "what does a 7 mean here", and the row below reads as a scale only once something
-                  names its ends. */}
-              <div className="mb-2 flex items-baseline gap-2 px-1">
-                <span className={cn("text-2xl font-bold leading-none tabular-nums", shown == null ? "text-muted/50" : toneText(shown))}>
-                  {shown ?? "–"}
-                </span>
-                <span className="text-xs font-semibold text-muted">
-                  {shown == null ? t("detail.rating.pick") : t(`detail.rating.labels.${shown}`)}
-                </span>
-              </div>
-
-              <div className="flex gap-0.5">
-                {Array.from({ length: maxRating }, (_, index) => index + 1).map((value) => {
-                  // Filled up to whatever is being considered - the hovered value while a pointer is
-                  // in the row, the saved one otherwise. A rating scale that only lights the single
-                  // number under the cursor reads as ten separate choices rather than one scale.
-                  const filled = shown != null && value <= shown;
-                  return (
-                    <button
-                      key={value}
-                      onMouseEnter={() => setHovered(value)}
-                      onFocus={() => setHovered(value)}
-                      onClick={() => save.mutate(value)}
-                      aria-label={String(value)}
-                      className="group/star flex h-9 w-7 items-end justify-center rounded-md pb-1 transition-colors hover:bg-text/[.06]"
-                    >
-                      <Star
-                        className={cn(
-                          "h-[18px] w-[18px] transition-[color,transform] duration-150",
-                          filled ? cn(toneText(shown!), "fill-current") : "text-muted/40",
-                          "group-hover/star:scale-110",
-                        )}
-                        strokeWidth={2}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-2 flex items-center justify-between gap-4 border-t border-border pt-2">
-                {/* The signed-out case is the one with something to do about it, so it is the one
-                    that is pressable: the same note as before, leading to the source's sign-in.
-                    "unsupported" and "failed" are not the viewer's to fix, and stay plain text. */}
-                {current != null && sync && !sync.synced && sync.reason === "signed-out" ? (
-                  <button
-                    onClick={() => promptSignIn(source)}
-                    className="rounded-lg px-1 py-0.5 text-left text-[11px] font-semibold text-accent-text transition-colors hover:bg-text/[.06]"
-                  >
-                    {t("detail.rating.localOnly.signed-out")}
-                  </button>
-                ) : (
-                  <span className="px-1 text-[11px] text-muted">
-                    {current == null
-                      ? t("detail.rating.notRated")
-                      : sync && !sync.synced
-                        ? t(`detail.rating.localOnly.${sync.reason ?? "failed"}`)
-                        : t("detail.rating.yours", { rating: current })}
-                  </span>
-                )}
-                {current != null && (
-                  <button
-                    onClick={() => save.mutate(null)}
-                    className="rounded-lg px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-400"
-                  >
-                    {t("detail.rating.clear")}
-                  </button>
-                )}
-              </div>
+              {panel}
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>}
     </div>
   );
 }

@@ -136,8 +136,7 @@
     },
     "relatedTitles": "Пов'язані тайтли",
     "relatedCurrentTitle": "Ви зараз тут",
-    "genresLabel": "Жанри",
-    "about": "Про тайтл",
+    "readMore": "Докладніше",
     "similarTitles": "Схожі тайтли",
     "openOnSite": "Відкрити на сайті",
     "episodeMenu": {
@@ -198,6 +197,9 @@
     },
     "episodesNewestFirst": "Спочатку нові",
     "episodesOldestFirst": "Спочатку старі",
+    "episodesOptions": "Вигляд і порядок серій",
+    "episodesViewLabel": "Вигляд",
+    "episodesOrderLabel": "Порядок",
     "episodesView": {
       "tiles": "Плитки",
       "list": "Список"

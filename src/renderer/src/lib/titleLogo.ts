@@ -52,11 +52,11 @@ function remember(key: string, logo: TitleLogo | null): void {
 /**
  * The logo resized and re-encoded to WebP on wsrv.nl's CDN - the same service that already slims the
  * heavy posters of some sources (lib/imageProxy.ts): a logo of 120-170 KB comes to about 25 KB, with its
- * transparency. 480px is sharp at the heading's size on a high-density screen. The page falls back to the
+ * transparency. The empty margin many logos carry is trimmed, so one lines up with the text under it. 480px is sharp at the heading's size on a high-density screen. The page falls back to the
  * original if the service fails.
  */
 export function resizedLogoUrl(url: string): string {
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&output=webp`;
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&trim=10&output=webp`;
 }
 
 /**

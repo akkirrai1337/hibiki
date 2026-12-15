@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnimeTitle } from "@shared/types";
-import { cleanStory, parseDescriptionFacts, parseTitleName, withTitleFacts } from "./titleFacts";
+import { cleanStory, parseDescriptionFacts, parseTitleName, withPlainStory, withTitleFacts } from "./titleFacts";
 
 const title = (fields: Partial<AnimeTitle>): AnimeTitle => ({ id: "1", sourceId: "apk:1", ...fields });
 
@@ -69,6 +69,16 @@ describe("cleanStory", () => {
   it("cuts a franchise list and the site's guest notice off the story", () => {
     const story = "Сын Наруто готов показать миру, насколько достоин батьки. Это аниме состоит из: Наруто - ТВ (220 эп.), первый сериал, адаптация манги, 2002 Наруто OVA-1 - OVA (1 эп.), дополнение к сериалу, 2003 Наруто (фильм первый) - п/ф, дополнение к сериалу, 2004 Информация Посетители, находящиеся в группе Гости, не могут оставлять комментарии к данной публикации.";
     expect(cleanStory(story)).toBe("Сын Наруто готов показать миру, насколько достоин батьки.");
+  });
+
+  it("takes off Shikimori's markup and its credit, keeping the words and other brackets", () => {
+    expect(cleanStory("Вторая часть [i]3-го сезона[/i].\n@Shikimori")).toBe("Вторая часть 3-го сезона.");
+    expect(cleanStory("[character=12]Маомао[/character] и [прим. ред.] дворец")).toBe("Маомао и [прим. ред.] дворец");
+  });
+
+  it("gives a scripted source's title a plain story and leaves the rest of it alone", () => {
+    expect(withPlainStory(title({ year: 2020, description: "Часть [i]2[/i]. @Shikimori" }))).toEqual(title({ year: 2020, description: "Часть 2." }));
+    expect(withPlainStory(title({ year: 2020 }))).toEqual(title({ year: 2020 }));
   });
 
   it("keeps a story that only mentions a heading-like word", () => {

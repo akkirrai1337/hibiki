@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowDown01, ArrowDown10, ArrowUpDown, ChevronDown, Download, LayoutGrid, List, Mic } from "lucide-react";
+import { ArrowDown01, ArrowDown10, ArrowUpDown, ChevronDown, Download, LayoutGrid, List, Mic, SlidersHorizontal } from "lucide-react";
+import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { GroupDropdown } from "@/components/GroupDropdown";
 import { hibiki } from "@/lib/hibiki";
 import { isGenericDubTitle } from "@/lib/dubTitle";
@@ -11,7 +13,7 @@ import type { DownloadProgress, Episode, PlaybackGroup, WatchProgress } from "@s
 import type { ContinueTarget } from "../continue";
 import { ErrorBanner } from "../ErrorBanner";
 import { EpisodeChip } from "./EpisodeChip";
-import { foldedCount, foldEpisodes, orderEpisodes } from "./episodeOrder";
+import { FOLDED_COUNT, foldEpisodes, orderEpisodes } from "./episodeOrder";
 import { DesktopPickerBar } from "./PickerBars";
 import type { useEpisodePicking } from "./useEpisodePicking";
 
@@ -48,8 +50,8 @@ export function EpisodesSection({
   return (
     <div className="px-8 pt-6 mobile:px-4 mobile:pt-5">
       {isMobile ? (
-        // Phone: the heading with the view and order as two small icons beside it, and the dub as a
-        // chip under it - controls the size of what they control, not the size of buttons.
+        // Phone: the heading, the dub as a chip beside it, and two icons: the view and order (one sheet,
+        // named in words) and the picking of episodes to download.
         <div className="mb-3">
           <div className="flex items-center gap-2">
             <h2 className="flex shrink-0 items-baseline gap-2 text-lg font-bold tracking-[-.02em] text-text">
@@ -67,17 +69,8 @@ export function EpisodesSection({
             </div>
             {activeGroup && activeGroup.episodes.length > 0 && (
               <div className="flex shrink-0 items-center">
-                {activeGroup.episodes.length > 1 && <>
-                {([["tiles", LayoutGrid], ["list", List]] as const).map(([view, Icon]) => (
-                  <button key={view} onClick={() => setEpisodesView(view)} aria-label={t(`detail.episodesView.${view}`)} className={cn("flex h-8 w-8 items-center justify-center rounded-full", episodesView === view ? "bg-text/[.1] text-text" : "text-muted")}>
-                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
-                  </button>
-                ))}
-                <button onClick={() => setEpisodesNewestFirst(!episodesNewestFirst)} aria-label={episodesNewestFirst ? t("detail.episodesNewestFirst") : t("detail.episodesOldestFirst")} className="flex h-8 w-8 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
-                  {episodesNewestFirst ? <ArrowDown10 className="h-[18px] w-[18px]" strokeWidth={2} /> : <ArrowDown01 className="h-[18px] w-[18px]" strokeWidth={2} />}
-                </button>
-                </>}
-                <button onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-label={t("detail.downloadDialog.pick")} aria-pressed={selecting} className={cn("flex h-8 w-8 items-center justify-center rounded-full", selecting ? "bg-accent text-accent-fg" : "text-muted active:bg-text/[.08]")}>
+                {activeGroup.episodes.length > 1 && <EpisodeOptions view={episodesView} setView={setEpisodesView} newestFirst={episodesNewestFirst} setNewestFirst={setEpisodesNewestFirst} />}
+                <button onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-label={t("detail.downloadDialog.pick")} aria-pressed={selecting} className={cn("flex h-10 w-10 items-center justify-center rounded-full", selecting ? "bg-accent text-accent-fg" : "text-muted active:bg-text/[.08]")}>
                   <Download className="h-[18px] w-[18px]" strokeWidth={2} />
                 </button>
               </div>
@@ -138,8 +131,8 @@ export function EpisodesSection({
       {groupsQuery.isLoading && <div className="text-sm text-muted">{t("detail.loadingEpisodes")}</div>}
       {groupsQuery.isError && <ErrorBanner message={(groupsQuery.error as Error).message} />}
       {groups.length === 0 && !groupsQuery.isLoading && !groupsQuery.isError && <div className="text-sm text-muted">{t("detail.noEpisodesYet")}</div>}
-      {activeGroup && <div className={cn("grid gap-2.5 mobile:gap-2", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
-        {foldEpisodes(orderEpisodes(activeGroup.episodes, episodesNewestFirst), episodesView, episodesExpanded).map((ep) => (
+      {activeGroup && <div className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
+        {foldEpisodes(orderEpisodes(activeGroup.episodes, episodesNewestFirst), episodesExpanded).map((ep) => (
           <EpisodeChip
             key={ep.id}
             sourceId={sourceId}
@@ -184,15 +177,36 @@ export function EpisodesSection({
         ))}
       </div>}
         {selecting && activeGroup && !isMobile && <DesktopPickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
-      {isMobile && activeGroup && activeGroup.episodes.length > foldedCount(episodesView) && (
+      {isMobile && activeGroup && activeGroup.episodes.length > FOLDED_COUNT && (
         <button
           onClick={() => setEpisodesExpanded((open) => !open)}
           className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-text/15 bg-text/[.06] py-2.5 text-[13px] font-semibold text-text/85 active:bg-text/[.1]"
         >
-          {episodesExpanded ? t("detail.relatedShowLess") : t("detail.relatedShowMore", { count: activeGroup.episodes.length - foldedCount(episodesView) })}
+          {episodesExpanded ? t("detail.relatedShowLess") : t("detail.relatedShowMore", { count: activeGroup.episodes.length - FOLDED_COUNT })}
           <ChevronDown className={cn("h-4 w-4 transition-transform", episodesExpanded && "rotate-180")} strokeWidth={2.25} />
         </button>
       )}
     </div>
   );
+}
+
+/** Phone: how the list looks and which end it starts from, chosen by name in a sheet. */
+function EpisodeOptions({ view, setView, newestFirst, setNewestFirst }: { view: "tiles" | "list"; setView: (view: "tiles" | "list") => void; newestFirst: boolean; setNewestFirst: (newestFirst: boolean) => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const icon = "h-5 w-5";
+  const heading = "px-3.5 pb-1 pt-3 text-xs font-semibold text-muted";
+  return <>
+    <button type="button" data-episode-options="" onClick={() => setOpen(true)} aria-label={t("detail.episodesOptions")} className="flex h-10 w-10 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
+      <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
+    </button>
+    <BottomSheet open={open} onClose={() => setOpen(false)} title={t("detail.episodesOptions")}>
+      <p className={heading}>{t("detail.episodesViewLabel")}</p>
+      <SheetOption icon={<LayoutGrid className={icon} strokeWidth={2} />} label={t("detail.episodesView.tiles")} selected={view === "tiles"} onClick={() => { setView("tiles"); setOpen(false); }} />
+      <SheetOption icon={<List className={icon} strokeWidth={2} />} label={t("detail.episodesView.list")} selected={view === "list"} onClick={() => { setView("list"); setOpen(false); }} />
+      <p className={heading}>{t("detail.episodesOrderLabel")}</p>
+      <SheetOption icon={<ArrowDown01 className={icon} strokeWidth={2} />} label={t("detail.episodesOldestFirst")} selected={!newestFirst} onClick={() => { setNewestFirst(false); setOpen(false); }} />
+      <SheetOption icon={<ArrowDown10 className={icon} strokeWidth={2} />} label={t("detail.episodesNewestFirst")} selected={newestFirst} onClick={() => { setNewestFirst(true); setOpen(false); }} />
+    </BottomSheet>
+  </>;
 }

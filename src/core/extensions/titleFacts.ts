@@ -160,17 +160,30 @@ const LIST_HEADING = /((?:Это|Данное)\s+аниме\s+состоит\s+�
 // One entry of such a list: "Наруто - ТВ (220 эп.)", "... - п/ф", "... - OVA (1 эп.)".
 const LIST_ENTRY = /\s[-–—]\s*(?:ТВ|TV|OVA|ONA|п\/ф|к\/ф|фильм|спешл|special|movie|сериал)(?=$|[\s,.;:()])/giu;
 
-/** The story without site furniture and without a franchise list tacked onto its end. */
+// Shikimori's markup, which sources pass along as it is: "[i]...[/i]", "[character=123]Name[/character]".
+// Only its own tags - a bracketed note of the writer's stays.
+const MARKUP = /\[\/?(?:i|b|u|s|url|size|color|quote|spoiler|spoiler_block|center|right|list|br|hr|anime|manga|ranobe|character|person)(?:=[^\]]*)?\]/giu;
+// The credit it ends with.
+const CREDIT = /\s*(?:@|©|\(c\))\s*(?:Shikimori|Шикимори)\.?\s*$/iu;
+
+const plainStory = (story: string): string => story.replace(MARKUP, "").replace(CREDIT, "").trim();
+
+/** The same title with its story as plain text. */
+export function withPlainStory(title: AnimeTitle): AnimeTitle {
+  return title?.description ? { ...title, description: plainStory(title.description) || null } : title;
+}
+
+/** The story without site furniture, markup and credit, and without a franchise list tacked onto its end. */
 export function cleanStory(story: string | null | undefined): string | null {
   if (!story) return story ?? null;
-  let text = story;
+  let text = plainStory(story);
   for (const pattern of BOILERPLATE) text = text.replace(pattern, "");
   const heading = LIST_HEADING.exec(text);
   // Only a real list - at least two "Title - TYPE" entries after the heading; the cut starts at the heading.
   if (heading && (text.slice(heading.index).match(LIST_ENTRY) ?? []).length >= 2) {
     text = text.slice(0, heading.index);
   }
-  return text.trim() || null;
+  return plainStory(text) || null;
 }
 
 /**

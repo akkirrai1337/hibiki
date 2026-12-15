@@ -54,10 +54,10 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
         onClick={() => setOpen(true)}
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
-          "mobile:h-10 mobile:gap-1.5 mobile:px-4 mobile:text-[13px]",
+          "mobile:h-9 mobile:gap-1.5 mobile:px-3 mobile:text-[13px]",
           data?.entry
             ? "border-text/20 bg-text/[.08] text-text"
-            : "border-white/15 bg-white/[.07] text-white/85 hover:bg-white/[.14] hover:text-white",
+            : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text",
         )}
       >
         {data ? <AniListLogo className="h-4 w-4 shrink-0 mobile:h-4 mobile:w-4" /> : <Link2 className="h-[18px] w-[18px] mobile:h-4 mobile:w-4" strokeWidth={2} />}
