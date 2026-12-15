@@ -1,6 +1,9 @@
-import type { FilterValue, SearchFilterCatalog } from "@shared/types";
+import type { FilterValue, SearchFilterCatalog, SearchFilterDef } from "@shared/types";
 
 const normalize = (text: string) => text.trim().toLowerCase();
+
+/** Whether a source's filter is its list of genres. */
+export const isGenreFilter = (def: Pick<SearchFilterDef, "id" | "title">) => /genre|жанр/i.test(`${def.id} ${def.title}`);
 
 /**
  * The catalog filter that means "this genre" for a source, or null when the source has no such
@@ -10,7 +13,7 @@ const normalize = (text: string) => text.trim().toLowerCase();
 export function genreFilterFor(catalog: Pick<SearchFilterCatalog, "filters"> | undefined, genre: string): { filterId: string; value: FilterValue } | null {
   const wanted = normalize(genre);
   for (const def of catalog?.filters ?? []) {
-    if (!/genre|жанр/i.test(`${def.id} ${def.title}`)) continue;
+    if (!isGenreFilter(def)) continue;
     const option = def.options?.find((o) => normalize(o.title) === wanted);
     if (!option) continue;
     if (def.type === "tristate") return { filterId: def.id, value: { include: [option.id], exclude: [] } };

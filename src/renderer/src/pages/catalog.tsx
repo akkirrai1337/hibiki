@@ -11,6 +11,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
+import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
 import { useCatalogIntentStore } from "@/stores/catalogIntentStore";
 import { activeFilterCount, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
@@ -111,7 +112,7 @@ export function CatalogBrowsePage() {
   return (
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
-      {sources.isLoading && <PosterGridSkeleton count={15} />}
+      {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
       {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
       {sources.data?.length === 0 && <EmptySources />}
       {source && (
@@ -121,12 +122,17 @@ export function CatalogBrowsePage() {
             filters={filters}
             onChange={setFilters}
             loading={settings.isLoading}
+            lead={<div className="min-w-0">
+              <h1 className="truncate text-xl font-bold leading-tight tracking-[-.02em] text-text">{t("nav.catalog")}</h1>
+              <p className="mt-0.5 truncate text-[13px] font-medium text-muted">{source.name}</p>
+            </div>}
+            below={<CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={setFilters} />}
           >
             {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
           </CatalogFilters>
 
           {isLoading ? (
-            <PosterGridSkeleton count={15} />
+            <PosterGridSkeleton detailed count={15} />
           ) : items.length === 0 ? (
             <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
           ) : (
@@ -163,17 +169,17 @@ function SortMenu({ mode, modes, onChange }: { mode: string | undefined; modes: 
 const GRID_COLUMNS_DEFAULT = 5;
 const GRID_COLUMNS_XL = 6;
 const GRID_XL_QUERY = "(min-width: 1280px)";
-const GRID_GAP_Y = isMobile ? 20 : 24; // px, matches PosterGrid's own `gap-y-6` (`mobile:gap-y-5`)
+const GRID_GAP_Y = 24; // px, matches the detailed PosterGrid's own `gap-y-6`
 
 /** Same column-count rule as PosterGrid (grid-cols-5, xl:grid-cols-6) - kept in sync
  * manually since VirtualGrid needs the count as a number (to group items into rows) rather than
  * just a CSS class. */
 function useGridColumnCount(): number {
-  // A phone always has three, matching PosterGrid's `mobile:grid-cols-3`.
+  // A phone always has two, matching the detailed PosterGrid's `mobile:grid-cols-2`.
   const [columns, setColumns] = useState(() => (typeof window !== "undefined" && window.matchMedia(GRID_XL_QUERY).matches ? GRID_COLUMNS_XL : GRID_COLUMNS_DEFAULT));
   useEffect(() => {
     if (isMobile) {
-      setColumns(3);
+      setColumns(2);
       return;
     }
     const mql = window.matchMedia(GRID_XL_QUERY);
@@ -217,7 +223,7 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
     // A rough guess (poster + two-line title + meta row, at a typical card width) - corrected per
     // row against its real rendered height via `measureElement` below, so this only matters for
     // the very first estimate before anything's actually been measured.
-    estimateSize: () => (isMobile ? 240 : 380),
+    estimateSize: () => (isMobile ? 360 : 400),
     overscan: 4,
     gap: GRID_GAP_Y,
   });
@@ -232,7 +238,7 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
         // first render) - the real grid, unvirtualized, so there's an actual mounted node for that
         // callback to fire against; the resulting state update switches to the virtualized branch
         // immediately after, and this one never shows again.
-        <PosterGrid>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}</PosterGrid>
+        <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>
       ) : (
         rowVirtualizer.getVirtualItems().map((virtualRow) => (
           <div
@@ -242,7 +248,7 @@ function VirtualGrid({ items }: { items: AnimeTitle[] }) {
             style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${virtualRow.start}px)` }}
           >
             <div className="grid gap-x-4 mobile:gap-x-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-              {rows[virtualRow.index].map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}
+              {rows[virtualRow.index].map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}
             </div>
           </div>
         ))

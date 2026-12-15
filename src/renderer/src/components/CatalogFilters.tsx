@@ -45,21 +45,22 @@ export function pickedCount(defs: SearchFilterDef[], filters: SearchFilters): nu
 }
 
 /** One joined control: the button toggles the filters, and once something is picked a ✕ on its right end clears them all. */
-export function FiltersControl({ count, open, onToggle, onClear }: { count: number; open: boolean; onToggle: () => void; onClear: () => void }) {
+export function FiltersControl({ count, open, compact, onToggle, onClear }: { count: number; /** The icon alone, where the row is short of room. */ compact?: boolean; open: boolean; onToggle: () => void; onClear: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex gap-0.5">
+    <div className="flex shrink-0 gap-0.5">
       <button
         onClick={onToggle}
         aria-expanded={open}
+        aria-label={compact ? t("search.filters.button") : undefined}
         className={cn(
-          "flex items-center gap-2 rounded-l-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,border-radius] duration-200 mobile:rounded-l-full mobile:text-[13px]",
+          "flex items-center gap-2 rounded-l-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,border-radius] duration-200 mobile:h-10 mobile:rounded-l-full mobile:text-[13px]",
           count > 0 ? "rounded-r" : "rounded-r-lg mobile:rounded-r-full",
           open ? "bg-text/[.12] text-text" : "bg-text/[.06] text-text/80 hover:bg-text/[.1]",
         )}
       >
         <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
-        {t("search.filters.button")}
+        {!compact && t("search.filters.button")}
         {count > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-accent-fg">{count}</span>}
       </button>
       <AnimatePresence initial={false}>
@@ -113,6 +114,7 @@ export function CatalogFilters({
   onChange,
   loading,
   lead,
+  below,
   children,
 }: {
   defs: SearchFilterDef[];
@@ -121,6 +123,8 @@ export function CatalogFilters({
   loading: boolean;
   /** What fills the left of the row. */
   lead?: React.ReactNode;
+  /** A row of its own under the toolbar. */
+  below?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -142,12 +146,14 @@ export function CatalogFilters({
   if (isMobile) {
     // Phone: the toolbar starts at the left edge, and the filters rise as a sheet instead of a side drawer.
     return (
-      <div className="mb-4">
+      <div className="mb-5 flex flex-col gap-3.5">
         <div className="flex items-center gap-2">
-          {lead}
-          {defs.length > 0 && <FiltersControl count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
+          {/* Short of room, the sort order's name gives way, not the page's. */}
+          <div className="mr-auto max-w-[45%] shrink-0">{lead}</div>
+          {defs.length > 0 && <FiltersControl compact count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
           {children}
         </div>
+        {below}
         {/* What is picked applies when the sheet is done with - "Done", or closing it any other way. */}
         <BottomSheet
           open={open}
@@ -169,7 +175,7 @@ export function CatalogFilters({
   }
 
   return (
-    <div className="mb-6">
+    <div className="mb-7 flex flex-col gap-5">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 flex-1">{lead}</div>
         <div className="flex shrink-0 items-center gap-2">
@@ -177,6 +183,7 @@ export function CatalogFilters({
           {children}
         </div>
       </div>
+      {below}
 
       {/* A drawer over the catalog, not part of it: portaled to <body> below the title bar. Its scrim
           dims the catalog (which reloads live behind it as filters are picked) and closes it. */}

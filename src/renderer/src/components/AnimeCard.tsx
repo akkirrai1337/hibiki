@@ -4,8 +4,9 @@ import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Radio, Trash2 } from "lucide-react";
+import { Radio, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { prettifyTypeLabel } from "@/lib/searchFilters";
 import type { AnimeTitle } from "@shared/types";
 
 export function animeTitle(anime: AnimeTitle) { return anime.russianName || anime.englishName || anime.originalName || anime.id; }
@@ -18,9 +19,12 @@ function formatRating(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-/** The one poster-grid rhythm used by Home, Catalog, and both search modes. Three columns on a phone. */
-export function PosterGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-5 gap-x-4 gap-y-6 xl:grid-cols-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">{children}</div>;
+/**
+ * The one poster-grid rhythm used by Home, Catalog, and both search modes. Three columns on a phone;
+ * two with `detailed`, for browsing (catalog, search), whose cards say more.
+ */
+export function PosterGrid({ children, detailed }: { children: React.ReactNode; detailed?: boolean }) {
+  return <div className={cn("grid grid-cols-5 gap-x-4 gap-y-6 xl:grid-cols-6 mobile:gap-x-3", detailed ? "mobile:grid-cols-2 mobile:gap-y-6" : "mobile:grid-cols-3 mobile:gap-y-5")}>{children}</div>;
 }
 
 /**
@@ -34,8 +38,8 @@ export function PosterRow({ children }: { children: React.ReactNode }) {
   return <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 [&>*]:w-[30vw] [&>*]:max-w-[150px] [&>*]:shrink-0">{children}</div>;
 }
 
-export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
-  return <PosterGrid>{Array.from({ length: count }).map((_, index) => <SkeletonCard key={index} />)}</PosterGrid>;
+export function PosterGridSkeleton({ count = 12, detailed }: { count?: number; detailed?: boolean }) {
+  return <PosterGrid detailed={detailed}>{Array.from({ length: count }).map((_, index) => <SkeletonCard key={index} detailed={detailed} />)}</PosterGrid>;
 }
 
 /** The phone's sideways row, loading: the same card slots the row will hold. */
@@ -45,11 +49,12 @@ export function PosterRowSkeleton({ count = 4 }: { count?: number }) {
 
 // Matches AnimeCard's own poster/title/meta proportions so a grid mixing loaded cards and
 // still-loading slots doesn't visibly hitch when a skeleton flips over to the real thing.
-export function SkeletonCard() {
+export function SkeletonCard({ detailed }: { detailed?: boolean }) {
   return <div>
     <div className="skeleton aspect-[2/3] rounded-xl" />
     <div className="skeleton mt-2.5 h-3.5 w-4/5 rounded" />
     <div className="skeleton mt-1.5 h-3 w-2/5 rounded" />
+    {detailed && <div className="skeleton mt-1.5 h-3 w-3/5 rounded" />}
   </div>;
 }
 
@@ -108,12 +113,21 @@ interface PosterCardProps {
    * poster-grid width. The full line wrapped or truncated mid-word there once the type badge, year,
    * episode count and rating all had to share ~180px; the year alone always fits. */
   compact?: boolean;
+  /** For browsing: the rating on the poster, and the type, year and genres under the title, so a card
+   * says what it is without being hovered. */
+  detailed?: boolean;
 }
 
+const GENRES_ON_CARD = 2;
+
 /** Shared visual body for source titles and provider entries; navigation stays with each caller. */
-export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact }: PosterCardProps) {
+export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact, detailed }: PosterCardProps) {
   const { t } = useTranslation();
-  const meta = compact ? [year].filter(Boolean).join(" · ") : [
+  const meta = detailed ? [
+    type && prettifyTypeLabel(type, type.toUpperCase(), t),
+    year,
+    episodeCount && t("common.episodesShort", { count: episodeCount }),
+  ].filter(Boolean).join(" · ") : compact ? [year].filter(Boolean).join(" · ") : [
     year,
     episodeCount && t("common.episodesShort", { count: episodeCount }),
     rating != null && `★ ${formatRating(rating)}`,
@@ -135,9 +149,17 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:will-change-transform"
       /> : <div className="flex h-full items-center justify-center px-3 text-center text-sm text-muted">{t("common.noPoster")}</div>}
       <SourceBadge source={source} />
+      {detailed && rating != null && rating > 0 && (
+        <span className="absolute left-2 top-2 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-xs font-bold leading-none tabular-nums text-white">
+          <Star className="h-3 w-3 fill-amber-400 text-amber-400" strokeWidth={0} />
+          {formatRating(rating)}
+        </span>
+      )}
+      {/* What the hover tells. A detailed card has the rest in plain sight: there only a description is worth it. */}
+      {(!detailed || description) && <>
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-        {genres && genres.length > 0 && (
+        {!detailed && genres && genres.length > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1">
             {genres.slice(0, 3).map((genre) => (
               <span key={genre} className="rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-medium text-white shadow-sm">{genre}</span>
@@ -156,17 +178,21 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
           <p className="line-clamp-2 select-text text-base font-semibold leading-snug text-white">{title}</p>
         ) : null}
       </div>
+      </>}
       {progress !== undefined && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100"><div className="h-full bg-red-500" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></div>}
     </div>
-    <p className="mt-3 line-clamp-2 select-text text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text mobile:mt-2 mobile:text-[13px] mobile:leading-[1.25]">{title}</p>
-    <div className="mt-1 flex items-center gap-1.5 mobile:mt-0.5">
+    <p className={cn("mt-3 line-clamp-2 select-text text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text", detailed ? "mobile:mt-2.5 mobile:text-[15px] mobile:leading-[1.25]" : "mobile:mt-2 mobile:text-[13px] mobile:leading-[1.25]")}>{title}</p>
+    {detailed ? <>
+      {meta && <p className="mt-1 line-clamp-1 text-[13px] font-medium text-text/75">{meta}</p>}
+      {genres && genres.length > 0 && <p className="mt-0.5 line-clamp-1 text-[13px] text-muted">{genres.slice(0, GENRES_ON_CARD).join(", ")}</p>}
+    </> : <div className="mt-1 flex items-center gap-1.5 mobile:mt-0.5">
       {type && <span className="shrink-0 rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted mobile:hidden">{type}</span>}
       <p className="line-clamp-1 text-sm text-muted mobile:text-[11.5px]">{meta || t("common.anime")}</p>
-    </div>
+    </div>}
   </>;
 }
 
-export const AnimeCard = memo(function AnimeCard({ anime, progress, source, compact }: { anime: AnimeTitle; progress?: number; source?: AnimeCardSource; compact?: boolean }) {
+export const AnimeCard = memo(function AnimeCard({ anime, progress, source, compact, detailed }: { anime: AnimeTitle; progress?: number; source?: AnimeCardSource; compact?: boolean; detailed?: boolean }) {
   const title = animeTitle(anime);
   return <Link
     to="/anime/$sourceId/$animeId"
@@ -188,6 +214,7 @@ export const AnimeCard = memo(function AnimeCard({ anime, progress, source, comp
       progress={progress}
       source={source}
       compact={compact}
+      detailed={detailed}
     />
   </Link>;
 });
