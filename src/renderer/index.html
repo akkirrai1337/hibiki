@@ -28,6 +28,10 @@
         --splash-bar: 255 255 255;
         --splash-mark: 60 95 168;
         --splash-text: 113 113 122;
+        --splash-cat: 55 99 196;
+        --splash-face: 255 255 255;
+        --splash-spark: 55 99 196;
+        --splash-track: 214 221 236;
         position: fixed;
         inset: 0;
         z-index: 9999;
@@ -42,6 +46,10 @@
         --splash-bar: 20 20 24;
         --splash-mark: 143 176 245;
         --splash-text: 161 161 170;
+        --splash-cat: 255 255 255;
+        --splash-face: 55 99 196;
+        --splash-spark: 255 255 255;
+        --splash-track: 49 58 79;
       }
       #splash.hidden { opacity: 0; pointer-events: none; }
       /* Android shows the same cat as its native launch splash (MainActivity) until #root fills. */
@@ -75,32 +83,167 @@
       #splash-controls button[data-window="close"]:hover { background: rgb(244 63 94); color: #fff; }
       #splash-controls svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       #splash-body { display: flex; flex: 1; align-items: center; justify-content: center; padding-bottom: 40px; }
-      #splash-mark { width: 148px; overflow: visible; fill: currentColor; }
+      /* Everything that moves is a layer of its own, moved by transform and opacity only: the compositor runs
+         that smoothly while the page's own thread is busy starting the app. One unit of the drawing is half a
+         pixel. */
+      #splash-mark { position: relative; width: 180px; height: 250px; }
+      #splash-mark svg, #splash-head { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      #splash-head { transform-origin: 107.7px 169.8px; }
+      #splash-head svg { fill: rgb(var(--splash-cat)); stroke: rgb(var(--splash-cat)); stroke-width: 24; stroke-linejoin: round; }
+      #splash-head .splash-face { fill: rgb(var(--splash-face)); stroke: rgb(var(--splash-face)); stroke-width: 0; stroke-linecap: round; }
+      #splash-head .splash-line { fill: none; }
+      .splash-left { transform-origin: 31.8px 94.3px; }
+      .splash-right { transform-origin: 146.3px 69.9px; }
+      .splash-eye, .splash-arc { transform-origin: 118.8px 85.3px; }
+      .splash-arc { opacity: 0; }
+      #splash-head .splash-spark { inset: -34px auto auto -34px; width: 68px; height: 68px; transform: scale(0); fill: rgb(var(--splash-spark)); stroke: none; }
       #splash-name { fill: none; stroke: currentColor; stroke-width: 11.5; stroke-linecap: round; stroke-linejoin: round; }
-      #splash-cat { stroke: currentColor; stroke-width: 24; stroke-linejoin: round; }
-      #splash-face { fill: rgb(var(--splash-bg)); stroke: none; }
-      #splash-mouth { fill: none; stroke: rgb(var(--splash-bg)); stroke-width: 22; stroke-linecap: round; }
-      /* Loading shows as the ears flicking in turn, as at a sound, and a blink now and then. */
-      .splash-ear { transform-box: fill-box; animation: 2.4s linear infinite; }
-      .splash-left { transform-origin: 26% 88%; animation-name: splash-flick-left; }
-      .splash-right { transform-origin: 74% 88%; animation-name: splash-flick-right; }
-      .splash-eye { transform-box: fill-box; transform-origin: center; animation: splash-blink 3s linear infinite; }
-      @keyframes splash-flick-right {
-        0%, 10%, 18%, 26%, 100% { transform: none; }
-        14% { transform: rotate(8deg); }
-        22% { transform: rotate(5deg); }
+      #splash-progress { position: absolute; left: 37.5px; top: 243px; width: 105px; height: 5px; overflow: hidden; border-radius: 3px; background: rgb(var(--splash-track)); }
+      #splash-glint, #splash-fill { position: absolute; inset: 0; border-radius: 3px; background: currentColor; }
+      #splash-glint { width: 50%; animation: splash-glint 1.15s ease-in-out infinite; transition: opacity 0.15s; }
+      #splash-fill { transform: translateX(-100%); }
+      /* The first screen is drawn (splash-init.js): the cat winks while the bar fills, has a last look and goes.
+         The head is a damped spring on its neck - pulled back a little, let go past the pose, let back - and
+         the ears trail it; the steps are that motion sampled. android's splash_wink.xml plays the same ones. */
+      #splash.wink #splash-head { animation: splash-nod 1s linear; }
+      .wink .splash-ear { animation: splash-ear 1s linear; }
+      .wink .splash-eye { animation: splash-eye 1s linear; }
+      .wink .splash-arc { animation: splash-arc 1s linear; }
+      .wink .splash-spark { animation: splash-spark-1 1s linear; }
+      .wink .splash-spark + .splash-spark { animation-name: splash-spark-2; }
+      .wink .splash-spark + .splash-spark + .splash-spark { animation-name: splash-spark-3; }
+      .wink #splash-glint { opacity: 0; }
+      .wink #splash-fill { animation: splash-fill 0.85s ease-in-out forwards; }
+      @keyframes splash-nod {
+        0% { transform: rotate(-12deg) scale(1, 1) rotate(12deg); }
+        3.3% { transform: rotate(-13.14deg) scale(0.988, 1.012) rotate(12deg); }
+        6.7% { transform: rotate(-15.29deg) scale(0.986, 1.014) rotate(12deg); }
+        10% { transform: rotate(-16.86deg) scale(0.998, 1.002) rotate(12deg); }
+        13.3% { transform: rotate(-13.5deg) scale(0.965, 1.035) rotate(12deg); }
+        16.7% { transform: rotate(-7.51deg) scale(0.965, 1.035) rotate(12deg); }
+        20% { transform: rotate(-2.44deg) scale(0.974, 1.026) rotate(12deg); }
+        23.3% { transform: rotate(0.13deg) scale(0.991, 1.009) rotate(12deg); }
+        26.7% { transform: rotate(0.31deg) scale(0.996, 1.004) rotate(12deg); }
+        30% { transform: rotate(-0.89deg) scale(0.99, 1.01) rotate(12deg); }
+        33.3% { transform: rotate(-2.38deg) scale(0.991, 1.009) rotate(12deg); }
+        36.7% { transform: rotate(-3.45deg) scale(0.995, 1.005) rotate(12deg); }
+        40% { transform: rotate(-3.86deg) scale(0.999, 1.001) rotate(12deg); }
+        43.3% { transform: rotate(-3.74deg) scale(0.998, 1.002) rotate(12deg); }
+        46.7% { transform: rotate(-3.39deg) scale(0.997, 1.003) rotate(12deg); }
+        50% { transform: rotate(-3.04deg) scale(0.998, 1.002) rotate(12deg); }
+        53.3% { transform: rotate(-4.89deg) scale(0.979, 1.021) rotate(12deg); }
+        56.7% { transform: rotate(-8.71deg) scale(0.974, 1.026) rotate(12deg); }
+        60% { transform: rotate(-12.1deg) scale(0.982, 1.018) rotate(12deg); }
+        63.3% { transform: rotate(-13.93deg) scale(0.993, 1.007) rotate(12deg); }
+        66.7% { transform: rotate(-14.18deg) scale(0.998, 1.002) rotate(12deg); }
+        70% { transform: rotate(-13.45deg) scale(0.994, 1.006) rotate(12deg); }
+        73.3% { transform: rotate(-12.48deg) scale(0.994, 1.006) rotate(12deg); }
+        76.7% { transform: rotate(-11.76deg) scale(0.996, 1.004) rotate(12deg); }
+        80% { transform: rotate(-11.46deg) scale(0.999, 1.001) rotate(12deg); }
+        83.3% { transform: rotate(-11.5deg) scale(0.999, 1.001) rotate(12deg); }
+        86.7% { transform: rotate(-11.72deg) scale(0.998, 1.002) rotate(12deg); }
+        90% { transform: rotate(-11.96deg) scale(0.999, 1.001) rotate(12deg); }
+        93.3% { transform: rotate(-12.1deg) scale(0.999, 1.001) rotate(12deg); }
+        96.7% { transform: rotate(-12.14deg) scale(1, 1) rotate(12deg); }
+        100% { transform: rotate(-12deg) scale(1, 1) rotate(12deg); }
       }
-      @keyframes splash-flick-left {
-        0%, 60%, 68%, 76%, 100% { transform: none; }
-        64% { transform: rotate(-8deg); }
-        72% { transform: rotate(-5deg); }
+      @keyframes splash-ear {
+        0% { transform: rotate(0deg); }
+        3.3% { transform: rotate(0.41deg); }
+        6.7% { transform: rotate(0.56deg); }
+        10% { transform: rotate(-0.1deg); }
+        13.3% { transform: rotate(-2.01deg); }
+        16.7% { transform: rotate(-2.01deg); }
+        20% { transform: rotate(0.12deg); }
+        23.3% { transform: rotate(1.96deg); }
+        26.7% { transform: rotate(1.96deg); }
+        30% { transform: rotate(0.66deg); }
+        33.3% { transform: rotate(-0.52deg); }
+        36.7% { transform: rotate(-0.82deg); }
+        40% { transform: rotate(-0.47deg); }
+        43.3% { transform: rotate(-0.04deg); }
+        46.7% { transform: rotate(0.14deg); }
+        50% { transform: rotate(0.12deg); }
+        53.3% { transform: rotate(0.78deg); }
+        56.7% { transform: rotate(1.04deg); }
+        60% { transform: rotate(0.08deg); }
+        63.3% { transform: rotate(-1.02deg); }
+        66.7% { transform: rotate(-1.2deg); }
+        70% { transform: rotate(-0.54deg); }
+        73.3% { transform: rotate(0.21deg); }
+        76.7% { transform: rotate(0.5deg); }
+        80% { transform: rotate(0.35deg); }
+        83.3% { transform: rotate(0.07deg); }
+        86.7% { transform: rotate(-0.08deg); }
+        90% { transform: rotate(-0.09deg); }
+        93.3% { transform: rotate(-0.04deg); }
+        96.7% { transform: rotate(-0.02deg); }
+        100% { transform: rotate(0deg); }
       }
-      @keyframes splash-blink {
-        0%, 45%, 51%, 100% { transform: none; }
-        48% { transform: scaleY(0.1); }
+      @keyframes splash-eye {
+        0%, 5% { transform: rotate(-12deg) scaleY(1) rotate(12deg); opacity: 1; animation-timing-function: ease-out; }
+        14% { transform: rotate(-12deg) scaleY(0.21) rotate(12deg); opacity: 1; }
+        14.1%, 56% { transform: rotate(-12deg) scaleY(0.21) rotate(12deg); opacity: 0; }
+        56.1% { transform: rotate(-12deg) scaleY(0.21) rotate(12deg); opacity: 1; }
+        62%, 100% { transform: rotate(-12deg) scaleY(1) rotate(12deg); opacity: 1; }
+      }
+      @keyframes splash-arc {
+        0%, 14% { transform: rotate(-12deg) scaleY(0.3) rotate(12deg); opacity: 0; }
+        14.1% { transform: rotate(-12deg) scaleY(0.3) rotate(12deg); opacity: 1; animation-timing-function: ease-out; }
+        25%, 50% { transform: rotate(-12deg) scaleY(1) rotate(12deg); opacity: 1; }
+        56% { transform: rotate(-12deg) scaleY(0.3) rotate(12deg); opacity: 1; }
+        56.1%, 100% { transform: rotate(-12deg) scaleY(0.3) rotate(12deg); opacity: 0; }
+      }
+      @keyframes splash-spark-1 {
+        0%, 8% { transform: translate(132.7px, 77.6px) rotate(-12deg) scale(0); }
+        12.6% { transform: translate(148.9px, 62.9px) rotate(7deg) scale(0.257); }
+        17.2% { transform: translate(161.8px, 51.2px) rotate(22.2deg) scale(0.403); }
+        21.8% { transform: translate(171.8px, 42px) rotate(34deg) scale(0.504); }
+        26.4% { transform: translate(179.4px, 35.2px) rotate(42.9deg) scale(0.565); }
+        31% { transform: translate(184.8px, 30.3px) rotate(49.2deg) scale(0.585); }
+        35.6% { transform: translate(188.4px, 27px) rotate(53.5deg) scale(0.565); }
+        40.2% { transform: translate(190.6px, 25px) rotate(56.1deg) scale(0.504); }
+        44.8% { transform: translate(191.7px, 23.9px) rotate(57.4deg) scale(0.403); }
+        49.4% { transform: translate(192.2px, 23.5px) rotate(57.9deg) scale(0.257); }
+        54%, 100% { transform: translate(192.2px, 23.5px) rotate(58deg) scale(0); }
+      }
+      @keyframes splash-spark-2 {
+        0%, 13% { transform: translate(132.7px, 77.6px) rotate(-12deg) scale(0); }
+        17.6% { transform: translate(151px, 71.8px) rotate(-25.5deg) scale(0.113); }
+        22.2% { transform: translate(165.5px, 67.1px) rotate(-36.4deg) scale(0.177); }
+        26.8% { transform: translate(176.9px, 63.5px) rotate(-44.9deg) scale(0.222); }
+        31.4% { transform: translate(185.4px, 60.8px) rotate(-51.2deg) scale(0.249); }
+        36% { transform: translate(191.6px, 58.8px) rotate(-55.8deg) scale(0.257); }
+        40.6% { transform: translate(195.7px, 57.5px) rotate(-58.8deg) scale(0.249); }
+        45.2% { transform: translate(198.1px, 56.7px) rotate(-60.6deg) scale(0.222); }
+        49.8% { transform: translate(199.4px, 56.3px) rotate(-61.6deg) scale(0.177); }
+        54.4% { transform: translate(199.9px, 56.2px) rotate(-62deg) scale(0.113); }
+        59%, 100% { transform: translate(200px, 56.1px) rotate(-62deg) scale(0); }
+      }
+      @keyframes splash-spark-3 {
+        0%, 15% { transform: translate(132.7px, 77.6px) rotate(-12deg) scale(0); }
+        19.6% { transform: translate(140.8px, 57.3px) rotate(-1.2deg) scale(0.103); }
+        24.2% { transform: translate(147.2px, 41.1px) rotate(7.5deg) scale(0.161); }
+        28.8% { transform: translate(152.2px, 28.4px) rotate(14.3deg) scale(0.202); }
+        33.4% { transform: translate(155.9px, 18.9px) rotate(19.4deg) scale(0.226); }
+        38% { transform: translate(158.6px, 12.1px) rotate(23deg) scale(0.234); }
+        42.6% { transform: translate(160.4px, 7.5px) rotate(25.4deg) scale(0.226); }
+        47.2% { transform: translate(161.5px, 4.8px) rotate(26.9deg) scale(0.202); }
+        51.8% { transform: translate(162.1px, 3.3px) rotate(27.7deg) scale(0.161); }
+        56.4% { transform: translate(162.3px, 2.8px) rotate(28deg) scale(0.103); }
+        61%, 100% { transform: translate(162.3px, 2.7px) rotate(28deg) scale(0); }
+      }
+      @keyframes splash-glint {
+        0% { transform: translateX(-100%); }
+        80%, 100% { transform: translateX(200%); }
+      }
+      @keyframes splash-fill {
+        from { transform: translateX(-100%); }
+        to { transform: none; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .splash-ear, .splash-eye { animation: none; }
+        #splash *, #splash.wink #splash-head { animation: none !important; }
+        .wink #splash-fill { transform: none; }
       }
     </style>
   </head>
@@ -116,20 +259,21 @@
         </div>
       </div>
       <div id="splash-body">
-        <svg id="splash-mark" viewBox="91 86 360 452" aria-hidden="true">
-          <g id="splash-cat" transform="translate(271 238) rotate(-12) scale(0.8)">
-            <path d="M-57,-80C-19,-89 19,-89 57,-80C112,-70 164,-50 182,0C192,100 120,178 0,178C-120,178 -192,100 -182,0C-164,-50 -112,-70 -57,-80Z" />
-            <path class="splash-ear splash-left" d="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-104 -174,-52 -182,0L-60,20Z" />
-            <path class="splash-ear splash-right" d="M57,-80C78,-108 110,-135 140,-146C160,-104 174,-52 182,0L60,20Z" />
-            <g id="splash-face">
-              <path class="splash-eye" d="M-100,24A27,43 0 1,1 -46,24A27,43 0 1,1 -100,24Z" />
-              <path class="splash-eye" d="M46,24A27,43 0 1,1 100,24A27,43 0 1,1 46,24Z" />
-              <path d="M-13.4,73.1C-6.1,69.4 6.1,69.4 13.4,73.1C11,82.8 4.9,90.1 0,92.6C-4.9,90.1 -11,82.8 -13.4,73.1Z" />
-              <path id="splash-mouth" d="M-80.5,96.2C-75.6,141.4 -12.2,147.5 0,101.1C12.2,147.5 75.6,141.4 80.5,96.2" />
-            </g>
-          </g>
-          <path id="splash-name" d="M163.7,460.9C162.8,485 164.6,506.5 163.7,528M163.7,505.6C168,488.4 193.8,484.1 194.7,506.5C195.5,514.2 193.8,521.1 194.7,528M218.7,490.2C219.6,503.9 217.8,516 218.7,528M218.7,468.7L219.6,467.8M242.7,460.9C241.8,485 243.6,506.5 242.7,528M242.7,508.2C247,486.7 278,485.9 278,509.1C278,532.3 247.9,533.2 242.7,514.2M301.9,490.2C302.8,503.9 301,516 301.9,528M301.9,468.7L302.8,467.8M325.9,460.9C325,485 326.8,506.5 325.9,528M351.7,489.3C344,499.6 336.2,505.6 326.8,510.8M335.4,504.8C341.4,511.7 348.3,520.3 354.3,528M378.3,490.2C379.2,503.9 377.4,516 378.3,528M378.3,468.7L379.2,467.8" />
-        </svg>
+        <div id="splash-mark" aria-hidden="true">
+          <div id="splash-head">
+            <svg viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path d="M-57,-80C-19,-89 19,-89 57,-80C112,-70 166,-50 184,0C191,77 152,178 0,178C-152,178 -191,77 -184,0C-166,-50 -112,-70 -57,-80Z" /></g></svg>
+            <svg class="splash-ear splash-left" viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path d="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-106 -179,-55 -184,0L-60,20Z" /></g></svg>
+            <svg class="splash-ear splash-right" viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path d="M57,-80C78,-108 110,-135 140,-146C160,-106 179,-55 184,0L60,20Z" /></g></svg>
+            <svg class="splash-face" viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path d="M-100,24A27,43 0 1,1 -46,24A27,43 0 1,1 -100,24Z" /><path stroke-width="11" d="M-13.4,73.1C-6.1,69.4 6.1,69.4 13.4,73.1C11,82.8 4.9,90.1 0,92.6C-4.9,90.1 -11,82.8 -13.4,73.1Z" /><path class="splash-line" stroke-width="22" d="M-80.5,96.2C-75.6,141.4 -12.2,147.5 0,101.1C12.2,147.5 75.6,141.4 80.5,96.2" /></g></svg>
+            <svg class="splash-face splash-eye" viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path d="M46,24A27,43 0 1,1 100,24A27,43 0 1,1 46,24Z" /></g></svg>
+            <svg class="splash-face splash-arc" viewBox="91 86 360 500"><g transform="translate(269.1 250.2) rotate(-12) scale(0.78)"><path class="splash-line" stroke-width="19" d="M46,33Q73,-12 100,33" /></g></svg>
+            <svg class="splash-spark" viewBox="-34 -34 68 68"><path d="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" /></svg>
+            <svg class="splash-spark" viewBox="-34 -34 68 68"><path d="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" /></svg>
+            <svg class="splash-spark" viewBox="-34 -34 68 68"><path d="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" /></svg>
+          </div>
+          <svg viewBox="91 86 360 500"><path id="splash-name" d="M163.7,460.9C162.8,485 164.6,506.5 163.7,528M163.7,505.6C168,488.4 193.8,484.1 194.7,506.5C195.5,514.2 193.8,521.1 194.7,528M218.7,490.2C219.6,503.9 217.8,516 218.7,528M218.7,468.7L219.6,467.8M242.7,460.9C241.8,485 243.6,506.5 242.7,528M242.7,508.2C247,486.7 278,485.9 278,509.1C278,532.3 247.9,533.2 242.7,514.2M301.9,490.2C302.8,503.9 301,516 301.9,528M301.9,468.7L302.8,467.8M325.9,460.9C325,485 326.8,506.5 325.9,528M351.7,489.3C344,499.6 336.2,505.6 326.8,510.8M335.4,504.8C341.4,511.7 348.3,520.3 354.3,528M378.3,490.2C379.2,503.9 377.4,516 378.3,528M378.3,468.7L379.2,467.8" /></svg>
+          <div id="splash-progress"><div id="splash-glint"></div><div id="splash-fill"></div></div>
+        </div>
       </div>
     </div>
     <script src="/splash-init.js"></script>

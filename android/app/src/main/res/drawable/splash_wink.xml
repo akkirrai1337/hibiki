@@ -1,0 +1,709 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the launch splash ends: the cat of splash_mark winks while the bar fills. The same motion, sampled
+     the same way, as the keyframes under #splash.wink in index.html: change them together -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group
+                android:scaleX="0.34"
+                android:scaleY="0.34"
+                android:translateX="51.86"
+                android:translateY="27.04">
+                <group
+                    android:translateX="269.1"
+                    android:translateY="250.2"
+                    android:rotation="-12"
+                    android:scaleX="0.78"
+                    android:scaleY="0.78">
+                    <group
+                        android:name="head"
+                        android:pivotX="0"
+                        android:pivotY="230">
+                        <path
+                            android:fillColor="@color/splash_cat"
+                            android:strokeColor="@color/splash_cat"
+                            android:strokeWidth="24"
+                            android:strokeLineJoin="round"
+                            android:pathData="M-57,-80C-19,-89 19,-89 57,-80C112,-70 166,-50 184,0C191,77 152,178 0,178C-152,178 -191,77 -184,0C-166,-50 -112,-70 -57,-80Z" />
+                        <group
+                            android:name="ear_left"
+                            android:pivotX="-150"
+                            android:pivotY="0">
+                            <path
+                                android:fillColor="@color/splash_cat"
+                                android:strokeColor="@color/splash_cat"
+                                android:strokeWidth="24"
+                                android:strokeLineJoin="round"
+                                android:pathData="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-106 -179,-55 -184,0L-60,20Z" />
+                        </group>
+                        <group
+                            android:name="ear_right"
+                            android:pivotX="150"
+                            android:pivotY="0">
+                            <path
+                                android:fillColor="@color/splash_cat"
+                                android:strokeColor="@color/splash_cat"
+                                android:strokeWidth="24"
+                                android:strokeLineJoin="round"
+                                android:pathData="M57,-80C78,-108 110,-135 140,-146C160,-106 179,-55 184,0L60,20Z" />
+                        </group>
+                        <path
+                            android:fillColor="@color/splash_face"
+                            android:pathData="M-100,24A27,43 0 1,1 -46,24A27,43 0 1,1 -100,24Z" />
+                        <group
+                            android:name="eye"
+                            android:pivotX="73"
+                            android:pivotY="24">
+                            <path
+                                android:name="eye_fill"
+                                android:fillColor="@color/splash_face"
+                                android:pathData="M46,24A27,43 0 1,1 100,24A27,43 0 1,1 46,24Z" />
+                        </group>
+                        <group
+                            android:name="arc"
+                            android:pivotX="73"
+                            android:pivotY="24"
+                            android:scaleY="0.3">
+                            <path
+                                android:name="arc_line"
+                                android:strokeColor="@color/splash_face"
+                                android:strokeWidth="19"
+                                android:strokeAlpha="0"
+                                android:strokeLineCap="round"
+                                android:strokeLineJoin="round"
+                                android:pathData="M46,33Q73,-12 100,33" />
+                        </group>
+                        <path
+                            android:fillColor="@color/splash_face"
+                            android:strokeColor="@color/splash_face"
+                            android:strokeWidth="11"
+                            android:strokeLineJoin="round"
+                            android:pathData="M-13.4,73.1C-6.1,69.4 6.1,69.4 13.4,73.1C11,82.8 4.9,90.1 0,92.6C-4.9,90.1 -11,82.8 -13.4,73.1Z" />
+                        <path
+                            android:strokeColor="@color/splash_face"
+                            android:strokeWidth="22"
+                            android:strokeLineCap="round"
+                            android:strokeLineJoin="round"
+                            android:pathData="M-80.5,96.2C-75.6,141.4 -12.2,147.5 0,101.1C12.2,147.5 75.6,141.4 80.5,96.2" />
+                        <group
+                            android:name="spark_1"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:fillColor="@color/splash_cat"
+                                android:pathData="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" />
+                        </group>
+                        <group
+                            android:name="spark_2"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:fillColor="@color/splash_cat"
+                                android:pathData="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" />
+                        </group>
+                        <group
+                            android:name="spark_3"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:fillColor="@color/splash_cat"
+                                android:pathData="M0,-34C3,-9 9,-3 34,0C9,3 3,9 0,34C-3,9 -9,3 -34,0C-9,-3 -3,-9 0,-34Z" />
+                        </group>
+                    </group>
+                </group>
+                <path
+                    android:strokeColor="@color/splash_mark"
+                    android:strokeWidth="11.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:pathData="M163.7,460.9C162.8,485 164.6,506.5 163.7,528M163.7,505.6C168,488.4 193.8,484.1 194.7,506.5C195.5,514.2 193.8,521.1 194.7,528M218.7,490.2C219.6,503.9 217.8,516 218.7,528M218.7,468.7L219.6,467.8M242.7,460.9C241.8,485 243.6,506.5 242.7,528M242.7,508.2C247,486.7 278,485.9 278,509.1C278,532.3 247.9,533.2 242.7,514.2M301.9,490.2C302.8,503.9 301,516 301.9,528M301.9,468.7L302.8,467.8M325.9,460.9C325,485 326.8,506.5 325.9,528M351.7,489.3C344,499.6 336.2,505.6 326.8,510.8M335.4,504.8C341.4,511.7 348.3,520.3 354.3,528M378.3,490.2C379.2,503.9 377.4,516 378.3,528M378.3,468.7L379.2,467.8" />
+                <path
+                    android:strokeColor="@color/splash_track"
+                    android:strokeWidth="10"
+                    android:strokeLineCap="round"
+                    android:pathData="M171,577L371,577" />
+                <path
+                    android:name="fill"
+                    android:strokeColor="@color/splash_mark"
+                    android:strokeWidth="10"
+                    android:strokeLineCap="round"
+                    android:trimPathStart="0"
+                    android:trimPathEnd="0"
+                    android:pathData="M171,577L371,577" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="head">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.0333" android:value="-1.142" />
+                    <keyframe android:fraction="0.0667" android:value="-3.29" />
+                    <keyframe android:fraction="0.1" android:value="-4.863" />
+                    <keyframe android:fraction="0.1333" android:value="-1.5" />
+                    <keyframe android:fraction="0.1667" android:value="4.486" />
+                    <keyframe android:fraction="0.2" android:value="9.557" />
+                    <keyframe android:fraction="0.2333" android:value="12.128" />
+                    <keyframe android:fraction="0.2667" android:value="12.311" />
+                    <keyframe android:fraction="0.3" android:value="11.107" />
+                    <keyframe android:fraction="0.3333" android:value="9.615" />
+                    <keyframe android:fraction="0.3667" android:value="8.552" />
+                    <keyframe android:fraction="0.4" android:value="8.143" />
+                    <keyframe android:fraction="0.4333" android:value="8.256" />
+                    <keyframe android:fraction="0.4667" android:value="8.611" />
+                    <keyframe android:fraction="0.5" android:value="8.96" />
+                    <keyframe android:fraction="0.5333" android:value="7.111" />
+                    <keyframe android:fraction="0.5667" android:value="3.293" />
+                    <keyframe android:fraction="0.6" android:value="-0.104" />
+                    <keyframe android:fraction="0.6333" android:value="-1.933" />
+                    <keyframe android:fraction="0.6667" android:value="-2.177" />
+                    <keyframe android:fraction="0.7" android:value="-1.455" />
+                    <keyframe android:fraction="0.7333" android:value="-0.484" />
+                    <keyframe android:fraction="0.7667" android:value="0.241" />
+                    <keyframe android:fraction="0.8" android:value="0.545" />
+                    <keyframe android:fraction="0.8333" android:value="0.497" />
+                    <keyframe android:fraction="0.8667" android:value="0.275" />
+                    <keyframe android:fraction="0.9" android:value="0.045" />
+                    <keyframe android:fraction="0.9333" android:value="-0.1" />
+                    <keyframe android:fraction="0.9667" android:value="-0.14" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.0333" android:value="0.988" />
+                    <keyframe android:fraction="0.0667" android:value="0.986" />
+                    <keyframe android:fraction="0.1" android:value="0.998" />
+                    <keyframe android:fraction="0.1333" android:value="0.965" />
+                    <keyframe android:fraction="0.1667" android:value="0.965" />
+                    <keyframe android:fraction="0.2" android:value="0.974" />
+                    <keyframe android:fraction="0.2333" android:value="0.991" />
+                    <keyframe android:fraction="0.2667" android:value="0.996" />
+                    <keyframe android:fraction="0.3" android:value="0.99" />
+                    <keyframe android:fraction="0.3333" android:value="0.991" />
+                    <keyframe android:fraction="0.3667" android:value="0.995" />
+                    <keyframe android:fraction="0.4" android:value="0.999" />
+                    <keyframe android:fraction="0.4333" android:value="0.998" />
+                    <keyframe android:fraction="0.4667" android:value="0.997" />
+                    <keyframe android:fraction="0.5" android:value="0.998" />
+                    <keyframe android:fraction="0.5333" android:value="0.979" />
+                    <keyframe android:fraction="0.5667" android:value="0.974" />
+                    <keyframe android:fraction="0.6" android:value="0.982" />
+                    <keyframe android:fraction="0.6333" android:value="0.993" />
+                    <keyframe android:fraction="0.6667" android:value="0.998" />
+                    <keyframe android:fraction="0.7" android:value="0.994" />
+                    <keyframe android:fraction="0.7333" android:value="0.994" />
+                    <keyframe android:fraction="0.7667" android:value="0.996" />
+                    <keyframe android:fraction="0.8" android:value="0.999" />
+                    <keyframe android:fraction="0.8333" android:value="0.999" />
+                    <keyframe android:fraction="0.8667" android:value="0.998" />
+                    <keyframe android:fraction="0.9" android:value="0.999" />
+                    <keyframe android:fraction="0.9333" android:value="0.999" />
+                    <keyframe android:fraction="0.9667" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.0333" android:value="1.012" />
+                    <keyframe android:fraction="0.0667" android:value="1.014" />
+                    <keyframe android:fraction="0.1" android:value="1.002" />
+                    <keyframe android:fraction="0.1333" android:value="1.035" />
+                    <keyframe android:fraction="0.1667" android:value="1.035" />
+                    <keyframe android:fraction="0.2" android:value="1.026" />
+                    <keyframe android:fraction="0.2333" android:value="1.009" />
+                    <keyframe android:fraction="0.2667" android:value="1.004" />
+                    <keyframe android:fraction="0.3" android:value="1.01" />
+                    <keyframe android:fraction="0.3333" android:value="1.009" />
+                    <keyframe android:fraction="0.3667" android:value="1.005" />
+                    <keyframe android:fraction="0.4" android:value="1.001" />
+                    <keyframe android:fraction="0.4333" android:value="1.002" />
+                    <keyframe android:fraction="0.4667" android:value="1.003" />
+                    <keyframe android:fraction="0.5" android:value="1.002" />
+                    <keyframe android:fraction="0.5333" android:value="1.021" />
+                    <keyframe android:fraction="0.5667" android:value="1.026" />
+                    <keyframe android:fraction="0.6" android:value="1.018" />
+                    <keyframe android:fraction="0.6333" android:value="1.007" />
+                    <keyframe android:fraction="0.6667" android:value="1.002" />
+                    <keyframe android:fraction="0.7" android:value="1.006" />
+                    <keyframe android:fraction="0.7333" android:value="1.006" />
+                    <keyframe android:fraction="0.7667" android:value="1.004" />
+                    <keyframe android:fraction="0.8" android:value="1.001" />
+                    <keyframe android:fraction="0.8333" android:value="1.001" />
+                    <keyframe android:fraction="0.8667" android:value="1.002" />
+                    <keyframe android:fraction="0.9" android:value="1.001" />
+                    <keyframe android:fraction="0.9333" android:value="1.001" />
+                    <keyframe android:fraction="0.9667" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="ear_left">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.0333" android:value="0.408" />
+                    <keyframe android:fraction="0.0667" android:value="0.563" />
+                    <keyframe android:fraction="0.1" android:value="-0.105" />
+                    <keyframe android:fraction="0.1333" android:value="-2.01" />
+                    <keyframe android:fraction="0.1667" android:value="-2.009" />
+                    <keyframe android:fraction="0.2" android:value="0.123" />
+                    <keyframe android:fraction="0.2333" android:value="1.961" />
+                    <keyframe android:fraction="0.2667" android:value="1.956" />
+                    <keyframe android:fraction="0.3" android:value="0.66" />
+                    <keyframe android:fraction="0.3333" android:value="-0.517" />
+                    <keyframe android:fraction="0.3667" android:value="-0.819" />
+                    <keyframe android:fraction="0.4" android:value="-0.468" />
+                    <keyframe android:fraction="0.4333" android:value="-0.04" />
+                    <keyframe android:fraction="0.4667" android:value="0.141" />
+                    <keyframe android:fraction="0.5" android:value="0.116" />
+                    <keyframe android:fraction="0.5333" android:value="0.782" />
+                    <keyframe android:fraction="0.5667" android:value="1.037" />
+                    <keyframe android:fraction="0.6" android:value="0.078" />
+                    <keyframe android:fraction="0.6333" android:value="-1.019" />
+                    <keyframe android:fraction="0.6667" android:value="-1.203" />
+                    <keyframe android:fraction="0.7" android:value="-0.541" />
+                    <keyframe android:fraction="0.7333" android:value="0.211" />
+                    <keyframe android:fraction="0.7667" android:value="0.501" />
+                    <keyframe android:fraction="0.8" android:value="0.348" />
+                    <keyframe android:fraction="0.8333" android:value="0.074" />
+                    <keyframe android:fraction="0.8667" android:value="-0.078" />
+                    <keyframe android:fraction="0.9" android:value="-0.088" />
+                    <keyframe android:fraction="0.9333" android:value="-0.044" />
+                    <keyframe android:fraction="0.9667" android:value="-0.017" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="ear_right">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.0333" android:value="0.408" />
+                    <keyframe android:fraction="0.0667" android:value="0.563" />
+                    <keyframe android:fraction="0.1" android:value="-0.105" />
+                    <keyframe android:fraction="0.1333" android:value="-2.01" />
+                    <keyframe android:fraction="0.1667" android:value="-2.009" />
+                    <keyframe android:fraction="0.2" android:value="0.123" />
+                    <keyframe android:fraction="0.2333" android:value="1.961" />
+                    <keyframe android:fraction="0.2667" android:value="1.956" />
+                    <keyframe android:fraction="0.3" android:value="0.66" />
+                    <keyframe android:fraction="0.3333" android:value="-0.517" />
+                    <keyframe android:fraction="0.3667" android:value="-0.819" />
+                    <keyframe android:fraction="0.4" android:value="-0.468" />
+                    <keyframe android:fraction="0.4333" android:value="-0.04" />
+                    <keyframe android:fraction="0.4667" android:value="0.141" />
+                    <keyframe android:fraction="0.5" android:value="0.116" />
+                    <keyframe android:fraction="0.5333" android:value="0.782" />
+                    <keyframe android:fraction="0.5667" android:value="1.037" />
+                    <keyframe android:fraction="0.6" android:value="0.078" />
+                    <keyframe android:fraction="0.6333" android:value="-1.019" />
+                    <keyframe android:fraction="0.6667" android:value="-1.203" />
+                    <keyframe android:fraction="0.7" android:value="-0.541" />
+                    <keyframe android:fraction="0.7333" android:value="0.211" />
+                    <keyframe android:fraction="0.7667" android:value="0.501" />
+                    <keyframe android:fraction="0.8" android:value="0.348" />
+                    <keyframe android:fraction="0.8333" android:value="0.074" />
+                    <keyframe android:fraction="0.8667" android:value="-0.078" />
+                    <keyframe android:fraction="0.9" android:value="-0.088" />
+                    <keyframe android:fraction="0.9333" android:value="-0.044" />
+                    <keyframe android:fraction="0.9667" android:value="-0.017" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="eye">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.05" android:value="1" />
+                    <keyframe android:fraction="0.08" android:value="0.62" />
+                    <keyframe android:fraction="0.11" android:value="0.32" />
+                    <keyframe android:fraction="0.14" android:value="0.21" />
+                    <keyframe android:fraction="0.56" android:value="0.21" />
+                    <keyframe android:fraction="0.62" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="eye_fill">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.14" android:value="1" />
+                    <keyframe android:fraction="0.141" android:value="0" />
+                    <keyframe android:fraction="0.56" android:value="0" />
+                    <keyframe android:fraction="0.561" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="arc">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.3" />
+                    <keyframe android:fraction="0.14" android:value="0.3" />
+                    <keyframe android:fraction="0.18" android:value="0.74" />
+                    <keyframe android:fraction="0.21" android:value="0.93" />
+                    <keyframe android:fraction="0.25" android:value="1" />
+                    <keyframe android:fraction="0.5" android:value="1" />
+                    <keyframe android:fraction="0.56" android:value="0.3" />
+                    <keyframe android:fraction="1" android:value="0.3" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="arc_line">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.14" android:value="0" />
+                    <keyframe android:fraction="0.141" android:value="1" />
+                    <keyframe android:fraction="0.56" android:value="1" />
+                    <keyframe android:fraction="0.561" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="spark_1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="translateX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="112" />
+                    <keyframe android:fraction="0.08" android:value="112" />
+                    <keyframe android:fraction="0.126" android:value="160.238" />
+                    <keyframe android:fraction="0.172" android:value="198.864" />
+                    <keyframe android:fraction="0.218" android:value="228.946" />
+                    <keyframe android:fraction="0.264" android:value="251.552" />
+                    <keyframe android:fraction="0.31" android:value="267.75" />
+                    <keyframe android:fraction="0.356" android:value="278.608" />
+                    <keyframe android:fraction="0.402" android:value="285.194" />
+                    <keyframe android:fraction="0.448" android:value="288.576" />
+                    <keyframe android:fraction="0.494" android:value="289.822" />
+                    <keyframe android:fraction="0.54" android:value="290" />
+                    <keyframe android:fraction="1" android:value="290" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="translateY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="12" />
+                    <keyframe android:fraction="0.08" android:value="12" />
+                    <keyframe android:fraction="0.126" android:value="-16.184" />
+                    <keyframe android:fraction="0.172" android:value="-38.752" />
+                    <keyframe android:fraction="0.218" android:value="-56.328" />
+                    <keyframe android:fraction="0.264" android:value="-69.536" />
+                    <keyframe android:fraction="0.31" android:value="-79" />
+                    <keyframe android:fraction="0.356" android:value="-85.344" />
+                    <keyframe android:fraction="0.402" android:value="-89.192" />
+                    <keyframe android:fraction="0.448" android:value="-91.168" />
+                    <keyframe android:fraction="0.494" android:value="-91.896" />
+                    <keyframe android:fraction="0.54" android:value="-92" />
+                    <keyframe android:fraction="1" android:value="-92" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.08" android:value="0" />
+                    <keyframe android:fraction="0.126" android:value="0.659" />
+                    <keyframe android:fraction="0.172" android:value="1.034" />
+                    <keyframe android:fraction="0.218" android:value="1.293" />
+                    <keyframe android:fraction="0.264" android:value="1.448" />
+                    <keyframe android:fraction="0.31" android:value="1.5" />
+                    <keyframe android:fraction="0.356" android:value="1.448" />
+                    <keyframe android:fraction="0.402" android:value="1.293" />
+                    <keyframe android:fraction="0.448" android:value="1.034" />
+                    <keyframe android:fraction="0.494" android:value="0.659" />
+                    <keyframe android:fraction="0.54" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.08" android:value="0" />
+                    <keyframe android:fraction="0.126" android:value="0.659" />
+                    <keyframe android:fraction="0.172" android:value="1.034" />
+                    <keyframe android:fraction="0.218" android:value="1.293" />
+                    <keyframe android:fraction="0.264" android:value="1.448" />
+                    <keyframe android:fraction="0.31" android:value="1.5" />
+                    <keyframe android:fraction="0.356" android:value="1.448" />
+                    <keyframe android:fraction="0.402" android:value="1.293" />
+                    <keyframe android:fraction="0.448" android:value="1.034" />
+                    <keyframe android:fraction="0.494" android:value="0.659" />
+                    <keyframe android:fraction="0.54" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.08" android:value="0" />
+                    <keyframe android:fraction="0.126" android:value="18.97" />
+                    <keyframe android:fraction="0.172" android:value="34.16" />
+                    <keyframe android:fraction="0.218" android:value="45.99" />
+                    <keyframe android:fraction="0.264" android:value="54.88" />
+                    <keyframe android:fraction="0.31" android:value="61.25" />
+                    <keyframe android:fraction="0.356" android:value="65.52" />
+                    <keyframe android:fraction="0.402" android:value="68.11" />
+                    <keyframe android:fraction="0.448" android:value="69.44" />
+                    <keyframe android:fraction="0.494" android:value="69.93" />
+                    <keyframe android:fraction="0.54" android:value="70" />
+                    <keyframe android:fraction="1" android:value="70" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="spark_2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="translateX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="112" />
+                    <keyframe android:fraction="0.13" android:value="112" />
+                    <keyframe android:fraction="0.176" android:value="160.78" />
+                    <keyframe android:fraction="0.222" android:value="199.84" />
+                    <keyframe android:fraction="0.268" android:value="230.26" />
+                    <keyframe android:fraction="0.314" android:value="253.12" />
+                    <keyframe android:fraction="0.36" android:value="269.5" />
+                    <keyframe android:fraction="0.406" android:value="280.48" />
+                    <keyframe android:fraction="0.452" android:value="287.14" />
+                    <keyframe android:fraction="0.498" android:value="290.56" />
+                    <keyframe android:fraction="0.544" android:value="291.82" />
+                    <keyframe android:fraction="0.59" android:value="292" />
+                    <keyframe android:fraction="1" android:value="292" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="translateY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="12" />
+                    <keyframe android:fraction="0.13" android:value="12" />
+                    <keyframe android:fraction="0.176" android:value="7.122" />
+                    <keyframe android:fraction="0.222" android:value="3.216" />
+                    <keyframe android:fraction="0.268" android:value="0.174" />
+                    <keyframe android:fraction="0.314" android:value="-2.112" />
+                    <keyframe android:fraction="0.36" android:value="-3.75" />
+                    <keyframe android:fraction="0.406" android:value="-4.848" />
+                    <keyframe android:fraction="0.452" android:value="-5.514" />
+                    <keyframe android:fraction="0.498" android:value="-5.856" />
+                    <keyframe android:fraction="0.544" android:value="-5.982" />
+                    <keyframe android:fraction="0.59" android:value="-6" />
+                    <keyframe android:fraction="1" android:value="-6" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.13" android:value="0" />
+                    <keyframe android:fraction="0.176" android:value="0.29" />
+                    <keyframe android:fraction="0.222" android:value="0.455" />
+                    <keyframe android:fraction="0.268" android:value="0.569" />
+                    <keyframe android:fraction="0.314" android:value="0.637" />
+                    <keyframe android:fraction="0.36" android:value="0.66" />
+                    <keyframe android:fraction="0.406" android:value="0.637" />
+                    <keyframe android:fraction="0.452" android:value="0.569" />
+                    <keyframe android:fraction="0.498" android:value="0.455" />
+                    <keyframe android:fraction="0.544" android:value="0.29" />
+                    <keyframe android:fraction="0.59" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.13" android:value="0" />
+                    <keyframe android:fraction="0.176" android:value="0.29" />
+                    <keyframe android:fraction="0.222" android:value="0.455" />
+                    <keyframe android:fraction="0.268" android:value="0.569" />
+                    <keyframe android:fraction="0.314" android:value="0.637" />
+                    <keyframe android:fraction="0.36" android:value="0.66" />
+                    <keyframe android:fraction="0.406" android:value="0.637" />
+                    <keyframe android:fraction="0.452" android:value="0.569" />
+                    <keyframe android:fraction="0.498" android:value="0.455" />
+                    <keyframe android:fraction="0.544" android:value="0.29" />
+                    <keyframe android:fraction="0.59" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.13" android:value="0" />
+                    <keyframe android:fraction="0.176" android:value="-13.55" />
+                    <keyframe android:fraction="0.222" android:value="-24.4" />
+                    <keyframe android:fraction="0.268" android:value="-32.85" />
+                    <keyframe android:fraction="0.314" android:value="-39.2" />
+                    <keyframe android:fraction="0.36" android:value="-43.75" />
+                    <keyframe android:fraction="0.406" android:value="-46.8" />
+                    <keyframe android:fraction="0.452" android:value="-48.65" />
+                    <keyframe android:fraction="0.498" android:value="-49.6" />
+                    <keyframe android:fraction="0.544" android:value="-49.95" />
+                    <keyframe android:fraction="0.59" android:value="-50" />
+                    <keyframe android:fraction="1" android:value="-50" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="spark_3">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1000"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="translateX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="112" />
+                    <keyframe android:fraction="0.15" android:value="112" />
+                    <keyframe android:fraction="0.196" android:value="142.894" />
+                    <keyframe android:fraction="0.242" android:value="167.632" />
+                    <keyframe android:fraction="0.288" android:value="186.898" />
+                    <keyframe android:fraction="0.334" android:value="201.376" />
+                    <keyframe android:fraction="0.38" android:value="211.75" />
+                    <keyframe android:fraction="0.426" android:value="218.704" />
+                    <keyframe android:fraction="0.472" android:value="222.922" />
+                    <keyframe android:fraction="0.518" android:value="225.088" />
+                    <keyframe android:fraction="0.564" android:value="225.886" />
+                    <keyframe android:fraction="0.61" android:value="226" />
+                    <keyframe android:fraction="1" android:value="226" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="translateY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="12" />
+                    <keyframe android:fraction="0.15" android:value="12" />
+                    <keyframe android:fraction="0.196" android:value="-34.612" />
+                    <keyframe android:fraction="0.242" android:value="-71.936" />
+                    <keyframe android:fraction="0.288" android:value="-101.004" />
+                    <keyframe android:fraction="0.334" android:value="-122.848" />
+                    <keyframe android:fraction="0.38" android:value="-138.5" />
+                    <keyframe android:fraction="0.426" android:value="-148.992" />
+                    <keyframe android:fraction="0.472" android:value="-155.356" />
+                    <keyframe android:fraction="0.518" android:value="-158.624" />
+                    <keyframe android:fraction="0.564" android:value="-159.828" />
+                    <keyframe android:fraction="0.61" android:value="-160" />
+                    <keyframe android:fraction="1" android:value="-160" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleX"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0" />
+                    <keyframe android:fraction="0.196" android:value="0.264" />
+                    <keyframe android:fraction="0.242" android:value="0.414" />
+                    <keyframe android:fraction="0.288" android:value="0.517" />
+                    <keyframe android:fraction="0.334" android:value="0.579" />
+                    <keyframe android:fraction="0.38" android:value="0.6" />
+                    <keyframe android:fraction="0.426" android:value="0.579" />
+                    <keyframe android:fraction="0.472" android:value="0.517" />
+                    <keyframe android:fraction="0.518" android:value="0.414" />
+                    <keyframe android:fraction="0.564" android:value="0.264" />
+                    <keyframe android:fraction="0.61" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="scaleY"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0" />
+                    <keyframe android:fraction="0.196" android:value="0.264" />
+                    <keyframe android:fraction="0.242" android:value="0.414" />
+                    <keyframe android:fraction="0.288" android:value="0.517" />
+                    <keyframe android:fraction="0.334" android:value="0.579" />
+                    <keyframe android:fraction="0.38" android:value="0.6" />
+                    <keyframe android:fraction="0.426" android:value="0.579" />
+                    <keyframe android:fraction="0.472" android:value="0.517" />
+                    <keyframe android:fraction="0.518" android:value="0.414" />
+                    <keyframe android:fraction="0.564" android:value="0.264" />
+                    <keyframe android:fraction="0.61" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="rotation"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0" />
+                    <keyframe android:fraction="0.196" android:value="10.84" />
+                    <keyframe android:fraction="0.242" android:value="19.52" />
+                    <keyframe android:fraction="0.288" android:value="26.28" />
+                    <keyframe android:fraction="0.334" android:value="31.36" />
+                    <keyframe android:fraction="0.38" android:value="35" />
+                    <keyframe android:fraction="0.426" android:value="37.44" />
+                    <keyframe android:fraction="0.472" android:value="38.92" />
+                    <keyframe android:fraction="0.518" android:value="39.68" />
+                    <keyframe android:fraction="0.564" android:value="39.96" />
+                    <keyframe android:fraction="0.61" android:value="40" />
+                    <keyframe android:fraction="1" android:value="40" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="fill">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="850"
+                android:interpolator="@android:interpolator/accelerate_decelerate">
+                <propertyValuesHolder
+                    android:propertyName="trimPathEnd"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

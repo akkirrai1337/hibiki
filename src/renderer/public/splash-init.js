@@ -1,6 +1,6 @@
-// The static #splash placeholder: its window buttons, for as long as it is up, and its end - faded out
-// and removed once React has actually painted something into #root, instead of leaving it up on a timer
-// that could outlast or cut off real content.
+// The static #splash placeholder: its window buttons, for as long as it is up, and its end. Once React
+// has actually painted something into #root the cat winks (index.html) and the splash fades out: the first
+// screen goes on loading its data under it meanwhile.
 (function () {
   var splash = document.getElementById("splash");
   var root = document.getElementById("root");
@@ -24,13 +24,16 @@
     });
   }
 
+  // The wink is over after a second; the rest is the cat looking on before it goes.
+  var LOOK_MS = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1300;
   var observer = new MutationObserver(function () {
     if (root.childNodes.length === 0) return;
-    splash.classList.add("hidden");
     observer.disconnect();
+    splash.classList.add("wink");
     setTimeout(function () {
-      splash.remove();
-    }, 300);
+      splash.classList.add("hidden");
+      setTimeout(function () { splash.remove(); }, 300);
+    }, LOOK_MS);
   });
   observer.observe(root, { childList: true });
 })();

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launch splash's icon: the same cat and name, moving the same way, as #splash in index.html (the
-     ears flick in turn, the eyes blink). On the 288dp canvas Android 12+ gives a splash icon without a
-     background, inside the 192dp circle it shows of it. The face is the splash's own background showing
-     through. MainActivity keeps it up until the page has drawn. -->
+<!-- The launch splash's icon: the same cat, name and loading bar as #splash in index.html, still but for
+     the bar. On the 288dp canvas Android 12+ gives a splash icon without a background, inside the 192dp
+     circle it shows of it. Once the page has drawn, MainActivity plays splash_wink over it -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -12,151 +11,140 @@
             android:viewportWidth="288"
             android:viewportHeight="288">
             <group
-                android:scaleX="0.36"
-                android:scaleY="0.36"
-                android:translateX="46.44"
-                android:translateY="31.68">
+                android:scaleX="0.34"
+                android:scaleY="0.34"
+                android:translateX="51.86"
+                android:translateY="27.04">
                 <group
+                    android:translateX="269.1"
+                    android:translateY="250.2"
                     android:rotation="-12"
-                    android:scaleX="0.8"
-                    android:scaleY="0.8"
-                    android:translateX="271"
-                    android:translateY="238">
-                    <path
-                        android:fillColor="@color/splash_mark"
-                        android:pathData="M-57,-80C-19,-89 19,-89 57,-80C112,-70 164,-50 182,0C192,100 120,178 0,178C-120,178 -192,100 -182,0C-164,-50 -112,-70 -57,-80Z"
-                        android:strokeWidth="24"
-                        android:strokeColor="@color/splash_mark"
-                        android:strokeLineJoin="round" />
-                    <group
-                        android:name="ear_left"
-                        android:pivotX="-150"
-                        android:pivotY="0">
+                    android:scaleX="0.78"
+                    android:scaleY="0.78">
                         <path
-                            android:fillColor="@color/splash_mark"
-                            android:pathData="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-104 -174,-52 -182,0L-60,20Z"
+                            android:fillColor="@color/splash_cat"
+                            android:strokeColor="@color/splash_cat"
                             android:strokeWidth="24"
-                            android:strokeColor="@color/splash_mark"
-                            android:strokeLineJoin="round" />
-                    </group>
-                    <group
-                        android:name="ear_right"
-                        android:pivotX="150"
-                        android:pivotY="0">
+                            android:strokeLineJoin="round"
+                            android:pathData="M-57,-80C-19,-89 19,-89 57,-80C112,-70 166,-50 184,0C191,77 152,178 0,178C-152,178 -191,77 -184,0C-166,-50 -112,-70 -57,-80Z" />
                         <path
-                            android:fillColor="@color/splash_mark"
-                            android:pathData="M57,-80C78,-108 110,-135 140,-146C160,-104 174,-52 182,0L60,20Z"
+                            android:fillColor="@color/splash_cat"
+                            android:strokeColor="@color/splash_cat"
                             android:strokeWidth="24"
-                            android:strokeColor="@color/splash_mark"
-                            android:strokeLineJoin="round" />
-                    </group>
-                    <group
-                        android:name="eye_left"
-                        android:pivotX="-73"
-                        android:pivotY="24">
+                            android:strokeLineJoin="round"
+                            android:pathData="M-57,-80C-78,-108 -110,-135 -140,-146C-160,-106 -179,-55 -184,0L-60,20Z" />
                         <path
-                            android:fillColor="@color/splash_background"
+                            android:fillColor="@color/splash_cat"
+                            android:strokeColor="@color/splash_cat"
+                            android:strokeWidth="24"
+                            android:strokeLineJoin="round"
+                            android:pathData="M57,-80C78,-108 110,-135 140,-146C160,-106 179,-55 184,0L60,20Z" />
+                        <path
+                            android:fillColor="@color/splash_face"
                             android:pathData="M-100,24A27,43 0 1,1 -46,24A27,43 0 1,1 -100,24Z" />
-                    </group>
-                    <group
-                        android:name="eye_right"
-                        android:pivotX="73"
-                        android:pivotY="24">
                         <path
-                            android:fillColor="@color/splash_background"
+                            android:fillColor="@color/splash_face"
                             android:pathData="M46,24A27,43 0 1,1 100,24A27,43 0 1,1 46,24Z" />
-                    </group>
-                    <path
-                        android:fillColor="@color/splash_background"
-                        android:pathData="M-13.4,73.1C-6.1,69.4 6.1,69.4 13.4,73.1C11,82.8 4.9,90.1 0,92.6C-4.9,90.1 -11,82.8 -13.4,73.1Z" />
-                    <path
-                        android:pathData="M-80.5,96.2C-75.6,141.4 -12.2,147.5 0,101.1C12.2,147.5 75.6,141.4 80.5,96.2"
-                        android:strokeWidth="22"
-                        android:strokeColor="@color/splash_background"
-                        android:strokeLineCap="round"
-                        android:strokeLineJoin="round" />
+                        <path
+                            android:fillColor="@color/splash_face"
+                            android:strokeColor="@color/splash_face"
+                            android:strokeWidth="11"
+                            android:strokeLineJoin="round"
+                            android:pathData="M-13.4,73.1C-6.1,69.4 6.1,69.4 13.4,73.1C11,82.8 4.9,90.1 0,92.6C-4.9,90.1 -11,82.8 -13.4,73.1Z" />
+                        <path
+                            android:strokeColor="@color/splash_face"
+                            android:strokeWidth="22"
+                            android:strokeLineCap="round"
+                            android:strokeLineJoin="round"
+                            android:pathData="M-80.5,96.2C-75.6,141.4 -12.2,147.5 0,101.1C12.2,147.5 75.6,141.4 80.5,96.2" />
                 </group>
                 <path
-                    android:pathData="M163.7,460.9C162.8,485 164.6,506.5 163.7,528M163.7,505.6C168,488.4 193.8,484.1 194.7,506.5C195.5,514.2 193.8,521.1 194.7,528M218.7,490.2C219.6,503.9 217.8,516 218.7,528M218.7,468.7L219.6,467.8M242.7,460.9C241.8,485 243.6,506.5 242.7,528M242.7,508.2C247,486.7 278,485.9 278,509.1C278,532.3 247.9,533.2 242.7,514.2M301.9,490.2C302.8,503.9 301,516 301.9,528M301.9,468.7L302.8,467.8M325.9,460.9C325,485 326.8,506.5 325.9,528M351.7,489.3C344,499.6 336.2,505.6 326.8,510.8M335.4,504.8C341.4,511.7 348.3,520.3 354.3,528M378.3,490.2C379.2,503.9 377.4,516 378.3,528M378.3,468.7L379.2,467.8"
-                    android:strokeWidth="11.5"
                     android:strokeColor="@color/splash_mark"
+                    android:strokeWidth="11.5"
                     android:strokeLineCap="round"
-                    android:strokeLineJoin="round" />
+                    android:strokeLineJoin="round"
+                    android:pathData="M163.7,460.9C162.8,485 164.6,506.5 163.7,528M163.7,505.6C168,488.4 193.8,484.1 194.7,506.5C195.5,514.2 193.8,521.1 194.7,528M218.7,490.2C219.6,503.9 217.8,516 218.7,528M218.7,468.7L219.6,467.8M242.7,460.9C241.8,485 243.6,506.5 242.7,528M242.7,508.2C247,486.7 278,485.9 278,509.1C278,532.3 247.9,533.2 242.7,514.2M301.9,490.2C302.8,503.9 301,516 301.9,528M301.9,468.7L302.8,467.8M325.9,460.9C325,485 326.8,506.5 325.9,528M351.7,489.3C344,499.6 336.2,505.6 326.8,510.8M335.4,504.8C341.4,511.7 348.3,520.3 354.3,528M378.3,490.2C379.2,503.9 377.4,516 378.3,528M378.3,468.7L379.2,467.8" />
+                <path
+                    android:strokeColor="@color/splash_track"
+                    android:strokeWidth="10"
+                    android:strokeLineCap="round"
+                    android:pathData="M171,577L371,577" />
+                <path
+                    android:name="glint"
+                    android:strokeColor="@color/splash_mark"
+                    android:strokeWidth="10"
+                    android:strokeLineCap="round"
+                    android:trimPathStart="0"
+                    android:trimPathEnd="0"
+                    android:pathData="M171,577L371,577" />
             </group>
         </vector>
     </aapt:attr>
-    <target android:name="eye_left">
+    <target android:name="glint">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="3000"
+                android:duration="1150"
                 android:interpolator="@android:interpolator/linear"
                 android:repeatCount="infinite">
                 <propertyValuesHolder
-                    android:propertyName="scaleY"
-                    android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="1" />
-                    <keyframe android:fraction="0.45" android:value="1" />
-                    <keyframe android:fraction="0.48" android:value="0.1" />
-                    <keyframe android:fraction="0.51" android:value="1" />
-                    <keyframe android:fraction="1" android:value="1" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
-    <target android:name="eye_right">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="3000"
-                android:interpolator="@android:interpolator/linear"
-                android:repeatCount="infinite">
-                <propertyValuesHolder
-                    android:propertyName="scaleY"
-                    android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="1" />
-                    <keyframe android:fraction="0.45" android:value="1" />
-                    <keyframe android:fraction="0.48" android:value="0.1" />
-                    <keyframe android:fraction="0.51" android:value="1" />
-                    <keyframe android:fraction="1" android:value="1" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
-    <target android:name="ear_right">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="2400"
-                android:interpolator="@android:interpolator/linear"
-                android:repeatCount="infinite">
-                <propertyValuesHolder
-                    android:propertyName="rotation"
+                    android:propertyName="trimPathStart"
                     android:valueType="floatType">
                     <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.0333" android:value="0" />
+                    <keyframe android:fraction="0.0667" android:value="0" />
                     <keyframe android:fraction="0.1" android:value="0" />
-                    <keyframe android:fraction="0.14" android:value="8" />
-                    <keyframe android:fraction="0.18" android:value="0" />
-                    <keyframe android:fraction="0.22" android:value="5" />
-                    <keyframe android:fraction="0.26" android:value="0" />
-                    <keyframe android:fraction="1" android:value="0" />
+                    <keyframe android:fraction="0.1333" android:value="0" />
+                    <keyframe android:fraction="0.1667" android:value="0" />
+                    <keyframe android:fraction="0.2" android:value="0" />
+                    <keyframe android:fraction="0.2333" android:value="0" />
+                    <keyframe android:fraction="0.2667" android:value="0" />
+                    <keyframe android:fraction="0.3" android:value="0" />
+                    <keyframe android:fraction="0.3333" android:value="0.056" />
+                    <keyframe android:fraction="0.3667" android:value="0.152" />
+                    <keyframe android:fraction="0.4" android:value="0.25" />
+                    <keyframe android:fraction="0.4333" android:value="0.348" />
+                    <keyframe android:fraction="0.4667" android:value="0.444" />
+                    <keyframe android:fraction="0.5" android:value="0.537" />
+                    <keyframe android:fraction="0.5333" android:value="0.625" />
+                    <keyframe android:fraction="0.5667" android:value="0.707" />
+                    <keyframe android:fraction="0.6" android:value="0.78" />
+                    <keyframe android:fraction="0.6333" android:value="0.845" />
+                    <keyframe android:fraction="0.6667" android:value="0.9" />
+                    <keyframe android:fraction="0.7" android:value="0.943" />
+                    <keyframe android:fraction="0.7333" android:value="0.974" />
+                    <keyframe android:fraction="0.7667" android:value="0.994" />
+                    <keyframe android:fraction="0.8" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
                 </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
-    <target android:name="ear_left">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="2400"
-                android:interpolator="@android:interpolator/linear"
-                android:repeatCount="infinite">
                 <propertyValuesHolder
-                    android:propertyName="rotation"
+                    android:propertyName="trimPathEnd"
                     android:valueType="floatType">
                     <keyframe android:fraction="0" android:value="0" />
-                    <keyframe android:fraction="0.6" android:value="0" />
-                    <keyframe android:fraction="0.64" android:value="-8" />
-                    <keyframe android:fraction="0.68" android:value="0" />
-                    <keyframe android:fraction="0.72" android:value="-5" />
-                    <keyframe android:fraction="0.76" android:value="0" />
-                    <keyframe android:fraction="1" android:value="0" />
+                    <keyframe android:fraction="0.0333" android:value="0.006" />
+                    <keyframe android:fraction="0.0667" android:value="0.026" />
+                    <keyframe android:fraction="0.1" android:value="0.057" />
+                    <keyframe android:fraction="0.1333" android:value="0.1" />
+                    <keyframe android:fraction="0.1667" android:value="0.155" />
+                    <keyframe android:fraction="0.2" android:value="0.22" />
+                    <keyframe android:fraction="0.2333" android:value="0.293" />
+                    <keyframe android:fraction="0.2667" android:value="0.375" />
+                    <keyframe android:fraction="0.3" android:value="0.463" />
+                    <keyframe android:fraction="0.3333" android:value="0.556" />
+                    <keyframe android:fraction="0.3667" android:value="0.652" />
+                    <keyframe android:fraction="0.4" android:value="0.75" />
+                    <keyframe android:fraction="0.4333" android:value="0.848" />
+                    <keyframe android:fraction="0.4667" android:value="0.944" />
+                    <keyframe android:fraction="0.5" android:value="1" />
+                    <keyframe android:fraction="0.5333" android:value="1" />
+                    <keyframe android:fraction="0.5667" android:value="1" />
+                    <keyframe android:fraction="0.6" android:value="1" />
+                    <keyframe android:fraction="0.6333" android:value="1" />
+                    <keyframe android:fraction="0.6667" android:value="1" />
+                    <keyframe android:fraction="0.7" android:value="1" />
+                    <keyframe android:fraction="0.7333" android:value="1" />
+                    <keyframe android:fraction="0.7667" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
                 </propertyValuesHolder>
             </objectAnimator>
         </aapt:attr>
