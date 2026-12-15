@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
+import { EmptyState } from "@/components/EmptyState";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -34,14 +35,7 @@ export function HistoryPage() {
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
       {isMobile ? <LibrarySegments active="/history" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("history.title")}</h1>}
       {loading ? null : entries.length === 0 ? (
-        <div className="flex min-h-[calc(100vh-220px)] items-center justify-center">
-          <div className="max-w-sm text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]">
-              <HistoryIcon className="h-6 w-6 text-muted" strokeWidth={1.75} />
-            </div>
-            <p className="text-sm leading-6 text-muted">{t("history.empty")}</p>
-          </div>
-        </div>
+        <EmptyState icon={HistoryIcon} text={t("history.empty")} noChips />
       ) : (
         <div className="grid grid-cols-3 gap-4 xl:grid-cols-4 mobile:grid-cols-2 mobile:gap-3">
           {entries.map((entry) => {
