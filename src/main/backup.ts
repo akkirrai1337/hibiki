@@ -5,7 +5,11 @@ import { checkpointDb, closeDb, DB_PATH } from "./db";
 
 // Deliberately NOT included: downloaded episode files (ipc/downloads.ts's DOWNLOADS_DIR) - those
 // can be many GB, and are re-downloadable from the source at any time, unlike everything below.
+// Tracking data outside the DB is left out too: tracking/<tracker>.json holds OAuth credentials
+// (and is encrypted per machine), and tracking/lists/ is a re-fetchable cache. The tracker links
+// themselves are rows in hibiki.db, so they do come along.
 const EXTENSIONS_DIR = path.join(app.getPath("userData"), "extensions");
+const TRACKING_LISTS_DIR = path.join(app.getPath("userData"), "tracking", "lists");
 
 const FORMAT_VERSION = 1;
 
@@ -97,6 +101,9 @@ export async function restoreBackup(): Promise<RestoreResult | null> {
   if (backup.formatVersion !== FORMAT_VERSION) {
     throw new Error("Эта резервная копия сделана в несовместимой версии hibiki");
   }
+  if (typeof backup.dbBase64 !== "string" || !backup.extensions || !backup.localStorage) {
+    throw new Error("Файл повреждён или не является резервной копией hibiki");
+  }
 
   // Closed (not just checkpointed) before overwriting - the running process still holds this file
   // open otherwise, and better-sqlite3's own -wal/-shm sidecars from the CURRENT session would
@@ -116,6 +123,11 @@ export async function restoreBackup(): Promise<RestoreResult | null> {
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.writeFile(destination, Buffer.from(contentBase64, "base64"));
   }
+
+  // Not part of the backup on purpose (see the top): the cached lists belong to whoever was
+  // signed in before the restore. Dropping them makes External Lists read the services again
+  // after the relaunch instead of showing a list that may not match the restored data.
+  await fs.rm(TRACKING_LISTS_DIR, { recursive: true, force: true });
 
   return { localStorage: backup.localStorage };
 }
