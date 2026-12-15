@@ -30,7 +30,7 @@ function emitChanged(tracker: TrackerId): void {
   getPlatform().events.emit(IPC.trackingChanged);
 }
 
-export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider): Promise<void> {
+export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider, inApp = false): Promise<void> {
   if (!provider.configured()) throw new Error(`This build has no ${provider.name} client id`);
   const state = randomToken(16);
   // Always made; a provider that does not use PKCE simply leaves it out of both URLs.
@@ -39,9 +39,8 @@ export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider)
   await saveSession(tracker, { ...session, pendingSince: Date.now(), pendingState: state, pendingVerifier: verifier, signInError: null });
   logger.info("tracking", `${provider.name} sign-in started in the browser`);
   const app = getPlatform().app;
-  // Desktop: the login page in a window we can watch for the redirect. Elsewhere (Android) the
-  // system browser comes back through the deep link handler instead.
-  if (app.openSignIn) {
+  // In-app window when asked for (and available); the system browser everywhere else.
+  if (inApp && app.openSignIn) {
     const redirect = await app.openSignIn(provider.authorizeUrl(state, verifier), provider.redirectUri);
     if (redirect) await completeSignIn(tracker, provider, redirect);
     else logger.info("tracking", `${provider.name} sign-in window closed`);

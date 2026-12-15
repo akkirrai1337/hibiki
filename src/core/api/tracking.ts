@@ -63,7 +63,7 @@ async function list(tracker: TrackerId): Promise<TrackerListEntry[]> {
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
     account: async (tracker) => tracker === "anilist" ? anilist.getAccount() : auth.getAccount(tracker, codeProvider(tracker)),
-    signIn: async (tracker) => tracker === "anilist" ? anilist.beginSignIn() : auth.beginSignIn(tracker, codeProvider(tracker)),
+    signIn: async (tracker, inApp = false) => tracker === "anilist" ? anilist.beginSignIn() : auth.beginSignIn(tracker, codeProvider(tracker), inApp),
     signOut: async (tracker) => tracker === "anilist" ? anilist.signOut() : auth.signOut(tracker),
     list,
     getLink: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.getLink(sourceId, animeId)),

@@ -20,6 +20,8 @@ import { SelectDropdown } from "@/components/SelectDropdown";
 import { hibiki, type LogEntry } from "@/lib/hibiki";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { AniListLogo } from "@/components/AniListLogo";
+import { MalLogo } from "@/components/MalLogo";
+import { ShikimoriLogo } from "@/components/ShikimoriLogo";
 import { DeviceSyncSection } from "@/components/DeviceSync";
 import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TRACKER_IDS } from "@shared/trackers";
@@ -571,29 +573,47 @@ function BackupSection() {
  * combined view fills each from the other.
  */
 function TrackingSection() {
+  const { t } = useTranslation();
+  // TODO: temporary switch - move to uiStore once it stops being a test aid. The default is the
+  // OAuth application; for now the in-app window is on.
+  const [inApp, setInApp] = useState(true);
   return (
     <SettingsSection>
-      {TRACKER_IDS.map((tracker) => <TrackerCard key={tracker} tracker={tracker} />)}
+      <SettingsRow icon={<FileText className="h-[18px] w-[18px]" strokeWidth={2} />}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-text">{t("tracking.signInMode.title")}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("tracking.signInMode.hint")}</p>
+          </div>
+          <Switch checked={inApp} onChange={setInApp} />
+        </div>
+      </SettingsRow>
+      {TRACKER_IDS.map((tracker) => <TrackerCard key={tracker} tracker={tracker} inApp={inApp} />)}
       <FileImportRow />
     </SettingsSection>
   );
 }
 
-/** The service's mark where one exists; a document for the ones still to come. */
+/** The service's mark, in the app's own text colour. */
 function TrackerIcon({ tracker, className }: { tracker: TrackerId; className?: string }) {
-  return tracker === "anilist"
-    ? <AniListLogo className={className} />
-    : <FileText className={className} strokeWidth={2} />;
+  switch (tracker) {
+    case "anilist":
+      return <AniListLogo className={className} />;
+    case "shikimori":
+      return <ShikimoriLogo className={className} />;
+    case "mal":
+      return <MalLogo className={className} />;
+  }
 }
 
-function TrackerCard({ tracker }: { tracker: TrackerId }) {
+function TrackerCard({ tracker, inApp }: { tracker: TrackerId; inApp: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const descriptor = TRACKERS[tracker];
   const account = useTrackerAccount(tracker);
   const [waiting, setWaiting] = useState(false);
   const signIn = useMutation({
-    mutationFn: () => hibiki.tracking.signIn(tracker),
+    mutationFn: () => hibiki.tracking.signIn(tracker, inApp),
     onSuccess: () => setWaiting(true),
   });
   const signOut = useMutation({

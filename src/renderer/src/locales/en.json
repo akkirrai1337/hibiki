@@ -945,6 +945,10 @@
     "settings": {
       "title": "External Lists"
     },
+    "signInMode": {
+      "title": "Sign in inside the app",
+      "hint": "Opens the service's login page in an app window instead of your browser. API access is still authorized by the OAuth client id - being logged in on the site is not enough on its own."
+    },
     "account": {
       "notConfigured": "This build has no {{tracker}} key, so signing in isn't available.",
       "signedOutHint": "Sign in, and the episodes you finish and the categories you pick will go to your {{tracker}} lists.",

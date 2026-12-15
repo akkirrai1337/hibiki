@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -10,6 +10,9 @@ import { hibiki } from "@/lib/hibiki";
 import { TRACKING_KEY } from "@/lib/tracking";
 import { ALL_LIBRARY_CATEGORIES, LIBRARY_CATEGORY_ICONS, LIBRARY_CATEGORY_LABEL_KEYS } from "@/lib/libraryCategories";
 import { AniListLogo } from "@/components/AniListLogo";
+import { MalLogo } from "@/components/MalLogo";
+import { ShikimoriLogo } from "@/components/ShikimoriLogo";
+import { PosterImage } from "@/components/PosterImage";
 import { FilterChip } from "@/components/FilterChip";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { cn } from "@/lib/cn";
@@ -20,6 +23,9 @@ type SortMode = "updated" | "title" | "score";
 // TODO: turn on once every service can report favourites - Shikimori keeps them outside
 // user_rates and MAL v2 has no favourites API at all. The filter itself is implemented below.
 const SHOW_FAVOURITE_FILTER = false;
+
+/** Cards mounted at first; the sentinel at the bottom adds another page as it nears the screen. */
+const PAGE_SIZE = 48;
 
 const SERVICE_BADGE: Record<TrackerId, { short: string; className: string }> = {
   anilist: { short: "AL", className: "bg-[#02a9ff]/85" },
@@ -47,9 +53,14 @@ function categoryOf(status: TrackerStatus | null): LibraryCategory | null {
 }
 
 function ServiceIcon({ tracker, className }: { tracker: TrackerId; className?: string }) {
-  return tracker === "anilist"
-    ? <AniListLogo className={className} />
-    : <FileText className={className} strokeWidth={2} />;
+  switch (tracker) {
+    case "anilist":
+      return <AniListLogo className={className} />;
+    case "shikimori":
+      return <ShikimoriLogo className={className} />;
+    case "mal":
+      return <MalLogo className={className} />;
+  }
 }
 
 /**
@@ -119,6 +130,23 @@ export function ExternalListsPage() {
     if (sort === "score") return (b.score ?? -1) - (a.score ?? -1) || a.title.localeCompare(b.title);
     return (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.title.localeCompare(b.title);
   });
+
+  // Only a page of cards is mounted at first; the sentinel adds the next one as it approaches.
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  useEffect(() => setLimit(PAGE_SIZE), [service, filter, sort, query]);
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const element = sentinel.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setLimit((current) => current + PAGE_SIZE);
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [sorted.length, limit]);
 
   const activeIndexes = service === "all" ? TRACKER_IDS.map((_, index) => index) : [TRACKER_IDS.indexOf(service)];
   const anyConnected = activeIndexes.some((index) => Boolean(accounts[index].data?.user));
@@ -196,20 +224,52 @@ export function ExternalListsPage() {
           text={service === "all" ? t("externalLists.noAccounts") : t("externalLists.signedOut", { tracker: TRACKERS[service].name })}
         />
       ) : merged.length === 0 && loading ? (
-        <p className="mt-6 text-sm text-muted">{t("externalLists.loading")}</p>
+        <LoadingState />
       ) : merged.length === 0 ? (
         <EmptyState text={t("externalLists.empty")} />
       ) : sorted.length === 0 ? (
         <EmptyState text={t("externalLists.categoryEmpty")} />
       ) : (
         <>
-          {loading && <p className="mt-4 text-xs text-muted">{t("externalLists.loading")}</p>}
           <div className="mt-4 grid grid-cols-6 gap-x-3 gap-y-5 xl:grid-cols-7 mobile:grid-cols-4 mobile:gap-x-2.5 mobile:gap-y-4">
-            {sorted.map((row) => <ExternalCard key={row.key} row={row} showServices={service === "all" || row.sources.length > 1} />)}
+            {sorted.slice(0, limit).map((row) => <ExternalCard key={row.key} row={row} showServices={service === "all" || row.sources.length > 1} />)}
           </div>
+          {loading && <div className="mt-4 flex justify-center"><Spinner className="h-5 w-5" /></div>}
+          {limit < sorted.length && <div ref={sentinel} className="h-1" />}
         </>
       )}
     </div>
+  );
+}
+
+/** The app's loading mark - the ring the catalog and search screens use - centred. */
+function Spinner({ className }: { className?: string }) {
+  return <div className={cn("animate-spin rounded-full border-2 border-border border-t-accent", className ?? "h-7 w-7")} />;
+}
+
+function LoadingState() {
+  return <div className="flex min-h-[40vh] items-center justify-center"><Spinner /></div>;
+}
+
+// Posters that finished loading once stay visible when a card unmounts and comes back (filter or
+// tab switch) instead of fading in again; the browser cache holds the bytes either way.
+const loadedCovers = new Set<string>();
+
+function Cover({ url }: { url: string | null }) {
+  const { t } = useTranslation();
+  const [loaded, setLoaded] = useState(() => Boolean(url && loadedCovers.has(url)));
+  if (!url) return <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted">{t("common.noPoster")}</div>;
+  return (
+    <PosterImage
+      lazy
+      src={url}
+      alt=""
+      onLoad={() => {
+        loadedCovers.add(url);
+        setLoaded(true);
+      }}
+      className={cn("h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.035]", loaded ? "opacity-100" : "opacity-0")}
+    />
   );
 }
 
@@ -224,9 +284,7 @@ function ExternalCard({ row, showServices }: { row: MergedExternalEntry; showSer
   return (
     <div className="group min-w-0">
       <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
-        {row.coverUrl
-          ? <img src={row.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]" />
-          : <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-muted">{t("common.noPoster")}</div>}
+        <Cover url={row.coverUrl} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1 p-2 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           {row.sources.map((source) => (

@@ -163,7 +163,7 @@ const api: HibikiApi = {
   },
   tracking: {
     account: (tracker: TrackerId): Promise<TrackerAccount> => ipcRenderer.invoke(IPC.trackingAccount, tracker),
-    signIn: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignIn, tracker),
+    signIn: (tracker: TrackerId, inApp?: boolean): Promise<void> => ipcRenderer.invoke(IPC.trackingSignIn, tracker, inApp),
     signOut: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignOut, tracker),
     getLink: (tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null> =>
       ipcRenderer.invoke(IPC.trackingGetLink, tracker, sourceId, animeId),

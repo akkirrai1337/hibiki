@@ -346,7 +346,7 @@ export interface HibikiApi {
   tracking: {
     account(tracker: TrackerId): Promise<TrackerAccount>;
     /** Opens the tracker's sign-in page in the system browser; the account arrives through onChanged. */
-    signIn(tracker: TrackerId): Promise<void>;
+    signIn(tracker: TrackerId, inApp?: boolean): Promise<void>;
     signOut(tracker: TrackerId): Promise<void>;
     /** The account's whole list from the service, as it stands there (no merging across services). */
     list(tracker: TrackerId): Promise<TrackerListEntry[]>;
