@@ -38,8 +38,7 @@ public class MainActivity extends BridgeActivity {
         splash.setKeepOnScreenCondition(() -> !pageDrawn);
         splash.setOnExitAnimationListener(provider -> {
             View view = provider.getView();
-            long delay = winkOver(view) ? SPLASH_WINK_MS : 0;
-            view.animate().alpha(0f).setStartDelay(delay).setDuration(250).withEndAction(provider::remove).start();
+            winkOver(view, delay -> view.animate().alpha(0f).setStartDelay(delay).setDuration(250).withEndAction(provider::remove).start());
         });
         new Handler(Looper.getMainLooper()).postDelayed(this::hideSplash, SPLASH_TIMEOUT_MS);
         registerPlugin(HibikiNetPlugin.class);
@@ -92,20 +91,37 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Plays splash_wink over the splash, whose own icon only knows its waiting loop: an opaque picture of
-     * the whole splash, its canvas the same size and in the same place, so the cat does not move.
+     * Plays splash_wink in place of the splash's own icon, which only knows its waiting loop: a picture of
+     * the whole splash, its canvas the same size and in the same place, so the cat does not move. From
+     * Android 12 the system's icon is a surface of its own above the whole window - it would show on top of
+     * the winking cat and not fade with the splash - so it is hidden, once the picture has been drawn under it.
+     *
+     * @param started told, as the wink starts, how long the splash should stay
      */
-    private boolean winkOver(View splash) {
-        if (!(splash instanceof ViewGroup) || !animationsOn()) return false;
+    private void winkOver(View splash, LongConsumer started) {
         Drawable wink = ContextCompat.getDrawable(this, R.drawable.splash_wink);
-        if (!(wink instanceof Animatable)) return false;
+        if (!(splash instanceof ViewGroup) || !(wink instanceof Animatable) || !animationsOn()) {
+            started.accept(0);
+            return;
+        }
+        ViewGroup parent = (ViewGroup) splash;
         ImageView cover = new ImageView(this);
         cover.setBackgroundColor(ContextCompat.getColor(this, R.color.splash_background));
         cover.setScaleType(ImageView.ScaleType.CENTER);
         cover.setImageDrawable(wink);
-        ((ViewGroup) splash).addView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ((Animatable) wink).start();
-        return true;
+        parent.addView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // The first of these runs before the frame that draws the picture, the second after it.
+        cover.postOnAnimation(() -> cover.postOnAnimation(() -> {
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                if (parent.getChildAt(i) != cover) parent.getChildAt(i).setVisibility(View.INVISIBLE);
+            }
+            ((Animatable) wink).start();
+            started.accept(SPLASH_WINK_MS);
+        }));
+    }
+
+    private interface LongConsumer {
+        void accept(long value);
     }
 
     /** Off in the phone's accessibility settings: the splash then just fades. */
