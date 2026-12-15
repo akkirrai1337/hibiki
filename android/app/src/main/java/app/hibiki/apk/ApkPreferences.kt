@@ -3,6 +3,7 @@ package app.hibiki.apk
 import android.content.Context
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceManager
@@ -19,9 +20,10 @@ import org.json.JSONObject
  *
  *   switch / checkbox -> TOGGLE ("true" / "false")
  *   list              -> SELECT (the entry values, labelled by the entries)
+ *   multi-select list -> MULTI_SELECT (the chosen entry values, as the text of a JSON array)
  *   text              -> TEXT
  *
- * Other kinds (multi-select lists, plain links) are left out. A change goes through the
+ * Other kinds (plain links) are left out. A change goes through the
  * preference's own change listener first, as the extension expects, and is kept only if it agrees.
  * Main thread only: it is the extension's UI code.
  */
@@ -40,7 +42,7 @@ internal object ApkPreferences {
         (0 until group.preferenceCount).map(group::getPreference).filter { it.isVisible }.flatMap { preference ->
             when (preference) {
                 is PreferenceGroup -> rows(preference, preference.title?.toString()?.takeIf(String::isNotBlank) ?: category)
-                is TwoStatePreference, is ListPreference, is EditTextPreference -> if (preference.key.isNullOrBlank()) emptyList() else listOf(preference to category)
+                is TwoStatePreference, is ListPreference, is MultiSelectListPreference, is EditTextPreference -> if (preference.key.isNullOrBlank()) emptyList() else listOf(preference to category)
                 else -> emptyList()
             }
         }
@@ -60,19 +62,25 @@ internal object ApkPreferences {
             when (preference) {
                 is TwoStatePreference -> row.put("type", "TOGGLE").put("default", preference.isChecked)
                 is ListPreference -> {
-                    val entries = preference.entries.orEmpty()
-                    val values = preference.entryValues.orEmpty()
-                    row.put("type", "SELECT").put("options", JSONArray(values.indices.map { i ->
-                        JSONObject().put("id", values[i].toString()).put("title", entries.getOrNull(i)?.toString() ?: values[i].toString())
-                    }))
+                    row.put("type", "SELECT").put("options", options(preference.entries, preference.entryValues))
                     preference.value?.let { row.put("default", it) }
                 }
+                is MultiSelectListPreference ->
+                    row.put("type", "MULTI_SELECT").put("options", options(preference.entries, preference.entryValues)).put("default", chosen(preference))
                 is EditTextPreference -> row.put("type", "TEXT").put("default", preference.text.orEmpty())
             }
             out.put(row)
         }
         return out
     }
+
+    private fun options(entries: Array<CharSequence>?, values: Array<CharSequence>?) = JSONArray(values.orEmpty().mapIndexed { i, value ->
+        JSONObject().put("id", value.toString()).put("title", entries?.getOrNull(i)?.toString() ?: value.toString())
+    })
+
+    /** What is chosen, in the order the extension lists it. */
+    private fun chosen(preference: MultiSelectListPreference): String =
+        JSONArray(preference.entryValues.orEmpty().map(CharSequence::toString).filter { it in preference.values.orEmpty() }).toString()
 
     /** The current values, as the settings screen reads them (strings). */
     fun values(context: Context, adapter: ApkSourceAdapter): JSONObject {
@@ -82,6 +90,7 @@ internal object ApkPreferences {
             when (preference) {
                 is TwoStatePreference -> out.put(preference.key, preference.isChecked.toString())
                 is ListPreference -> preference.value?.let { out.put(preference.key, it) }
+                is MultiSelectListPreference -> out.put(preference.key, chosen(preference))
                 is EditTextPreference -> out.put(preference.key, preference.text.orEmpty())
             }
         }
@@ -98,6 +107,13 @@ internal object ApkPreferences {
                 if (preference.callChangeListener(next)) preference.isChecked = next
             }
             is ListPreference -> if (value != null && preference.callChangeListener(value)) preference.value = value
+            is MultiSelectListPreference -> {
+                val picked = JSONArray(value ?: "[]").let { list -> (0 until list.length()).map(list::getString) }
+                val offered = preference.entryValues.orEmpty().map(CharSequence::toString)
+                // What is stored but no longer offered (an older version's entry) is dropped by the choice.
+                val next = offered.filterTo(LinkedHashSet()) { it in picked }
+                if (preference.callChangeListener(next)) preference.values = next
+            }
             is EditTextPreference -> {
                 val next = value.orEmpty()
                 if (preference.callChangeListener(next)) preference.text = next

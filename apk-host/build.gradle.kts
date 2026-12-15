@@ -26,7 +26,7 @@ application { mainClass.set("app.hibiki.apkhost.MainKt") }
 val androidSources = rootDir.resolve("../android/app/src/main/java")
 val syncShared = tasks.register<Sync>("syncSharedSources") {
     from(androidSources) {
-        include("eu/**/*.kt", "app/hibiki/apk/ApkSourceAdapter.kt", "app/hibiki/apk/ApkFilters.kt", "app/hibiki/apk/ApkPreferences.kt")
+        include("eu/**/*.kt", "app/hibiki/apk/ApkSourceAdapter.kt", "app/hibiki/apk/ApkFilters.kt", "app/hibiki/apk/ApkPreferences.kt", "app/hibiki/apk/ApkTitleMemory.kt")
         exclude(
             "eu/kanade/tachiyomi/AppInfo.kt",
             "eu/kanade/tachiyomi/network/NetworkHelper.kt",

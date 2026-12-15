@@ -151,6 +151,16 @@ function UninstallButton({ actions }: { actions: SourceActions }) {
   </button>;
 }
 
+/** A MULTI_SELECT's value: the ids chosen. */
+function parseChoices(value: string | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetting }) {
   const queryClient = useQueryClient();
   const stored = useQuery({
@@ -180,9 +190,16 @@ export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetti
     );
   }
 
-  if (row.type === "SELECT") {
+  if (row.type === "SELECT" || row.type === "MULTI_SELECT") {
     const options = row.options ?? [];
-    const current = value ?? (typeof row.default === "string" ? row.default : options[0]?.id);
+    const multi = row.type === "MULTI_SELECT";
+    const saved = value ?? (typeof row.default === "string" ? row.default : undefined);
+    const chosen = multi ? parseChoices(saved) : [saved ?? options[0]?.id];
+    const pick = (id: string) => {
+      if (!multi) return save.mutate(id);
+      const next = chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id];
+      save.mutate(JSON.stringify(next));
+    };
     return (
       <div className="flex flex-col gap-2">
         <RowHeader row={row} />
@@ -190,10 +207,13 @@ export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetti
           {options.map((option) => (
             <button
               key={option.id}
-              onClick={() => save.mutate(option.id)}
+              aria-pressed={chosen.includes(option.id)}
+              // One change at a time: the next one is built on what this one stored.
+              disabled={multi && (save.isPending || saved === undefined)}
+              onClick={() => pick(option.id)}
               className={cn(
                 "rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
-                option.id === current ? "border-accent bg-accent text-accent-fg" : "border-border text-text/80 hover:bg-text/[.06]",
+                chosen.includes(option.id) ? "border-accent bg-accent text-accent-fg" : "border-border text-text/80 hover:bg-text/[.06]",
               )}
             >
               {option.title}

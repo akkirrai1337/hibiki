@@ -323,7 +323,9 @@ export type SourceSettingType =
   | "HISTORY_SYNC"
   | "TOGGLE"
   | "TEXT"
-  | "SELECT";
+  | "SELECT"
+  // Any number of `options`; its value (and default) is the text of a JSON array of their ids.
+  | "MULTI_SELECT";
 
 export interface SourceSetting {
   key: string;
@@ -338,9 +340,9 @@ export interface SourceSetting {
    */
   titleI18n?: Record<string, string> | null;
   descriptionI18n?: Record<string, string> | null;
-  /** SELECT only. */
+  /** SELECT and MULTI_SELECT. */
   options?: SearchFilterOption[];
-  /** TOGGLE and TEXT. Absent means off / empty. */
+  /** Absent means off / empty. */
   default?: boolean | string;
   /**
    * ACCOUNT only, and all optional - a source whose site doesn't call its own two fields "login"

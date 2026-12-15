@@ -59,13 +59,13 @@ class ApkSourceAdapter(
     private val fetchTypes = ConcurrentHashMap<String, FetchType>()
     private val typeCache = ConcurrentHashMap<String, String>()
     /**
-     * The picture each listed title came with, by title id. A title's details often come back
-     * without one - an extension builds a fresh SAnime there and fills in the text only, as the
-     * catalogue pages carry the cover (Anikoto) - and Aniyomi keeps the listed cover over that.
+     * The titles as the source gave them: the page asks by title id alone, the source is handed back
+     * all of it, as Aniyomi does. Also where a cover comes from when the details have none - an
+     * extension builds a fresh SAnime there and fills in the text only (Anikoto).
      */
-    private val listedThumbnails = ConcurrentHashMap<String, String>()
-    /** Number and name of each episode listed so far: the page asks for links by episode id alone. */
-    private val episodeMeta = ConcurrentHashMap<String, Pair<Double, String?>>()
+    private val titles = ApkTitleMemory.of(id)
+    /** The episodes listed so far, likewise: the page asks for links by episode id alone. */
+    private val episodes = ConcurrentHashMap<String, SEpisode>()
 
     fun info(settings: JSONArray = JSONArray()): JSONObject = JSONObject().apply {
         put("id", id)
@@ -106,7 +106,7 @@ class ApkSourceAdapter(
                             source.getSearchAnime(page, query, list)
                         }
                     }
-                    cached.titles += result.animes.map { toTitle(it) }
+                    cached.titles += result.animes.map(::listed)
                     cached.nextPage = page + 1
                     cached.finished = !result.hasNextPage || result.animes.isEmpty()
                 }
@@ -118,7 +118,7 @@ class ApkSourceAdapter(
 
     suspend fun latest(limit: Int): JSONArray {
         if (!supportsLatest || limit <= 0) return JSONArray()
-        return guarded("latest") { JSONArray(source.getLatestUpdates(1).animes.take(limit.coerceAtMost(MAX_PAGE_SIZE)).map { toTitle(it) }) }
+        return guarded("latest") { JSONArray(source.getLatestUpdates(1).animes.take(limit.coerceAtMost(MAX_PAGE_SIZE)).map(::listed)) }
     }
 
     /** SearchFilterCatalog: the source's own filters; "Popular" / "Latest" as the catalogue's orders. */
@@ -134,12 +134,7 @@ class ApkSourceAdapter(
     }
 
     suspend fun getById(titleId: String): JSONObject {
-        val anime = SAnime.create().apply {
-            url = titleId
-            title = titleId
-            // What a listing gave, for extensions that start from it, as Aniyomi's own call does.
-            listedThumbnails[titleId]?.let { thumbnail_url = it }
-        }
+        val anime = titles.get(titleId)
         return coroutineScope {
             // Beside the details, not after them: the title's page should not wait on its extras.
             val similar = async { similarTitles(titleId) }
@@ -148,6 +143,7 @@ class ApkSourceAdapter(
                 fetchTypes[titleId] = details.fetch_type
                 // Some extensions rewrite the URL while loading details; the title keeps the id it was asked
                 // for - the catalogue, the library and downloads all know it by that one.
+                titles.remember(titleId, details, opened = true)
                 toTitle(details, fallbackId = titleId).put("id", titleId)
             }
             title.put("similarAnime", similar.await())
@@ -165,10 +161,7 @@ class ApkSourceAdapter(
     private suspend fun similarTitles(titleId: String): JSONArray {
         val grouped = source.supportsRelatedAnime
         if (!grouped && (!source.supportsRelatedAnimes || source.disableRelatedAnimes)) return JSONArray()
-        val anime = SAnime.create().apply {
-            url = titleId
-            title = titleId
-        }
+        val anime = titles.get(titleId)
         val related = try {
             withTimeoutOrNull(RELATED_TIMEOUT_MS) {
                 if (grouped) source.getRelatedAnimeList(anime).flatMap { it.animes } else source.fetchRelatedAnimeList(anime)
@@ -185,6 +178,7 @@ class ApkSourceAdapter(
             val url = runCatching { item.url }.getOrNull()?.takeIf(String::isNotBlank) ?: continue
             val name = runCatching { item.title }.getOrNull()?.takeIf(String::isNotBlank) ?: continue
             if (!seen.add(url)) continue
+            titles.remember(url, item, opened = false)
             out.put(JSONObject().apply {
                 put("id", url)
                 put("title", name)
@@ -204,12 +198,12 @@ class ApkSourceAdapter(
         source.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true).episodes
 
     suspend fun playbackGroups(titleId: String): JSONArray {
-        val anime = SAnime.create().apply {
-            url = titleId
-            title = titleId
-        }
         // The details tell whether the title lists seasons or episodes directly.
-        val fetchType = fetchTypes[titleId] ?: guarded("details") { details(anime) }.fetch_type.also { fetchTypes[titleId] = it }
+        val fetchType = fetchTypes[titleId] ?: guarded("details") { details(titles.get(titleId)) }.let { details ->
+            titles.remember(titleId, details, opened = true)
+            details.fetch_type.also { fetchTypes[titleId] = it }
+        }
+        val anime = titles.get(titleId)
         if (fetchType == FetchType.Seasons) {
             val seasons = guarded("season list") { source.getAnimeSeasonUpdate(anime, emptyList(), fetchDetails = false, fetchSeasons = true).seasons }
             val groups = coroutineScope {
@@ -234,7 +228,7 @@ class ApkSourceAdapter(
         // title's page or the player's episode picker asks for it. Opened straight from "continue
         // watching" after a restart, neither has - and the extension used to be handed "Episode 0",
         // which a source building its request from the number answers with the wrong episode or none.
-        if (!episodeMeta.containsKey(episodeId) && !titleId.isNullOrBlank()) {
+        if (!episodes.containsKey(episodeId) && !titleId.isNullOrBlank()) {
             try {
                 playbackGroups(titleId)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -243,11 +237,14 @@ class ApkSourceAdapter(
                 // No list, no number: the links are still asked for by the episode's own id.
             }
         }
-        val (episodeNumber, episodeTitle) = episodeMeta[episodeId] ?: (0.0 to null)
+        val known = episodes[episodeId]
+        val number = known?.episode_number?.toDouble() ?: 0.0
+        // A copy: a source may fill in what it is given.
         val episode = SEpisode.create().apply {
             url = episodeId
-            name = episodeTitle ?: "Episode ${formatNumber(episodeNumber)}"
-            episode_number = episodeNumber.toFloat()
+            if (known != null) copyFrom(known)
+            name = known?.name?.takeIf(String::isNotBlank) ?: "Episode ${formatNumber(number)}"
+            episode_number = number.toFloat()
         }
         val startedAt = System.currentTimeMillis()
         return playable(loadVideos(sortedHosters(episode)), startedAt)
@@ -285,6 +282,9 @@ class ApkSourceAdapter(
 
     // --- Aniyomi -> shared/types.ts ---------------------------------------------------------------
 
+    /** A title out of a list. */
+    private fun listed(anime: SAnime): JSONObject = toTitle(anime).also { titles.remember(it.getString("id"), anime, opened = false) }
+
     private fun toTitle(anime: SAnime, fallbackId: String? = null): JSONObject {
         // Some extensions return a fresh SAnime from getAnimeDetails() without its lateinit URL.
         val url = runCatching { anime.url }.getOrNull()?.takeIf(String::isNotBlank) ?: fallbackId.orEmpty()
@@ -296,8 +296,7 @@ class ApkSourceAdapter(
             put("originalName", title)
             // A listing's cover is kept; details that come without one fall back to it.
             val thumbnail = runCatching { anime.thumbnail_url }.getOrNull()?.takeIf(String::isNotBlank)
-            if (thumbnail != null && url.isNotBlank()) listedThumbnails[url] = thumbnail
-            val cover = thumbnail ?: listedThumbnails[url] ?: fallbackId?.let { listedThumbnails[it] }
+            val cover = thumbnail ?: titles.thumbnail(url) ?: fallbackId?.let(titles::thumbnail)
             // Through the app, with the source's headers and cookies (see ApkImageProxy).
             put("posterUrl", ApkImageProxy.wrap(id, cover) ?: JSONObject.NULL)
             put("pageUrl", pageUrl ?: JSONObject.NULL)
@@ -338,7 +337,7 @@ class ApkSourceAdapter(
             val url = runCatching { episode.url }.getOrNull()?.takeIf(String::isNotBlank) ?: return@forEachIndexed
             val number = episode.episode_number.toDouble().takeIf { it.isFinite() && it >= 0.0 } ?: (index + 1).toDouble()
             val name = runCatching { episode.name }.getOrNull()?.takeIf(String::isNotBlank)
-            episodeMeta[url] = number to name
+            episodes[url] = episode.remembered(number, name)
             out.put(JSONObject().apply {
                 put("id", url)
                 put("number", number)
