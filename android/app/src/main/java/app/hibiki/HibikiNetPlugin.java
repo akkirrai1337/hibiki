@@ -73,6 +73,10 @@ public class HibikiNetPlugin extends Plugin {
                     }
                     JSObject result = new JSObject();
                     result.put("status", response.code());
+                    if (response.networkResponse() != null) {
+                        String length = response.networkResponse().header("Content-Length");
+                        if (length != null) result.put("transferredBytes", length);
+                    }
                     result.put("url", response.request().url().toString());
                     result.put("headers", responseHeaders);
                     result.put("body", response.body() == null ? "" : response.body().string());
@@ -137,6 +141,7 @@ public class HibikiNetPlugin extends Plugin {
     public void imageStats(PluginCall call) {
         JSObject result = new JSObject();
         for (Map.Entry<String, Long> entry : ImageStats.INSTANCE.snapshot().entrySet()) result.put(entry.getKey(), entry.getValue());
+        result.put("breakdown", new JSArray(ImageStats.INSTANCE.breakdown()));
         call.resolve(result);
     }
 

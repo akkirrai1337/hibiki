@@ -36,7 +36,7 @@ export const androidHttp: HttpPort = {
         followRedirects: request.redirect !== "manual",
         timeoutMs: request.timeoutMs ?? 0,
       });
-      return { status: response.status, url: response.url || request.url, headers: normalizeHeaders(response.headers), body: response.body };
+      return { status: response.status, url: response.url || request.url, headers: normalizeHeaders(response.headers), body: response.body, transferredBytes: response.transferredBytes == null ? undefined : Number(response.transferredBytes) };
     } catch (error) {
       if (request.signal?.aborted || nativeCode(error) === "CANCELED") throw namedError("AbortError", "This operation was aborted");
       if (nativeCode(error) === "TIMEOUT") throw namedError("TimeoutError", nativeMessage(error));

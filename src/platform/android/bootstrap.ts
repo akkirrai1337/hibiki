@@ -17,6 +17,7 @@ import { clearTitleSnapshots, titleSnapshotsSize } from "../../core/extensions/t
 import { dataBytesThisSession, setNetworkConfig } from "../../core/networkConfig";
 import { log, recentEntries, renderLog } from "../../core/logger";
 import { installPlatform } from "../../core/platform";
+import { trafficBreakdown } from "../../core/traffic";
 import { checkForUpdate, cleanUpdateLeftovers, downloadAndInstall, releaseNotes } from "../../core/updates";
 import { createSyncServerApi } from "../../core/api/sync";
 import { deviceId } from "../../core/sync/changes";
@@ -221,7 +222,10 @@ export async function installAndroidHibiki(): Promise<void> {
     network: {
       configure: async (config) => setNetworkConfig(config),
       resetCloudflare: async () => forgetAllClearances(),
-      traffic: async () => ({ data: dataBytesThisSession(), images: null }),
+      traffic: async () => {
+        const images = await HibikiNet.imageStats();
+        return { data: dataBytesThisSession(), images: images.networkBytes, breakdown: [...trafficBreakdown(), ...images.breakdown] };
+      },
       sourceCacheSize: async () => (await httpCacheSize()) + (await titleSnapshotsSize()),
       clearSourceCache: async () => { await clearHttpCache(); await clearTitleSnapshots(); },
       onMeteredChange: (callback) => {

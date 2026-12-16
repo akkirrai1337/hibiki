@@ -40,6 +40,7 @@ export function createJsonClient(options: { name: string; minGapMs: number; user
         const startedAt = Date.now();
         const response = await getPlatform().http.request({
           url: request.url,
+          retry: attempt > 0,
           method,
           headers: {
             Accept: "application/json",

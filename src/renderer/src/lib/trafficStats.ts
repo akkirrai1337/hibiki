@@ -1,5 +1,5 @@
 // Settings > Network's traffic statistics: what the app downloaded each day, by what it was for.
-// Source requests (core) and pictures (desktop only) are counted by the host and read from it every
+// Core requests and pictures are counted by the host and read from it every
 // half minute; video is counted here, segment by segment, as the player receives it. Kept in
 // localStorage, one entry per day for the last DAYS_KEPT days - a viewer's own numbers, nothing
 // that must survive clearing app data.
@@ -21,7 +21,7 @@ export interface TrafficDay {
 export interface TrafficHistory {
   /** "YYYY-MM-DD" (local time) -> bytes that day. Days with nothing downloaded are absent. */
   days: Record<string, TrafficDay>;
-  /** False while the host can't count pictures (Android). */
+  /** False on older hosts without picture accounting. */
   imagesCounted: boolean;
 }
 

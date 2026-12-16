@@ -21,7 +21,8 @@
 // async stack instead, where undici's global pool keeps connections alive across requests and an
 // AbortSignal gives every request a real deadline.
 import { logger } from "../logger";
-import { countDataBytes, countSavedBytes, getNetworkConfig } from "../networkConfig";
+import { countSavedBytes, getNetworkConfig } from "../networkConfig";
+import { cacheHit } from "../traffic";
 import { isFresh, readStored, refreshStored, storeResponse, withValidators, type StoredResponse } from "./httpCache";
 import { getPlatform } from "../platform";
 import { forgetClearance, isCloudflareChallenge, withClearance } from "./cloudflare";
@@ -136,8 +137,9 @@ function isRetryable(error: unknown): boolean {
   return /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|fetch failed|network/i.test(message);
 }
 
-async function performOnce(url: string, options: NetFetchOptions, headers: Record<string, string>): Promise<NetFetchResult> {
+async function performOnce(url: string, options: NetFetchOptions, headers: Record<string, string>, retry: boolean): Promise<NetFetchResult> {
   const response = await getPlatform().http.request({
+    retry, purpose: "source",
     url,
     method: (options.method ?? "GET").toUpperCase(),
     headers,
@@ -161,8 +163,7 @@ async function fetchUncached(url: string, options: NetFetchOptions, headers: Rec
   for (let attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++) {
     const startedAt = Date.now();
     try {
-      const result = await performOnce(url, options, headers);
-      countDataBytes(result.body.length, url);
+      const result = await performOnce(url, options, headers, attempt > 1);
       logger.debug("net", `${method} ${url} -> ${result.status} in ${Date.now() - startedAt}ms (${result.body.length}b)${attempt > 1 ? ` [attempt ${attempt}]` : ""}`);
       return result;
     } catch (error) {
@@ -191,6 +192,7 @@ async function fetchRevalidating(url: string, options: NetFetchOptions, headers:
   if (stored && isFresh(stored)) {
     logger.debug("net", `GET ${url} -> served from disk (fresh)`);
     countSavedBytes(stored.body.length, url);
+    cacheHit(url, "source");
     return fromStored(stored);
   }
   const result = await fetchUncached(url, options, stored ? withValidators(headers, stored) : headers);
@@ -217,6 +219,7 @@ export async function performNetFetch(url: string, options: NetFetchOptions = {}
     const cached = readCache(key);
     if (cached) {
       logger.debug("net", `GET ${url} -> ${cached.status} (cached)`);
+      cacheHit(url, "source");
       return cached;
     }
     const pending = inFlight.get(key);

@@ -194,6 +194,7 @@ export function anilistQuery<T>(token: string | null, query: string, variables: 
       const startedAt = Date.now();
       const response = await getPlatform().http.request({
         url: GRAPHQL_URL,
+        retry: attempt > 0,
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -17,11 +17,30 @@ object ImageStats {
     private val cached = AtomicLong()
     private val failed = AtomicLong()
     private val networkBytes = AtomicLong()
+    private class Counts {
+        val requests = AtomicLong()
+        val hits = AtomicLong()
+        val errors = AtomicLong()
+        val bytes = AtomicLong()
+    }
+    private val groups = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, Counts>()
+
+    fun breakdown() = groups.map { (key, value) ->
+        mapOf("purpose" to key.first, "domain" to key.second, "requests" to value.requests.get(),
+            "hits" to value.hits.get(), "errors" to value.errors.get(), "transferred" to value.bytes.get(),
+            "unknownSize" to value.errors.get(), "decoded" to value.bytes.get(), "retries" to 0)
+    }
 
     /** Counts [response] and hands back its body, counting the bytes read from the network too. */
     fun track(response: Response): InputStream {
+        val url = response.request.url
+        val purpose = url.queryParameter("hibiki")?.takeIf { url.host == "wsrv.nl" && (it == "logo" || it == "banner") } ?: "poster"
+        val key = purpose to url.host
+        val group = groups.getOrPut(if (groups.size < 512 || groups.containsKey(key)) key else purpose to "other") { Counts() }
+        group.requests.incrementAndGet()
         val body = response.body.byteStream()
         if (!response.isSuccessful) {
+            group.errors.incrementAndGet()
             failed.incrementAndGet()
             return body
         }
@@ -29,14 +48,21 @@ object ImageStats {
         when {
             fromNetwork == null -> cached.incrementAndGet()
             // A 304: the cached copy was confirmed, only headers crossed the network.
-            response.cacheResponse != null -> revalidated.incrementAndGet()
+            fromNetwork.code == 304 -> revalidated.incrementAndGet()
             else -> network.incrementAndGet()
         }
-        if (fromNetwork == null || response.cacheResponse != null) return body
+        if (fromNetwork == null || fromNetwork.code == 304) {
+            group.hits.incrementAndGet()
+            return body
+        }
+        fun received(n: Long) {
+            networkBytes.addAndGet(n)
+            group.bytes.addAndGet(n)
+        }
         return object : FilterInputStream(body) {
-            override fun read(): Int = super.read().also { if (it >= 0) networkBytes.incrementAndGet() }
+            override fun read(): Int = super.read().also { if (it >= 0) received(1) }
             override fun read(b: ByteArray, off: Int, len: Int): Int =
-                super.read(b, off, len).also { if (it > 0) networkBytes.addAndGet(it.toLong()) }
+                super.read(b, off, len).also { if (it > 0) received(it.toLong()) }
         }
     }
 

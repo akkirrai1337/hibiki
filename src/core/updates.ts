@@ -65,7 +65,7 @@ function releaseListHeaders(): Record<string, string> {
  * reached, so the UI can offer a retry instead of saying there is nothing. */
 export async function releaseNotes(): Promise<ReleaseNotes | null> {
   const { http, app } = getPlatform();
-  const response = await http.request({ url: RELEASES_URL, headers: releaseListHeaders(), timeoutMs: CHECK_TIMEOUT_MS });
+  const response = await http.request({ purpose: "updates", url: RELEASES_URL, headers: releaseListHeaders(), timeoutMs: CHECK_TIMEOUT_MS });
   if (response.status < 200 || response.status >= 300) throw new Error(`GitHub returned HTTP ${response.status} listing releases`);
   const found = releaseOfVersion(JSON.parse(response.body) as GitHubRelease[], app.version());
   return found && { version: found.version, releaseUrl: found.release.html_url, notes: found.release.body ?? "" };
@@ -78,7 +78,7 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
   const key = platform.app.updateKey();
   const headers = releaseListHeaders();
   try {
-    const response = await platform.http.request({ url: RELEASES_URL, headers, timeoutMs: CHECK_TIMEOUT_MS });
+    const response = await platform.http.request({ purpose: "updates", url: RELEASES_URL, headers, timeoutMs: CHECK_TIMEOUT_MS });
     if (response.status < 200 || response.status >= 300) {
       logger.warn("update", `GitHub returned HTTP ${response.status} listing releases`);
       return null;
@@ -94,7 +94,7 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
       }
       // No GitHub-API Accept header here: this is a plain file download, not an API endpoint.
       const manifestResponse = await platform.http.request({
-        url: asset.browser_download_url,
+        purpose: "updates", url: asset.browser_download_url,
         headers: { "User-Agent": headers["User-Agent"] },
         timeoutMs: CHECK_TIMEOUT_MS,
       });

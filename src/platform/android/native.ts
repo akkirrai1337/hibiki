@@ -1,6 +1,6 @@
 // The Java plugins under android/app/src/main/java/app/hibiki, as the Android adapters call them.
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import type { SourceInfo } from "@shared/types";
+import type { SourceInfo, TrafficBucket } from "@shared/types";
 
 export interface HibikiNetPlugin {
   request(options: {
@@ -12,12 +12,12 @@ export interface HibikiNetPlugin {
     followRedirects?: boolean;
     /** 0 = no overall deadline. */
     timeoutMs?: number;
-  }): Promise<{ status: number; url: string; headers: Record<string, string[]>; body: string }>;
+  }): Promise<{ status: number; url: string; headers: Record<string, string[]>; body: string; transferredBytes?: string }>;
   cancel(options: { id: string }): Promise<void>;
   registerStream(options: { headers: Record<string, string> }): Promise<{ sid: string }>;
   unregisterStream(options: { sid: string }): Promise<void>;
   preconnect(options: { origins: string[] }): Promise<void>;
-  imageStats(): Promise<{ network: number; networkBytes: number; revalidated: number; cached: number; failed: number }>;
+  imageStats(): Promise<{ network: number; networkBytes: number; revalidated: number; cached: number; failed: number; breakdown: TrafficBucket[] }>;
   bridgeResolve(options: { id: string; body: string }): Promise<void>;
 }
 
