@@ -894,6 +894,10 @@ export interface TrackerMedia {
 
 /** What a write to an entry on a tracker may change. An omitted field stays as it is there. */
 export interface TrackerEntryChange {
+  /** UI intent resolved against live progress inside the entry lock. */
+  progressDelta?: number;
+  expectedUserId?: number;
+  expectedMediaId?: number;
   status?: TrackerStatus;
   progress?: number;
   /** A whole number 0-10; 0 clears the score. */

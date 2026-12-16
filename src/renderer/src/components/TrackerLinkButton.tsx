@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
@@ -28,17 +28,17 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  // Set once the dialog has been opened: links are then looked for even outside the library.
-  const find = useRef(false);
   const accounts = useQueries({
     queries: TRACKERS.map((tracker) => ({ queryKey: [TRACKING_KEY, tracker.id, "account"], queryFn: () => hibiki.tracking.account(tracker.id) })),
   });
   const active = TRACKERS.filter((_, index) => isTracking(accounts[index].data)).map((tracker) => tracker.id);
+  const userId = (tracker: TrackerId) => accounts[TRACKERS.findIndex((item) => item.id === tracker)].data!.user!.id;
   const links = useQueries({
     queries: active.map((tracker) => ({
-      queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId],
-      queryFn: () => hibiki.tracking.getLink(tracker, sourceId, animeId, find.current),
+      queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId, userId(tracker)],
+      queryFn: () => hibiki.tracking.getLink(tracker, sourceId, animeId, open),
       staleTime: 30_000,
+      refetchInterval: 15 * 60_000,
     })),
   });
   // Added to the library: the backend links it on the way (getLink matches a title in the library),
@@ -47,21 +47,16 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
     if (inLibrary) void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === TRACKING_KEY && query.queryKey[2] === "link" && query.queryKey[3] === sourceId && query.queryKey[4] === animeId });
   }, [inLibrary, queryClient, sourceId, animeId]);
 
-  if (active.length === 0 || links.some((link) => link.isPending)) return null;
   const linked = active.map((tracker, index) => ({ tracker, link: links[index].data ?? null, searching: links[index].isFetching && !links[index].data }));
   const withLink = linked.filter((item): item is { tracker: TrackerId; link: TrackerLink; searching: boolean } => item.link !== null);
 
   const label = withLink[0] ? entryLabel(withLink[0].link, t) : t("tracking.link.chipUnlinked");
-  const openDialog = () => {
-    setOpen(true);
-    if (find.current) return;
-    find.current = true;
-    // Not linked yet: now look for it, whether it is kept or not.
-    active.forEach((tracker, index) => {
-      if (!links[index].data) void queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId], exact: true });
-    });
-  };
+  useEffect(() => {
+    if (open) void queryClient.invalidateQueries({ predicate: ({ queryKey: key }) =>
+      key[0] === TRACKING_KEY && key[2] === "link" && key[3] === sourceId && key[4] === animeId });
+  }, [open, queryClient, sourceId, animeId]);
 
+  if (active.length === 0 || links.every((link) => link.isPending)) return null;
   const body = (
     <div className="space-y-5">
       {linked.map(({ tracker, link, searching }, index) => (
@@ -73,7 +68,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
               <span className="text-xs text-muted">· {t("tracking.link.syncOff")}</span>
             )}
           </div>
-          <TrackerLinkPanel tracker={tracker} link={link} searching={searching} sourceId={sourceId} animeId={animeId} searchName={searchName} />
+          <TrackerLinkPanel key={userId(tracker)} accountId={userId(tracker)} tracker={tracker} link={link} searching={searching} sourceId={sourceId} animeId={animeId} searchName={searchName} />
         </section>
       ))}
     </div>
@@ -82,7 +77,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   return (
     <>
       <button
-        onClick={openDialog}
+        onClick={() => setOpen(true)}
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           "mobile:h-9 mobile:gap-1.5 mobile:px-3 mobile:text-[13px]",
@@ -131,7 +126,8 @@ function progressLabel(link: TrackerLink): string | null {
   return link.media.episodes ? `${progress}/${link.media.episodes}` : String(progress);
 }
 
-function TrackerLinkPanel({ tracker, link, searching, sourceId, animeId, searchName }: {
+function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, animeId, searchName }: {
+  accountId: number;
   tracker: TrackerId;
   link: TrackerLink | null;
   /** Not linked, and being looked for on the service right now. */
@@ -147,7 +143,7 @@ function TrackerLinkPanel({ tracker, link, searching, sourceId, animeId, searchN
   const name = trackerName(tracker);
   // Favourites and taking a title off the list are AniList's alone here.
   const isAniList = tracker === "anilist";
-  const linkKey = [TRACKING_KEY, tracker, "link", sourceId, animeId];
+  const linkKey = [TRACKING_KEY, tracker, "link", sourceId, animeId, accountId];
   const save = useMutation({
     mutationFn: (mediaId: number) => hibiki.tracking.setLink(tracker, sourceId, animeId, mediaId),
     onSuccess: (result) => {
@@ -178,7 +174,7 @@ function TrackerLinkPanel({ tracker, link, searching, sourceId, animeId, searchN
               entry={link.entry?.status ? link.entry : null}
               episodes={link.media.episodes ?? null}
               save={async (change) => {
-                const result = await hibiki.tracking.editLinked(tracker, sourceId, animeId, change);
+                const result = await hibiki.tracking.editLinked(tracker, sourceId, animeId, { ...change, expectedUserId: accountId, expectedMediaId: link.media.id });
                 queryClient.setQueryData(linkKey, result);
               }}
             />

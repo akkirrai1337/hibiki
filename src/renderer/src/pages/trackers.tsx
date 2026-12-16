@@ -58,7 +58,7 @@ function TrackerTab({ tracker }: { tracker: TrackerId }) {
   return (
     <>
       {data.needsSignIn && <SignInAgainBanner tracker={tracker} />}
-      <TrackerList tracker={tracker} />
+      <TrackerList key={data.user!.id} accountId={data.user!.id} tracker={tracker} />
     </>
   );
 }
@@ -122,17 +122,17 @@ function GridSkeleton() {
   );
 }
 
-function listKey(tracker: TrackerId) {
-  return [TRACKING_KEY, tracker, "list"];
+function listKey(tracker: TrackerId, accountId: number) {
+  return [TRACKING_KEY, tracker, "list", accountId];
 }
 
-function TrackerList({ tracker }: { tracker: TrackerId }) {
+function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: number }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const list = useQuery({ queryKey: listKey(tracker), queryFn: () => hibiki.tracking.list(tracker) });
+  const list = useQuery({ queryKey: listKey(tracker, accountId), queryFn: () => hibiki.tracking.list(tracker) });
   const refresh = useMutation({
     mutationFn: () => hibiki.tracking.list(tracker, true),
-    onSuccess: (entries) => queryClient.setQueryData(listKey(tracker), entries),
+    onSuccess: (entries) => queryClient.setQueryData(listKey(tracker, accountId), entries),
   });
   const [filter, setFilter] = useState<TrackerStatus | "all">("all");
   const [openId, setOpenId] = useState<number | null>(null);
@@ -185,7 +185,7 @@ function TrackerList({ tracker }: { tracker: TrackerId }) {
           {visible.map((entry) => <EntryCard key={entry.mediaId} entry={entry} onOpen={() => setOpenId(entry.mediaId)} />)}
         </div>
       )}
-      <EntryCardDialog entry={open} onClose={() => setOpenId(null)} />
+      <EntryCardDialog accountId={accountId} entry={open} onClose={() => setOpenId(null)} />
     </>
   );
 }
@@ -229,14 +229,14 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
 
 /** The open entry, desktop as a centred dialog and phone as a sheet. Closing keeps the last entry
  * on screen while the dialog leaves. */
-function EntryCardDialog({ entry, onClose }: { entry: TrackerListEntry | null; onClose: () => void }) {
+function EntryCardDialog({ accountId, entry, onClose }: { accountId: number; entry: TrackerListEntry | null; onClose: () => void }) {
   const last = useRef<TrackerListEntry | null>(null);
   if (entry) last.current = entry;
   const shown = entry ?? last.current;
   if (isMobile) {
     return (
       <BottomSheet open={entry !== null} onClose={onClose} title={shown?.title}>
-        {shown && <div className="px-4 pb-4"><EntryEditor key={`${shown.tracker}:${shown.mediaId}`} entry={shown} onClose={onClose} /></div>}
+        {shown && <div className="px-4 pb-4"><EntryEditor accountId={accountId} key={`${shown.tracker}:${shown.mediaId}`} entry={shown} onClose={onClose} /></div>}
       </BottomSheet>
     );
   }
@@ -244,7 +244,7 @@ function EntryCardDialog({ entry, onClose }: { entry: TrackerListEntry | null; o
     <AnimatePresence>
       {entry && (
         <Modal wide onDismiss={onClose}>
-          <EntryEditor key={`${entry.tracker}:${entry.mediaId}`} entry={entry} onClose={onClose} />
+          <EntryEditor accountId={accountId} key={`${entry.tracker}:${entry.mediaId}`} entry={entry} onClose={onClose} />
         </Modal>
       )}
     </AnimatePresence>
@@ -294,7 +294,7 @@ function WatchButton({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
 }
 
 /** How long episode presses gather before they go out as one change: a run of "+" is one request. */
-function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () => void }) {
+function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: TrackerListEntry; onClose: () => void }) {
   const { t } = useTranslation();
   const tracker = entry.tracker;
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
@@ -331,7 +331,7 @@ function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
             entry={entry}
             episodes={entry.episodes}
             version={entry.updatedAt}
-            save={(change) => hibiki.tracking.saveEntry(tracker, entry.mediaId, change)}
+            save={(change) => hibiki.tracking.saveEntry(tracker, entry.mediaId, { ...change, expectedUserId: accountId })}
           />
         </div>
 

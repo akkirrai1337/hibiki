@@ -55,6 +55,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
 
   // Episode presses still gathering (see changeProgress); sent when the timer runs out.
   const progressTimer = useRef<number | null>(null);
+  const queuedDelta = useRef(0);
   const queuedProgress = useRef<number | null>(null);
 
   // The service's answer arrived: it is what shows now - apart from episodes still gathering here,
@@ -72,6 +73,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
   const changeProgress = (delta: number) => {
     const value = shownProgress.current + delta;
     const next = Math.max(0, episodes ? Math.min(value, episodes) : value);
+    queuedDelta.current += next - shownProgress.current;
     shownProgress.current = next;
     setDraft((current) => ({ ...current, progress: next }));
     queuedProgress.current = next;
@@ -79,13 +81,16 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
     progressTimer.current = window.setTimeout(() => {
       progressTimer.current = null;
       queuedProgress.current = null;
-      mutation.mutate({ progress: next });
+      const progressDelta = queuedDelta.current;
+      queuedDelta.current = 0;
+      if (progressDelta) mutation.mutate({ progressDelta });
+      else setDraft(({ progress: _, ...rest }) => rest);
     }, PROGRESS_SETTLE_MS);
   };
   // Closed with presses still gathering: they go out anyway.
   useEffect(() => () => {
     if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
-    if (queuedProgress.current !== null) void latestSave.current({ progress: queuedProgress.current }).catch((error: unknown) => useTrackerSaveErrorStore.getState().report(tracker, error instanceof Error ? error.message : String(error)));
+    if (queuedDelta.current) void latestSave.current({ progressDelta: queuedDelta.current }).catch((error: unknown) => useTrackerSaveErrorStore.getState().report(tracker, error instanceof Error ? error.message : String(error)));
   }, []);
 
   const onList = status !== null;

@@ -5,6 +5,7 @@
 // accounts never read each other's. The file is encrypted through secureStore where it exists;
 // tokens are never logged.
 import type { TrackerAccount, TrackerId } from "@shared/types";
+import { clearMetadata } from "../metadata";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -84,7 +85,7 @@ async function writeSessionFile(tracker: TrackerId, session: TrackerSession): Pr
 /** Replaces the whole session - a sign-in finished, a sign-out. */
 export async function saveSession(tracker: TrackerId, session: TrackerSession): Promise<void> {
   sessions.set(tracker, session);
-  await persist(tracker);
+  await Promise.all([persist(tracker), clearMetadata("link:" + tracker)]);
 }
 
 /** Applies `change` to the session as it is now. The merge happens with nothing awaited between

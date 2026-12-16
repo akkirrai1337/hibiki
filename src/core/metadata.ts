@@ -4,6 +4,15 @@ import { getPlatform } from "./platform";
 
 export const DAY = 86_400_000;
 
+export async function clearMetadata(scope: string, id?: string, account = "") {
+  try {
+    const where = id === undefined ? eq(table.scope, scope) : eq(table.key, JSON.stringify([scope, account, id]));
+    await getPlatform().db.get().delete(table).where(where).run();
+  } catch {
+    // Optional cache storage may be unavailable.
+  }
+}
+
 export async function readMetadata<T>(scope: string, id: string, account = "", allowExpired = false) {
   try {
     const db = getPlatform().db.get();
