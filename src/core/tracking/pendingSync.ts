@@ -1,0 +1,139 @@
+// Pushes to a tracker that did not get through - no network, the service down, a lookup that
+// failed - are kept and made again while the app runs: at start, then on a growing interval. The
+// person does not have to open the title for its status to arrive (a finished episode would catch
+// up there, a category picked here would not).
+//
+// One item per tracker and title, kept on disk (tracking/pending.json) so a restart does not lose
+// it. An item holds the category to send, if one was picked; it is dropped when the library has
+// moved on to another category since (that change made its own push), the title left the library,
+// or the push finally went through. A refused sign-in or syncing turned off are no failures to
+// retry: the push decided on its own to send nothing.
+import type { LibraryCategory, TrackerId } from "@shared/types";
+import { logger } from "../logger";
+import { getPlatform } from "../platform";
+
+export interface PendingPush {
+  tracker: TrackerId;
+  sourceId: string;
+  animeId: string;
+  /** The category picked when the push failed; null for episodes only. */
+  category: LibraryCategory | null;
+  failures: number;
+  nextAt: number;
+}
+
+/** After 1, 2, 3... failures: wait this long before the next try. */
+const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
+const TICK_MS = 30_000;
+/** Given up after this long of failing: the next change of the title starts afresh anyway. */
+const GIVE_UP_AFTER = 50;
+
+const items = new Map<string, PendingPush>();
+let loaded = false;
+let writing: Promise<void> = Promise.resolve();
+
+const keyOf = (tracker: TrackerId, sourceId: string, animeId: string) => `${tracker}:${sourceId}/${animeId}`;
+
+function pendingFile(): string {
+  const { files, paths } = getPlatform();
+  return files.join(paths.userData, "tracking", "pending.json");
+}
+
+async function load(): Promise<void> {
+  if (loaded) return;
+  loaded = true;
+  const { files } = getPlatform();
+  try {
+    if (!(await files.exists(pendingFile()))) return;
+    const parsed = JSON.parse(await files.readText(pendingFile())) as PendingPush[];
+    if (Array.isArray(parsed)) for (const item of parsed) if (item?.tracker && item.sourceId && item.animeId) items.set(keyOf(item.tracker, item.sourceId, item.animeId), item);
+  } catch (error) {
+    logger.warn("tracking", `pending pushes unreadable, dropped: ${String(error)}`);
+  }
+}
+
+function persist(): Promise<void> {
+  const snapshot = JSON.stringify([...items.values()]);
+  writing = writing.catch(() => undefined).then(async () => {
+    const { files, paths } = getPlatform();
+    try {
+      await files.mkdir(files.join(paths.userData, "tracking"));
+      await files.writeText(pendingFile(), snapshot);
+    } catch (error) {
+      logger.warn("tracking", `pending pushes not saved: ${String(error)}`);
+    }
+  });
+  return writing;
+}
+
+/** A push failed: kept to be made again. A category already waiting stays unless a newer one came. */
+export async function pushFailed(tracker: TrackerId, sourceId: string, animeId: string, category: LibraryCategory | null): Promise<void> {
+  await load();
+  const key = keyOf(tracker, sourceId, animeId);
+  const existing = items.get(key);
+  const failures = (existing?.failures ?? 0) + 1;
+  if (failures > GIVE_UP_AFTER) {
+    items.delete(key);
+    logger.warn("tracking", `${sourceId}/${animeId}: ${tracker} push given up after ${GIVE_UP_AFTER} tries`);
+  } else {
+    items.set(key, {
+      tracker,
+      sourceId,
+      animeId,
+      category: category ?? existing?.category ?? null,
+      failures,
+      nextAt: Date.now() + BACKOFF_MS[Math.min(failures, BACKOFF_MS.length) - 1],
+    });
+  }
+  await persist();
+}
+
+/** A push went through: what it covered is no longer waiting. One for episodes only leaves a
+ * category waiting - that is still to be sent. */
+export async function pushDone(tracker: TrackerId, sourceId: string, animeId: string, category: LibraryCategory | null): Promise<void> {
+  await load();
+  const key = keyOf(tracker, sourceId, animeId);
+  const existing = items.get(key);
+  if (!existing) return;
+  if (existing.category !== null && category === null) return;
+  items.delete(key);
+  await persist();
+}
+
+/** The pushes due now, taken off the list - the push itself puts one back if it fails again. */
+export async function takeDue(now = Date.now()): Promise<PendingPush[]> {
+  await load();
+  const due = [...items.values()].filter((item) => item.nextAt <= now);
+  if (due.length === 0) return [];
+  // Kept until the push says how it went: pushFailed raises the count, pushDone removes it.
+  for (const item of due) item.nextAt = now + BACKOFF_MS[BACKOFF_MS.length - 1];
+  await persist();
+  return due;
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Starts making the waiting pushes again, at once and then every half a minute (each item at its
+ * own pace). Once per app run; the host's API factory calls it. */
+export function startPendingRetries(retry: (item: PendingPush) => void): void {
+  if (timer) return;
+  const tick = () => {
+    void takeDue()
+      .then((due) => {
+        if (due.length > 0) logger.info("tracking", `retrying ${due.length} push(es) that did not get through`);
+        for (const item of due) retry(item);
+      })
+      .catch((error: unknown) => logger.warn("tracking", `pending pushes not retried: ${String(error)}`));
+  };
+  const first = setTimeout(tick, 5_000);
+  timer = setInterval(tick, TICK_MS);
+  // Never what keeps a process alive (tests, a host shutting down).
+  (first as { unref?: () => void }).unref?.();
+  (timer as { unref?: () => void }).unref?.();
+}
+
+/** For tests. */
+export function resetPendingForTests(): void {
+  items.clear();
+  loaded = true;
+}

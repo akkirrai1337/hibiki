@@ -18,6 +18,7 @@ import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tr
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
 import * as live from "../tracking/liveSync";
+import { startRetryingPushes } from "../tracking/hooks";
 import { loadSession, updateSession } from "../tracking/session";
 
 export type TrackingApi = Omit<HibikiApi["tracking"], "onChanged" | "onImportProgress">;
@@ -206,6 +207,8 @@ function progress(done: number, total: number): void {
 }
 
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
+  // Pushes that did not get through go again while the app runs (pendingSync.ts).
+  startRetryingPushes();
   return {
     account: async (tracker) => (tracker === "anilist" ? anilist.getAccount() : oauth.getAccount(tracker, codeFlow(tracker))),
     signIn: async (tracker) => {

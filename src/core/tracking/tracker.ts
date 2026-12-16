@@ -40,6 +40,7 @@ import {
 import { anilistFormatToType, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
 import { withEntryLock } from "./entryLock";
 import { dropListCache, recordEntryWrite } from "./listCache";
+import { pushDone, pushFailed } from "./pendingSync";
 import { favouriteChange, importedCategory, progressChange, syncChange } from "./rules";
 import { loadSession, newSessionEpoch, saveSession, updateSession } from "./session";
 
@@ -280,13 +281,26 @@ async function ensureLink(token: string, sourceId: string, animeId: string, anim
 // apart must not read the same old entry and overwrite each other's result.
 const titleQueues = new Map<string, Promise<void>>();
 
-function serialize(key: string, work: () => Promise<void>): void {
+// A push that failed is kept and made again later (pendingSync.ts); `category` is what it was to send.
+function serialize(sourceId: string, animeId: string, category: LibraryCategory | null, work: () => Promise<void>): void {
+  const key = `${sourceId}/${animeId}`;
   if (titleQueues.has(key)) logger.debug("tracking", `${key}: queued behind the push in progress`);
   const previous = titleQueues.get(key) ?? Promise.resolve();
-  const next = previous.then(work).catch(async (error: unknown) => {
-    if (error instanceof AniListAuthError) await markSignInNeeded();
-    else logger.warn("tracking", `${key} not synced to AniList: ${error instanceof Error ? error.message : String(error)}`);
-  });
+  const next = previous
+    .then(async () => {
+      await work();
+      await pushDone(TRACKER, sourceId, animeId, category);
+    })
+    .catch(async (error: unknown) => {
+      if (error instanceof AniListAuthError) {
+        await markSignInNeeded();
+        await pushDone(TRACKER, sourceId, animeId, category);
+        return;
+      }
+      logger.warn("tracking", `${key} not synced to AniList, will try again: ${error instanceof Error ? error.message : String(error)}`);
+      await pushFailed(TRACKER, sourceId, animeId, category);
+    })
+    .catch(() => undefined);
   titleQueues.set(key, next);
   void next.finally(() => {
     if (titleQueues.get(key) === next) titleQueues.delete(key);
@@ -351,7 +365,7 @@ export function onLibraryChanged(change: { sourceId: string; animeId: string; an
   if (change.category === null || change.category === change.previous) return;
   const category = change.category;
   const key = `${change.sourceId}/${change.animeId}`;
-  serialize(key, async () => {
+  serialize(change.sourceId, change.animeId, category, async () => {
     const token = await syncToken();
     if (!token) return;
     logger.debug("tracking", `${key}: library ${change.previous ?? "none"} -> ${category}, pushing to AniList`);
@@ -372,7 +386,7 @@ async function tracksProgress(row: LinkRow): Promise<boolean> {
 
 /** An episode was just watched to the end (api/library.ts's progress.upsert). */
 export function onEpisodeWatched(sourceId: string, animeId: string): void {
-  serialize(`${sourceId}/${animeId}`, async () => {
+  serialize(sourceId, animeId, null, async () => {
     const token = await syncToken();
     if (!token) return;
     const row = await getLinkRow(sourceId, animeId);
