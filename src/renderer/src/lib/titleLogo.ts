@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { type SyntheticEvent, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { TitleLogo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
@@ -40,7 +40,21 @@ export function useArtSource(url: string | null | undefined, kind: "banner" | "l
     : !url || stage === 2 ? undefined
     : stage === 1 ? url
     : width > 0 ? artworkUrl(url, kind, width, isMobile) : undefined;
-  const onLoad = () => { if (url && src) setLoaded({ url, src }); };
+  // Start the fade only when the pixels are ready. The keyed image is detached if
+  // the title, proxy URL or data-saver mode changes while decode is pending.
+  const onLoad = async (event: SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
+    if (!url || !src) return;
+    if (image.decode) {
+      try {
+        await image.decode();
+      } catch {
+        // Some WebViews reject decode even for a valid loaded image.
+        if (!image.naturalWidth) return;
+      }
+    }
+    if (image.isConnected) setLoaded({ url, src });
+  };
   const onError = () => {
     // Saving data: no new download, not even the original.
     if (url && !cacheOnly) setFailure({ url, stage: stage === 0 ? 1 : 2 });

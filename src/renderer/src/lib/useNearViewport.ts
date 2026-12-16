@@ -30,7 +30,7 @@ function sharedObserver(): IntersectionObserver {
 }
 
 /** A ref for the element, and whether it has been near the screen yet. */
-export function useNearViewport<T extends Element>(): [(element: T | null) => void, boolean] {
+export function useNearViewport<T extends Element>(): [(element: T | null) => void | (() => void), boolean] {
   const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
   const ref = useCallback((element: T | null) => {
     if (!element || typeof IntersectionObserver === "undefined") return;
