@@ -48,7 +48,10 @@ export function EpisodesSection({
   const queryClient = useQueryClient();
   const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode } = picking;
   return (
-    <div className="px-8 pt-6 mobile:px-4 mobile:pt-5">
+    // `relative`: the header above is its own layer (`relative isolate`), and its art and the dark
+    // wash under its text run lower than a short header does. Unpositioned, this section was painted
+    // under that layer and its heading came out dimmed; positioned, it is painted after it, on top.
+    <div className="relative px-8 pt-6 mobile:px-4 mobile:pt-5">
       {isMobile ? (
         // Phone: the heading, the dub as a chip beside it, and two icons: the view and order (one sheet,
         // named in words) and the picking of episodes to download.
