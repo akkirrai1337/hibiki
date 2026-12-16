@@ -31,7 +31,8 @@ export function BottomSheet({
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
-  prewarm?: boolean;
+  /** "shell" prepares the gesture handlers but unmounts data-bound children after exit. */
+  prewarm?: boolean | "shell";
 }) {
   const popoverTheme = usePopoverTheme();
   const drag = useDragControls();
@@ -84,7 +85,9 @@ export function BottomSheet({
           <div className="mx-auto h-1 w-10 rounded-full bg-text/20" />
           {title && <div className="px-5 pb-1 pt-3 text-[15px] font-bold text-text">{title}</div>}
         </div>
-        <SheetBody y={y} onClose={onClose}>{children}</SheetBody>
+        <SheetBody y={y} onClose={onClose}>
+          {prewarm === "shell" && hidden && !open ? null : children}
+        </SheetBody>
         {/* A visible rule, so the list reads as passing under the footer rather than ending in the
             air. (A fade mask instead cost a GPU pass every frame of the rise.) */}
         {footer && <div className="shrink-0 border-t border-text/10 px-4 py-3">{footer}</div>}
@@ -160,7 +163,8 @@ function SheetSlide({ open, onPark, children }: { open: boolean; onPark: () => v
 
 const BELOW = { transform: "translateY(100%)" };
 const SHOWN = { transform: "translateY(0%)" };
-const ENTER = { duration: 0.32, ease: [0.22, 0.78, 0.24, 1] as const };
+// A steep ease-out can spend most of the travel on the first raster of a cold WebView.
+const ENTER = { duration: 0.34, ease: [0.36, 0.05, 0.22, 1] as const };
 const LEAVE = { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
 
 /** The full-screen layer; lets touches through once the sheet is leaving, so the page under it scrolls at once. */

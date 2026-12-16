@@ -24,3 +24,17 @@ it("keeps prewarmed controls inert and reuses their nodes on reopening", () => {
   view.rerender(sheet(true));
   expect(view.getByRole("button")).toBe(item);
 });
+
+it("prepares only the shell until a data-bound sheet opens", () => {
+  let idle!: () => void;
+  vi.stubGlobal("requestIdleCallback", (fn: () => void) => { idle = fn; return 1; });
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  const Editor = vi.fn(() => <span>Editor</span>);
+  const sheet = (open: boolean) => <BottomSheet prewarm="shell" open={open} onClose={vi.fn()}><Editor /></BottomSheet>;
+  const view = render(sheet(false));
+  act(() => idle());
+  expect(document.querySelector("[role=dialog]")).toBeTruthy();
+  expect(Editor).not.toHaveBeenCalled();
+  view.rerender(sheet(true));
+  expect(view.getByText("Editor")).toBeTruthy();
+});

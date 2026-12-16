@@ -243,7 +243,7 @@ function EntryCardDialog({ accountId, entry, onClose }: { accountId: number; ent
   const shown = entry ?? last.current;
   if (isMobile) {
     return (
-      <BottomSheet open={entry !== null} onClose={onClose} title={shown?.title}>
+      <BottomSheet prewarm="shell" open={entry !== null} onClose={onClose} title={shown?.title}>
         {shown && <div className="px-4 pb-4"><EntryEditor accountId={accountId} key={`${shown.tracker}:${shown.mediaId}`} entry={shown} onClose={onClose} /></div>}
       </BottomSheet>
     );
