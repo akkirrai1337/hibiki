@@ -95,8 +95,9 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-text/15 bg-text/[.07] text-sm font-semibold text-text/85 backdrop-blur-md transition-colors hover:bg-text/[.14] hover:text-text";
   return <section className="relative isolate">
     <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? null} label={title} onClick={onPosterClick} />
-    <div className="relative max-w-[42rem] px-8 pt-36">
-      <TitleLogoImage url={logo?.url} className="absolute left-8 top-8 flex h-24 w-80 items-end" imageClassName="max-h-24 max-w-[20rem] object-contain object-left-bottom" />
+    {/* The title's logo sits on the art, low on its right, as a caption to the picture. */}
+    <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[calc(clamp(30rem,34vw,40rem)-15rem)] flex h-28 w-[22rem] items-end justify-end" imageClassName="max-h-28 max-w-[22rem] object-contain object-right-bottom drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
+    <div className="relative max-w-[42rem] px-8 pt-24">
       <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
       {factsLine}
       {story}

@@ -57,10 +57,19 @@ function RecentPoster({ slot }: { slot: ContinueWatchingSlot }) {
         </span>
       </Link>
       <div className="invisible absolute left-full top-1/2 z-40 ml-3 w-72 -translate-x-1 -translate-y-1/2 overflow-hidden rounded-2xl border border-white/10 bg-app-popover opacity-0 shadow-[0_24px_60px_rgba(0,0,0,.55)] backdrop-blur-xl transition-[opacity,transform,visibility] duration-150 group-hover/recent:visible group-hover/recent:translate-x-0 group-hover/recent:opacity-100">
-        <div className="relative h-28 overflow-hidden">
-          {anime.posterUrl && <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover object-[center_30%] blur-[1px]" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-[rgb(var(--color-surface))] to-transparent" />
-        </div>
+        {/* The frame the episode was left on, as the home page's row shows it; the poster only when
+            no frame was captured. */}
+        {progress.thumbnailDataUrl ? (
+          <div className="relative aspect-video overflow-hidden">
+            <img src={progress.thumbnailDataUrl} alt="" className="h-full w-full object-cover" />
+            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[rgb(var(--color-surface))] to-transparent" />
+          </div>
+        ) : (
+          <div className="relative h-28 overflow-hidden">
+            {anime.posterUrl && <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover object-[center_30%] blur-[1px]" />}
+            <div className="absolute inset-0 bg-gradient-to-t from-[rgb(var(--color-surface))] to-transparent" />
+          </div>
+        )}
         <div className="px-4 pb-4">
           <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-text">{title}</p>
           {meta && <p className="mt-1 text-xs text-muted">{meta}</p>}
