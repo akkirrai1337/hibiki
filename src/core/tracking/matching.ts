@@ -44,6 +44,12 @@ export function trackerNamesOf(anime: Pick<AnimeTitle, "englishName" | "original
   );
 }
 
+/** Every name the app knows a title by, the Russian one last: Shikimori files titles under it, AniList
+ * often has it among the synonyms, and many sources name a title in Russian alone. */
+export function allNamesOf(anime: Pick<AnimeTitle, "englishName" | "originalName" | "synonyms" | "russianName">): string[] {
+  return [...new Set([...trackerNamesOf(anime), anime.russianName].filter((name): name is string => typeof name === "string" && name.trim().length > 0))];
+}
+
 /**
  * The queries to try against a text search, best first.
  *

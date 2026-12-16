@@ -6,7 +6,7 @@
 // list is the person's own.
 import type { TrackerEntryChange, TrackerMediaDetails, TrackerStatus } from "@shared/types";
 import { createJsonClient, type JsonResponse } from "../http";
-import { TrackerAuthError, clampScore, parseCodeRedirect, timeOf, type TrackerEntry, type TrackerLibraryItem, type TrackerProvider, type TrackerTokens } from "../provider";
+import { TrackerAuthError, TrackerNotFoundError, clampScore, parseCodeRedirect, timeOf, type TrackerEntry, type TrackerLibraryItem, type TrackerProvider, type TrackerTokens } from "../provider";
 
 declare const __MAL_CLIENT_ID__: string | undefined;
 declare const __MAL_CLIENT_SECRET__: string | undefined;
@@ -87,6 +87,7 @@ function bearer(token: string): Record<string, string> {
 
 function ensureOk<T>(response: JsonResponse<T>, what: string): T {
   if (response.status === 401) throw new TrackerAuthError(`MyAnimeList refused the token (${what})`);
+  if (response.status === 404) throw new TrackerNotFoundError(`MyAnimeList has no such ${what}`);
   if (response.status < 200 || response.status >= 300) throw new Error(`MyAnimeList ${what} failed: HTTP ${response.status}`);
   if (response.data == null) throw new Error(`MyAnimeList ${what}: no data in the answer`);
   return response.data;

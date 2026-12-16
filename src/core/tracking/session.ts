@@ -55,8 +55,20 @@ export async function loadSession(tracker: TrackerId): Promise<TrackerSession> {
   return session;
 }
 
-export async function saveSession(tracker: TrackerId, session: TrackerSession): Promise<void> {
-  sessions.set(tracker, session);
+// Disk writes of one tracker's session go one after another, each writing what memory holds when
+// its turn comes - so the file always ends up as the latest state, never an older copy written last.
+const writes = new Map<TrackerId, Promise<void>>();
+
+function persist(tracker: TrackerId): Promise<void> {
+  const run = (writes.get(tracker) ?? Promise.resolve()).catch(() => undefined).then(() => writeSessionFile(tracker, sessions.get(tracker) ?? {}));
+  writes.set(tracker, run);
+  void run.catch(() => undefined).finally(() => {
+    if (writes.get(tracker) === run) writes.delete(tracker);
+  });
+  return run;
+}
+
+async function writeSessionFile(tracker: TrackerId, session: TrackerSession): Promise<void> {
   const { files, secureStore, paths } = getPlatform();
   await files.mkdir(files.join(paths.userData, "tracking"));
   const json = JSON.stringify(session);
@@ -69,10 +81,32 @@ export async function saveSession(tracker: TrackerId, session: TrackerSession): 
   await files.writeText(sessionFile(tracker), payload);
 }
 
-/** Applies `change` to the session as it is now - read just before writing, so a write made by
- * something else in between (a refresh, a sign-in) is not overwritten with an older copy. */
+/** Replaces the whole session - a sign-in finished, a sign-out. */
+export async function saveSession(tracker: TrackerId, session: TrackerSession): Promise<void> {
+  sessions.set(tracker, session);
+  await persist(tracker);
+}
+
+/** Applies `change` to the session as it is now. The merge happens with nothing awaited between
+ * reading and setting, so two changes at once (a refresh, syncing turned off) both stay. */
 export async function updateSession(tracker: TrackerId, change: Partial<TrackerSession>): Promise<TrackerSession> {
-  const next = { ...(await loadSession(tracker)), ...change };
-  await saveSession(tracker, next);
+  await loadSession(tracker);
+  const next = { ...(sessions.get(tracker) ?? {}), ...change };
+  sessions.set(tracker, next);
+  await persist(tracker);
   return next;
+}
+
+// Which sign-in a piece of work began under. A sign-in or sign-out moves it on, and work begun before
+// (a request that gets refused and retried, a token refresh) then never acts on the new session: it
+// must not send the old account's change with the new account's token, nor store the old account's
+// tokens over the new ones.
+const epochs = new Map<TrackerId, number>();
+
+export function sessionEpoch(tracker: TrackerId): number {
+  return epochs.get(tracker) ?? 0;
+}
+
+export function newSessionEpoch(tracker: TrackerId): void {
+  epochs.set(tracker, sessionEpoch(tracker) + 1);
 }

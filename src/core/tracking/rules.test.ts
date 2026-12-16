@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAniListRedirect } from "./anilist";
-import { categoryChange, favouriteChange, importedCategory, progressChange } from "./rules";
+import { categoryChange, favouriteChange, importedCategory, progressChange, syncChange } from "./rules";
 
 describe("progressChange", () => {
   it("never lowers progress, and writes nothing when there is nothing new", () => {
@@ -99,5 +99,22 @@ describe("parseAniListRedirect", () => {
 
   it("ignores every other link", () => {
     expect(parseAniListRedirect("hibiki://watch/a/b/c/d")).toBeNull();
+  });
+});
+
+describe("syncChange", () => {
+  it("keeps a picked category over the status episodes would suggest, in one change", () => {
+    expect(syncChange("dropped", 5, { status: "watching", progress: 1 }, 26)).toEqual({ status: "dropped", progress: 5 });
+    expect(syncChange("on_hold", 26, { status: "watching", progress: 1 }, 26)).toEqual({ status: "on_hold", progress: 26 });
+  });
+  it("sends episodes alone when the picked category is already there", () => {
+    expect(syncChange("dropped", 5, { status: "dropped", progress: 1 }, 26)).toEqual({ progress: 5 });
+  });
+  it("fills the episodes in for a title completed here, and nothing more", () => {
+    expect(syncChange("completed", 3, { status: "watching", progress: 1 }, 26)).toEqual({ status: "completed", progress: 26 });
+  });
+  it("moves the status along with episodes when no category was picked", () => {
+    expect(syncChange(null, 3, { status: "planned", progress: 0 }, 26)).toEqual({ progress: 3, status: "watching" });
+    expect(syncChange(null, 2, { status: "watching", progress: 3 }, 26)).toBeNull();
   });
 });

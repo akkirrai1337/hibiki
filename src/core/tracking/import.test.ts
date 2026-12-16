@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { withOtherNames, type ImportCandidate } from "./import";
+import { withOtherNames, type ImportCandidate, candidateKey } from "./import";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -24,5 +24,18 @@ describe("withOtherNames", () => {
 
   it("changes nothing when neither service knew the title", () => {
     expect(withOtherNames(bebop, {})).toEqual(bebop);
+  });
+});
+
+describe("candidateKey", () => {
+  const base = { names: ["Hunter x Hunter"], year: null, format: null, category: "completed" as const };
+  it("tells apart two titles of one name by their MyAnimeList ids", () => {
+    expect(candidateKey({ ...base, malId: 136 })).not.toBe(candidateKey({ ...base, malId: 11061 }));
+  });
+  it("tells them apart by year and format without ids", () => {
+    expect(candidateKey({ ...base, year: 1999, format: "TV" })).not.toBe(candidateKey({ ...base, year: 2011, format: "TV" }));
+  });
+  it("is the same for one title listed twice", () => {
+    expect(candidateKey({ ...base, malId: 136 })).toBe(candidateKey({ ...base, names: ["HUNTER × HUNTER"], malId: 136 }));
   });
 });

@@ -27,6 +27,24 @@ export function progressChange(watched: number, entry: RemoteEntry | null, total
   return entry?.status === "watching" ? { progress } : { progress, status: "watching" };
 }
 
+/**
+ * Everything one push writes, worked out from one reading of the entry: the category picked here (if
+ * the push is for one) and the episodes watched here. A category the person picked wins over the
+ * status episodes would suggest - moving a title to "dropped" with episodes still to send must not
+ * send "watching" right after.
+ */
+export function syncChange(category: LibraryCategory | null, watched: number, entry: RemoteEntry | null, totalEpisodes: number | null): EntryChange | null {
+  const picked = category ? CATEGORY_TO_STATUS[category] ?? null : null;
+  const fromCategory = category ? categoryChange(category, entry, totalEpisodes) : null;
+  const after: RemoteEntry | null = fromCategory
+    ? { status: fromCategory.status ?? entry?.status ?? null, progress: fromCategory.progress ?? entry?.progress ?? 0 }
+    : entry;
+  const fromProgress = progressChange(watched, after, totalEpisodes);
+  if (!fromProgress) return fromCategory;
+  const progressOnly: EntryChange = picked ? { progress: fromProgress.progress } : fromProgress;
+  return fromCategory ? { ...fromCategory, ...progressOnly, ...(fromCategory.status ? { status: fromCategory.status } : {}) } : progressOnly;
+}
+
 const CATEGORY_TO_STATUS: Partial<Record<LibraryCategory, TrackerStatus>> = {
   watching: "watching",
   planned: "planned",

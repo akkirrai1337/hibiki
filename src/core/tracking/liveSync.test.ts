@@ -11,7 +11,7 @@ import { library, trackerLinks, watchProgress } from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
 import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
-import type { TrackerEntry, TrackerProvider } from "./provider";
+import { TrackerNotFoundError, type TrackerEntry, type TrackerProvider } from "./provider";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const session = { accessToken: "token", user: { id: 7, name: "someone", avatarUrl: null }, syncOff: false };
@@ -145,6 +145,76 @@ describe("MyAnimeList/Shikimori live sync", () => {
     expect(await getLink(provider, "src", "651")).toBeNull();
     // Nothing kept to read names from: no match without names, so it stays unlinked - asked, not skipped.
     expect(await getLink(provider, "src", "651", true)).toBeNull();
+  });
+
+  it("sends a picked category and the episodes behind in one write, the category kept", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await watched(db, 5);
+    const { provider, save } = fakeProvider({ status: "watching", progress: 1, score: null, updatedAt: null });
+    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: "watching", category: "dropped" });
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("token", 7, 1, { status: "dropped", progress: 5 });
+  });
+
+  it("does not search by name when the lookup by a known id failed for the network", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    const { provider, search, save } = fakeProvider();
+    provider.media = vi.fn(async () => { throw new Error("timeout"); });
+    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    await settle();
+    expect(search).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    const row = await db.select().from(trackerLinks).all();
+    expect(row.filter((item) => item.tracker === "mal")).toEqual([]);
+  });
+
+  it("searches by name when the service says there is no title under the id", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    const { provider, search } = fakeProvider();
+    provider.media = vi.fn(async () => { throw new TrackerNotFoundError("no such title"); });
+    expect((await getLink(provider, "src", "651"))?.media.id).toBe(1);
+    expect(search).toHaveBeenCalled();
+  });
+
+  it("keeps a link picked by hand while a search was running", async () => {
+    await addToLibrary(db);
+    const { provider, search } = fakeProvider();
+    search.mockImplementationOnce(async () => {
+      await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 2, remoteTitle: "Cowboy Bebop: The Movie", linkedBy: "user", checkedAt: 1 }).run();
+      return [bebop];
+    });
+    await getLink(provider, "src", "651", true);
+    const row = (await db.select().from(trackerLinks).all()).find((item) => item.tracker === "mal");
+    expect(row).toMatchObject({ remoteId: 2, linkedBy: "user" });
+  });
+
+  it("does not ask again and again when the source counts more episodes than the service", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await watched(db, 27);
+    const { provider, save } = fakeProvider({ status: "completed", progress: 26, score: null, updatedAt: null });
+    await getLink(provider, "src", "651");
+    await settle();
+    expect(provider.entry).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when syncing is turned off while a push is on its way", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await watched(db, 3);
+    const { provider, save } = fakeProvider();
+    provider.entry = vi.fn(async () => {
+      session.syncOff = true;
+      return { media: bebop, entry: null };
+    });
+    onEpisodeWatched(provider, "src", "651");
+    await settle();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("writes nothing while syncing is off", async () => {
