@@ -19,6 +19,7 @@ import { LibrarySegments } from "@/components/MobilePageHeader";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
 import { SearchSpotlight } from "@/components/SearchSpotlight";
 import { AchievementToast } from "@/components/AchievementToast";
+import { TrackerSaveErrorToast } from "@/components/TrackerSaveErrorToast";
 import { useAchievementUnlocks } from "@/lib/achievementUnlocks";
 import { hibiki } from "@/lib/hibiki";
 import { installGlobalErrorLogging } from "@/lib/log";
@@ -327,6 +328,7 @@ function RootLayoutContent() {
   return <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-bg text-text" style={{ backgroundImage: backgroundGradient, ...(backgroundGradient ? { "--app-backdrop": backgroundGradient } as CSSProperties : {}) }}>
     {!isMobile && <TitleBar />}
     <AchievementToast />
+    <TrackerSaveErrorToast />
     <SearchSpotlight />
     <div className="flex min-h-0 flex-1">
       {!isMobile && <Sidebar />}

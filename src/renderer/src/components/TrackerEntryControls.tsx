@@ -5,6 +5,7 @@ import { Loader2, Minus, Plus, Star } from "lucide-react";
 import type { TrackerEntryChange, TrackerId, TrackerStatus } from "@shared/types";
 import { cn } from "@/lib/cn";
 import { TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, scoreTone, trackerName } from "@/lib/trackers";
+import { useTrackerSaveErrorStore } from "@/stores/trackerSaveErrorStore";
 
 /** Episode presses this close together go out as one save. */
 const PROGRESS_SETTLE_MS = 700;
@@ -38,7 +39,16 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
   const [draft, setDraft] = useState<TrackerEntryChange>({});
   const latestSave = useRef(save);
   latestSave.current = save;
-  const mutation = useMutation({ mutationFn: (change: TrackerEntryChange) => latestSave.current(change) });
+  // A save that fails once this is closed is told about elsewhere: nothing here is on screen any more.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const reportClosed = (error: unknown) => {
+    if (!mounted.current) useTrackerSaveErrorStore.getState().report(tracker, error instanceof Error ? error.message : String(error));
+  };
+  const mutation = useMutation({ mutationFn: (change: TrackerEntryChange) => latestSave.current(change), onError: reportClosed });
   const status = draft.status ?? entry?.status ?? null;
   const progress = draft.progress ?? entry?.progress ?? 0;
   const score = draft.score !== undefined ? (draft.score || null) : (entry?.score ?? null);
@@ -75,7 +85,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
   // Closed with presses still gathering: they go out anyway.
   useEffect(() => () => {
     if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
-    if (queuedProgress.current !== null) void latestSave.current({ progress: queuedProgress.current }).catch(() => undefined);
+    if (queuedProgress.current !== null) void latestSave.current({ progress: queuedProgress.current }).catch((error: unknown) => useTrackerSaveErrorStore.getState().report(tracker, error instanceof Error ? error.message : String(error)));
   }, []);
 
   const onList = status !== null;

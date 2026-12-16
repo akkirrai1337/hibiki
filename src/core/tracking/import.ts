@@ -267,7 +267,7 @@ export async function importFile(
   const candidates: ImportCandidate[] = [];
   for (const entry of entries) {
     const category = importedCategory(entry.status, false);
-    if (category) candidates.push({ names: [entry.title], year: null, format: null, category, malId: entry.malId });
+    if (category) candidates.push({ names: [entry.title], year: entry.year, format: entry.format, category, malId: entry.malId });
   }
   logger.info("tracking", `file import into ${sourceId} started: ${entries.length} entries in the file, ${candidates.length} with a status`);
   const startedAt = Date.now();

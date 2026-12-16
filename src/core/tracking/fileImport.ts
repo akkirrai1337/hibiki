@@ -12,6 +12,9 @@ export interface FileListEntry {
   /** MAL id when the file carries one. Shikimori's own ids are not MAL ids and are never used as such. */
   malId: number | null;
   title: string;
+  /** Release year and format (TV, Movie...) when the file has them: they settle a match by name. */
+  year: number | null;
+  format: string | null;
   progress: number;
   status: TrackerStatus | null;
   score: number | null;
@@ -84,6 +87,8 @@ export function parseMalXml(xml: string): FileListEntry[] {
     entries.push({
       malId: malId && malId > 0 ? malId : null,
       title,
+      year: null,
+      format: formatOf(xmlTag(block, "series_type")),
       progress: numberOf(xmlTag(block, "my_watched_episodes")) ?? 0,
       status: statusOf(xmlTag(block, "my_status")),
       score: numberOf(xmlTag(block, "my_score")) || null,
@@ -91,6 +96,40 @@ export function parseMalXml(xml: string): FileListEntry[] {
   }
   return entries;
 }
+
+/** A release year out of a number or a date ("1998", "1998-04-03"); null when it is no year. */
+function yearOf(...values: unknown[]): number | null {
+  for (const value of values) {
+    const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+    const match = /^(\d{4})(?:$|-)/.exec(text);
+    if (match) {
+      const year = Number(match[1]);
+      if (year >= 1900 && year <= 2100) return year;
+    }
+  }
+  return null;
+}
+
+/** The format as AniList spells it (TV, MOVIE, OVA...), which the matcher compares against. */
+function formatOf(...values: unknown[]): string | null {
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const format = FORMATS[value.trim().toLowerCase().replace(/[\s-]+/g, "_")];
+    if (format) return format;
+  }
+  return null;
+}
+
+const FORMATS: Record<string, string> = {
+  tv: "TV",
+  tv_short: "TV_SHORT",
+  movie: "MOVIE",
+  ova: "OVA",
+  ona: "ONA",
+  special: "SPECIAL",
+  tv_special: "SPECIAL",
+  music: "MUSIC",
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -144,6 +183,8 @@ function rowFrom(value: unknown): FileListEntry | null {
   return {
     malId: malId && malId > 0 ? malId : null,
     title,
+    year: yearOf(record(node.start_season).year, node.start_date, anime.aired_on, media.seasonYear, record(media.startDate).year, row.year, row.start_year, row.aired_on, row.start_date),
+    format: formatOf(node.media_type, anime.kind, media.format, row.media_type, row.format, row.kind, row.type, row.series_type),
     progress:
       firstNumber(
         listStatus.num_watched_episodes,
