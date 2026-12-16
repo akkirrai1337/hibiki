@@ -1251,6 +1251,10 @@
     "saveFailed": "Не збережено: {{error}}",
     "saved": "Збережено в {{name}}",
     "detailsFailed": "Не вдалося завантажити опис.",
-    "noDescription": "Опису немає."
+    "noDescription": "Опису немає.",
+    "watchOn": "Дивитися на {{source}}",
+    "watchFinding": "Шукаю на {{source}}…",
+    "watchNoSource": "Встановіть джерело, щоб дивитися звідси.",
+    "watchFailed": "Не вдалося знайти: {{error}}"
   }
 }

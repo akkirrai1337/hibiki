@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
-import { ExternalLink, ListChecks, Loader2, LogIn, Minus, Plus, RefreshCw, Star, TriangleAlert } from "lucide-react";
-import type { TrackerEntryChange, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
+import { useNavigate } from "@tanstack/react-router";
+import { ExternalLink, ListChecks, Loader2, LogIn, Minus, Play, Plus, RefreshCw, Star, TriangleAlert } from "lucide-react";
+import type { SourceInfo, TrackerEntryChange, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
+import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
@@ -233,7 +235,7 @@ function EntryCardDialog({ entry, onClose }: { entry: TrackerListEntry | null; o
   if (isMobile) {
     return (
       <BottomSheet open={entry !== null} onClose={onClose} title={shown?.title}>
-        {shown && <div className="px-4 pb-4"><EntryEditor key={`${shown.tracker}:${shown.mediaId}`} entry={shown} /></div>}
+        {shown && <div className="px-4 pb-4"><EntryEditor key={`${shown.tracker}:${shown.mediaId}`} entry={shown} onClose={onClose} /></div>}
       </BottomSheet>
     );
   }
@@ -241,17 +243,59 @@ function EntryCardDialog({ entry, onClose }: { entry: TrackerListEntry | null; o
     <AnimatePresence>
       {entry && (
         <Modal wide onDismiss={onClose}>
-          <EntryEditor key={`${entry.tracker}:${entry.mediaId}`} entry={entry} />
+          <EntryEditor key={`${entry.tracker}:${entry.mediaId}`} entry={entry} onClose={onClose} />
         </Modal>
       )}
     </AnimatePresence>
   );
 }
 
+/** The name a search by hand starts from: a Russian one on a Russian source (their titles often carry nothing else). */
+function searchName(names: string[], source: SourceInfo | undefined): string {
+  const russian = source?.lang?.toLowerCase().startsWith("ru") ? names.find((name) => /[а-яё]/i.test(name)) : undefined;
+  return russian ?? names[0] ?? "";
+}
+
+/**
+ * Opens the entry's title on the current source: straight away when it was linked before or is found
+ * for sure (and linked then), otherwise the app's search with its name.
+ */
+function WatchButton({ entry, onClose }: { entry: TrackerListEntry; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
+  const activeSourceId = useUiStore((s) => s.activeSourceId);
+  // The same source the app's search uses.
+  const source = sources.data?.find((item) => item.id === activeSourceId) ?? sources.data?.[0];
+  const find = useMutation({
+    mutationFn: (sourceId: string) => hibiki.tracking.watchTarget(entry.tracker, entry.mediaId, sourceId),
+    onSuccess: (target, sourceId) => {
+      onClose();
+      if (target.kind === "found") void navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId: target.animeId } });
+      else void navigate({ to: "/search", search: { q: searchName(target.names, source) } });
+    },
+  });
+
+  if (sources.isSuccess && !source) return <p className="mt-4 text-[13px] text-muted">{t("trackers.watchNoSource")}</p>;
+  return (
+    <div className="mt-4">
+      <button
+        onClick={() => source && find.mutate(source.id)}
+        disabled={!source || find.isPending}
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-text px-4 text-sm font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        {find.isPending ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} /> : <Play className="h-4 w-4 fill-current" strokeWidth={2.25} />}
+        {find.isPending ? t("trackers.watchFinding", { source: source?.name ?? "" }) : t("trackers.watchOn", { source: source?.name ?? "" })}
+      </button>
+      {find.isError && <p className="mt-1.5 select-text text-[13px] text-rose-500">{t("trackers.watchFailed", { error: (find.error as Error).message })}</p>}
+    </div>
+  );
+}
+
 /** How long episode presses gather before they go out as one change: a run of "+" is one request. */
 const PROGRESS_SETTLE_MS = 700;
 
-function EntryEditor({ entry }: { entry: TrackerListEntry }) {
+function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () => void }) {
   const { t } = useTranslation();
   const tracker = entry.tracker;
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
@@ -323,6 +367,7 @@ function EntryEditor({ entry }: { entry: TrackerListEntry }) {
             <ExternalLink className="h-3 w-3" strokeWidth={2.25} />
           </a>
         </div>
+        <WatchButton entry={entry} onClose={onClose} />
 
         <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.statusLabel")}</p>
         <div className="flex flex-wrap gap-1.5">

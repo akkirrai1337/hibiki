@@ -1205,6 +1205,10 @@
     "saveFailed": "Not saved: {{error}}",
     "saved": "Saved to {{name}}",
     "detailsFailed": "Couldn't load the description.",
-    "noDescription": "No description."
+    "noDescription": "No description.",
+    "watchOn": "Watch on {{source}}",
+    "watchFinding": "Looking on {{source}}…",
+    "watchNoSource": "Install a source to watch from here.",
+    "watchFailed": "Could not look it up: {{error}}"
   }
 }

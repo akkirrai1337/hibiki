@@ -160,6 +160,7 @@ export const IPC = {
   trackingSetFavourite: "tracking:setFavourite",
   trackingImport: "tracking:import",
   trackingImportFile: "tracking:importFile",
+  trackingWatchTarget: "tracking:watchTarget",
   trackingList: "tracking:list",
   trackingMedia: "tracking:media",
   trackingSaveEntry: "tracking:saveEntry",

@@ -1251,6 +1251,10 @@
     "saveFailed": "Не сохранено: {{error}}",
     "saved": "Сохранено в {{name}}",
     "detailsFailed": "Не удалось загрузить описание.",
-    "noDescription": "Описания нет."
+    "noDescription": "Описания нет.",
+    "watchOn": "Смотреть на {{source}}",
+    "watchFinding": "Ищу на {{source}}…",
+    "watchNoSource": "Установите источник, чтобы смотреть отсюда.",
+    "watchFailed": "Не удалось найти: {{error}}"
   }
 }
