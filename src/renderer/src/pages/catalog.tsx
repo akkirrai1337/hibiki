@@ -33,11 +33,23 @@ const PAGE_SIZE = 18;
 // A plain `Route.useSearch()` throws once this stays mounted while some other route is active (it
 // requires an active match for this exact route) - reading straight off the location instead keeps
 // working no matter which route is actually current.
+//
+// Only the catalog's own location counts. Behind another page the catalog keeps the order it was
+// showing: every other location has a search of its own (or none), and taking it would re-render the
+// hidden page on each step through the app - and switch its list to the default order there.
+function useCatalogSort(): string | undefined {
+  const kept = useRef<string | undefined>(undefined);
+  return useRouterState({
+    select: (s) => (s.location.pathname === "/catalog"
+      ? (kept.current = parseCatalogSearch(s.location.search as Record<string, unknown>).sort)
+      : kept.current),
+  });
+}
+
 export function CatalogBrowsePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
-  const { sort: requestedMode } = parseCatalogSearch(search);
+  const requestedMode = useCatalogSort();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const activeSourceId = useUiStore((s) => s.activeSourceId);
   const source = sources.data?.find((s) => s.id === activeSourceId) ?? sources.data?.[0];
