@@ -156,6 +156,7 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 420, damping: 42 }}
+            data-player-panel=""
             className="absolute inset-y-0 right-0 w-[min(400px,48vw)] overflow-y-auto overscroll-contain bg-[#141418]/[.97] shadow-[-12px_0_40px_rgba(0,0,0,0.5)]"
             style={{ paddingRight: "max(0.5rem, var(--safe-right))", paddingTop: "0.5rem", paddingBottom: "0.5rem" }}
           >

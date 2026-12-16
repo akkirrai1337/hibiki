@@ -1,5 +1,6 @@
 // The in-player episode picker (panel + loading skeleton).
 import { useLayoutEffect, useRef } from "react";
+import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
 import { Check } from "lucide-react";
 import type { Episode } from "@shared/types";
 import { cn } from "@/lib/cn";
@@ -14,6 +15,7 @@ export function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, 
   title: string;
   t: (key: string, options?: Record<string, unknown>) => string;
 }) {
+  const range = useEpisodeWindow(episodes.length, "player", episodes.findIndex(ep => ep.id === currentEpisodeId));
   const listRef = useRef<HTMLDivElement>(null);
   // Opens already scrolled to wherever you actually are, not the top of a list that can run into
   // the hundreds - this mounts fresh every time the panel opens (see episodeListOpen below), so
@@ -24,6 +26,7 @@ export function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, 
   // and on the phone the panel mounts still slid off to the right, so it scrolled the whole
   // (overflow-hidden) player sideways for a moment - the jerk when the episode list opened.
   useLayoutEffect(() => {
+    if (range.enabled) return;
     const item = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
     let box = item?.parentElement ?? null;
     // The first box that actually scrolls: on the phone the list has no height cap of its own and
@@ -36,23 +39,25 @@ export function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, 
   return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
     <div className="px-2.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
     <div ref={listRef} className="max-h-72 overflow-y-auto mobile:max-h-none">
-      {episodes.map((episode) => {
-        const selected = episode.id === currentEpisodeId;
-        return (
-          <button
-            key={episode.id}
-            data-selected={selected}
-            onClick={() => onSelect(episode.id)}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] transition-colors",
-              selected ? "text-white" : "text-zinc-200 hover:bg-white/[.06]",
-            )}
-          >
-            <span className="truncate">{episode.title || t("detail.episodeFallback", { number: episode.number })}</span>
-            {selected && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-          </button>
-        );
-      })}
+      <div ref={range.ref} style={range.style}>
+        {episodes.slice(range.start, range.end).map((episode) => {
+          const selected = episode.id === currentEpisodeId;
+          return (
+            <button
+              key={episode.id}
+              data-selected={selected}
+              onClick={() => onSelect(episode.id)}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] transition-colors",
+                selected ? "text-white" : "text-zinc-200 hover:bg-white/[.06]",
+              )}
+            >
+              <span className="truncate">{episode.title || t("detail.episodeFallback", { number: episode.number })}</span>
+              {selected && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   </div>;
 }

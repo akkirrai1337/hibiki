@@ -7,13 +7,14 @@ import { GroupDropdown } from "@/components/GroupDropdown";
 import { hibiki } from "@/lib/hibiki";
 import { isGenericDubTitle } from "@/lib/dubTitle";
 import { cn } from "@/lib/cn";
+import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
 import { isMobile } from "@/lib/mobile";
 import type { usePlaybackGroups } from "@/lib/playbackGroups";
 import type { DownloadProgress, Episode, PlaybackGroup, WatchProgress } from "@shared/types";
 import type { ContinueTarget } from "../continue";
 import { ErrorBanner } from "../ErrorBanner";
 import { EpisodeChip } from "./EpisodeChip";
-import { FOLDED_COUNT, foldEpisodes, orderEpisodes } from "./episodeOrder";
+import { FOLDED_COUNT, foldEpisodes } from "./episodeOrder";
 import { DesktopPickerBar } from "./PickerBars";
 import type { useEpisodePicking } from "./useEpisodePicking";
 
@@ -48,6 +49,8 @@ export function EpisodesSection({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const episodes = foldEpisodes(orderedEpisodes, episodesExpanded);
+  const range = useEpisodeWindow(episodes.length, episodesView);
   const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode, startDrag, extendDrag } = picking;
   return (
     // `relative`: the header above is its own layer (`relative isolate`), and its art and the dark
@@ -136,8 +139,8 @@ export function EpisodesSection({
       {groupsQuery.isLoading && <div className="text-sm text-muted">{t("detail.loadingEpisodes")}</div>}
       {groupsQuery.isError && <ErrorBanner message={(groupsQuery.error as Error).message} />}
       {groups.length === 0 && !groupsQuery.isLoading && !groupsQuery.isError && <div className="text-sm text-muted">{t("detail.noEpisodesYet")}</div>}
-      {activeGroup && <div className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
-        {foldEpisodes(orderEpisodes(activeGroup.episodes, episodesNewestFirst), episodesExpanded).map((ep) => (
+      {activeGroup && <div ref={range.ref} style={range.style} className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
+        {episodes.slice(range.start, range.end).map((ep) => (
           <EpisodeChip
             key={ep.id}
             sourceId={sourceId}
