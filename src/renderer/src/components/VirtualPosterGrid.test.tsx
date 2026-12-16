@@ -17,14 +17,22 @@ it.each(["catalog", "library", "trackers"] as const)("bounds even the first %s r
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1000);
   const items = Array.from({ length: 500 }, (_, i) => i);
   const seen = new Set<number>();
+  const renderCard = vi.fn((id: number) => { seen.add(id); return <button key={id}>{id}</button>; });
   const view = render(<div data-page-scroll="/test">
     <VirtualPosterGrid items={items} layout={layout}>
-      {id => { seen.add(id); return <button key={id}>{id}</button>; }}
+      {renderCard}
     </VirtualPosterGrid>
   </div>);
   expect(view.getByText("0")).toBeTruthy();
   expect(seen.size).toBeLessThan(60);
   const box = view.container.firstElementChild!;
+  renderCard.mockClear();
+  box.scrollTop = 424;
+  fireEvent.scroll(box);
+  expect(view.getByText("0")).toBeTruthy();
+  expect(renderCard.mock.calls.map(([id]) => id)).not.toContain(0);
+  expect(renderCard.mock.calls.length).toBeGreaterThan(0);
+  expect(renderCard.mock.calls.length).toBeLessThanOrEqual(5);
   box.scrollTop = 99 * 424;
   fireEvent.scroll(box);
   expect(view.getByText("499")).toBeTruthy();

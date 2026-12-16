@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { isMobile } from "@/lib/mobile";
+import { memo, useSyncExternalStore } from "react";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
@@ -123,9 +124,19 @@ interface PosterCardProps {
 
 const GENRES_ON_CARD = 2;
 
+// Keep the desktop preview when a mouse is connected to a tablet. Touch-only
+// grids otherwise mount a second copy of the metadata and a gradient per tile.
+const hover = isMobile && typeof window.matchMedia === "function" ? window.matchMedia("(any-hover: hover)") : null;
+function listenHover(changed: () => void) {
+  hover?.addEventListener("change", changed);
+  return () => hover?.removeEventListener("change", changed);
+}
+const hasHover = () => hover?.matches ?? true;
+
 /** Shared visual body for source titles and provider entries; navigation stays with each caller. */
 export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact, detailed, meta: metaLine }: PosterCardProps) {
   const { t } = useTranslation();
+  const preview = useSyncExternalStore(listenHover, hasHover);
   const meta = metaLine ?? (detailed ? [
     type && prettifyTypeLabel(type, type.toUpperCase(), t),
     year,
@@ -138,7 +149,8 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   // The poster downloads once its card nears the screen - see useNearViewport.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
   return <>
-    <div ref={frameRef} className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20">
+    <div ref={frameRef} className={cn("relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border",
+      preview && "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
       {posterUrl ? <SmoothImage
         src={nearScreen ? posterUrl : undefined}
         srcSet={posterSrcSet}
@@ -149,7 +161,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         // transform. That layer bookkeeping cost scales with how many cards have accumulated as
         // more catalog pages load, working against scroll performance instead of for it - the
         // opposite of what `will-change` is supposed to buy here.
-        className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:will-change-transform"
+        className={cn("h-full w-full", preview && "transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:will-change-transform")}
       /> : <div className="flex h-full items-center justify-center px-3 text-center text-sm text-muted">{t("common.noPoster")}</div>}
       <SourceBadge source={source} />
       {detailed && rating != null && rating > 0 && (
@@ -159,7 +171,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         </span>
       )}
       {/* What the hover tells. A detailed card has the rest in plain sight: there only a description is worth it. */}
-      {(!detailed || description) && <>
+      {preview && (!detailed || description) && <>
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
         {!detailed && genres && genres.length > 0 && (
@@ -182,7 +194,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         ) : null}
       </div>
       </>}
-      {progress !== undefined && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100"><div className="h-full bg-red-500" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></div>}
+      {preview && progress !== undefined && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100"><div className="h-full bg-red-500" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></div>}
     </div>
     <p className={cn("mt-3 line-clamp-2 select-text text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text", detailed ? "mobile:mt-2.5 mobile:text-[15px] mobile:leading-[1.25]" : "mobile:mt-2 mobile:text-[13px] mobile:leading-[1.25]")}>{title}</p>
     {detailed ? <>
