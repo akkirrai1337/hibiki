@@ -261,6 +261,12 @@ export async function getMediaByMalIds(malIds: number[]): Promise<AniListMedia[]
   return media;
 }
 
+/** The MyAnimeList id of an AniList title: public data, no account needed. Null when it has none. */
+export async function malIdOfAniList(aniListId: number): Promise<number | null> {
+  const data = await anilistQuery<{ Media: { idMal?: number | null } | null }>(null, "query ($id: Int) { Media(id: $id, type: ANIME) { idMal } }", { id: aniListId });
+  return data.Media?.idMal ?? null;
+}
+
 export async function searchMedia(token: string | null, query: string, perPage = 10): Promise<AniListMedia[]> {
   const data = await anilistQuery<{ Page: { media: AniListMedia[] | null } }>(
     token,

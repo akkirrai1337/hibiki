@@ -100,7 +100,9 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
       <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
       {factsLine}
       {story}
-      <div className="mt-6 flex flex-wrap items-center gap-2.5">
+      {/* Wider than the text column above (42rem): with the trackers' chip the row no longer fits in
+          it, and the art it runs over is behind it anyway. Never past the window's edge. */}
+      <div className="mt-6 flex w-[min(60rem,calc(100vw-var(--sidebar-width,236px)-4rem))] flex-wrap items-center gap-2.5">
         {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex h-12 items-center gap-2.5 rounded-full bg-text px-7 text-[15px] font-bold text-bg shadow-[0_10px_30px_rgba(0,0,0,.25)] transition-opacity hover:opacity-90"><Play className="h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
           : <span className="inline-flex h-12 items-center gap-2 rounded-full bg-text/10 px-7 text-sm font-bold text-text/70">{episodesLoading && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}{episodesLoading ? t("detail.loadingEpisodes") : t("detail.noEpisodes")}</span>}
         <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />

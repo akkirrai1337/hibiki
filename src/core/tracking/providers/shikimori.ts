@@ -251,6 +251,24 @@ export const shikimoriProvider: TrackerProvider = {
     return toDetails(anime, facts.get(mediaId));
   },
 
+  async search(token, query, limit) {
+    const q = query.trim();
+    if (!q) return [];
+    const params = new URLSearchParams({ search: q, limit: String(limit) });
+    const animes = ensureOk(await request<ShikimoriAnime[]>({ url: `${BASE}/api/animes?${params.toString()}`, headers: bearer(token) }), "search");
+    // Shikimori's anime ids are MyAnimeList's: the shared id without a lookup per result.
+    return animes.map((anime) => toDetails(anime, { malId: anime.id, description: null }));
+  },
+
+  async entry(token, viewerId, mediaId) {
+    const media = await this.media(token, mediaId);
+    const rates = ensureOk(await request<ShikimoriRate[]>({
+      url: `${BASE}/api/v2/user_rates?user_id=${viewerId}&target_id=${mediaId}&target_type=Anime`,
+      headers: bearer(token),
+    }), "entry");
+    return { media, entry: rates[0] ? entryOf(rates[0]) : null };
+  },
+
   async save(token, viewerId, mediaId, change: TrackerEntryChange) {
     // One call for a new entry and an existing one alike, as Tachiyomi's Shikimori tracker does.
     const userRate: Record<string, unknown> = { user_id: viewerId, target_id: mediaId, target_type: "Anime" };

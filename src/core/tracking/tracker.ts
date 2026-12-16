@@ -55,6 +55,11 @@ function emitChanged(): void {
   getPlatform().events.emit(IPC.trackingChanged, TRACKER);
 }
 
+/** The token for a push the app makes on its own: none while syncing is turned off. */
+async function syncToken(): Promise<string | null> {
+  return (await loadSession(TRACKER)).syncOff ? null : activeToken();
+}
+
 /** The token to send, or null when signed out, ran out, or refused before. */
 async function activeToken(): Promise<string | null> {
   const session = await loadSession(TRACKER);
@@ -87,6 +92,7 @@ export async function getAccount(): Promise<TrackerAccount> {
     expiresAt: session.expiresAt ?? null,
     needsSignIn: Boolean(session.accessToken) && (Boolean(session.needsSignIn) || expired),
     signInError: session.signInError ?? null,
+    sync: !session.syncOff,
   };
 }
 
@@ -134,6 +140,7 @@ export async function completeSignIn(url: string): Promise<void> {
   try {
     const user = await getViewer(redirect.accessToken);
     await saveSession(TRACKER, {
+      syncOff: session.syncOff,
       accessToken: redirect.accessToken,
       expiresAt: redirect.expiresInSeconds != null ? Date.now() + redirect.expiresInSeconds * 1000 : null,
       user,
@@ -150,7 +157,7 @@ export async function completeSignIn(url: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   // Links stay: they describe titles, not the account, and are right for whoever signs in next.
-  await saveSession(TRACKER, {});
+  await saveSession(TRACKER, { syncOff: (await loadSession(TRACKER)).syncOff });
   logger.info("tracking", "AniList signed out");
   emitChanged();
 }
@@ -327,7 +334,7 @@ export function onLibraryChanged(change: { sourceId: string; animeId: string; an
   const category = change.category;
   const key = `${change.sourceId}/${change.animeId}`;
   serialize(key, async () => {
-    const token = await activeToken();
+    const token = await syncToken();
     if (!token) return;
     logger.debug("tracking", `${key}: library ${change.previous ?? "none"} -> ${category}, pushing to AniList`);
     const row = await ensureLink(token, change.sourceId, change.animeId, change.anime);
@@ -350,7 +357,7 @@ async function tracksProgress(row: LinkRow): Promise<boolean> {
 /** An episode was just watched to the end (api/library.ts's progress.upsert). */
 export function onEpisodeWatched(sourceId: string, animeId: string): void {
   serialize(`${sourceId}/${animeId}`, async () => {
-    const token = await activeToken();
+    const token = await syncToken();
     if (!token) return;
     const row = await getLinkRow(sourceId, animeId);
     if (!row || !(await tracksProgress(row))) {
@@ -428,9 +435,11 @@ export function setLink(sourceId: string, animeId: string, mediaId: number | nul
     const row: LinkRow = { tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, linkedBy: "user", checkedAt: Date.now() };
     await writeLinkRow(row);
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to AniList ${media.id} "${row.remoteTitle}"`);
-    const local = await libraryRow(sourceId, animeId);
-    if (local) await pushCategory(token, row, local.category as LibraryCategory);
-    await pushProgress(token, row, sourceId, animeId);
+    if (!(await loadSession(TRACKER)).syncOff) {
+      const local = await libraryRow(sourceId, animeId);
+      if (local) await pushCategory(token, row, local.category as LibraryCategory);
+      await pushProgress(token, row, sourceId, animeId);
+    }
     emitChanged();
     return linkView(token, row);
   }, null);

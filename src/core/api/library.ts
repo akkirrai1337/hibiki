@@ -6,7 +6,7 @@ import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { deviceId } from "../sync/changes";
 import { requestSync } from "../sync/client";
-import { onEpisodeWatched, onLibraryChanged } from "../tracking/tracker";
+import { onEpisodeWatched, onLibraryChanged } from "../tracking/hooks";
 
 const getDb = () => getPlatform().db.get();
 

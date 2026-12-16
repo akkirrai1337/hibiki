@@ -199,6 +199,7 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
     importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImportFile, sourceId, fileName, content),
+    setSync: (tracker: TrackerId, on: boolean): Promise<void> => ipcRenderer.invoke(IPC.trackingSetSync, tracker, on),
     watchTarget: (tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget> =>
       ipcRenderer.invoke(IPC.trackingWatchTarget, tracker, mediaId, sourceId),
     list: (tracker: TrackerId, refresh?: boolean): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker, refresh),

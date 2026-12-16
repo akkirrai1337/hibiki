@@ -1,0 +1,167 @@
+// MyAnimeList/Shikimori live sync over a real migrated database (node:sqlite, as repositories.test.ts).
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AnimeTitle, TrackerMediaDetails } from "@shared/types";
+import * as schema from "../db/schema";
+import { library, trackerLinks, watchProgress } from "../db/schema";
+import { applyMigrations, type MigrationJournal } from "../db/migrate";
+import { installPlatform } from "../platform";
+import type { Platform } from "../../platform/types";
+import type { TrackerEntry, TrackerProvider } from "./provider";
+
+vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+const session = { accessToken: "token", user: { id: 7, name: "someone", avatarUrl: null }, syncOff: false };
+vi.mock("./session", () => ({ loadSession: async () => session }));
+const aniListSearch = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock("./anilist", () => ({
+  malIdOfAniList: vi.fn(async () => 1),
+  searchMedia: (...args: unknown[]) => aniListSearch(...(args as [])),
+  aniListNames: (media: { title: { romaji: string } }) => [media.title.romaji, "Ковбой Бибоп"],
+  aniListYear: () => 1998,
+}));
+vi.mock("./oauth", () => ({
+  TrackerSignedOutError: class extends Error {},
+  emitTrackingChanged: vi.fn(),
+  withToken: (_tracker: string, _provider: unknown, work: (token: string, viewerId: number) => Promise<unknown>) => work("token", 7),
+}));
+
+const { getLink, onEpisodeWatched, onLibraryChanged } = await import("./liveSync");
+
+const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
+const journal = JSON.parse(readFileSync(`${migrationsDir}/meta/_journal.json`, "utf-8")) as MigrationJournal;
+const sqlByTag = Object.fromEntries(
+  readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).map((name) => [name.replace(/\.sql$/, ""), readFileSync(`${migrationsDir}/${name}`, "utf-8")]),
+);
+
+async function freshDb() {
+  const sqlite = new DatabaseSync(":memory:");
+  const values = (sql: string, params: unknown[]) => sqlite.prepare(sql).all(...(params as SQLInputValue[])).map((row) => Object.values(row));
+  const db = drizzle(async (sql, params, method) => {
+    if (method === "run") {
+      sqlite.prepare(sql).run(...(params as SQLInputValue[]));
+      return { rows: [] };
+    }
+    const rows = values(sql, params);
+    return { rows: method === "get" ? (rows[0] as unknown as unknown[]) : rows };
+  }, { schema });
+  await applyMigrations(journal, sqlByTag, { exec: async (sql) => void sqlite.exec(sql), values: async (sql) => values(sql, []) }, async (text) => createHash("sha256").update(text).digest("hex"));
+  installPlatform({ db: { get: () => db } } as unknown as Platform);
+  return db;
+}
+
+const bebop: TrackerMediaDetails = { id: 1, malId: 1, title: "Cowboy Bebop", altTitle: null, names: ["Cowboy Bebop"], year: 1998, format: "TV", episodes: 26, coverUrl: null, url: "", description: null };
+
+function fakeProvider(entry: TrackerEntry | null = null) {
+  const save = vi.fn(async () => undefined);
+  const search = vi.fn(async () => [bebop]);
+  const provider: TrackerProvider = {
+    id: "mal",
+    name: "MyAnimeList",
+    redirectUri: "hibiki://mal-auth",
+    configured: () => true,
+    authorizeUrl: () => "",
+    parseRedirect: () => null,
+    exchangeCode: vi.fn(),
+    refreshTokens: vi.fn(),
+    viewer: vi.fn(),
+    media: vi.fn(async () => bebop),
+    search,
+    entry: vi.fn(async () => ({ media: bebop, entry })),
+    save,
+    library: vi.fn(),
+  };
+  return { provider, save, search };
+}
+
+const anime = { id: "651", sourceId: "src", russianName: "Ковбой Бибоп", englishName: "Cowboy Bebop", year: 1998, type: "tv" } as unknown as AnimeTitle;
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+type Db = Awaited<ReturnType<typeof freshDb>>;
+
+async function addToLibrary(db: Db, category = "watching") {
+  await db.insert(library).values({ sourceId: "src", animeId: "651", category, addedAt: 1, animeJson: JSON.stringify(anime) }).run();
+}
+
+async function watched(db: Db, episode: number) {
+  await db.insert(watchProgress).values({ sourceId: "src", titleId: "651", episodeId: `e${episode}`, episodeNumber: episode, positionMs: 1, durationMs: 1, watched: true, updatedAt: 1 }).run();
+}
+
+let db: Db;
+beforeEach(async () => {
+  db = await freshDb();
+  session.syncOff = false;
+});
+
+describe("MyAnimeList/Shikimori live sync", () => {
+  it("links by the id an AniList link gives, with no search, and sends the category", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    const { provider, save, search } = fakeProvider();
+    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    await settle();
+    expect(search).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith("token", 7, 1, { status: "watching" });
+  });
+
+  it("sends a finished episode forward only, for a title in the library", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await watched(db, 3);
+    const { provider, save } = fakeProvider({ status: "watching", progress: 5, score: null, updatedAt: null });
+    onEpisodeWatched(provider, "src", "651");
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+
+    const behind = fakeProvider({ status: "watching", progress: 1, score: null, updatedAt: null });
+    onEpisodeWatched(behind.provider, "src", "651");
+    await settle();
+    expect(behind.save).toHaveBeenCalledWith("token", 7, 1, { progress: 3 });
+  });
+
+  it("writes nothing for a title outside the library linked on its own", async () => {
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await watched(db, 3);
+    const { provider, save } = fakeProvider();
+    onEpisodeWatched(provider, "src", "651");
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing while syncing is off", async () => {
+    session.syncOff = true;
+    await addToLibrary(db);
+    await watched(db, 3);
+    const { provider, save } = fakeProvider();
+    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not link again a title unlinked by hand", async () => {
+    await addToLibrary(db);
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: null, remoteTitle: null, linkedBy: "user", checkedAt: 1 }).run();
+    const { provider, search } = fakeProvider();
+    expect(await getLink(provider, "src", "651")).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it("finds the shared id through AniList's search for a title a source names in Russian only", async () => {
+    aniListSearch.mockResolvedValueOnce([{ id: 1, idMal: 1, title: { romaji: "Cowboy Bebop" }, format: "TV" }]);
+    await db.insert(library).values({ sourceId: "src", animeId: "651", category: "watching", addedAt: 1, animeJson: JSON.stringify({ ...anime, englishName: "Ковбой Бибоп" }) }).run();
+    const { provider, search } = fakeProvider();
+    const link = await getLink(provider, "src", "651");
+    expect(search).not.toHaveBeenCalled();
+    expect(link?.media.id).toBe(1);
+  });
+
+  it("links by name on a sure match when nothing else knows the id", async () => {
+    await addToLibrary(db);
+    const { provider, search } = fakeProvider();
+    const link = await getLink(provider, "src", "651");
+    expect(search).toHaveBeenCalled();
+    expect(link?.media.id).toBe(1);
+  });
+});

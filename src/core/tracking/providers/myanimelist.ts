@@ -54,6 +54,10 @@ interface MalListStatus {
   updated_at?: string | null;
 }
 
+interface MalAnimeWithStatus extends MalAnime {
+  my_list_status?: MalListStatus | null;
+}
+
 interface MalListPage {
   data?: Array<{ node: MalAnime; list_status?: MalListStatus | null }> | null;
   paging?: { next?: string | null } | null;
@@ -174,6 +178,20 @@ export const myAnimeListProvider: TrackerProvider = {
 
   async media(token, mediaId) {
     return toDetails(ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${MEDIA_FIELDS}`, headers: bearer(token) }), "title"));
+  },
+
+  async search(token, query, limit) {
+    // MAL refuses a query shorter than 3 characters or longer than 64.
+    const q = query.trim().slice(0, 64);
+    if (q.length < 3) return [];
+    const params = new URLSearchParams({ q, limit: String(limit), fields: MEDIA_FIELDS, nsfw: "true" });
+    const page = ensureOk(await request<MalListPage>({ url: `${API}/anime?${params.toString()}`, headers: bearer(token) }), "search");
+    return (page.data ?? []).map((row) => toDetails(row.node));
+  },
+
+  async entry(token, _viewerId, mediaId) {
+    const anime = ensureOk(await request<MalAnimeWithStatus>({ url: `${API}/anime/${mediaId}?fields=${MEDIA_FIELDS},my_list_status`, headers: bearer(token) }), "title");
+    return { media: toDetails(anime), entry: anime.my_list_status ? entryOf(anime.my_list_status) : null };
   },
 
   async save(token, _viewerId, mediaId, change: TrackerEntryChange) {

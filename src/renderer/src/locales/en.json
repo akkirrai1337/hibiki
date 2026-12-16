@@ -1010,8 +1010,7 @@
       "signOut": "Sign out",
       "waiting": "Finish signing in in the browser, then come back here.",
       "expired": "Your AniList sign-in has expired. Sign in again to keep syncing.",
-      "signInFailed": "Couldn't sign in: {{error}}",
-      "howItWorks": "Progress goes up as you finish episodes, and picking a category here sets the status there. Syncing never deletes anything on AniList on its own."
+      "signInFailed": "Couldn't sign in: {{error}}"
     },
     "import": {
       "title": "Import into the library",
@@ -1028,15 +1027,15 @@
       "service": "Service"
     },
     "link": {
-      "chipUnlinked": "Link AniList",
+      "chipUnlinked": "Link a tracker",
       "notOnList": "Not on your list",
-      "dialogTitle": "AniList",
+      "dialogTitle": "Trackers",
       "linkedAuto": "Matched automatically",
       "linkedUser": "Picked by you",
-      "search": "Search AniList",
+      "search": "Search {{name}}",
       "noResults": "Nothing found",
-      "open": "Open on AniList",
-      "none": "This title isn't linked yet. Pick it on AniList, and its progress will sync from now on.",
+      "open": "Open on {{name}}",
+      "none": "Not linked to {{name}} yet. Pick the title and progress starts syncing.",
       "episodes": "{{count}} ep.",
       "favourite": "Favourite",
       "addFavourite": "Add to favourites",
@@ -1044,7 +1043,9 @@
       "remove": "Remove from list",
       "removeAction": "Remove",
       "removeConfirm": "Remove “{{title}}” from your AniList list? This title will stop syncing.",
-      "wrongTitle": "Wrong title?"
+      "wrongTitle": "Wrong title?",
+      "pick": "Pick the title",
+      "syncOff": "syncing is off"
     },
     "status": {
       "watching": "Watching",
@@ -1056,7 +1057,11 @@
     },
     "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
     "signedOutHint": "Sign in to see and change your {{name}} list on the Trackers screen and import it into the library.",
-    "listOnly": "Your list is on the Trackers screen. Nothing is sent to {{name}} by itself: only what you change there."
+    "sync": {
+      "title": "Mark what you watch on {{name}}",
+      "on": "Finished episodes and category changes in the library go to {{name}} on their own. Progress only goes up; nothing is deleted.",
+      "off": "Nothing goes to {{name}} on its own. The list, edits on the Trackers screen and imports still work."
+    }
   },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",
