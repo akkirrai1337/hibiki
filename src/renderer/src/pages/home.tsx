@@ -17,7 +17,7 @@ import { isMobile } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
 import { useContinueWatching } from "@/lib/continueWatching";
 import { useUiStore } from "@/stores/uiStore";
-import { pickRelevanceSort } from "@/lib/catalogSort";
+import { homeOrder } from "@/lib/catalogSort";
 import { isCellular, isDataSaverActive } from "@/lib/connectionQuality";
 import { useNetworkPrefsStore, type HomeRefreshMode } from "@/stores/networkPrefsStore";
 import type { AnimeTitle } from "@shared/types";
@@ -105,14 +105,9 @@ export function CatalogPage() {
   // that sort id - a source can change its own sort ids between versions, and silently falling back
   // to the auto-guess is safer than sending a now-nonexistent id to the source.
   const homeSortOverride = useUiStore((s) => (source ? s.homeSortBySource[source.id] : undefined));
-  const sortOptions = settings.data?.sortOptions ?? [];
-  const sortMode = (homeSortOverride && sortOptions.some((o) => o.id === homeSortOverride))
-    ? homeSortOverride
-    : pickRelevanceSort(sortOptions);
-  // A saved catalog counts: it is what the source answered last time, and waiting for a refetch
-  // would put the old network round trip back in front of every row.
+  // Yummy's genre lookup runs alongside the rows. Other sources declare their own orders.
+  const { ready: settingsReady, sort: sortMode } = homeOrder(source?.id, homeSortOverride, settings);
   const homeRefresh = useNetworkPrefsStore((st) => st.homeRefresh);
-  const settingsReady = settings.isFetched || settings.data !== undefined;
   const heroPersisted = usePersistedQueryOptions("hero", source?.id, sortMode ?? "", () => hibiki.sources.search(source!.id, { limit: HERO_SLIDE_COUNT, sort: sortMode }));
   const hero = useQuery({
     queryKey: ["hero", source?.id, sortMode ?? ""],

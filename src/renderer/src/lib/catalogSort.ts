@@ -1,5 +1,18 @@
 import type { TFunction } from "i18next";
-import type { SearchFilterOption } from "@shared/types";
+import type { SearchFilterCatalog, SearchFilterOption } from "@shared/types";
+import { YUMMY_ID, YUMMY_SORTS } from "@shared/builtInSources";
+
+export function homeOrder(sourceId: string | undefined, override: string | undefined,
+  settings: { data: SearchFilterCatalog | undefined; isFetched: boolean }) {
+  if (sourceId === YUMMY_ID) {
+    return { ready: true, sort: override && YUMMY_SORTS.includes(override) ? override : "relevance" };
+  }
+  const options = settings.data?.sortOptions ?? [];
+  return {
+    ready: settings.isFetched || settings.data !== undefined,
+    sort: override && options.some(option => option.id === override) ? override : pickRelevanceSort(options),
+  };
+}
 
 const keyOf = (value: string) => value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
 

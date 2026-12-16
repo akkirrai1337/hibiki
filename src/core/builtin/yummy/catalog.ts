@@ -1,12 +1,11 @@
 // Search, the filters it takes, the latest releases and a title's page.
 import type { AnimeTitle, FilterValue, SearchFilterCatalog, SearchFilterOption, SearchRequest, TitleExtras } from "@shared/types";
+import { YUMMY_SORTS } from "@shared/builtInSources";
 import type { SourceContext } from "../types";
 import { LISTS } from "./account";
 import { callApi, get, isSignedIn, text, withQuery } from "./api";
 import { scheduleToTitle, toSimilar, toTitle, type YummyTitle } from "./titles";
 
-// Checked against the live API: "votes" and "comments" answer HTTP 400.
-const SORTS = ["top", "title", "year", "rating", "rating_counters", "views", "random", "id"];
 /** The ones the API would run from the lowest up: the least watched first, the oldest first. */
 const HIGHEST_FIRST = ["year", "rating", "rating_counters", "views", "id"];
 const TYPES = ["tv", "movie", "ova", "special", "ona", "shortfilm", "shorttv"];
@@ -39,7 +38,7 @@ export async function search(context: SourceContext, request: SearchRequest): Pr
   const filters: Filters = request.filters ?? {};
   const query = request.query?.trim() ?? "";
   // A text search comes ordered by relevance already; browsing wants the top list.
-  const sort = request.sort && request.sort !== "relevance" ? (SORTS.includes(request.sort) ? request.sort : null) : query ? null : "top";
+  const sort = request.sort && request.sort !== "relevance" ? (YUMMY_SORTS.includes(request.sort) ? request.sort : null) : query ? null : "top";
   const year = rangeOf(filters.year);
   const rating = rangeOf(filters.rating);
   const episodes = rangeOf(filters.episodes);
@@ -107,7 +106,7 @@ export async function filterCatalog(context: SourceContext): Promise<SearchFilte
     if (id && !byId.has(id)) byId.set(id, { id, title: text(genre.title) ?? id });
   }
   return {
-    sortOptions: ["relevance", ...SORTS].map(option),
+    sortOptions: YUMMY_SORTS.map(option),
     filters: [
       { id: "type", title: "Type", type: "multi", options: TYPES.map(option) },
       { id: "status", title: "Status", type: "multi", options: STATUSES.map(option) },
