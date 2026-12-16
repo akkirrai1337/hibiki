@@ -33,6 +33,15 @@
                 <data android:scheme="hibiki" android:host="anilist-auth" />
             </intent-filter>
 
+            <!-- Shikimori's and MyAnimeList's sign-ins come back the same way (core/tracking/oauth.ts). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hibiki" android:host="shikimori-auth" />
+                <data android:scheme="hibiki" android:host="mal-auth" />
+            </intent-filter>
+
         </activity>
 
         <service

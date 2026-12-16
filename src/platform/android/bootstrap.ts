@@ -4,7 +4,7 @@
 // lib/hibiki.ts reads window.hibiki once at import time.
 import type { HibikiApi, PipAction } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { AppUpdate, DeepLinkTarget, DownloadProgress, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
+import type { AppUpdate, DeepLinkTarget, DownloadProgress, TrackerId, TrackerImportProgress, UpdateDownloadProgress } from "@shared/types";
 import { parseDeepLink } from "../../core/deepLink";
 import { createCoreApi } from "../../core/api";
 import { installMissingSources } from "../../core/api/sourceAutoInstall";
@@ -124,7 +124,7 @@ export async function installAndroidHibiki(): Promise<void> {
     },
     tracking: {
       ...core.tracking,
-      onChanged: (callback) => events.on(IPC.trackingChanged, () => callback()),
+      onChanged: (callback) => events.on(IPC.trackingChanged, (tracker) => callback(tracker as TrackerId)),
       onImportProgress: (callback) => events.on(IPC.trackingImportProgress, (progress) => callback(progress as TrackerImportProgress)),
     },
     downloads: {
@@ -302,7 +302,7 @@ export async function installAndroidHibiki(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") logImageStats();
   });
-  // AniList's sign-in comes back as hibiki://anilist-auth, a new-episode notice opens
+  // A tracker's sign-in comes back as hibiki://<tracker>-auth, a new-episode notice opens
   // hibiki://watch/...: to a running app as an event, or as the link the app was (re)started with.
   void HibikiApp.addListener("deepLink", (event) => openLink(event.url));
   void HibikiApp.takeLaunchUrl().then(({ url }) => url && openLink(url)).catch(() => undefined);

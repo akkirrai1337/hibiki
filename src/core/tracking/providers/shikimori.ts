@@ -1,0 +1,257 @@
+// Shikimori: OAuth2 authorization code (no PKCE, a client secret instead), REST v2 for the account's
+// rates, REST v1 for titles, and a GraphQL call for what REST leaves out - the MAL id (the key the
+// services share) and the synopsis as plain text.
+//
+// The site requires a User-Agent naming the application and allows 5 requests a second / 90 a
+// minute, so every request goes through one queue spaced for the minute limit. Access tokens live a
+// day; the refresh token renews them.
+import type { TrackerEntryChange, TrackerMediaDetails, TrackerStatus } from "@shared/types";
+import { logger } from "../../logger";
+import { createJsonClient, type JsonResponse } from "../http";
+import { TrackerAuthError, clampScore, parseCodeRedirect, timeOf, type TrackerEntry, type TrackerLibraryItem, type TrackerProvider, type TrackerTokens } from "../provider";
+
+declare const __SHIKIMORI_CLIENT_ID__: string | undefined;
+declare const __SHIKIMORI_CLIENT_SECRET__: string | undefined;
+
+const BASE = "https://shikimori.one";
+export const SHIKIMORI_REDIRECT = "hibiki://shikimori-auth";
+/** The GraphQL API's page size. */
+const BATCH = 50;
+/** The v2 rates index's largest page. */
+const RATES_PAGE = 1000;
+
+const request = createJsonClient({ name: "Shikimori", minGapMs: 700, userAgent: "hibiki" });
+
+function clientId(): string {
+  return typeof __SHIKIMORI_CLIENT_ID__ === "string" ? __SHIKIMORI_CLIENT_ID__.trim() : "";
+}
+
+function clientSecret(): string {
+  return typeof __SHIKIMORI_CLIENT_SECRET__ === "string" ? __SHIKIMORI_CLIENT_SECRET__.trim() : "";
+}
+
+interface OAuthTokens {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
+}
+
+interface ShikimoriAnime {
+  id: number;
+  name: string;
+  russian?: string | null;
+  kind?: string | null;
+  episodes?: number | null;
+  episodes_aired?: number | null;
+  aired_on?: string | null;
+  image?: { original?: string | null; preview?: string | null } | null;
+  url?: string | null;
+}
+
+interface ShikimoriRate {
+  id: number;
+  target_id: number;
+  score: number;
+  status: string;
+  episodes: number;
+  updated_at?: string | null;
+}
+
+interface Facts {
+  malId: number | null;
+  description: string | null;
+}
+
+const STATUS_FROM: Record<string, TrackerStatus> = {
+  planned: "planned",
+  watching: "watching",
+  rewatching: "rewatching",
+  completed: "completed",
+  on_hold: "on_hold",
+  dropped: "dropped",
+};
+
+function bearer(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
+}
+
+function ensureOk<T>(response: JsonResponse<T>, what: string): T {
+  if (response.status === 401) throw new TrackerAuthError(`Shikimori refused the token (${what})`);
+  if (response.status < 200 || response.status >= 300) throw new Error(`Shikimori ${what} failed: HTTP ${response.status}`);
+  if (response.data == null) throw new Error(`Shikimori ${what}: no data in the answer`);
+  return response.data;
+}
+
+/** The token endpoint: a 400/401 there means the code or refresh token is no good any more. */
+function tokensFrom(response: JsonResponse<OAuthTokens>, what: string): TrackerTokens {
+  if (response.status === 400 || response.status === 401) throw new TrackerAuthError(`Shikimori refused the ${what}`);
+  const data = ensureOk(response, what);
+  if (!data.access_token) throw new Error(`Shikimori ${what}: no token in the answer`);
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: Date.now() + (data.expires_in ?? 24 * 60 * 60) * 1000,
+  };
+}
+
+function tokenCall(values: Record<string, string>, what: string): Promise<TrackerTokens> {
+  return request<OAuthTokens>({
+    url: `${BASE}/oauth/token`,
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...values }).toString(),
+  }).then((response) => tokensFrom(response, what));
+}
+
+/** Image and page paths come relative to the site. */
+function absolute(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return path.startsWith("http") ? path : `${BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+function chunks<T>(values: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) result.push(values.slice(index, index + size));
+  return result;
+}
+
+/**
+ * The MAL id and synopsis for Shikimori ids. Best effort: a failed batch leaves its titles without
+ * a shared id (in a combined view they then stay apart) rather than failing the whole list.
+ */
+async function factsFor(token: string, ids: number[]): Promise<Map<number, Facts>> {
+  const facts = new Map<number, Facts>();
+  const query = `query ($ids: String) { animes(ids: $ids, limit: ${BATCH}) { id malId description } }`;
+  for (const batch of chunks(ids, BATCH)) {
+    try {
+      const response = await request<{ data?: { animes?: Array<{ id: string; malId?: string | null; description?: string | null }> } }>({
+        url: `${BASE}/api/graphql`,
+        method: "POST",
+        headers: { ...bearer(token), "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables: { ids: batch.join(",") } }),
+      });
+      for (const anime of ensureOk(response, "title lookup").data?.animes ?? []) {
+        const malId = Number(anime.malId);
+        facts.set(Number(anime.id), { malId: Number.isInteger(malId) && malId > 0 ? malId : null, description: anime.description ?? null });
+      }
+    } catch (error) {
+      if (error instanceof TrackerAuthError) throw error;
+      logger.warn("tracking", `Shikimori title lookup failed for ${batch.length} title(s): ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return facts;
+}
+
+function toDetails(anime: ShikimoriAnime, facts: Facts | undefined): TrackerMediaDetails {
+  const russian = anime.russian?.trim() || null;
+  const year = Number(anime.aired_on?.slice(0, 4));
+  return {
+    id: anime.id,
+    malId: facts?.malId ?? null,
+    title: anime.name,
+    altTitle: russian && russian !== anime.name ? russian : null,
+    names: [anime.name, russian].filter((name): name is string => Boolean(name)),
+    year: Number.isInteger(year) && year > 0 ? year : null,
+    format: anime.kind ?? null,
+    episodes: anime.episodes && anime.episodes > 0 ? anime.episodes : null,
+    coverUrl: absolute(anime.image?.original ?? anime.image?.preview),
+    url: absolute(anime.url) ?? `${BASE}/animes/${anime.id}`,
+    description: facts?.description ?? null,
+  };
+}
+
+function entryOf(rate: ShikimoriRate): TrackerEntry {
+  return {
+    status: STATUS_FROM[rate.status] ?? null,
+    progress: rate.episodes ?? 0,
+    score: rate.score > 0 ? rate.score : null,
+    updatedAt: timeOf(rate.updated_at),
+  };
+}
+
+async function animesByIds(token: string, ids: number[]): Promise<Map<number, ShikimoriAnime>> {
+  const animes = new Map<number, ShikimoriAnime>();
+  for (const batch of chunks(ids, BATCH)) {
+    const page = ensureOk(await request<ShikimoriAnime[]>({
+      url: `${BASE}/api/v1/animes?ids=${batch.join(",")}&limit=${BATCH}`,
+      headers: bearer(token),
+    }), "titles");
+    for (const anime of page) animes.set(anime.id, anime);
+  }
+  return animes;
+}
+
+async function allRates(token: string, viewerId: number): Promise<ShikimoriRate[]> {
+  const rates = new Map<number, ShikimoriRate>();
+  for (let page = 1; page <= 50; page++) {
+    const batch = ensureOk(await request<ShikimoriRate[]>({
+      url: `${BASE}/api/v2/user_rates?user_id=${viewerId}&target_type=Anime&page=${page}&limit=${RATES_PAGE}`,
+      headers: bearer(token),
+    }), "list");
+    const before = rates.size;
+    for (const rate of batch) rates.set(rate.id, rate);
+    // A short page is the last; one that brought nothing new means the server ignores paging.
+    if (batch.length < RATES_PAGE || rates.size === before) break;
+  }
+  return [...rates.values()];
+}
+
+export const shikimoriProvider: TrackerProvider = {
+  id: "shikimori",
+  name: "Shikimori",
+  redirectUri: SHIKIMORI_REDIRECT,
+  configured: () => clientId() !== "" && clientSecret() !== "",
+
+  authorizeUrl(state) {
+    const params = new URLSearchParams({ client_id: clientId(), redirect_uri: SHIKIMORI_REDIRECT, response_type: "code", scope: "user_rates", state });
+    return `${BASE}/oauth/authorize?${params.toString()}`;
+  },
+
+  parseRedirect: (url) => parseCodeRedirect(url, SHIKIMORI_REDIRECT),
+
+  exchangeCode: (code) => tokenCall({ grant_type: "authorization_code", code, redirect_uri: SHIKIMORI_REDIRECT }, "sign-in code"),
+
+  refreshTokens: (refreshToken) => tokenCall({ grant_type: "refresh_token", refresh_token: refreshToken }, "refresh token"),
+
+  async viewer(token) {
+    const user = ensureOk(await request<{ id: number; nickname: string; avatar?: string | null; image?: { x160?: string | null } | null }>({
+      url: `${BASE}/api/v1/users/whoami`,
+      headers: bearer(token),
+    }), "profile");
+    return { id: user.id, name: user.nickname, avatarUrl: absolute(user.image?.x160 ?? user.avatar) };
+  },
+
+  async media(token, mediaId) {
+    const anime = ensureOk(await request<ShikimoriAnime>({ url: `${BASE}/api/v1/animes/${mediaId}`, headers: bearer(token) }), "title");
+    const facts = await factsFor(token, [mediaId]);
+    return toDetails(anime, facts.get(mediaId));
+  },
+
+  async save(token, viewerId, mediaId, change: TrackerEntryChange) {
+    // One call for a new entry and an existing one alike, as Tachiyomi's Shikimori tracker does.
+    const userRate: Record<string, unknown> = { user_id: viewerId, target_id: mediaId, target_type: "Anime" };
+    if (change.status) userRate.status = change.status;
+    if (change.progress != null) userRate.episodes = Math.max(0, Math.floor(change.progress));
+    if (change.score != null) userRate.score = clampScore(change.score);
+    ensureOk(await request<ShikimoriRate>({
+      url: `${BASE}/api/v2/user_rates`,
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ user_rate: userRate }),
+    }), "save");
+  },
+
+  async library(token, viewerId): Promise<TrackerLibraryItem[]> {
+    const rates = await allRates(token, viewerId);
+    const ids = [...new Set(rates.map((rate) => rate.target_id))];
+    const animes = await animesByIds(token, ids);
+    const facts = await factsFor(token, ids);
+    const items: TrackerLibraryItem[] = [];
+    for (const rate of rates) {
+      const anime = animes.get(rate.target_id);
+      if (anime) items.push({ media: toDetails(anime, facts.get(anime.id)), entry: entryOf(rate) });
+      else logger.debug("tracking", `Shikimori rate ${rate.id}: title ${rate.target_id} not returned, left out`);
+    }
+    return items;
+  },
+};

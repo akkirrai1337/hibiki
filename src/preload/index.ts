@@ -51,11 +51,14 @@ import type {
   XpEvent,
   MemorySnapshot,
   TrackerAccount,
+  TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
+  TrackerListEntry,
   TrackerMedia,
+  TrackerMediaDetails,
 } from "@shared/types";
 
 const api: HibikiApi = {
@@ -180,7 +183,7 @@ const api: HibikiApi = {
   },
   tracking: {
     account: (tracker: TrackerId): Promise<TrackerAccount> => ipcRenderer.invoke(IPC.trackingAccount, tracker),
-    signIn: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignIn, tracker),
+    signIn: (tracker: TrackerId, inApp?: boolean): Promise<void> => ipcRenderer.invoke(IPC.trackingSignIn, tracker, inApp),
     signOut: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignOut, tracker),
     getLink: (tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null> =>
       ipcRenderer.invoke(IPC.trackingGetLink, tracker, sourceId, animeId),
@@ -193,13 +196,19 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.trackingSetFavourite, tracker, sourceId, animeId, favourite),
     importLibrary: (tracker: TrackerId, sourceId: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
+    importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>
+      ipcRenderer.invoke(IPC.trackingImportFile, sourceId, fileName, content),
+    list: (tracker: TrackerId, refresh?: boolean): Promise<TrackerListEntry[]> => ipcRenderer.invoke(IPC.trackingList, tracker, refresh),
+    media: (tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails> => ipcRenderer.invoke(IPC.trackingMedia, tracker, mediaId),
+    saveEntry: (tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> =>
+      ipcRenderer.invoke(IPC.trackingSaveEntry, tracker, mediaId, change),
     onImportProgress: (callback: (progress: TrackerImportProgress) => void): (() => void) => {
       const listener = (_e: Electron.IpcRendererEvent, progress: TrackerImportProgress) => callback(progress);
       ipcRenderer.on(IPC.trackingImportProgress, listener);
       return () => ipcRenderer.removeListener(IPC.trackingImportProgress, listener);
     },
-    onChanged: (callback: () => void): (() => void) => {
-      const listener = () => callback();
+    onChanged: (callback: (tracker: TrackerId) => void): (() => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, tracker: TrackerId) => callback(tracker);
       ipcRenderer.on(IPC.trackingChanged, listener);
       return () => ipcRenderer.removeListener(IPC.trackingChanged, listener);
     },

@@ -1,13 +1,13 @@
 import { ipcMain } from "electron";
 import { IPC } from "@shared/ipc";
-import type { TrackerId } from "@shared/types";
+import type { TrackerEntryChange, TrackerId } from "@shared/types";
 import { createTrackingApi } from "../../core/api/tracking";
 import type { ExtensionRuntime } from "../../core/extensions/runtime";
 
 export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
   const tracking = createTrackingApi(runtime);
   ipcMain.handle(IPC.trackingAccount, (_e, tracker: TrackerId) => tracking.account(tracker));
-  ipcMain.handle(IPC.trackingSignIn, (_e, tracker: TrackerId) => tracking.signIn(tracker));
+  ipcMain.handle(IPC.trackingSignIn, (_e, tracker: TrackerId, inApp?: boolean) => tracking.signIn(tracker, inApp === true));
   ipcMain.handle(IPC.trackingSignOut, (_e, tracker: TrackerId) => tracking.signOut(tracker));
   ipcMain.handle(IPC.trackingGetLink, (_e, tracker: TrackerId, sourceId: string, animeId: string) => tracking.getLink(tracker, sourceId, animeId));
   ipcMain.handle(IPC.trackingSearch, (_e, tracker: TrackerId, query: string) => tracking.search(tracker, query));
@@ -19,4 +19,8 @@ export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
     tracking.setFavourite(tracker, sourceId, animeId, favourite),
   );
   ipcMain.handle(IPC.trackingImport, (_e, tracker: TrackerId, sourceId: string) => tracking.importLibrary(tracker, sourceId));
+  ipcMain.handle(IPC.trackingImportFile, (_e, sourceId: string, fileName: string, content: string) => tracking.importFile(sourceId, fileName, content));
+  ipcMain.handle(IPC.trackingList, (_e, tracker: TrackerId, refresh?: boolean) => tracking.list(tracker, refresh === true));
+  ipcMain.handle(IPC.trackingMedia, (_e, tracker: TrackerId, mediaId: number) => tracking.media(tracker, mediaId));
+  ipcMain.handle(IPC.trackingSaveEntry, (_e, tracker: TrackerId, mediaId: number, change: TrackerEntryChange) => tracking.saveEntry(tracker, mediaId, change));
 }

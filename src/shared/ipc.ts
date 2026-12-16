@@ -159,6 +159,10 @@ export const IPC = {
   trackingRemoveFromList: "tracking:removeFromList",
   trackingSetFavourite: "tracking:setFavourite",
   trackingImport: "tracking:import",
+  trackingImportFile: "tracking:importFile",
+  trackingList: "tracking:list",
+  trackingMedia: "tracking:media",
+  trackingSaveEntry: "tracking:saveEntry",
   // Pushed backend -> renderer: an account signed in or out, or a title's link changed.
   trackingChanged: "tracking:changed",
   // Pushed backend -> renderer while an import runs, same idea as downloadsProgress.
