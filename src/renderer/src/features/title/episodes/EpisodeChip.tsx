@@ -194,13 +194,13 @@ export function EpisodeChip({
           ) : null}
         </Link>
       </ContextMenu.Trigger>
-      <ContextMenu.Portal forceMount>
+      <AnimatePresence>
         {/* `forceMount` on both Portal and Content hands the actual mount/unmount timing to our
             own AnimatePresence instead of Radix's default (instant show/hide) - same "no `scale`"
             reasoning as the LibraryButton dropdown above (Chromium re-rasterizes scaled text at a
             slightly different subpixel size every frame), just a plain fade+slide instead. */}
-        <AnimatePresence>
-          {menuOpen && (
+        {menuOpen && (
+          <ContextMenu.Portal key="menu" forceMount>
             <ContextMenu.Content asChild forceMount>
               <motion.div
                 initial={{ opacity: 0, y: -4 }}
@@ -289,9 +289,9 @@ export function EpisodeChip({
                 )}
               </motion.div>
             </ContextMenu.Content>
-          )}
-        </AnimatePresence>
-      </ContextMenu.Portal>
+          </ContextMenu.Portal>
+        )}
+      </AnimatePresence>
     </ContextMenu.Root>
   );
 }

@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Eye } from "lucide-react";
 import { HorizontalScrollRow } from "@/components/HorizontalScrollRow";
 import { SmoothImage } from "@/components/SmoothImage";
+import { isMobile } from "@/lib/mobile";
+import { useNearViewport } from "@/lib/useNearViewport";
 import { cn } from "@/lib/cn";
 import { STATUS_ID_ALIASES } from "@/lib/searchFilters";
 import type { RelatedAnimeTitle } from "@shared/types";
@@ -18,6 +20,13 @@ const RELATED_CARD_WIDTH_CLASSES = "w-[calc((100%-6*0.625rem)/6.2)] mobile:w-[30
 // same kind of thing twice look like it says two different kinds of thing; one arrow-scrolled row
 // each reads as one page. Only the heading and the surrounding spacing differ, and the current
 // title is marked in place, which only the related strip ever contains.
+// Reserve the same space in the row, including when restoring scroll position.
+// Only create poster layers and observers for cards approaching the phone viewport.
+function MobileCover({ children }: { children: React.ReactNode }) {
+  const [ref, near] = useNearViewport<HTMLDivElement>();
+  return near ? children : <div ref={ref} className="aspect-[2/3] w-full rounded-xl bg-surface" />;
+}
+
 export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items: RelatedAnimeTitle[]; sourceId: string; currentAnimeId?: string; heading: React.ReactNode }) {
   const { t } = useTranslation();
   if (items.length === 0) return null;
@@ -40,7 +49,7 @@ export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items
         // under it, and not something that only shows on hover; the line below it says what kind of
         // title it is, when it came out and how it stands.
         const cover = <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-surface ring-1 ring-border">
-          {item.posterUrl ? <SmoothImage lazy src={item.posterUrl} alt={item.title} className={cn("h-full w-full transition-transform duration-500 ease-out", isCurrent ? "opacity-50 grayscale" : "group-hover:scale-[1.05] group-hover:will-change-transform")} /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
+          {item.posterUrl ? <SmoothImage lazy={!isMobile} src={item.posterUrl} alt={item.title} className={cn("h-full w-full transition-transform duration-500 ease-out", isCurrent ? "opacity-50 grayscale" : "group-hover:scale-[1.05] group-hover:will-change-transform")} /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
             <p className="line-clamp-3 text-[13px] font-semibold leading-snug text-white drop-shadow">{item.title}</p>
@@ -54,9 +63,10 @@ export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items
             {t("detail.relatedHere")}
           </div>}
         </div>;
+        const content = isMobile ? <MobileCover>{cover}</MobileCover> : cover;
         return isCurrent
-          ? <div className="min-w-0" title={t("detail.relatedCurrentTitle")}>{cover}</div>
-          : <Link to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} className="group block min-w-0">{cover}</Link>;
+          ? <div className="min-w-0" title={t("detail.relatedCurrentTitle")}>{content}</div>
+          : <Link to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} aria-label={isMobile ? [item.title, meta].filter(Boolean).join(" · ") : undefined} className="group block min-w-0">{content}</Link>;
       }}
     />
   </div>;
