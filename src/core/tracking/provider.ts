@@ -76,7 +76,8 @@ export interface TrackerProvider {
   viewer(token: string): Promise<{ id: number; name: string; avatarUrl: string | null }>;
 
   // --- the account's list ----------------------------------------------------------------------
-  media(token: string, mediaId: number): Promise<TrackerMediaDetails>;
+  /** Only the open list card needs a synopsis. */
+  media(token: string, mediaId: number, view?: "summary" | "card"): Promise<TrackerMediaDetails>;
   /** Titles by name, for linking one: its own and the closest few. */
   search(token: string, query: string, limit: number): Promise<TrackerMediaDetails[]>;
   /** One title with the account's entry for it (null when it is on no list there). */

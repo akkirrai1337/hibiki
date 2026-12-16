@@ -120,9 +120,10 @@ function chunks<T>(values: T[], size: number): T[][] {
  * The MAL id and synopsis for Shikimori ids. Best effort: a failed batch leaves its titles without
  * a shared id (in a combined view they then stay apart) rather than failing the whole list.
  */
-async function factsFor(token: string, ids: number[]): Promise<Map<number, Facts>> {
+async function factsFor(token: string, ids: number[], includeDescription = false): Promise<Map<number, Facts>> {
   const facts = new Map<number, Facts>();
-  const query = `query ($ids: String) { animes(ids: $ids, limit: ${BATCH}) { id malId description } }`;
+  const fields = includeDescription ? "id malId description" : "id malId";
+  const query = `query ($ids: String) { animes(ids: $ids, limit: ${BATCH}) { ${fields} } }`;
   for (const batch of chunks(ids, BATCH)) {
     try {
       const response = await request<{ data?: { animes?: Array<{ id: string; malId?: string | null; description?: string | null }> } }>({
@@ -246,9 +247,11 @@ export const shikimoriProvider: TrackerProvider = {
     return { id: user.id, name: user.nickname, avatarUrl: absolute(user.image?.x160 ?? user.avatar) };
   },
 
-  async media(token, mediaId) {
-    const anime = ensureOk(await request<ShikimoriAnime>({ url: `${BASE}/api/v1/animes/${mediaId}`, headers: bearer(token) }), "title");
-    const facts = await factsFor(token, [mediaId]);
+  async media(token, mediaId, view) {
+    // The REST detail endpoint includes a description even when the caller only needs a link.
+    const anime = (await animesByIds(token, [mediaId])).get(mediaId);
+    if (!anime) throw new TrackerNotFoundError("Shikimori has no such title");
+    const facts = await factsFor(token, [mediaId], view === "card");
     return toDetails(anime, facts.get(mediaId));
   },
 
