@@ -125,10 +125,10 @@ async function listChanged(tracker: TrackerId): Promise<void> {
   oauth.emitTrackingChanged(tracker);
 }
 
-async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails> {
+async function media(tracker: TrackerId, mediaId: number, view: "summary" | "card"): Promise<TrackerMediaDetails> {
   if (tracker === "anilist") return anilist.mediaDetails(mediaId);
   const provider = codeFlow(tracker);
-  return oauth.withToken(tracker, provider, (token) => provider.media(token, mediaId));
+  return oauth.withToken(tracker, provider, (token) => provider.media(token, mediaId, view));
 }
 
 /** Only what the services accept: a known status, whole episodes, a 0-10 score. */
@@ -153,7 +153,7 @@ async function knownEpisodes(tracker: TrackerId, mediaId: number): Promise<numbe
   const cached = (await readListCache(tracker))?.entries.find((entry) => entry.mediaId === mediaId);
   if (cached?.episodes) return cached.episodes;
   try {
-    return (await media(tracker, mediaId)).episodes || null;
+    return (await media(tracker, mediaId, "summary")).episodes || null;
   } catch {
     return null;
   }
@@ -223,7 +223,7 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
       await listChanged(tracker);
     },
     list,
-    media,
+    media: (tracker, mediaId) => media(tracker, mediaId, "card"),
     saveEntry,
     getLink: async (tracker, sourceId, animeId, find) =>
       tracker === "anilist" ? anilist.getLink(sourceId, animeId, find) : live.getLink(codeFlow(tracker), sourceId, animeId, find),

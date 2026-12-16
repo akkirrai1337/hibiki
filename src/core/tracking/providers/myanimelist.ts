@@ -14,7 +14,7 @@ declare const __MAL_CLIENT_SECRET__: string | undefined;
 const API = "https://api.myanimelist.net/v2";
 const OAUTH = "https://myanimelist.net/v1/oauth2";
 export const MAL_REDIRECT = "hibiki://mal-auth";
-const MEDIA_FIELDS = "alternative_titles,main_picture,media_type,start_date,num_episodes,synopsis";
+const MEDIA_FIELDS = "alternative_titles,main_picture,media_type,start_date,num_episodes";
 /** The list endpoint's largest page. */
 const LIST_PAGE = 1000;
 
@@ -177,8 +177,9 @@ export const myAnimeListProvider: TrackerProvider = {
     return { id: user.id, name: user.name, avatarUrl: user.picture ?? null };
   },
 
-  async media(token, mediaId) {
-    return toDetails(ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${MEDIA_FIELDS}`, headers: bearer(token) }), "title"));
+  async media(token, mediaId, view) {
+    const fields = view === "card" ? `${MEDIA_FIELDS},synopsis` : MEDIA_FIELDS;
+    return toDetails(ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${fields}`, headers: bearer(token) }), "title"));
   },
 
   async search(token, query, limit) {
