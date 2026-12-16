@@ -20,6 +20,7 @@ import { useTrackingRefresh } from "@/lib/tracking";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { idleQueue } from "@/lib/idleQueue";
+import { warmUpBackdropBlur } from "@/lib/blurWarmup";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
 import { SearchSpotlight } from "@/components/SearchSpotlight";
 import { AchievementToast } from "@/components/AchievementToast";
@@ -285,7 +286,8 @@ function RootLayoutContent() {
       if (route) await router.loadRouteChunk(route);
     });
     const pages = Object.values(PERSISTED_PAGES).map(page => page.preload);
-    return idleQueue([title, ...pages, player]);
+    // Last: the blurs drawn over moving content, once, so their first real frame does not stall.
+    return idleQueue([title, ...pages, player, warmUpBackdropBlur]);
   }, [router]);
   const mountedPages = (pathname in PERSISTED_PAGES && !visited.includes(pathname) ? [...visited, pathname] : visited)
     // Desktop: Settings is a window over the app, never a page of its own.
