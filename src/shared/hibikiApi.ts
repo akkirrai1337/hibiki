@@ -367,10 +367,9 @@ export interface HibikiApi {
    */
   tracking: {
     account(tracker: TrackerId): Promise<TrackerAccount>;
-    /** Opens the tracker's sign-in page: in a window of the app when `inApp` and the platform has
-     * one (the desktop; resolves once that window is done), else in the system browser. The account
-     * arrives through onChanged either way. */
-    signIn(tracker: TrackerId, inApp?: boolean): Promise<void>;
+    /** Opens the tracker's sign-in page in the system browser; the account arrives through onChanged
+     * once the browser hands the redirect back to the app. */
+    signIn(tracker: TrackerId): Promise<void>;
     signOut(tracker: TrackerId): Promise<void>;
     /** The signed-in account's whole list on the tracker, as the tracker has it. Kept on disk for
      * half a day; `refresh` asks the tracker now. Empty when signed out. */

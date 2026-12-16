@@ -90,23 +90,14 @@ export async function getAccount(): Promise<TrackerAccount> {
   };
 }
 
-/** `inApp`: in a window of the app where the platform has one (the desktop), finishing when it
- * reaches the redirect; otherwise the system browser, and the redirect arrives as a deep link. */
-export async function beginSignIn(inApp = false): Promise<void> {
+/** In the system browser; the redirect arrives as a deep link (completeSignIn). */
+export async function beginSignIn(): Promise<void> {
   const clientId = anilistClientId();
   if (!clientId) throw new Error("This build has no AniList client id");
   const session = await loadSession(TRACKER);
   await saveSession(TRACKER, { ...session, pendingSince: Date.now(), signInError: null });
-  const app = getPlatform().app;
-  if (inApp && app.openSignIn) {
-    logger.info("tracking", "AniList sign-in started in an app window");
-    const redirect = await app.openSignIn(anilistAuthorizeUrl(clientId), ANILIST_REDIRECT);
-    if (redirect) await completeSignIn(redirect);
-    else logger.info("tracking", "AniList sign-in window closed before signing in");
-    return;
-  }
   logger.info("tracking", "AniList sign-in started in the browser");
-  await app.openExternal(anilistAuthorizeUrl(clientId));
+  await getPlatform().app.openExternal(anilistAuthorizeUrl(clientId));
 }
 
 /** Whether `url` is AniList coming back from a sign-in - for the hosts' deep-link handlers. */

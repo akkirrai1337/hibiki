@@ -102,8 +102,9 @@ export interface AniListViewer {
 
 /** Every name AniList files a title under, for matching. */
 export function aniListNames(media: AniListMedia): string[] {
-  const names = [media.title?.english, media.title?.romaji, media.title?.native, ...(media.synonyms ?? [])];
-  return [...new Set(names.filter((name): name is string => typeof name === "string" && name.trim().length > 0))];
+  // Trimmed: AniList has titles with a stray space in front (" カウボーイビバップ").
+  const names = [media.title?.english, media.title?.romaji, media.title?.native, ...(media.synonyms ?? [])].map((name) => name?.trim());
+  return [...new Set(names.filter((name): name is string => Boolean(name)))];
 }
 
 export function aniListYear(media: AniListMedia): number | null {
@@ -111,8 +112,8 @@ export function aniListYear(media: AniListMedia): number | null {
 }
 
 export function toTrackerMedia(media: AniListMedia): TrackerMedia {
-  const title = media.title?.userPreferred || media.title?.romaji || media.title?.english || media.title?.native || String(media.id);
-  const alt = [media.title?.english, media.title?.romaji, media.title?.native].find((name) => name && name !== title) ?? null;
+  const title = media.title?.userPreferred?.trim() || media.title?.romaji?.trim() || media.title?.english?.trim() || media.title?.native?.trim() || String(media.id);
+  const alt = [media.title?.english, media.title?.romaji, media.title?.native].map((name) => name?.trim()).find((name) => name && name !== title) ?? null;
   return {
     id: media.id,
     title,

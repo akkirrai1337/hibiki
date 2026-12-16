@@ -12,7 +12,6 @@ import { ExtensionRuntime } from "../core/extensions/runtime";
 import { destroyAllPooledWindows } from "./extensions/browserFetchHost";
 import { destroyIdleResolverWindows } from "./extensions/browserResolveHost";
 import { destroyAllLoginWindows } from "./extensions/webLogin";
-import { destroyAllSignInWindows } from "../platform/electron/signInWindow";
 import { registerSourceHandlers } from "./ipc/sources";
 import { registerLibraryHandlers } from "./ipc/library";
 import { registerTrackingHandlers } from "./ipc/tracking";
@@ -70,7 +69,11 @@ app.setAppUserModelId("com.hibiki.desktop");
 // app - the OS hands a "hibiki://..." link to whichever process registered as its handler, the same
 // mechanism Spotify/Steam presence buttons rely on. Safe to call unconditionally; on Windows/Linux
 // it's a registry/desktop-file entry, so calling it again on every launch just keeps it current.
-app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+// A dev run (`electron .`) registers with the project's path: Electron's bare executable would open
+// its own default app for the link, and a tracker's sign-in could never come back to a dev build.
+// While a dev build runs, hibiki:// links go to it; an installed hibiki takes them back on its next start.
+if (process.defaultApp) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [app.getAppPath()]);
+else app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
 // macOS delivers a protocol launch through this event instead of a second `second-instance` (below)
 // - registered before `whenReady` since a cold start can fire it immediately.
 app.on("open-url", (event, url) => {
@@ -433,7 +436,6 @@ app.on("before-quit", () => {
   destroyAllPooledWindows();
   destroyIdleResolverWindows();
   destroyAllLoginWindows();
-  destroyAllSignInWindows();
   // Idle extension worker threads would otherwise keep the process alive past the last window.
   extensionRuntime?.dispose();
   shutdownDiscordRpc();

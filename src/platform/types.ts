@@ -226,12 +226,6 @@ export interface AppPort {
   updateKey(): string;
   /** Hands a URL to the system browser. */
   openExternal(url: string): Promise<void>;
-  /**
-   * Opens `url` (a sign-in page) in a window of the app and resolves with the address it was sent
-   * to once that starts with `redirectPrefix`, or null when the person closed the window first.
-   * Absent where the system browser and a deep link are the only way back (Android).
-   */
-  openSignIn?(url: string, redirectPrefix: string): Promise<string | null>;
   relaunch(): void;
 }
 

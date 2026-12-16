@@ -28,6 +28,10 @@ export interface SnapshotPlan {
   /** The phone layout, as the Android build marks it (<html class="mobile">), in this Electron window - for
    * looking at layout only: the data still comes through the desktop's bridge. */
   mobile?: boolean;
+  /** Runs on the real data folder instead of a copy: for a check that needs a hibiki:// link from the
+   * browser to reach it (a tracker's sign-in) - the OS hands it to the instance holding the real
+   * folder's lock. Writes to the real database: keep such plans to what may land there. */
+  realProfile?: boolean;
   steps: SnapshotStep[];
 }
 
@@ -45,6 +49,7 @@ export function readSnapshotPlan(): (SnapshotPlan & { planPath: string }) | null
  */
 export function switchToSnapshotProfile(): void {
   if (!process.env.HIBIKI_SNAPSHOT || !process.env.VITE_DEV_SERVER_URL) return;
+  if (readSnapshotPlan()?.realProfile) return;
   const real = app.getPath("userData");
   const copy = path.resolve(path.dirname(process.env.HIBIKI_SNAPSHOT), "../../.tmp/snapshot-profile");
   const skip = new Set(["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "blob_storage", "Shared Dictionary", "logs", "LOCK", "lockfile", "SingletonLock"]);

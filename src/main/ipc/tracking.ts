@@ -7,7 +7,7 @@ import type { ExtensionRuntime } from "../../core/extensions/runtime";
 export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
   const tracking = createTrackingApi(runtime);
   ipcMain.handle(IPC.trackingAccount, (_e, tracker: TrackerId) => tracking.account(tracker));
-  ipcMain.handle(IPC.trackingSignIn, (_e, tracker: TrackerId, inApp?: boolean) => tracking.signIn(tracker, inApp === true));
+  ipcMain.handle(IPC.trackingSignIn, (_e, tracker: TrackerId) => tracking.signIn(tracker));
   ipcMain.handle(IPC.trackingSignOut, (_e, tracker: TrackerId) => tracking.signOut(tracker));
   ipcMain.handle(IPC.trackingGetLink, (_e, tracker: TrackerId, sourceId: string, animeId: string) => tracking.getLink(tracker, sourceId, animeId));
   ipcMain.handle(IPC.trackingSearch, (_e, tracker: TrackerId, query: string) => tracking.search(tracker, query));
