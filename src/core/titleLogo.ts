@@ -6,10 +6,10 @@
 //      source) and for anime the first does not know.
 // Both hand out the logo itself (a fanart.tv / metahub image) in the title's metadata. They are
 // public infrastructure, not a documented API: if either changes or goes away the title page simply
-// keeps its text heading, which is also what a title without a logo gets. Nothing here is kept on
-// disk; the renderer remembers the answer per device (renderer/lib/titleLogo.ts).
+// keeps its text heading, which is also what a title without a logo gets.
 import type { AnimeTitle, AnimeType, TitleLogo } from "@shared/types";
-import { logger } from "./logger";
+import { DAY, readMetadata, writeMetadata } from "./metadata";
+import { cacheHit } from "./traffic";
 import { getPlatform } from "./platform";
 import { anilistFormatToType, normalizeTitleForMatch, pickConfident, searchQueriesFor, trackerNamesOf } from "./tracking/matching";
 
@@ -39,12 +39,9 @@ export function metaYear(meta: Pick<Meta, "releaseInfo" | "year">): number | nul
 }
 
 function parseMetas(body: string): Meta[] {
-  try {
-    const parsed = JSON.parse(body) as { metas?: Meta[] };
-    return Array.isArray(parsed.metas) ? parsed.metas : [];
-  } catch {
-    return [];
-  }
+  const parsed = JSON.parse(body) as { metas?: Meta[] };
+  if (!Array.isArray(parsed.metas)) throw new Error("Invalid art catalog");
+  return parsed.metas;
 }
 
 const httpsUrl = (value: unknown): string | null =>
@@ -117,17 +114,6 @@ const encode = (query: string) => encodeURIComponent(query);
 
 type Art = ReturnType<typeof parseArt>;
 
-async function fromKitsu(anime: AnimeTitle): Promise<Art | null> {
-  const names = [...trackerNamesOf(anime), ...(anime.russianName ? [anime.russianName] : [])];
-  for (const query of searchQueriesFor(names, 2)) {
-    const metas = parseMetas(await getJson(`${KITSU_ADDON}/catalog/anime/kitsu-anime-list/search=${encode(query)}.json`));
-    const match = pickKitsuMatch(anime, metas);
-    if (match?.id) return parseArt(await getJson(`${KITSU_ADDON}/meta/series/${encode(match.id)}.json`));
-  }
-  return null;
-}
-
-/** The kinds worth searching on Cinemeta for a title of this type. */
 function kindsFor(type: AnimeType | null | undefined): Array<"movie" | "series"> {
   const normalized = type?.trim().toLowerCase();
   if (normalized === "movie") return ["movie"];
@@ -135,40 +121,72 @@ function kindsFor(type: AnimeType | null | undefined): Array<"movie" | "series">
   return ["series", "movie"];
 }
 
-async function fromCinemeta(anime: AnimeTitle): Promise<Art | null> {
-  const names = [...trackerNamesOf(anime), ...(anime.russianName ? [anime.russianName] : [])];
+type Reference = { catalog: "kitsu" | "cinemeta"; kind: "series" | "movie"; id: string };
+type SavedArt = { logo: TitleLogo | null; failed?: boolean };
+const pending = new Map<string, Promise<TitleLogo | null>>();
+
+async function details(ref: Reference, match?: Meta): Promise<Art> {
+  const logo = httpsUrl(match?.logo);
+  const background = httpsUrl(match?.background);
+  if (logo && background) return { logo, background };
+  const base = ref.catalog === "kitsu" ? KITSU_ADDON : CINEMETA;
+  const body = await getJson(`${base}/meta/${ref.kind}/${encode(ref.id)}.json`);
+  if (!JSON.parse(body)?.meta) throw new Error("Invalid art metadata");
+  const art = parseArt(body);
+  return { logo: art.logo ?? logo, background: art.background ?? background };
+}
+
+async function lookup(title: AnimeTitle, key: string, catalog: Reference["catalog"]): Promise<Art | null> {
+  const refKey = JSON.stringify([key, catalog]);
+  const saved = await readMetadata<Reference>("art-id", refKey);
+  if (saved) return details(saved.value);
+  const names = [...trackerNamesOf(title), ...(title.russianName ? [title.russianName] : [])];
+  const kitsu = catalog === "kitsu";
+  const kinds: Reference["kind"][] = kitsu ? ["series"] : kindsFor(title.type);
   for (const query of searchQueriesFor(names, 2)) {
-    for (const kind of kindsFor(anime.type)) {
-      const metas = parseMetas(await getJson(`${CINEMETA}/catalog/${kind}/top/search=${encode(query)}.json`));
-      const match = pickCinemetaMatch(anime, metas, kind);
-      if (match?.imdb_id) return parseArt(await getJson(`${CINEMETA}/meta/${kind}/${encode(match.imdb_id)}.json`));
+    for (const kind of kinds) {
+      const path = kitsu ? `${KITSU_ADDON}/catalog/anime/kitsu-anime-list` : `${CINEMETA}/catalog/${kind}/top`;
+      const metas = parseMetas(await getJson(`${path}/search=${encode(query)}.json`));
+      const match = kitsu ? pickKitsuMatch(title, metas) : pickCinemetaMatch(title, metas, kind);
+      const id = kitsu ? match?.id : match?.imdb_id;
+      if (!match || !id) continue;
+      const ref = { catalog, kind, id };
+      await writeMetadata("art-id", refKey, ref, 90 * DAY);
+      return details(ref, match);
     }
   }
   return null;
 }
 
-/** Logo by "sourceId\nanimeId" for the session; null once looked for and not found. A failed lookup is not kept. */
-const cache = new Map<string, TitleLogo | null>();
-
-/**
- * The logo and background of one title, or null when it has neither. A lookup that failed (a catalog
- * unreachable) throws instead: that says nothing about the title, so the renderer must not remember
- * it as "has no logo".
- */
-export async function titleLogoFor(sourceId: string, animeId: string, anime: () => Promise<AnimeTitle | null>): Promise<TitleLogo | null> {
-  const key = `${sourceId}\n${animeId}`;
-  if (cache.has(key)) return cache.get(key) ?? null;
+async function loadArt(key: string, title: AnimeTitle): Promise<TitleLogo | null> {
+  const cached = await readMetadata<SavedArt>("art", key);
+  if (cached) {
+    if (cached.value.failed) throw new Error("Artwork lookup cooling down");
+    cacheHit("https://local.invalid", "art");
+    return cached.value.logo;
+  }
   try {
-    const title = await anime();
-    // Kitsu first; Cinemeta when Kitsu does not know the title or has neither picture for it.
-    const kitsu = title ? await fromKitsu(title) : null;
-    const art = kitsu?.logo || kitsu?.background ? kitsu : title ? await fromCinemeta(title) : null;
+    const kitsu = await lookup(title, key, "kitsu");
+    const art = kitsu?.logo || kitsu?.background ? kitsu : await lookup(title, key, "cinemeta");
     const logo = art?.logo || art?.background ? { url: art.logo, aspect: null, background: art.background } : null;
-    cache.set(key, logo);
-    logger.info("logo", `${sourceId}/${animeId}: ${logo ? `${logo.url ?? "no logo"}, ${logo.background ?? "no background"}` : "none"}`);
+    await writeMetadata("art", key, { logo }, (logo ? 30 : 7) * DAY);
     return logo;
   } catch (error) {
-    logger.warn("logo", `${sourceId}/${animeId}: ${error instanceof Error ? error.message : String(error)}`);
+    await writeMetadata("art", key, { failed: true, logo: null }, 10 * 60_000);
     throw error;
   }
+}
+
+export function titleLogoFor(sourceId: string, animeId: string, anime: () => Promise<AnimeTitle | null>): Promise<TitleLogo | null> {
+  const id = JSON.stringify([sourceId, animeId]);
+  const running = pending.get(id);
+  if (running) return running;
+  const task = Promise.resolve().then(anime).then((title) => {
+    if (!title) return null;
+    // Source ids can be reused. Never reuse a match across releases or seasons.
+    const key = JSON.stringify([id, title.year, title.type, title.englishName, title.originalName, title.russianName]);
+    return loadArt(key, title);
+  }).finally(() => pending.delete(id));
+  pending.set(id, task);
+  return task;
 }
