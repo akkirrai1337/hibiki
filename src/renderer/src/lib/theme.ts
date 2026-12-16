@@ -8,10 +8,26 @@ export const DEFAULT_ACCENT = "#ec4899";
 export const DEFAULT_MOBILE_ACCENT = "#ffffff";
 export const DEFAULT_MOBILE_ACCENT_LIGHT = "#000000";
 
+// The plain accent: white in the dark theme and black in the light one, so it never matches the
+// page it sits on. Stored as this word, not a colour; the white and black picked before it existed
+// count as it too.
+export const MONO_ACCENT = "mono";
+
 // A handful of ready-made options, Discord-picker style, alongside the free-form custom swatch -
 // covers the common picks without forcing everyone through the OS color dialog for a simple swap.
-// White and black lead the row - the plainest, most requested options, ahead of the color wheel.
-export const ACCENT_PRESETS = ["#ffffff", "#000000", "#ec4899", "#8b5cf6", "#3b82f6", "#06b6d4", "#22c55e", "#eab308", "#f97316", "#ef4444"];
+// The plain one leads the row, ahead of the colours.
+export const ACCENT_PRESETS = [MONO_ACCENT, "#ec4899", "#8b5cf6", "#3b82f6", "#06b6d4", "#22c55e", "#eab308", "#f97316", "#ef4444"];
+
+export function isMonoAccent(color: string | null): boolean {
+  if (!color) return false;
+  const value = color.trim().toLowerCase();
+  return value === MONO_ACCENT || value === "#ffffff" || value === "#000000";
+}
+
+/** The colour an accent setting stands for in this theme. */
+export function resolveAccent(color: string, theme: "light" | "dark"): string {
+  return isMonoAccent(color) ? (theme === "light" ? DEFAULT_MOBILE_ACCENT_LIGHT : DEFAULT_MOBILE_ACCENT) : color;
+}
 
 function hexToRgbTriplet(hex: string): string | null {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -49,7 +65,7 @@ const ACCENT_FG_LIGHT = "255 255 255";
 // begin with, rather than trying to manufacture contrast that isn't there.
 export function applyAccentColor(color: string | null, theme: "light" | "dark"): void {
   const root = document.documentElement;
-  const triplet = color ? hexToRgbTriplet(color) : null;
+  const triplet = color ? hexToRgbTriplet(resolveAccent(color, theme)) : null;
   if (triplet) {
     root.style.setProperty("--color-accent", triplet);
     const accentIsLight = isLight(triplet);

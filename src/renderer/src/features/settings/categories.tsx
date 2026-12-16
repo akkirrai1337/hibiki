@@ -8,7 +8,7 @@ import { hibiki } from "@/lib/hibiki";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { useUiStore } from "@/stores/uiStore";
 import { useNewEpisodesPrefs } from "@/lib/newEpisodes";
-import { ACCENT_PRESETS, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss, DEFAULT_ACCENT, DEFAULT_MOBILE_ACCENT, DEFAULT_MOBILE_ACCENT_LIGHT } from "@/lib/theme";
+import { ACCENT_PRESETS, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss, DEFAULT_ACCENT, isMonoAccent, MONO_ACCENT, resolveAccent } from "@/lib/theme";
 import { DeviceSyncSection } from "@/components/DeviceSync";
 import { SettingsSection, SettingsRow, SettingsGroup, SettingsToggleRow, SecondsControl, PercentControl } from "./primitives";
 import { ThemeOption, ThemeCard, AccentSwatch, BackgroundThemeSwatch, GradientStopSwatch, CustomAccentInput, SwatchDivider } from "./appearance";
@@ -97,7 +97,9 @@ function AppearanceSettings() {
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const accentColor = useUiStore((s) => s.accentColor);
-  const defaultAccent = isMobile ? (theme === "light" ? DEFAULT_MOBILE_ACCENT_LIGHT : DEFAULT_MOBILE_ACCENT) : DEFAULT_ACCENT;
+  const defaultAccent = isMobile ? MONO_ACCENT : DEFAULT_ACCENT;
+  // White or black picked before the plain accent existed reads as it.
+  const currentAccent = isMonoAccent(accentColor) ? MONO_ACCENT : (accentColor ?? defaultAccent);
   const setAccentColor = useUiStore((s) => s.setAccentColor);
   const backgroundTheme = useUiStore((s) => s.backgroundTheme);
   const setBackgroundTheme = useUiStore((s) => s.setBackgroundTheme);
@@ -138,7 +140,13 @@ function AppearanceSettings() {
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("settings.appearance.accentColorHint")}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           {ACCENT_PRESETS.map((color) => (
-            <AccentSwatch key={color} color={color} active={(accentColor ?? defaultAccent) === color} onClick={() => setAccentColor(color === defaultAccent ? null : color)} />
+            <AccentSwatch
+              key={color}
+              color={resolveAccent(color, theme)}
+              label={color === MONO_ACCENT ? t("settings.appearance.monoAccent") : color}
+              active={currentAccent === color}
+              onClick={() => setAccentColor(color === defaultAccent ? null : color)}
+            />
           ))}
           <SwatchDivider />
           {/* A relative wrapper around the native color input - the input itself is made invisible
@@ -147,7 +155,7 @@ function AppearanceSettings() {
               native input were the thing visibly clicked. */}
           <label className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-dashed border-text/25 text-muted transition-colors hover:border-text/50 hover:text-text" title={t("settings.appearance.customColor")}>
             <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
-            <CustomAccentInput value={accentColor ?? defaultAccent} onCommit={setAccentColor} />
+            <CustomAccentInput value={resolveAccent(currentAccent, theme)} onCommit={setAccentColor} />
           </label>
         </div>
       </SettingsRow>
