@@ -1,5 +1,5 @@
 import { type CSSProperties, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createRootRoute, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { createRootRoute, Outlet, useElementScrollRestoration, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/uiStore";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
@@ -89,6 +89,33 @@ export const Route = createRootRoute({ component: RootLayout });
  * ways (onboarding, the player, the normal chrome) and the prompt has to outlive all of them: the
  * detail page and the player alike can refuse an action that needs a source account.
  */
+/**
+ * The scrolling box of the param routes (anime details, the player). Coming back to a details page from a
+ * persisted page or the player, the root switches to this box (from another page's, or from the player's,
+ * which does not scroll) only once the route has resolved: a render after the router has already tried to
+ * restore the scroll position, so it found nothing to scroll and the page opened at its top. So the box
+ * applies the router's saved position itself whenever it starts showing a page - on mount, and on leaving
+ * the player - with the page already in it. Between two details pages it stays as it is, left to the router.
+ */
+function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const saved = useElementScrollRestoration({ id: "app-main" });
+  const savedNow = useRef(saved);
+  savedNow.current = saved;
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const position = savedNow.current;
+    if (!isWatching && box && position) box.scrollTo({ top: position.scrollY, left: position.scrollX });
+  }, [isWatching]);
+  return (
+    // The player fills its box itself (own black background, own fullscreen) and must not scroll
+    // inside it; every other param route (anime details) scrolls here as before.
+    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
+      <Outlet />
+    </div>
+  );
+}
+
 function RootLayout() {
   // App-wide, not per screen: an install can happen with no source-listing screen open (the carry-over
   // from the previous Android app installs in the background at start), and a list fetched before it
@@ -408,13 +435,7 @@ function RootLayoutContent() {
             rendered while actually on such a route - otherwise this would sit alongside a persisted
             page's own div as a second, empty `flex-1` box silently claiming half of `main`'s height
             for content (Outlet renders nothing for a persisted route) that was never going to use it. */}
-        {!(pathname in PERSISTED_PAGES) && (
-          // The player fills its box itself (own black background, own fullscreen) and must not scroll
-          // inside it; every other param route (anime details) scrolls here as before.
-          <div className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
-            <Outlet />
-          </div>
-        )}
+        {!(pathname in PERSISTED_PAGES) && <ParamRouteBox isWatching={isWatching} />}
       </main>
     </div>
     {isMobile && <MobileUpdateSheet suppressed={isWatching} />}
