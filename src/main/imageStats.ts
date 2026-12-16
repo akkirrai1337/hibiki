@@ -2,6 +2,7 @@
 // android/.../ImageStats.kt. Written every few minutes when it changed, so an exported log always
 // carries a recent count and says whether posters are what eats the traffic.
 import { session } from "electron";
+import { countImage } from "../core/traffic";
 import { logger } from "../core/logger";
 import { createHostTally } from "@shared/trafficByHost";
 
@@ -23,13 +24,14 @@ export function installImageStats(): void {
   let failed = 0;
   session.defaultSession.webRequest.onCompleted({ urls: ["http://*/*", "https://*/*"] }, (details) => {
     if (details.resourceType !== "image") return;
+    const size = Object.entries(details.responseHeaders ?? {}).find(([name]) => name.toLowerCase() === "content-length")?.[1]?.[0];
+    countImage(details.url, details.statusCode, details.fromCache, size);
     if (details.statusCode >= 400) failed++;
     else if (details.fromCache) cached++;
     else {
       network++;
-      const length = Object.entries(details.responseHeaders ?? {}).find(([name]) => name.toLowerCase() === "content-length")?.[1]?.[0];
-      networkBytes += Number(length) || 0;
-      imagesByHost.add(details.url, Number(length) || 0);
+      networkBytes += Number(size) || 0;
+      imagesByHost.add(details.url, Number(size) || 0);
     }
   });
   let last = "";

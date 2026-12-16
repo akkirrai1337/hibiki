@@ -191,7 +191,21 @@ export interface NetworkConfig {
 }
 
 /** Bytes downloaded since the app started, by what they were for; null where the host can't tell. */
+export interface TrafficBucket {
+  purpose: string;
+  domain: string;
+  requests: number;
+  hits: number;
+  retries: number;
+  errors: number;
+  transferred: number;
+  decoded: number;
+  unknownSize: number;
+}
+
 export interface TrafficSnapshot {
+  /** Session totals. transferred is a lower bound when unknownSize is positive. */
+  breakdown?: TrafficBucket[];
   data: number;
   images: number | null;
 }

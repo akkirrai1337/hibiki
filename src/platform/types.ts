@@ -76,6 +76,8 @@ export interface SecureStorePort {
 }
 
 export interface HttpRequest {
+  purpose?: "updates" | "source";
+  retry?: boolean;
   url: string;
   method?: string;
   headers?: Record<string, string>;
@@ -87,6 +89,7 @@ export interface HttpRequest {
 }
 
 export interface HttpResponse {
+  transferredBytes?: number;
   status: number;
   /** Where the request ended up after redirects. */
   url: string;

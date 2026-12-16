@@ -56,7 +56,7 @@ function remember(key: string, logo: TitleLogo | null): void {
  * original if the service fails.
  */
 export function resizedLogoUrl(url: string): string {
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&trim=10&output=webp`;
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=480&trim=10&output=webp&hibiki=logo`;
 }
 
 /**
@@ -64,7 +64,7 @@ export function resizedLogoUrl(url: string): string {
  * page's width, 1280px for the phone, where the art is cropped to a third of a screen (about half the bytes).
  */
 export function resizedBackdropUrl(url: string): string {
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${isMobile ? 1280 : 1920}&output=webp`;
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${isMobile ? 1280 : 1920}&output=webp&hibiki=banner`;
 }
 
 /** The address to show a logo from: the resized one, the original once that failed, null once both did. */
