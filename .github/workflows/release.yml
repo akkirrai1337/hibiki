@@ -13,7 +13,8 @@
 # HIBIKI_RELEASE_KEY_ALIAS and HIBIKI_RELEASE_KEY_PASSWORD - add them to this repository too.
 #
 # Both builds also take ANILIST_CLIENT_ID (the Kotlin Hibiki's secret of the same name) for AniList
-# sign-in; without it they still build, with the sign-in hidden.
+# sign-in, MAL_CLIENT_ID (+ MAL_CLIENT_SECRET if MyAnimeList issued one) and SHIKIMORI_CLIENT_ID /
+# SHIKIMORI_CLIENT_SECRET; without one they still build, with that tracker's sign-in hidden.
 name: Release
 
 on:
@@ -230,6 +231,10 @@ jobs:
       - name: Build the installer
         env:
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
+          SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
         run: npm run build -- --publish never
 
       - name: Rename the installer
@@ -283,6 +288,10 @@ jobs:
       - name: Build the web layer and copy it into the Android project
         env:
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
+          SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
         run: |
           npx vite build -c vite.android.config.ts
           npx cap sync android
@@ -390,6 +399,10 @@ jobs:
       - name: Build the AppImage
         env:
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
+          SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
         run: npm run build -- --linux --publish never
 
       - name: Rename the AppImage
@@ -464,6 +477,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
+          SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
         run: npm run build -- --mac --arm64 --x64 --publish never
 
       - name: Rename the builds
