@@ -12,6 +12,7 @@ import { library, trackerLinks } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { aniListNames, aniListYear, getMediaByMalIds } from "./anilist";
+import { importLinks, rememberMalId } from "./importLinks";
 import { parseListFile } from "./fileImport";
 import { allNamesOf, anilistFormatToType, normalizeTitleForMatch, pickConfident, scoreMatch, searchQueriesFor, type Comparable } from "./matching";
 import { withToken } from "./oauth";
@@ -31,6 +32,7 @@ const IMPORT_CONCURRENCY = 2;
 type Named = { names: string[]; year: number | null; format: string | null; malId?: number | null };
 
 export interface ImportCandidate {
+  knownId?: string;
   names: string[];
   year: number | null;
   format: string | null;
@@ -102,18 +104,31 @@ export function withOtherNames<T extends Named>(candidate: T, other: OtherNames)
 async function addOtherNames<T extends Named>(candidates: T[]): Promise<T[]> {
   const malIds = [...new Set(candidates.map((candidate) => candidate.malId).filter((id): id is number => Boolean(id)))];
   if (malIds.length === 0) return candidates;
-  const [anilist, shikimori] = await Promise.all([
-    getMediaByMalIds(malIds).catch((error: unknown) => {
-      logger.warn("tracking", `import: AniList names not had: ${error instanceof Error ? error.message : String(error)}`);
-      return [];
-    }),
-    shikimoriNamesByMalIds(malIds),
-  ]);
+  const anilist = await getMediaByMalIds(malIds).catch((error: unknown) => {
+    logger.warn("tracking", `import: AniList names not had: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  });
   const fromAniList = new Map(anilist.filter((media) => media.idMal).map((media) => [media.idMal as number, { names: aniListNames(media), year: aniListYear(media), format: media.format ?? null }]));
+  // An English-only match still lacks the name needed on Russian sources.
+  const missing = malIds.filter((id) => !fromAniList.get(id)?.names.some((name) => /[а-яё]/i.test(name)));
+  const shikimori = missing.length ? await shikimoriNamesByMalIds(missing) : new Map<number, string[]>();
   logger.info("tracking", `import: other names for ${malIds.length} titles - AniList ${fromAniList.size}, Shikimori ${shikimori.size}`);
   return candidates.map((candidate) =>
     candidate.malId ? withOtherNames(candidate, { anilist: fromAniList.get(candidate.malId), shikimori: shikimori.get(candidate.malId) }) : candidate,
   );
+}
+
+async function prepareCandidates(sourceId: string, candidates: ImportCandidate[], linked = new Map<number, string>()) {
+  const requested = new Set(candidates.flatMap((c) => c.malId && !(c.link && linked.has(c.link.mediaId)) ? [c.malId] : []));
+  const byMal = requested.size ? await importLinks(sourceId, requested) : undefined;
+  const known: ImportCandidate[] = [];
+  const remaining: ImportCandidate[] = [];
+  for (const c of candidates) {
+    const knownId = (c.link && linked.get(c.link.mediaId)) ?? byMal?.(c.malId, c.year, c.format);
+    if (knownId) known.push({ ...c, knownId });
+    else remaining.push(c);
+  }
+  return [...known, ...await addOtherNames(remaining)];
 }
 
 async function linkedTitles(tracker: TrackerId, sourceId: string): Promise<Map<number, string>> {
@@ -180,7 +195,7 @@ async function importCandidates(
       if (!current) return;
       const label = current.names[0] ?? "";
       try {
-        const known = current.link ? linked.get(current.link.mediaId) : undefined;
+        const known = current.knownId;
         const found = known
           ? { animeId: known, anime: null }
           : await findOnSource(runtime, sourceId, { names: current.names, year: current.year, type: anilistFormatToType(current.format?.toUpperCase()) });
@@ -198,7 +213,7 @@ async function importCandidates(
             const anime = found.anime ?? (await runtime.getById(sourceId, found.animeId));
             await getDb()
               .insert(library)
-              .values({ sourceId, animeId: found.animeId, category: current.category, addedAt: Date.now(), animeJson: JSON.stringify(anime) })
+              .values({ sourceId, animeId: found.animeId, category: current.category, addedAt: Date.now(), animeJson: JSON.stringify(current.malId && !anime.malId ? { ...anime, malId: current.malId } : anime) })
               .run();
             report.added++;
           } else if (existing.category !== current.category) {
@@ -209,7 +224,10 @@ async function importCandidates(
               .run();
             report.updated++;
           }
-          if (current.link && !known) await writeLink(current.link, sourceId, found.animeId);
+          if (current.link) {
+            if (!linked.has(current.link.mediaId)) await writeLink(current.link, sourceId, found.animeId);
+            if (current.link.tracker === "shikimori") await rememberMalId("shikimori", current.link.mediaId, current.malId);
+          }
         }
       } catch (error) {
         report.failed++;
@@ -248,9 +266,8 @@ export async function importTracker(
   const linked = await linkedTitles(provider.id, sourceId);
   logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} list entries, ${candidates.length} to bring in, ${linked.size} already linked here`);
   const startedAt = Date.now();
-  // A title already linked here is not searched for, so it needs no other names.
-  const wanted = await addOtherNames(candidates.filter((candidate) => !candidate.link || !linked.has(candidate.link.mediaId)));
-  const report = await importCandidates(runtime, sourceId, [...wanted, ...candidates.filter((candidate) => candidate.link && linked.has(candidate.link.mediaId))], linked, onProgress);
+  const wanted = await prepareCandidates(sourceId, candidates, linked);
+  const report = await importCandidates(runtime, sourceId, wanted, linked, onProgress);
   logger.info("tracking", `${provider.name} import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   return report;
 }
@@ -271,7 +288,7 @@ export async function importFile(
   }
   logger.info("tracking", `file import into ${sourceId} started: ${entries.length} entries in the file, ${candidates.length} with a status`);
   const startedAt = Date.now();
-  const report = await importCandidates(runtime, sourceId, await addOtherNames(candidates), new Map(), onProgress);
+  const report = await importCandidates(runtime, sourceId, await prepareCandidates(sourceId, candidates), new Map(), onProgress);
   logger.info("tracking", `file import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   return report;
 }

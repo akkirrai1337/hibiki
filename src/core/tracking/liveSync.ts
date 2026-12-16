@@ -1,3 +1,4 @@
+import { rememberMalId } from "./importLinks";
 // Live tracking for MyAnimeList and Shikimori: the library mirrored to the account as it changes,
 // under the same rules as AniList's (tracker.ts) - they protect someone's account:
 // - only forward: progress is raised, never lowered, and nothing is ever deleted there;
@@ -176,6 +177,7 @@ async function ensureLink(provider: TrackerProvider, token: string, sourceId: st
     media = await matchByName(provider, token, known);
   }
   const stored = await writeLinkRow({ tracker, sourceId, animeId, remoteId: media?.id ?? null, remoteTitle: media?.title ?? null, linkedBy: "auto", checkedAt: Date.now() });
+  if (media && tracker === "shikimori") await rememberMalId(tracker, media.id, media.malId);
   if (stored.linkedBy === "user") {
     logger.info("tracking", `${key}: linked by hand while ${provider.name} was searched; the pick by hand stays`);
   } else {
@@ -340,6 +342,7 @@ export function setLink(provider: TrackerProvider, sourceId: string, animeId: st
     }
     const media = await provider.media(token, mediaId);
     const row = await writeLinkRow({ tracker: provider.id, sourceId, animeId, remoteId: media.id, remoteTitle: media.title, linkedBy: "user", checkedAt: Date.now() });
+    if (provider.id === "shikimori") await rememberMalId(provider.id, media.id, media.malId);
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to ${provider.name} ${media.id} "${media.title}"`);
     const local = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
     // pushState checks that syncing is on.
