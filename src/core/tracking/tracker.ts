@@ -557,6 +557,10 @@ export function listEntries(): Promise<TrackerListEntry[]> {
   });
 }
 
+export function currentEntry(mediaId: number) {
+  return withAuth((token) => getMediaWithEntry(token, mediaId));
+}
+
 /** One title with its synopsis. */
 export function mediaDetails(mediaId: number): Promise<TrackerMediaDetails> {
   return withAuth(async (token) => {

@@ -5,7 +5,7 @@
 // linking and mirroring stay AniList's until they are built for the others.
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { TrackerEntryChange, TrackerId, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
+import type { TrackerEntryChange, TrackerId, TrackerLink, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { AniListAuthError } from "../tracking/anilist";
@@ -19,7 +19,9 @@ import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
 import * as live from "../tracking/liveSync";
 import { startRetryingPushes } from "../tracking/hooks";
-import { loadSession, updateSession } from "../tracking/session";
+import { readMetadata, writeMetadata } from "../metadata";
+import { cacheHit } from "../traffic";
+import { loadSession, sessionEpoch, updateSession } from "../tracking/session";
 
 export type TrackingApi = Omit<HibikiApi["tracking"], "onChanged" | "onImportProgress">;
 
@@ -147,28 +149,42 @@ function cleanChange(change: TrackerEntryChange): TrackerEntryChange {
   return clean;
 }
 
-/** How many episodes the title has, from the cached list or else the tracker; null when unknown
- * (still airing, or the tracker could not be asked). */
-async function knownEpisodes(tracker: TrackerId, mediaId: number): Promise<number | null> {
-  const cached = (await readListCache(tracker))?.entries.find((entry) => entry.mediaId === mediaId);
-  if (cached?.episodes) return cached.episodes;
-  try {
-    return (await media(tracker, mediaId, "summary")).episodes || null;
-  } catch {
-    return null;
-  }
+async function liveProgress(tracker: TrackerId, mediaId: number) {
+  if (tracker === "anilist") return anilist.currentEntry(mediaId);
+  const provider = codeFlow(tracker);
+  return oauth.withToken(tracker, provider, (token, user) => provider.syncEntry
+    ? provider.syncEntry(token, user, mediaId)
+    : provider.entry(token, user, mediaId));
 }
 
-async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
-  const clean = cleanChange(change);
-  // AniList keeps whatever number it is sent (999 of 26); MyAnimeList cuts it to the count itself.
-  if (clean.progress) {
-    const episodes = await knownEpisodes(tracker, mediaId);
-    if (episodes) clean.progress = Math.min(clean.progress, episodes);
-  }
-  // In line with the app's own pushes to the same entry (entryLock.ts).
+async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange, link?: { sourceId: string; animeId: string }): Promise<void> {
+  const epoch = sessionEpoch(tracker);
+  const check = () => {
+    if (epoch !== sessionEpoch(tracker)) throw new Error("Tracker account changed");
+  };
+  if (change.expectedUserId != null && change.expectedUserId !== await signedInUser(tracker)) throw new Error("Tracker account changed");
+  if (change.expectedMediaId != null && change.expectedMediaId !== mediaId) throw new Error("Tracker link changed");
+  const delta = change.progressDelta;
+  if (delta !== undefined && (!Number.isSafeInteger(delta) || !delta || change.progress != null)) throw new Error("Invalid episode delta");
   await withEntryLock(tracker, mediaId, async () => {
+    check();
+    let clean: TrackerEntryChange;
     try {
+      let progress = change.progress;
+      if (delta !== undefined || progress != null) {
+        const current = await liveProgress(tracker, mediaId);
+        check();
+        if (delta !== undefined) {
+          if (!current.entry) throw new Error("This title is no longer on the list");
+          progress = Math.max(0, current.entry.progress + delta);
+        }
+        const total = current.media.episodes;
+        if (progress != null && total && total > 0) progress = Math.min(progress, total);
+        if (delta !== undefined && delta > 0 && progress! < current.entry!.progress) throw new Error("Progress exceeds the episode count");
+      }
+      if (link && await live.linkedMediaId(tracker, link.sourceId, link.animeId) !== mediaId) throw new Error("Tracker link changed");
+      check();
+      clean = cleanChange({ ...change, progress });
       if (tracker === "anilist") {
         await anilist.updateEntry(mediaId, clean);
       } else {
@@ -182,9 +198,50 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
       throw error;
     }
     // Written: the stored list takes the change as it is, the screens read it from there.
+    check();
     await recordEntryWrite(tracker, mediaId, clean);
   });
   oauth.emitTrackingChanged(tracker);
+}
+
+// Display data only. All writes read the service inside the entry lock.
+const refreshingLinks = new Map<string, Promise<TrackerLink | null>>();
+
+async function getLink(tracker: TrackerId, sourceId: string, animeId: string, find = false): Promise<TrackerLink | null> {
+  const epoch = sessionEpoch(tracker);
+  const user = await signedInUser(tracker);
+  if (user == null) return null;
+  const scope = "link:" + tracker;
+  const mediaId = await live.linkedMediaId(tracker, sourceId, animeId);
+  const saved = !find && mediaId != null
+    ? await readMetadata<TrackerLink>(scope, String(mediaId), String(user), true)
+    : undefined;
+  if (sessionEpoch(tracker) !== epoch) return null;
+  const cached = saved?.value.sourceId === sourceId && saved.value.animeId === animeId ? saved : undefined;
+  if (cached && cached.expires > Date.now()) {
+    cacheHit("https://local.invalid", tracker);
+    return cached.value;
+  }
+  const generation = listGeneration(tracker);
+  const key = JSON.stringify([tracker, epoch, user, generation, sourceId, animeId, find]);
+  let task = refreshingLinks.get(key);
+  if (!task) {
+    const read = tracker === "anilist" ? anilist.getLink(sourceId, animeId, find)
+      : live.getLink(codeFlow(tracker), sourceId, animeId, find);
+    task = read.then(async (link) => {
+      if (epoch !== sessionEpoch(tracker)) return null;
+      if (link && generation === listGeneration(tracker)) {
+        await writeMetadata(scope, String(link.media.id), link, 15 * 60_000, String(user));
+      }
+      if (epoch !== sessionEpoch(tracker)) return null;
+      if (cached && link && generation === listGeneration(tracker)) oauth.emitTrackingChanged(tracker);
+      return link;
+    }).finally(() => refreshingLinks.delete(key));
+    refreshingLinks.set(key, task);
+  }
+  if (!cached) return task;
+  void task.catch(() => undefined);
+  return cached.value;
 }
 
 // --- imports -----------------------------------------------------------------------------------
@@ -224,15 +281,14 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     },
     list,
     media: (tracker, mediaId) => media(tracker, mediaId, "card"),
-    saveEntry,
-    getLink: async (tracker, sourceId, animeId, find) =>
-      tracker === "anilist" ? anilist.getLink(sourceId, animeId, find) : live.getLink(codeFlow(tracker), sourceId, animeId, find),
+    saveEntry: (tracker, mediaId, change) => saveEntry(tracker, mediaId, change),
+    getLink,
     editLinked: async (tracker, sourceId, animeId, change) => {
       const mediaId = await live.linkedMediaId(tracker, sourceId, animeId);
       if (mediaId == null) throw new Error(`Not linked to ${tracker}`);
-      await saveEntry(tracker, mediaId, change);
+      await saveEntry(tracker, mediaId, change, { sourceId, animeId });
       await live.confirmLink(tracker, sourceId, animeId);
-      return tracker === "anilist" ? anilist.getLink(sourceId, animeId) : live.getLink(codeFlow(tracker), sourceId, animeId);
+      return getLink(tracker, sourceId, animeId, true);
     },
     search: async (tracker, query) => (tracker === "anilist" ? anilist.search(query) : live.search(codeFlow(tracker), query)),
     setLink: async (tracker, sourceId, animeId, mediaId) =>

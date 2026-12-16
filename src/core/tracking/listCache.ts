@@ -5,6 +5,8 @@
 // One file per tracker (tracking/lists/<tracker>.json), dropped on sign-in, sign-out and after a
 // write, so one account never sees another's list and a save is never followed by the old list.
 import type { TrackerEntryChange, TrackerId, TrackerListEntry } from "@shared/types";
+import { clearMetadata } from "../metadata";
+import { loadSession } from "./session";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -98,6 +100,7 @@ export function dropListCache(tracker: TrackerId): Promise<void> {
   return inOrder(tracker, async () => {
     const { files } = getPlatform();
     try {
+      await clearMetadata("link:" + tracker);
       await files.remove(cacheFile(tracker));
     } catch (error) {
       logger.warn("tracking", `${tracker} list cache not removed: ${String(error)}`);
@@ -150,5 +153,7 @@ export function patchListCache(tracker: TrackerId, mediaId: number, change: Trac
  * was before, which an edit would then be made from.
  */
 export async function recordEntryWrite(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
+  const user = (await loadSession(tracker)).user;
+  if (user) await clearMetadata("link:" + tracker, String(mediaId), String(user.id));
   if (!(await patchListCache(tracker, mediaId, change))) await dropListCache(tracker);
 }

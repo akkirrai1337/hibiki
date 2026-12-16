@@ -29,13 +29,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("batches relative presses and cancels opposite presses", async () => {
+  const save = vi.fn(async () => {});
+  controls(save);
+  const more = screen.getByLabelText("trackers.episodeMore");
+  const less = screen.getByLabelText("trackers.episodeLess");
+  fireEvent.click(more);
+  fireEvent.click(less);
+  await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(less);
+  fireEvent.click(less);
+  await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+  expect(save).toHaveBeenCalledWith({ progressDelta: -2 });
+});
+
 it("reports a save that fails after the card was closed", async () => {
   const save = vi.fn(async () => { throw new Error("socket hang up"); });
   const { unmount } = controls(save);
   fireEvent.click(screen.getByLabelText("trackers.episodeMore"));
   unmount();
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-  expect(save).toHaveBeenCalledWith({ progress: 4 });
+  expect(save).toHaveBeenCalledWith({ progressDelta: 1 });
   expect(useTrackerSaveErrorStore.getState().queue).toMatchObject([{ tracker: "mal", message: "socket hang up" }]);
 
   render(<TrackerSaveErrorToast />);
