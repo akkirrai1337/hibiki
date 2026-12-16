@@ -42,6 +42,22 @@ apk-host/.gradle/
 # the README's install.sh need them); anything new here stays out of git.
 scripts/
 
-# Local notes, not for the public: CLAUDE.md in the root, every other private .md in temp/.
+# Root Markdown is private by default. Keep public GitHub documents visible.
+/*.md
+!/README.md
+!/readme.md
+!/README_RU.md
+!/LICENSE.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/CODE_OF_CONDUCT.md
+!/SECURITY.md
+!/SUPPORT.md
+!/GOVERNANCE.md
+!/CITATION.md
+!/PULL_REQUEST_TEMPLATE.md
+!/ISSUE_TEMPLATE.md
+
+# Local notes
 CLAUDE.md
 temp/
