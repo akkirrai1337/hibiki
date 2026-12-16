@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { useLogoSource } from "@/lib/titleLogo";
+import { useArtSource } from "@/lib/titleLogo";
 
 /**
  * The title's logo, faded in once its picture has loaded, in room the page keeps for it anyway. An ornament
@@ -8,17 +7,15 @@ import { useLogoSource } from "@/lib/titleLogo";
  * goes without.
  */
 export function TitleLogoImage({ url, className, imageClassName }: { url: string | null | undefined; className: string; imageClassName: string }) {
-  const { src, onError } = useLogoSource(url);
-  const [loaded, setLoaded] = useState<string | null>(null);
-  if (!src) return null;
-  return <div className={cn("pointer-events-none !hidden dark:!flex", className)}>
-    <img
+  const { ref, src, onLoad, visible } = useArtSource(url, "logo");
+  if (!url) return null;
+  return <div ref={ref} className={cn("pointer-events-none !hidden dark:!flex", className)}>
+    {src && <img
       key={src}
       src={src}
       alt=""
-      onLoad={() => setLoaded(src)}
-      onError={onError}
-      className={cn("drop-shadow-[0_2px_14px_rgba(0,0,0,.6)] transition-opacity duration-500 ease-out motion-reduce:transition-none", imageClassName, loaded === src ? "opacity-100" : "opacity-0")}
-    />
+      onLoad={onLoad}
+      className={cn("drop-shadow-[0_2px_14px_rgba(0,0,0,.6)] transition-opacity duration-500 ease-out motion-reduce:transition-none", imageClassName, visible ? "opacity-100" : "opacity-0")}
+    />}
   </div>;
 }

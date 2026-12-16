@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Clock, ExternalLink, Loader2, Play } from "lucide-react";
@@ -9,7 +9,7 @@ import { SmoothImage } from "@/components/SmoothImage";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { STATUS_ID_ALIASES } from "@/lib/searchFilters";
-import { resizedBackdropUrl, useTitleLogo } from "@/lib/titleLogo";
+import { useArtSource, useTitleLogo } from "@/lib/titleLogo";
 import type { AnimeTitle, LibraryCategory, RelatedAnimeTitle, SourceInfo } from "@shared/types";
 import { formatNextEpisode, isUpcomingDay } from "../continue";
 import { FranchiseStrip } from "./FranchiseStrip";
@@ -96,7 +96,7 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
   return <section className="relative isolate">
     <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? null} label={title} onClick={onPosterClick} />
     <div className="relative max-w-[42rem] px-8 pt-36">
-      <TitleLogoImage url={logo?.url} className="absolute left-8 top-8 flex h-24 items-end" imageClassName="max-h-24 max-w-[20rem] object-contain object-left-bottom" />
+      <TitleLogoImage url={logo?.url} className="absolute left-8 top-8 flex h-24 w-80 items-end" imageClassName="max-h-24 max-w-[20rem] object-contain object-left-bottom" />
       <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
       {factsLine}
       {story}
@@ -124,17 +124,16 @@ export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemov
 
 /** The art of the desktop header: the poster from the first frame, the wide background over it once loaded. */
 function DesktopArt({ posterUrl, backdropUrl, label, onClick }: { posterUrl: string | null; backdropUrl: string | null; label: string; onClick: () => void }) {
-  // Kept by address, so moving on to another title starts from its poster again.
-  const [loaded, setLoaded] = useState<string | null>(null);
-  const wide = backdropUrl !== null && loaded === backdropUrl;
+  const art = useArtSource(backdropUrl, "banner");
+  const wide = art.visible;
   const layer = "absolute right-0 top-0 h-full overflow-hidden transition-opacity duration-500 ease-out motion-reduce:transition-none";
   return <button type="button" onClick={onClick} disabled={!posterUrl} aria-label={label} tabIndex={-1} className="absolute inset-x-0 top-0 -z-10 block h-[clamp(30rem,34vw,40rem)] cursor-default">
     {posterUrl && <span className={cn(layer, "w-[min(38%,34rem)]", wide && "opacity-0")} style={ART_MASK}>
       {/* Wider than its 2:3, from the top (where the faces usually are); the bottom fades out anyway. */}
       <SmoothImage src={posterUrl} alt="" className="h-full w-full object-cover object-[center_12%]" />
     </span>}
-    {backdropUrl && <span key={backdropUrl} className={cn(layer, "w-[74%]", !wide && "opacity-0")} style={ART_MASK}>
-      <SmoothImage src={resizedBackdropUrl(backdropUrl)} alt="" onLoad={() => setLoaded(backdropUrl)} className="h-full w-full object-cover object-[center_22%]" />
+    {backdropUrl && <span ref={art.ref} className={cn(layer, "w-[74%]", !wide && "opacity-0")} style={ART_MASK}>
+      {art.src && <img key={art.src} src={art.src} alt="" onLoad={art.onLoad} className="h-full w-full object-cover object-[center_22%]" />}
     </span>}
     {/* As wide as the text whatever the window is, so on a narrow one the words that reach the art still read. */}
     <span className="absolute inset-y-0 left-0 w-[58rem] max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" />
