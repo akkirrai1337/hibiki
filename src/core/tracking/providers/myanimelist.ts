@@ -120,10 +120,12 @@ function toDetails(anime: MalAnime): TrackerMediaDetails {
     id: anime.id,
     malId: anime.id,
     title: anime.title,
-    altTitle: english && english !== anime.title ? english : null,
+    // The English title, or else the Japanese one, as AniList's entries carry.
+    altTitle: [english, anime.alternative_titles?.ja?.trim()].find((name) => name && name !== anime.title) ?? null,
     names: [...new Set(names)],
     year: Number.isInteger(year) && year > 0 ? year : null,
-    format: anime.media_type ?? null,
+    // Upper case, as AniList and Shikimori give theirs: TV, MOVIE, OVA...
+    format: anime.media_type?.toUpperCase() ?? null,
     episodes: anime.num_episodes && anime.num_episodes > 0 ? anime.num_episodes : null,
     coverUrl: anime.main_picture?.large ?? anime.main_picture?.medium ?? null,
     url: `https://myanimelist.net/anime/${anime.id}`,

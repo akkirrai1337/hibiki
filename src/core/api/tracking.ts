@@ -141,8 +141,25 @@ function cleanChange(change: TrackerEntryChange): TrackerEntryChange {
   return clean;
 }
 
+/** How many episodes the title has, from the cached list or else the tracker; null when unknown
+ * (still airing, or the tracker could not be asked). */
+async function knownEpisodes(tracker: TrackerId, mediaId: number): Promise<number | null> {
+  const cached = (await readListCache(tracker))?.entries.find((entry) => entry.mediaId === mediaId);
+  if (cached?.episodes) return cached.episodes;
+  try {
+    return (await media(tracker, mediaId)).episodes || null;
+  } catch {
+    return null;
+  }
+}
+
 async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
   const clean = cleanChange(change);
+  // AniList keeps whatever number it is sent (999 of 26); MyAnimeList cuts it to the count itself.
+  if (clean.progress) {
+    const episodes = await knownEpisodes(tracker, mediaId);
+    if (episodes) clean.progress = Math.min(clean.progress, episodes);
+  }
   try {
     if (tracker === "anilist") {
       await anilist.updateEntry(mediaId, clean);
@@ -179,9 +196,9 @@ function progress(done: number, total: number): void {
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
     account: async (tracker) => (tracker === "anilist" ? anilist.getAccount() : oauth.getAccount(tracker, codeFlow(tracker))),
-    signIn: async (tracker, inApp = false) => {
-      if (tracker === "anilist") await anilist.beginSignIn(inApp);
-      else await oauth.beginSignIn(tracker, codeFlow(tracker), inApp);
+    signIn: async (tracker) => {
+      if (tracker === "anilist") await anilist.beginSignIn();
+      else await oauth.beginSignIn(tracker, codeFlow(tracker));
       // A new account starts from its own list, never the previous one's.
       await dropListCache(tracker);
     },

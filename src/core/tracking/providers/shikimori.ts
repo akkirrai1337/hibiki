@@ -152,7 +152,7 @@ function toDetails(anime: ShikimoriAnime, facts: Facts | undefined): TrackerMedi
     altTitle: russian && russian !== anime.name ? russian : null,
     names: [anime.name, russian].filter((name): name is string => Boolean(name)),
     year: Number.isInteger(year) && year > 0 ? year : null,
-    format: anime.kind ?? null,
+    format: anime.kind?.toUpperCase() ?? null,
     episodes: anime.episodes && anime.episodes > 0 ? anime.episodes : null,
     coverUrl: absolute(anime.image?.original ?? anime.image?.preview),
     url: absolute(anime.url) ?? `${BASE}/animes/${anime.id}`,

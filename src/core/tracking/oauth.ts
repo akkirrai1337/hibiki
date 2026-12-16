@@ -41,26 +41,17 @@ export function emitTrackingChanged(tracker: TrackerId): void {
 }
 
 /**
- * Starts a sign-in. `inApp` opens the service's page in a window of the app where the platform has
- * one (the desktop), and the sign-in finishes when that window reaches the redirect; otherwise the
- * system browser opens and the redirect arrives later as a deep link (completeSignIn).
+ * Starts a sign-in in the system browser, where the person is usually signed in to the service
+ * already; the redirect comes back later as a hibiki:// deep link (completeSignIn).
  */
-export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider, inApp: boolean): Promise<void> {
+export async function beginSignIn(tracker: TrackerId, provider: TrackerProvider): Promise<void> {
   if (!provider.configured()) throw new Error(`This build has no ${provider.name} client id`);
   const state = randomToken(16);
   const verifier = randomToken(48);
   await updateSession(tracker, { pendingSince: Date.now(), pendingState: state, pendingVerifier: verifier, signInError: null });
   const url = provider.authorizeUrl(state, verifier);
-  const app = getPlatform().app;
-  if (inApp && app.openSignIn) {
-    logger.info("tracking", `${provider.name} sign-in started in an app window`);
-    const redirect = await app.openSignIn(url, provider.redirectUri);
-    if (redirect) await completeSignIn(tracker, provider, redirect);
-    else logger.info("tracking", `${provider.name} sign-in window closed before signing in`);
-    return;
-  }
   logger.info("tracking", `${provider.name} sign-in started in the browser`);
-  await app.openExternal(url);
+  await getPlatform().app.openExternal(url);
 }
 
 /** Finishes a sign-in from the redirect. Never throws: the outcome is in the account (a user, or
