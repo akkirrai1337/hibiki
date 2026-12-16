@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SourceInfo } from "@shared/types";
 
@@ -81,4 +82,26 @@ it("answers and edits in the same field, without losing the comment being writte
 
   fireEvent.keyDown(field()!, { key: "Enter" });
   await waitFor(() => expect(comments.post).toHaveBeenLastCalledWith("s", { animeId: "a", text: "half", parentId: null }));
+});
+
+it("builds already loaded comments a render after the first when asked to, and at once otherwise", async () => {
+  const source = { id: "s", capabilities: ["COMMENTS"] } as unknown as SourceInfo;
+  const client = new QueryClient();
+  client.setQueryData(["comments", "s", "a", "thread", null], { pages: [await comments.list("s", {})], pageParams: [0] });
+  const firstCommit = (deferList: boolean) => {
+    let articles = -1;
+    // A layout effect of a sibling after the section: sees the section's first commit, before anything later.
+    function Probe() {
+      useLayoutEffect(() => { if (articles < 0) articles = document.querySelectorAll("article").length; });
+      return null;
+    }
+    const view = render(<QueryClientProvider client={client}><CommentsSection source={source} animeId="a" deferList={deferList} /><Probe /></QueryClientProvider>);
+    return { articles: () => articles, view };
+  };
+  const now = firstCommit(false);
+  expect(now.articles()).toBe(2);
+  now.view.unmount();
+  const later = firstCommit(true);
+  expect(later.articles()).toBe(0);
+  await waitFor(() => expect(document.querySelectorAll("article")).toHaveLength(2));
 });

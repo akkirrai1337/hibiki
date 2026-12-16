@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Clock, CornerDownRight, Flame, Hourglass, MessageSquare, Pencil, ThumbsDown, ThumbsUp, Trash2, UserRound } from "lucide-react";
@@ -29,7 +29,7 @@ import { cn } from "@/lib/cn";
  * page is scrolled down to them. `onFieldShown` tells the page, whose own pinned buttons give way on the
  * phone; `fieldHidden` keeps it away while the page has something else down there.
  */
-export function CommentsSection({ source, animeId, fieldHidden = false, onFieldShown }: { source: SourceInfo; animeId: string; fieldHidden?: boolean; onFieldShown?: (shown: boolean) => void }) {
+export function CommentsSection({ source, animeId, fieldHidden = false, onFieldShown, deferList = false }: { source: SourceInfo; animeId: string; fieldHidden?: boolean; onFieldShown?: (shown: boolean) => void; deferList?: boolean }) {
   const { t } = useTranslation();
   const sourceId = source.id;
   const hasComments = source.capabilities.includes("COMMENTS");
@@ -58,6 +58,17 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
     // list in between made the page shorter and moved it under the finger.
     placeholderData: (previous, query) => (query?.queryKey[1] === sourceId && query.queryKey[2] === animeId ? previous : undefined),
   });
+
+  // By id: a comment posted since the first page arrived moves the next page by one.
+  const comments = useMemo(
+    () => [...new Map((thread.data?.pages.flat() ?? []).map((comment) => [comment.id, comment])).values()],
+    [thread.data],
+  );
+  // `deferList`: the page opens at its top, and the comments - most of a title page's elements - are a
+  // screen or more below. Building them in a render of their own, which React does in short slices,
+  // leaves the page's first frame to what is on screen.
+  const [deferred] = useState(deferList);
+  const listed = useDeferredValue(comments, deferred ? NO_COMMENTS : comments);
 
   const queryClient = useQueryClient();
   const promptSignIn = useSignInPrompt();
@@ -130,9 +141,6 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
   // prompt for, so its actions go straight through and it answers for them itself.
   const signedIn = !!account.data || !source.capabilities.includes("ACCOUNT");
   const viewerId = account.data?.id ?? null;
-  // By id: a comment posted since the first page arrived moves the next page by one.
-  const comments = [...new Map((thread.data?.pages.flat() ?? []).map((comment) => [comment.id, comment])).values()];
-
   const shared: ThreadProps = {
     source,
     animeId,
@@ -174,7 +182,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
       )}
 
       <div className={cn("flex flex-col gap-5 transition-opacity", thread.isPlaceholderData && "opacity-50")}>
-        {comments.map((comment) => (
+        {listed.map((comment) => (
           <Comment key={comment.id} comment={comment} {...shared} />
         ))}
       </div>
@@ -209,6 +217,8 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
     </section>
   );
 }
+
+const NO_COMMENTS: SourceComment[] = [];
 
 const SORT_ICONS: Record<CommentSort, typeof Clock> = { new: Clock, nice: Flame, old: Hourglass };
 
