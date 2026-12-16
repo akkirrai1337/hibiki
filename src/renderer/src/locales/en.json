@@ -840,7 +840,12 @@
       "upscale": "Picture enhancement (Anime4K)",
       "upscaleHint": "Sharpens and upscales episodes below 1080p on the graphics card, so a lighter stream looks close to 1080p. Light suits most devices; Strong needs a good GPU. Uses more battery on phones.",
       "upscaleUnavailable": "Needs WebGPU, which this device doesn't offer.",
-      "rtxHint": "Your NVIDIA RTX card has its own upscaler: turn on RTX Video Enhancement → Super Resolution in the NVIDIA app or Control Panel. It works on the plain video, so keep Picture enhancement off to use it."
+      "rtxHint": "Your NVIDIA RTX card has its own upscaler: turn on RTX Video Enhancement → Super Resolution in the NVIDIA app or Control Panel. It works on the plain video, so keep Picture enhancement off to use it.",
+      "groups": {
+        "skip": "Skipping openings and endings",
+        "watching": "Watching",
+        "quality": "Picture quality"
+      }
     },
     "discord": {
       "title": "Discord",
@@ -956,6 +961,28 @@
       "trafficDays_other": "{{count}} days",
       "trafficDayTotal": "Total",
       "downloadsOpen": "Open"
+    },
+    "search": {
+      "placeholder": "Find a setting",
+      "empty": "Nothing found"
+    },
+    "groups": {
+      "interface": "Interface",
+      "watching": "Watching",
+      "accounts": "Accounts",
+      "system": "System"
+    },
+    "descriptions": {
+      "appearance": "Theme, accent color and app background. Changes apply right away.",
+      "language": "The language of the interface.",
+      "home": "How titles are sorted on the home page.",
+      "player": "Skipping openings, marking episodes watched and picture quality.",
+      "network": "Cache, downloads, proxy and traffic.",
+      "tracking": "Tracker accounts, list import and sync between devices.",
+      "general": "Discord, catalog loading and app updates.",
+      "data": "Back up your data and restore it.",
+      "diagnostics": "Logs and memory use, for bug reports.",
+      "about": "Version, updates and project links."
     }
   },
   "update": {

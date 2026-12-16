@@ -326,3 +326,28 @@ textarea {
     transform: scaleX(1);
   }
 }
+
+/* Settings window (features/settings/primitives.tsx): rows that follow each other in a section join
+   into one panel - square inner corners, one hairline between them instead of a gap and two borders. */
+.settings-stack.settings-stack > .settings-card + .settings-card {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-color: rgb(var(--color-text) / 0.06);
+}
+.settings-stack > .settings-card:has(+ .settings-card) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-width: 0;
+}
+/* A setting found by the settings search, marked for a moment once it is scrolled to. */
+@keyframes settings-flash {
+  0%, 30% { background-color: rgb(var(--color-accent) / 0.14); }
+  100% { background-color: transparent; }
+}
+.settings-flash {
+  animation: settings-flash 1.6s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-flash { animation-duration: 0.01s; }
+}

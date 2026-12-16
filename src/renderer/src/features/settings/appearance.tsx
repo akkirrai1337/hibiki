@@ -19,20 +19,25 @@ export function ThemeOption({ active, icon: Icon, label, onClick }: { active: bo
   );
 }
 
-// One round swatch per preset, Discord-picker style - the active one gets a checkmark instead of
-// just a ring, since a ring around a small circle this size reads ambiguously (is it hover, focus,
-// or "selected"?) while a checkmark can only ever mean one thing.
+// Every swatch - accent, background, custom - is the same circle with the same mark when picked: a
+// ring around it plus a checkmark (a ring alone reads as hover or focus on something this small).
+const SWATCH = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-110";
+const SWATCH_ACTIVE = "ring-2 ring-text/80 ring-offset-2 ring-offset-[rgb(var(--color-bg))]";
+
+/** Between the presets and the "your own" swatch at the end of a row. */
+export function SwatchDivider() {
+  return <span aria-hidden className="mx-0.5 h-5 w-px bg-text/[.12]" />;
+}
+
 export function AccentSwatch({ color, active, onClick }: { color: string; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={color}
+      aria-pressed={active}
       style={{ backgroundColor: color }}
-      className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border transition-transform hover:scale-110",
-        active && "ring-2 ring-offset-2 ring-offset-bg",
-      )}
+      className={cn(SWATCH, "shadow-[inset_0_0_0_1px_rgb(var(--color-text)/0.14)]", active && SWATCH_ACTIVE)}
     >
       {active && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} style={{ color: accentForegroundColor(color) }} />}
     </button>
@@ -49,26 +54,80 @@ function accentForegroundColor(hex: string): string {
   return luminance > 140 ? "#1d0c15" : "#ffffff";
 }
 
-// A square swatch (not round, unlike AccentSwatch) - a gradient reads better filling a bigger flat
-// area than it does packed into a small circle, and the shape difference also makes "this row
-// picks a whole background theme" visually distinct from "that row above picks one accent color".
-// The `null` (no theme) option renders as a plain checkerboard-free empty square with a label
-// instead of a swatch of its own, since there's no single color/gradient standing in for "off".
+// The same circle as AccentSwatch, filled with the gradient. "None" and a custom gradient not
+// picked yet have no fill: a dashed circle with an icon stands in for them.
 export function BackgroundThemeSwatch({ gradient, active, onClick, label, icon: Icon = Ban }: { gradient?: string; active: boolean; onClick: () => void; label?: string; icon?: typeof Ban }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={label}
+      aria-label={label}
+      aria-pressed={active}
       style={gradient ? { backgroundImage: gradient } : undefined}
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-transform hover:scale-105",
-        gradient ? "border-transparent" : "border-dashed border-border bg-text/[.04] text-muted",
-        active && "ring-2 ring-accent ring-offset-2 ring-offset-bg",
+        SWATCH,
+        gradient ? "shadow-[inset_0_0_0_1px_rgb(var(--color-text)/0.14)]" : "border-[1.5px] border-dashed border-text/25 text-muted hover:border-text/50 hover:text-text",
+        active && SWATCH_ACTIVE,
       )}
     >
-      {!gradient && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}
-      {active && gradient && <Check className="h-4 w-4 text-white drop-shadow" strokeWidth={3} />}
+      {!gradient && <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />}
+      {active && gradient && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} />}
+    </button>
+  );
+}
+
+/**
+ * Desktop: a theme to pick, shown as a small picture of the app in it - with the accent and the
+ * background gradient picked below, so the three choices are seen together.
+ */
+export function ThemeCard({ mode, active, icon: Icon, label, backgroundGradient, onClick }: {
+  mode: "dark" | "light";
+  active: boolean;
+  icon: typeof Sun;
+  label: string;
+  backgroundGradient?: string;
+  onClick: () => void;
+}) {
+  const dark = mode === "dark";
+  const ink = dark ? "255 255 255" : "24 24 27";
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cn(
+        "group overflow-hidden rounded-xl border text-left transition-[border-color,box-shadow]",
+        active ? "border-transparent ring-2 ring-accent" : "border-border hover:border-text/25",
+      )}
+    >
+      <div className="relative h-[92px] overflow-hidden" style={{ backgroundColor: dark ? "#0c0c0f" : "#fafafb" }}>
+        {backgroundGradient && <div className="absolute inset-0 opacity-30" style={{ backgroundImage: backgroundGradient }} />}
+        <div className="absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-1.5 pt-3" style={{ borderRight: `1px solid rgb(${ink} / .08)` }}>
+          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: "rgb(var(--color-accent) / .3)" }} />
+          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
+          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
+        </div>
+        <div className="absolute inset-y-0 left-7 right-0 px-3 pt-3">
+          <span className="block h-2 w-3/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .8)` }} />
+          <span className="mt-1.5 block h-1.5 w-4/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .22)` }} />
+          <div className="mt-3 flex gap-1.5">
+            <span className="h-4 w-12 rounded-full" style={{ backgroundColor: "rgb(var(--color-accent))" }} />
+            <span className="h-4 w-9 rounded-full" style={{ boxShadow: `inset 0 0 0 1px rgb(${ink} / .25)` }} />
+          </div>
+          <div className="mt-2.5 flex gap-1.5">
+            {[0, 1, 2].map((i) => <span key={i} className="h-7 flex-1 rounded-md" style={{ backgroundColor: `rgb(${ink} / ${dark ? ".08" : ".07"})`, ...(dark ? {} : { boxShadow: `inset 0 0 0 1px rgb(${ink} / .06)` }) }} />)}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5 border-t border-border px-3.5 py-2.5">
+        <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[1.5px]", active ? "border-accent" : "border-text/30")}>
+          {active && <span className="h-2 w-2 rounded-full bg-accent" />}
+        </span>
+        <span className="text-[13px] font-semibold text-text">{label}</span>
+        <Icon className="ml-auto h-3.5 w-3.5 text-muted" strokeWidth={2} />
+      </div>
     </button>
   );
 }
@@ -83,7 +142,7 @@ export function GradientStopSwatch({ value, onCommit, label }: { value: string; 
   }, [value]);
   return (
     <label
-      className="relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border transition-transform hover:scale-110"
+      className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-[inset_0_0_0_1px_rgb(var(--color-text)/0.14)] transition-transform hover:scale-110"
       style={{ backgroundColor: value }}
       title={label}
     >
