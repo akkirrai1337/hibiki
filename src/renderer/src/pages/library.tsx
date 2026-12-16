@@ -1,3 +1,4 @@
+import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -54,11 +55,11 @@ export function LibraryPage() {
         // nothing in this one.
         <EmptyState icon={Bookmark} text={entries.length === 0 ? t("library.empty") : t("library.categoryEmpty")} />
       ) : (
-        <div className="grid grid-cols-5 gap-x-4 gap-y-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">
-          {visible.map((entry) => (
+        <VirtualPosterGrid items={visible} layout="library">
+          {entry => (
             <LibraryCard key={`${entry.sourceId}:${entry.animeId}`} entry={entry} source={sourceById.get(entry.sourceId)} />
-          ))}
-        </div>
+          )}
+        </VirtualPosterGrid>
       )}
     </div>
   );
