@@ -80,13 +80,13 @@ export function EpisodesSection({
             )}
           </div>
         </div>
-      ) : <div className="mb-4 flex flex-wrap items-center justify-between gap-3 mobile:mb-3 mobile:gap-2">
+      ) : <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 mobile:mb-3 mobile:gap-2">
         <h2 className="flex items-baseline gap-2 text-xl font-bold tracking-[-.02em] text-text">
           {t("detail.episodes")}
           {activeGroup && <span className="text-sm font-semibold tabular-nums text-muted">{activeGroup.episodes.length}</span>}
         </h2>
         <div className="flex items-center gap-2">
-          {groups.length > 1 && <GroupDropdown groups={groups} activeGroupId={activeGroup?.id} onSelect={setActiveGroupId} align="right" />}
+          {groups.length > 1 && <GroupDropdown groups={groups} activeGroupId={activeGroup?.id} onSelect={setActiveGroupId} align="left" />}
           {/* One dub is not a choice: named, but not something to press. */}
           {groups.length === 1 && !isGenericDubTitle(groups[0].title) && (
             <span className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-muted">
