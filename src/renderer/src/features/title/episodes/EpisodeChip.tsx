@@ -3,12 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { Check, Clock, Download, Eraser, Eye, Heart, Pause, Play, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Download, Loader2, Eraser, Eye, Heart, Pause, Play, Trash2, TriangleAlert, X } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFavoritesStore";
 import type { DownloadProgress, Episode, WatchProgress } from "@shared/types";
+import { startDownloads, useDownloadOptions, type DownloadVariant } from "../download/useDownloadOptions";
 
 const GENERIC_EPISODE_TITLE = /^(эпизод|серия|серія|episode|ep\.?)\s*\d+$/i;
 
@@ -27,6 +28,8 @@ export function EpisodeChip({
   onMarkWatched,
   onClearProgress,
   picking,
+  downloadMeta,
+  dragPick,
 }: {
   sourceId: string;
   animeId: string;
@@ -48,6 +51,10 @@ export function EpisodeChip({
   onRemoveDownload: () => void;
   onMarkWatched: () => void;
   onClearProgress: () => void;
+  /** Desktop: lets the menu start a download itself, in a quality picked from a submenu. */
+  downloadMeta?: { animeTitle: string; posterUrl: string | null };
+  /** Desktop: picking by dragging over episodes (with Shift, or anyhow while picking). */
+  dragPick?: { start: () => void; extend: () => void };
 }) {
   const { t } = useTranslation();
   const watched = progress?.watched ?? false;
@@ -81,7 +88,16 @@ export function EpisodeChip({
         <Link
           to="/watch/$sourceId/$animeId/$groupId/$episodeId"
           params={{ sourceId, animeId, groupId, episodeId: episode.id }}
-          onClick={picking ? (e) => { e.preventDefault(); picking.onToggle(e.shiftKey); } : undefined}
+          onClick={dragPick
+            // Desktop: the press already picked it (onMouseDown); a Shift+click must not open a window either.
+            ? (e) => { if (picking || e.shiftKey) e.preventDefault(); }
+            : picking ? (e) => { e.preventDefault(); picking.onToggle(e.shiftKey); } : undefined}
+          onMouseDown={dragPick ? (e) => {
+            if (e.button !== 0 || !(picking || e.shiftKey)) return;
+            e.preventDefault();
+            dragPick.start();
+          } : undefined}
+          onMouseEnter={dragPick?.extend}
           // Phone: a long press picks the range up to the last one tapped, as Shift+click does.
           onContextMenu={picking && isMobile ? (e) => { e.preventDefault(); picking.onToggle(true); } : undefined}
           aria-pressed={picking ? picking.selected : undefined}
@@ -220,6 +236,20 @@ export function EpisodeChip({
                     <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                     {t("detail.episodeMenu.removeDownload")}
                   </ContextMenu.Item>
+                ) : downloadMeta && !isMobile ? (
+                  // Desktop: the qualities open beside the item and a click on one starts it, no dialog.
+                  <ContextMenu.Sub>
+                    <ContextMenu.SubTrigger className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06] data-[state=open]:bg-text/[.06]">
+                      <Download className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
+                      <span className="flex-1">{t("detail.episodeMenu.download")}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
+                    </ContextMenu.SubTrigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.SubContent sideOffset={4} className="z-50 min-w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-2xl">
+                        <DownloadQualityItems sourceId={sourceId} animeId={animeId} groupId={groupId} episode={episode} {...downloadMeta} />
+                      </ContextMenu.SubContent>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Sub>
                 ) : (
                   <ContextMenu.Item
                     onSelect={onDownload}
@@ -264,4 +294,31 @@ export function EpisodeChip({
       </ContextMenu.Portal>
     </ContextMenu.Root>
   );
+}
+
+/** The qualities an episode can be saved in, as menu items; the one used last is marked. */
+function DownloadQualityItems({ sourceId, animeId, groupId, episode, animeTitle, posterUrl }: {
+  sourceId: string; animeId: string; groupId: string; episode: Episode; animeTitle: string; posterUrl: string | null;
+}) {
+  const { t } = useTranslation();
+  const { linksQuery, variants, preferred, unsupported } = useDownloadOptions({ sourceId, animeId, groupId, probe: episode });
+  const item = "flex cursor-default items-center gap-2.5 px-3.5 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-text/[.06]";
+  const start = (variant: DownloadVariant | null, target: Element) =>
+    startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: [episode], variant, from: target.getBoundingClientRect(), t });
+  if (linksQuery.isLoading) return <p className="flex items-center gap-2 px-3.5 py-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />{t("detail.downloadDialog.loadingQualities")}</p>;
+  if (linksQuery.isError) return <p className="max-w-60 px-3.5 py-2 text-sm text-rose-300">{t("detail.downloadDialog.qualityFailed")}</p>;
+  if (unsupported) return <p className="max-w-60 px-3.5 py-2 text-sm text-rose-300">{t("detail.episodeMenu.downloadUnsupported")}</p>;
+  if (variants.length === 0) return (
+    <ContextMenu.Item onSelect={(e) => start(null, e.currentTarget as Element)} className={cn(item, "text-text")}>{t("detail.episodeMenu.download")}</ContextMenu.Item>
+  );
+  return <>
+    <p className="px-3.5 pb-1 pt-1.5 text-xs font-medium text-muted">{t("detail.downloadDialog.quality")}</p>
+    {variants.map((variant) => (
+      <ContextMenu.Item key={variant.id} onSelect={(e) => start(variant, e.currentTarget as Element)} className={cn(item, "font-semibold text-text")}>
+        <span className="flex-1 tabular-nums">{variant.label}</span>
+        {variant.badge && <span className="text-[11px] font-medium text-muted">{variant.badge}</span>}
+        <Check className={cn("h-4 w-4 shrink-0", variant.id === preferred?.id ? "text-text" : "invisible")} strokeWidth={2.5} />
+      </ContextMenu.Item>
+    ))}
+  </>;
 }

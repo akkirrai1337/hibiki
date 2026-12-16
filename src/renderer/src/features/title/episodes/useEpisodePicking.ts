@@ -11,7 +11,8 @@ export function useEpisodePicking({ sourceId, animeId, requestedGroupId, ordered
   watchedEpisodeIds: ReadonlySet<string>;
 }) {
   // Desktop: the download button turns the grid into a picker - nothing picked to start with, a click
-  // picks or unpicks, Shift+click picks every episode between it and the last one clicked. Episodes
+  // picks or unpicks, and dragging over episodes picks them all (or unpicks, when the drag starts on
+  // a picked one). Shift + drag does the same from anywhere, the picker opening with it. Episodes
   // already downloaded or on their way can't be picked. A bar at the bottom says how many and starts them.
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -43,6 +44,32 @@ export function useEpisodePicking({ sourceId, animeId, requestedGroupId, ordered
     });
     lastToggled.current = ep.id;
   };
+  // A drag: the episode it started on, whether it picks or unpicks, and what was picked before it, so
+  // that going back over episodes puts them back as they were. Episodes between are taken in order,
+  // so a quick move that skips some still covers them.
+  const drag = useRef<{ anchor: number; adding: boolean; base: ReadonlySet<string> } | null>(null);
+  const applyDrag = (to: number) => {
+    const current = drag.current;
+    if (!current || to < 0) return;
+    const next = new Set(current.base);
+    for (const e of orderedEpisodes.slice(Math.min(current.anchor, to), Math.max(current.anchor, to) + 1)) {
+      if (!canPick(e)) continue;
+      if (current.adding) next.add(e.id);
+      else next.delete(e.id);
+    }
+    setSelectedIds(next);
+  };
+  const startDrag = (ep: Episode) => {
+    if (!canPick(ep)) return;
+    const base = selecting ? selectedIds : new Set<string>();
+    setSelecting(true);
+    drag.current = { anchor: orderedEpisodes.findIndex((e) => e.id === ep.id), adding: !base.has(ep.id), base };
+    lastToggled.current = ep.id;
+    applyDrag(drag.current.anchor);
+    const end = () => { drag.current = null; window.removeEventListener("mouseup", end); };
+    window.addEventListener("mouseup", end);
+  };
+  const extendDrag = (ep: Episode) => { if (drag.current) applyDrag(orderedEpisodes.findIndex((e) => e.id === ep.id)); };
   const pickAll = (onlyUnwatched: boolean) => setSelectedIds(new Set(orderedEpisodes.filter((e) => canPick(e) && !(onlyUnwatched && watchedEpisodeIds.has(e.id))).map((e) => e.id)));
-  return { selecting, setSelecting, selectedIds, setSelectedIds, lastToggled, stopSelecting, canPick, toggleEpisode, pickAll };
+  return { selecting, setSelecting, selectedIds, setSelectedIds, lastToggled, stopSelecting, canPick, toggleEpisode, pickAll, startDrag, extendDrag };
 }

@@ -268,6 +268,8 @@ function AnimeDetailPage() {
         picking={picking}
         orderedEpisodes={orderedEpisodes}
         setDownloadEpisode={setDownloadEpisode}
+        animeTitle={animeTitle(anime)}
+        posterUrl={anime.posterUrl ?? null}
       />
       {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
       <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">

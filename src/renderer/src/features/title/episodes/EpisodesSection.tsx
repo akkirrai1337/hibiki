@@ -21,7 +21,7 @@ import type { useEpisodePicking } from "./useEpisodePicking";
 export function EpisodesSection({
   sourceId, animeId, groups, activeGroup, groupsQuery, setActiveGroupId, continueTarget, progressByEpisode, invalidateProgress,
   downloads, downloadedEpisodeIds, episodesView, setEpisodesView, episodesNewestFirst, setEpisodesNewestFirst, episodesExpanded, setEpisodesExpanded,
-  picking, orderedEpisodes, setDownloadEpisode,
+  picking, orderedEpisodes, setDownloadEpisode, animeTitle, posterUrl,
 }: {
   sourceId: string;
   animeId: string;
@@ -43,10 +43,12 @@ export function EpisodesSection({
   picking: ReturnType<typeof useEpisodePicking>;
   orderedEpisodes: Episode[];
   setDownloadEpisode: (episodes: Episode | Episode[]) => void;
+  animeTitle: string;
+  posterUrl: string | null;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode } = picking;
+  const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode, startDrag, extendDrag } = picking;
   return (
     // `relative`: the header above is its own layer (`relative isolate`), and its art and the dark
     // wash under its text run lower than a short header does. Unpositioned, this section was painted
@@ -153,6 +155,8 @@ export function EpisodesSection({
               queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
             }}
             onDownload={() => setDownloadEpisode(ep)}
+            downloadMeta={{ animeTitle, posterUrl }}
+            dragPick={isMobile ? undefined : { start: () => startDrag(ep), extend: () => extendDrag(ep) }}
             onMarkWatched={async () => {
               const existing = progressByEpisode.get(ep.id);
               await hibiki.progress.upsert({
@@ -179,7 +183,7 @@ export function EpisodesSection({
           />
         ))}
       </div>}
-        {selecting && activeGroup && !isMobile && <DesktopPickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
+        {selecting && activeGroup && !isMobile && <DesktopPickerBar picking={picking} orderedEpisodes={orderedEpisodes} sourceId={sourceId} animeId={animeId} groupId={activeGroup.id} animeTitle={animeTitle} posterUrl={posterUrl} />}
       {isMobile && activeGroup && activeGroup.episodes.length > FOLDED_COUNT && (
         <button
           onClick={() => setEpisodesExpanded((open) => !open)}

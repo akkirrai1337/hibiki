@@ -118,7 +118,7 @@
       "unwatched": "Unwatched",
       "all": "All",
       "pick": "Pick episodes to download",
-      "pickHint": "Pick episodes · Shift for a range",
+      "pickHint": "Pick episodes",
       "picked_one": "{{count}} episode picked",
       "picked_other": "{{count}} episodes picked",
       "downloadPicked": "Download",
@@ -129,7 +129,8 @@
       "episodeSummary": "Episodes {{list}}",
       "allDownloaded": "Every episode in this dub is already downloaded.",
       "downloadCount_one": "Download {{count}} episode",
-      "downloadCount_other": "Download {{count}} episodes"
+      "downloadCount_other": "Download {{count}} episodes",
+      "qualityFailed": "Couldn't get qualities"
     },
     "relatedTitles": "Related titles",
     "relatedCurrentTitle": "You're currently here",
