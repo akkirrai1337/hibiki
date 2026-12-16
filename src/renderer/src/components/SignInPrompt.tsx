@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
+import { isMobile } from "@/lib/mobile";
 import { LogIn, UserRound } from "lucide-react";
 import type { SourceInfo } from "@shared/types";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
@@ -59,7 +60,8 @@ export function SignInPromptProvider({ children }: { children: ReactNode }) {
     if (!source?.builtIn) return setSettingsOpen(true);
     requestAccount(source.id);
     close();
-    void navigate({ to: "/settings" });
+    // Desktop: the settings window opens itself on that request (SettingsModal).
+    if (isMobile) void navigate({ to: "/settings" });
   };
 
   const value = useMemo(() => prompt, [prompt]);

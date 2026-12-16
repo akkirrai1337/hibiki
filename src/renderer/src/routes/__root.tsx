@@ -5,6 +5,8 @@ import { useUiStore } from "@/stores/uiStore";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { applyAccentColor, applyBackgroundTheme, DEFAULT_MOBILE_ACCENT, DEFAULT_MOBILE_ACCENT_LIGHT, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss } from "@/lib/theme";
+import { SettingsModal } from "@/features/settings/SettingsModal";
+import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { TitleBar } from "@/components/TitleBar";
 import { MobileUpdateSheet } from "@/components/MobileUpdateSheet";
 import { BackgroundWorkNotice } from "@/components/BackgroundWorkNotice";
@@ -261,7 +263,18 @@ function RootLayoutContent() {
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [router]);
-  const mountedPages = pathname in PERSISTED_PAGES && !visited.includes(pathname) ? [...visited, pathname] : visited;
+  const mountedPages = (pathname in PERSISTED_PAGES && !visited.includes(pathname) ? [...visited, pathname] : visited)
+    // Desktop: Settings is a window over the app, never a page of its own.
+    .filter((path) => isMobile || path !== "/settings");
+  // Desktop: a way into /settings (history, an old link) opens the window and leaves the page behind
+  // where it was - or the home page, when there is nothing before it.
+  const openSettings = useSettingsModalStore((s) => s.openSettings);
+  useEffect(() => {
+    if (isMobile || pathname !== "/settings") return;
+    openSettings();
+    if (window.history.length > 1) router.history.back();
+    else void router.navigate({ to: "/", replace: true });
+  }, [pathname, openSettings, router]);
   // Discord presence outside the player: a single steady "using hibiki" line, not per-page text
   // (catalog/profile/settings/...) - that was tried and just read as noise. The watch page sets
   // its own detailed presence on mount and this effect only fires again once it's left (isWatching
@@ -332,6 +345,7 @@ function RootLayoutContent() {
     <AchievementToast />
     <TrackerSaveErrorToast />
     <SearchSpotlight />
+    {!isMobile && <SettingsModal />}
     <div className="flex min-h-0 flex-1">
       {!isMobile && <Sidebar />}
       <main className="app-main-area relative flex min-h-0 min-w-0 flex-1 flex-col">

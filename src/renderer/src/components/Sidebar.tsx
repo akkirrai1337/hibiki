@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Home, LayoutGrid, Bookmark, Download, ListChecks, Radio, User, Settings } from "lucide-react";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useUiStore } from "@/stores/uiStore";
+import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
@@ -59,10 +60,27 @@ export function Sidebar() {
       <nav className="flex flex-col items-center gap-1">{navigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} badgeCount={item.to === "/sources" ? sourceUpdateCount : 0} />)}</nav>
       <SidebarRecent />
       <div className="mt-auto flex flex-col items-center gap-1 pt-3">
-        {bottomNavigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} />)}
+        {bottomNavigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => item.to === "/settings"
+          ? <SettingsNavButton key={item.to} label={t(item.labelKey)} icon={item.icon} />
+          : <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} />)}
       </div>
       <AnimatePresence>{menu && <NavMenu at={menu} onClose={() => setMenu(null)} />}</AnimatePresence>
     </aside>
+  );
+}
+
+/** Settings opens as a window over the app (SettingsModal), so it is a button, lit while that is open. */
+function SettingsNavButton({ label, icon: Icon }: { label: string; icon: typeof Home }) {
+  const open = useSettingsModalStore((s) => s.open);
+  const openSettings = useSettingsModalStore((s) => s.openSettings);
+  const close = useSettingsModalStore((s) => s.close);
+  return (
+    <button type="button" aria-label={label} aria-pressed={open} onClick={() => (open ? close() : openSettings())} className={cn(RAIL_ITEM_CLASS, open && "!text-text")}>
+      <span className={cn("absolute -left-[14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", open ? "opacity-100" : "opacity-0")} />
+      {open && <span className="absolute inset-0 rounded-xl bg-text/[.09]" />}
+      <span className="relative z-10 shrink-0"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
+      <RailTooltip label={label} />
+    </button>
   );
 }
 
