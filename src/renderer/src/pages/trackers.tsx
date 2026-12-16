@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
@@ -144,7 +145,7 @@ function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: nu
     for (const entry of entries) if (entry.status) map.set(entry.status, (map.get(entry.status) ?? 0) + 1);
     return map;
   }, [entries]);
-  const visible = filter === "all" ? entries : entries.filter((entry) => entry.status === filter);
+  const visible = useMemo(() => filter === "all" ? entries : entries.filter((entry) => entry.status === filter), [entries, filter]);
   const open = entries.find((entry) => entry.mediaId === openId) ?? null;
 
   return (
@@ -181,9 +182,7 @@ function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: nu
       ) : visible.length === 0 ? (
         <EmptyState icon={ListChecks} text={entries.length === 0 ? t("trackers.empty", { name: trackerName(tracker) }) : t("trackers.statusEmpty")} />
       ) : (
-        <div className="grid grid-cols-5 gap-x-4 gap-y-6 xl:grid-cols-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">
-          {visible.map((entry) => <EntryCard key={entry.mediaId} entry={entry} onOpen={() => setOpenId(entry.mediaId)} />)}
-        </div>
+        <EntryGrid entries={visible} onOpen={setOpenId} />
       )}
       <EntryCardDialog accountId={accountId} entry={open} onClose={() => setOpenId(null)} />
     </>
@@ -209,6 +208,15 @@ function StatusChip({ active, onClick, label, count, icon: Icon }: { active: boo
 function progressText(entry: TrackerListEntry, t: (key: string, options?: Record<string, unknown>) => string): string {
   return t("trackers.progress", { done: entry.progress, total: entry.episodes ?? "?" });
 }
+
+// Opening a dialog changes only the selected id. Keep hundreds of poster trees untouched.
+const EntryGrid = memo(function EntryGrid({ entries, onOpen }: { entries: TrackerListEntry[]; onOpen: (id: number) => void }) {
+  return (
+    <VirtualPosterGrid items={entries} layout="trackers">
+      {entry => <EntryCard key={entry.mediaId} entry={entry} onOpen={() => onOpen(entry.mediaId)} />}
+    </VirtualPosterGrid>
+  );
+});
 
 function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => void }) {
   const { t } = useTranslation();
