@@ -6,14 +6,14 @@
 // - the library is written directly, not through library.upsert: what came from outside has
 //   nothing to send back;
 // - nothing is ever written to the tracker here.
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport, TrackerListEntry, TrackerWatchTarget } from "@shared/types";
 import { library, trackerLinks } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { aniListNames, aniListYear, getMediaByMalIds } from "./anilist";
 import { parseListFile } from "./fileImport";
-import { anilistFormatToType, normalizeTitleForMatch, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
+import { allNamesOf, anilistFormatToType, normalizeTitleForMatch, pickConfident, scoreMatch, searchQueriesFor, type Comparable } from "./matching";
 import { withToken } from "./oauth";
 import type { TrackerProvider } from "./provider";
 import { shikimoriNamesByMalIds } from "./providers/shikimori";
@@ -42,9 +42,7 @@ export interface ImportCandidate {
 }
 
 /** Russian names count too: Shikimori files titles under them, and so do many sources. */
-function namesOf(title: AnimeTitle): string[] {
-  return [...new Set([...trackerNamesOf(title), title.russianName].filter((name): name is string => Boolean(name?.trim())))];
-}
+const namesOf = allNamesOf;
 
 function comparableOf(title: AnimeTitle): Comparable {
   return { names: namesOf(title), year: title.year ?? null, type: title.type ?? null };
@@ -127,24 +125,28 @@ async function linkedTitles(tracker: TrackerId, sourceId: string): Promise<Map<n
   return new Map(rows.filter((row) => row.remoteId != null).map((row) => [row.remoteId as number, row.animeId]));
 }
 
-/** Records which tracker title a library title is. A link picked by hand stays the person's. */
+/** Records which tracker title a library title is. A link picked by hand stays the person's - in
+ * the same statement, so one picked while the import runs is not written over either. */
 async function writeLink(link: NonNullable<ImportCandidate["link"]>, sourceId: string, animeId: string): Promise<void> {
-  const db = getDb();
-  const existing = await db
-    .select()
-    .from(trackerLinks)
-    .where(and(eq(trackerLinks.tracker, link.tracker), eq(trackerLinks.sourceId, sourceId), eq(trackerLinks.animeId, animeId)))
-    .get();
-  if (existing?.linkedBy === "user") return;
   const row = { tracker: link.tracker, sourceId, animeId, remoteId: link.mediaId, remoteTitle: link.title, linkedBy: "auto", checkedAt: Date.now() };
-  await db
+  await getDb()
     .insert(trackerLinks)
     .values(row)
     .onConflictDoUpdate({
       target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
       set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+      setWhere: ne(trackerLinks.linkedBy, "user"),
     })
     .run();
+}
+
+/** What makes two entries of a list the same title: the service's id, else the MyAnimeList id, else
+ * the name with the year and format - a remake under the old name is another title. */
+export function candidateKey(candidate: ImportCandidate): string {
+  if (candidate.link) return `${candidate.link.tracker}:${candidate.link.mediaId}`;
+  if (candidate.malId) return `mal:${candidate.malId}`;
+  const name = normalizeTitleForMatch(candidate.names[0] ?? "");
+  return name ? `name:${name}|${candidate.year ?? ""}|${candidate.format ?? ""}` : "";
 }
 
 async function importCandidates(
@@ -158,11 +160,15 @@ async function importCandidates(
   // A file may list a title twice; it is one import.
   const seen = new Set<string>();
   const wanted = candidates.filter((candidate) => {
-    const key = candidate.link ? `${candidate.link.tracker}:${candidate.link.mediaId}` : normalizeTitleForMatch(candidate.names[0] ?? "");
+    const key = candidateKey(candidate);
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+  // A title of the source can be one entry of the list only: a source that has two seasons as one
+  // title would otherwise take both, the later one overwriting the category and link of the first.
+  // The first to land on it keeps it; the others are reported as not found, for a hand to sort out.
+  const claimed = new Map<string, string>();
 
   let done = 0;
   let next = 0;
@@ -178,9 +184,14 @@ async function importCandidates(
         const found = known
           ? { animeId: known, anime: null }
           : await findOnSource(runtime, sourceId, { names: current.names, year: current.year, type: anilistFormatToType(current.format?.toUpperCase()) });
+        const claimant = found ? claimed.get(found.animeId) : undefined;
+        if (found && claimant === undefined) claimed.set(found.animeId, label);
         if (!found) {
           report.unmatched.push(label);
           logger.debug("tracking", `import: "${label}" not found on ${sourceId}`);
+        } else if (claimant !== undefined) {
+          report.unmatched.push(label);
+          logger.info("tracking", `import: "${label}" is the same ${sourceId}/${found.animeId} as "${claimant}"; left out`);
         } else {
           const existing = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId))).get();
           if (!existing) {

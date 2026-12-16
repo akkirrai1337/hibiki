@@ -11,16 +11,18 @@
 // ids are MyAnimeList's) - from a link to another service; only without one is the service searched
 // by name. Every push is fire-and-forget: the library change is local and succeeds either way, and
 // opening the title page catches up a push that failed (getLink).
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { AnimeTitle, LibraryCategory, TrackerId, TrackerLink, TrackerMediaDetails } from "@shared/types";
 import { library, trackerLinks, watchProgress, cachedAnime } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { aniListNames, aniListYear, malIdOfAniList, searchMedia } from "./anilist";
-import { anilistFormatToType, pickConfident, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
+import { allNamesOf, anilistFormatToType, pickConfident, searchQueriesFor, type Comparable } from "./matching";
 import { TrackerSignedOutError, emitTrackingChanged, withToken } from "./oauth";
-import type { TrackerEntry, TrackerProvider } from "./provider";
-import { categoryChange, progressChange } from "./rules";
+import { withEntryLock } from "./entryLock";
+import { recordEntryWrite } from "./listCache";
+import { TrackerNotFoundError, type TrackerEntry, type TrackerProvider } from "./provider";
+import { progressChange, syncChange } from "./rules";
 import { loadSession } from "./session";
 
 const getDb = () => getPlatform().db.get();
@@ -39,15 +41,22 @@ async function getLinkRow(tracker: TrackerId, sourceId: string, animeId: string)
   return row ?? null;
 }
 
-async function writeLinkRow(row: LinkRow): Promise<void> {
+/**
+ * Stores a link and returns the one stored. A link the app made on its own never replaces one the
+ * person made (or an unlink by hand) - a search that began before they picked the title by hand and
+ * ended after must not undo it; the row then stays as theirs, and that is what comes back.
+ */
+async function writeLinkRow(row: LinkRow): Promise<LinkRow> {
   await getDb()
     .insert(trackerLinks)
     .values(row)
     .onConflictDoUpdate({
       target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
       set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+      ...(row.linkedBy === "user" ? {} : { setWhere: ne(trackerLinks.linkedBy, "user") }),
     })
     .run();
+  return (await getLinkRow(row.tracker as TrackerId, row.sourceId, row.animeId)) ?? row;
 }
 
 async function inLibrary(sourceId: string, animeId: string): Promise<boolean> {
@@ -62,7 +71,7 @@ async function knownAnime(sourceId: string, animeId: string): Promise<AnimeTitle
     if (!json) continue;
     try {
       const anime = JSON.parse(json) as AnimeTitle;
-      if (trackerNamesOf(anime).length > 0) return anime;
+      if (allNamesOf(anime).length > 0) return anime;
     } catch {
       // A damaged row is as good as none.
     }
@@ -80,12 +89,17 @@ async function sharedMalId(tracker: TrackerId, sourceId: string, animeId: string
   }
   const aniList = await getLinkRow("anilist", sourceId, animeId);
   if (aniList?.remoteId == null) return null;
-  try {
-    return await malIdOfAniList(aniList.remoteId);
-  } catch (error) {
-    logger.debug("tracking", `${sourceId}/${animeId}: AniList ${aniList.remoteId}'s MyAnimeList id not had: ${error instanceof Error ? error.message : String(error)}`);
-    return null;
-  }
+  // Not caught: a lookup that failed is no answer, and searching by name instead could link the
+  // wrong season. The push fails and is made again later.
+  return malIdOfAniList(aniList.remoteId);
+}
+
+/** The title a shared id names on this service, checked against what the app knows of it: a link
+ * is never made on an id alone when the year says it is another title. */
+function sameTitle(media: TrackerMediaDetails, malId: number, known: AnimeTitle | null): boolean {
+  if (media.malId != null && media.malId !== malId) return false;
+  const year = known?.year ?? null;
+  return year == null || media.year == null || Math.abs(media.year - year) <= 1;
 }
 
 /**
@@ -94,7 +108,7 @@ async function sharedMalId(tracker: TrackerId, sourceId: string, animeId: string
  * and Japanese only - and many sources name a title in Russian alone.
  */
 async function malIdByAniListSearch(anime: AnimeTitle): Promise<number | null> {
-  const wanted: Comparable = { names: trackerNamesOf(anime), year: anime.year ?? null, type: anime.type ?? null };
+  const wanted: Comparable = { names: allNamesOf(anime), year: anime.year ?? null, type: anime.type ?? null };
   try {
     const candidates: Array<{ key: number; comparable: Comparable; malId: number | null }> = [];
     for (const query of searchQueriesFor(wanted.names, 2)) {
@@ -112,7 +126,7 @@ async function malIdByAniListSearch(anime: AnimeTitle): Promise<number | null> {
 
 /** The best match among the service's search results, when it is a sure one. */
 async function matchByName(provider: TrackerProvider, token: string, anime: AnimeTitle): Promise<TrackerMediaDetails | null> {
-  const wanted: Comparable = { names: trackerNamesOf(anime), year: anime.year ?? null, type: anime.type ?? null };
+  const wanted: Comparable = { names: allNamesOf(anime), year: anime.year ?? null, type: anime.type ?? null };
   const results = new Map<number, TrackerMediaDetails>();
   for (const query of searchQueriesFor(wanted.names, 2)) {
     for (const media of await provider.search(token, query, 8)) results.set(media.id, media);
@@ -136,7 +150,7 @@ async function ensureLink(provider: TrackerProvider, token: string, sourceId: st
   if (existing?.linkedBy === "user") return null;
 
   let media: TrackerMediaDetails | null = null;
-  const known = anime && trackerNamesOf(anime).length > 0 ? anime : await knownAnime(sourceId, animeId);
+  const known = anime && allNamesOf(anime).length > 0 ? anime : await knownAnime(sourceId, animeId);
   let malId = await sharedMalId(tracker, sourceId, animeId);
   // A name search is a few requests: not again for a while after one found nothing.
   const searchedLately = existing !== null && Date.now() - existing.checkedAt < RETRY_UNMATCHED_MS;
@@ -145,17 +159,28 @@ async function ensureLink(provider: TrackerProvider, token: string, sourceId: st
     try {
       media = await provider.media(token, malId);
     } catch (error) {
-      logger.debug("tracking", `${key}: ${provider.name} has no title ${malId}: ${error instanceof Error ? error.message : String(error)}`);
+      // Only an answer that there is no such title moves on to a search by name; a timeout, a
+      // refusal or the service being down says nothing, and is thrown (the push is made again later).
+      if (!(error instanceof TrackerNotFoundError)) throw error;
+      logger.debug("tracking", `${key}: ${provider.name} has no title ${malId}`);
+    }
+    if (media && !sameTitle(media, malId, known)) {
+      logger.info("tracking", `${key}: ${provider.name} ${media.id} "${media.title}" (${media.year ?? "?"}) does not look like this title; not linked`);
+      const stored = await writeLinkRow({ tracker, sourceId, animeId, remoteId: null, remoteTitle: null, linkedBy: "auto", checkedAt: Date.now() });
+      return stored.remoteId != null ? stored : null;
     }
   }
   if (!media) {
     if (searchedLately || !known) return null;
     media = await matchByName(provider, token, known);
   }
-  const row: LinkRow = { tracker, sourceId, animeId, remoteId: media?.id ?? null, remoteTitle: media?.title ?? null, linkedBy: "auto", checkedAt: Date.now() };
-  await writeLinkRow(row);
-  logger.info("tracking", media ? `${key} linked to ${provider.name} ${media.id} "${media.title}"${malId != null ? " (shared id)" : ""}` : `${key}: no sure ${provider.name} match`);
-  return media ? row : null;
+  const stored = await writeLinkRow({ tracker, sourceId, animeId, remoteId: media?.id ?? null, remoteTitle: media?.title ?? null, linkedBy: "auto", checkedAt: Date.now() });
+  if (stored.linkedBy === "user") {
+    logger.info("tracking", `${key}: linked by hand while ${provider.name} was searched; the pick by hand stays`);
+  } else {
+    logger.info("tracking", media ? `${key} linked to ${provider.name} ${media.id} "${media.title}"${malId != null ? " (shared id)" : ""}` : `${key}: no sure ${provider.name} match`);
+  }
+  return stored.remoteId != null ? stored : null;
 }
 
 /** The highest episode watched to the end - what the services count as progress. */
@@ -168,26 +193,6 @@ async function watchedEpisodes(sourceId: string, animeId: string): Promise<numbe
   return rows.filter((row) => row.watched).reduce((max, row) => Math.max(max, Math.floor(row.episodeNumber)), 0);
 }
 
-async function pushProgress(provider: TrackerProvider, token: string, viewerId: number, row: LinkRow): Promise<void> {
-  if (row.remoteId == null) return;
-  const watched = await watchedEpisodes(row.sourceId, row.animeId);
-  if (watched <= 0) return;
-  const { media, entry } = await provider.entry(token, viewerId, row.remoteId);
-  const change = progressChange(watched, entry, media.episodes);
-  if (!change) return;
-  await provider.save(token, viewerId, row.remoteId, change);
-  logger.info("tracking", `${row.sourceId}/${row.animeId} -> ${provider.name} ${row.remoteId} ep ${change.progress}${change.status ? ` (${change.status})` : ""}`);
-}
-
-async function pushCategory(provider: TrackerProvider, token: string, viewerId: number, row: LinkRow, category: LibraryCategory): Promise<void> {
-  if (row.remoteId == null) return;
-  const { media, entry } = await provider.entry(token, viewerId, row.remoteId);
-  const change = categoryChange(category, entry, media.episodes);
-  if (!change) return;
-  await provider.save(token, viewerId, row.remoteId, change);
-  logger.info("tracking", `${row.sourceId}/${row.animeId} -> ${provider.name} ${row.remoteId} ${change.status}`);
-}
-
 /** Progress is written for a title in the library, or linked by hand. */
 async function tracksProgress(row: LinkRow): Promise<boolean> {
   if (row.remoteId == null) return false;
@@ -197,6 +202,35 @@ async function tracksProgress(row: LinkRow): Promise<boolean> {
 async function syncing(tracker: TrackerId): Promise<boolean> {
   const session = await loadSession(tracker);
   return Boolean(session.accessToken && session.user && !session.needsSignIn && !session.syncOff);
+}
+
+/**
+ * Sends what the app has for the title - the category just picked (if this push is for one) and the
+ * episodes watched here - in one write, worked out from one reading of the entry, inside the entry's
+ * lock (entryLock.ts). Checked again right before writing: syncing still on, and the title still
+ * linked to that entry. True when something was written.
+ */
+async function pushState(provider: TrackerProvider, token: string, viewerId: number, row: LinkRow, category: LibraryCategory | null): Promise<boolean> {
+  if (row.remoteId == null) return false;
+  const remoteId = row.remoteId;
+  const key = `${row.sourceId}/${row.animeId}`;
+  return withEntryLock(provider.id, remoteId, async () => {
+    const current = await getLinkRow(provider.id, row.sourceId, row.animeId);
+    if (current?.remoteId !== remoteId) return false;
+    const watched = (await tracksProgress(current)) ? await watchedEpisodes(row.sourceId, row.animeId) : 0;
+    if (category === null && watched <= 0) return false;
+    const { media, entry } = await provider.entry(token, viewerId, remoteId);
+    const change = syncChange(category, watched, entry, media.episodes);
+    if (!change) return false;
+    if (!(await syncing(provider.id))) {
+      logger.debug("tracking", `${key}: ${provider.name} syncing turned off meanwhile, nothing sent`);
+      return false;
+    }
+    await provider.save(token, viewerId, remoteId, change);
+    await recordEntryWrite(provider.id, remoteId, change);
+    logger.info("tracking", `${key} -> ${provider.name} ${remoteId}${change.status ? ` ${change.status}` : ""}${change.progress != null ? ` ep ${change.progress}` : ""}`);
+    return true;
+  });
 }
 
 // One title's pushes to one service run one after another, so two never read the same old entry.
@@ -226,9 +260,7 @@ export function onLibraryChanged(provider: TrackerProvider, change: { sourceId: 
   serialize(provider, `${change.sourceId}/${change.animeId}`, async (token, viewerId) => {
     const row = await ensureLink(provider, token, change.sourceId, change.animeId, change.anime);
     if (!row) return;
-    await pushCategory(provider, token, viewerId, row, category);
-    await pushProgress(provider, token, viewerId, row);
-    emitTrackingChanged(provider.id);
+    if (await pushState(provider, token, viewerId, row, category)) emitTrackingChanged(provider.id);
   });
 }
 
@@ -237,8 +269,7 @@ export function onEpisodeWatched(provider: TrackerProvider, sourceId: string, an
   serialize(provider, `${sourceId}/${animeId}`, async (token, viewerId) => {
     const row = await getLinkRow(provider.id, sourceId, animeId);
     if (!row || !(await tracksProgress(row))) return;
-    await pushProgress(provider, token, viewerId, row);
-    emitTrackingChanged(provider.id);
+    if (await pushState(provider, token, viewerId, row, null)) emitTrackingChanged(provider.id);
   });
 }
 
@@ -273,7 +304,9 @@ export function getLink(provider: TrackerProvider, sourceId: string, animeId: st
       : await getLinkRow(provider.id, sourceId, animeId);
     if (!row || row.remoteId == null) return null;
     const { media, entry } = await provider.entry(token, viewerId, row.remoteId);
-    if ((await tracksProgress(row)) && (await watchedEpisodes(sourceId, animeId)) > (entry?.progress ?? 0)) {
+    // Behind only by what a push would actually send: 27 episodes watched of a title the service
+    // counts 26 is not behind, and asking again on every read would never end.
+    if ((await tracksProgress(row)) && progressChange(await watchedEpisodes(sourceId, animeId), entry, media.episodes) !== null) {
       onEpisodeWatched(provider, sourceId, animeId);
     }
     return linkView(provider, row, media, entry);
@@ -295,14 +328,11 @@ export function setLink(provider: TrackerProvider, sourceId: string, animeId: st
       return null;
     }
     const media = await provider.media(token, mediaId);
-    const row: LinkRow = { tracker: provider.id, sourceId, animeId, remoteId: media.id, remoteTitle: media.title, linkedBy: "user", checkedAt: Date.now() };
-    await writeLinkRow(row);
+    const row = await writeLinkRow({ tracker: provider.id, sourceId, animeId, remoteId: media.id, remoteTitle: media.title, linkedBy: "user", checkedAt: Date.now() });
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to ${provider.name} ${media.id} "${media.title}"`);
-    if (await syncing(provider.id)) {
-      const local = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
-      if (local) await pushCategory(provider, token, viewerId, row, local.category as LibraryCategory);
-      await pushProgress(provider, token, viewerId, row);
-    }
+    const local = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
+    // pushState checks that syncing is on.
+    await pushState(provider, token, viewerId, row, local ? (local.category as LibraryCategory) : null);
     emitTrackingChanged(provider.id);
     const current = await provider.entry(token, viewerId, media.id);
     return linkView(provider, row, current.media, current.entry);

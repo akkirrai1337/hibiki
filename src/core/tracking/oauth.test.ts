@@ -3,7 +3,7 @@ import type { Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
 import { TrackerSignedOutError, completeSignIn, withToken } from "./oauth";
 import { TrackerAuthError, type TrackerProvider } from "./provider";
-import { loadSession, saveSession } from "./session";
+import { loadSession, newSessionEpoch, saveSession, updateSession } from "./session";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -53,6 +53,27 @@ beforeEach(async () => {
 });
 
 describe("withToken", () => {
+  it("does not retry under a sign-in made while the request ran", async () => {
+    await saveSession("mal", signedIn(Date.now() + 3_600_000));
+    const mal = provider();
+    const work = vi.fn(async () => {
+      newSessionEpoch("mal");
+      throw new TrackerAuthError("refused");
+    });
+    await expect(withToken("mal", mal, work)).rejects.toBeInstanceOf(TrackerSignedOutError);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(mal.refreshTokens).not.toHaveBeenCalled();
+    expect((await loadSession("mal")).needsSignIn).toBeFalsy();
+  });
+
+  it("keeps both of two session changes made at once", async () => {
+    await saveSession("mal", signedIn(Date.now() + 3_600_000));
+    await Promise.all([updateSession("mal", { refreshToken: "refresh-2" }), updateSession("mal", { syncOff: true })]);
+    const session = await loadSession("mal");
+    expect(session.refreshToken).toBe("refresh-2");
+    expect(session.syncOff).toBe(true);
+  });
+
   it("uses the stored token while it is good", async () => {
     await saveSession("mal", signedIn(Date.now() + 3_600_000));
     const mal = provider();
@@ -119,14 +140,39 @@ describe("completeSignIn", () => {
     expect(session.pendingState).toBeNull();
   });
 
-  it("refuses an answer with another state, or none", async () => {
+  it("ignores an answer with another state, or none, and keeps waiting for its own", async () => {
     for (const state of ["xyz", null]) {
       await saveSession("mal", { pendingSince: Date.now(), pendingState: "abc", pendingVerifier: "v" });
       const mal = redirecting(state);
       await completeSignIn("mal", mal, "hibiki://mal-auth?code=the-code");
       expect(mal.exchangeCode).not.toHaveBeenCalled();
-      expect((await loadSession("mal")).signInError).toMatch(/does not belong/);
+      const session = await loadSession("mal");
+      expect(session.pendingState).toBe("abc");
+      expect(session.signInError).toBeUndefined();
     }
+  });
+
+  it("lets an error end only the sign-in it belongs to", async () => {
+    await saveSession("mal", { pendingSince: Date.now(), pendingState: "abc", pendingVerifier: "v" });
+    await completeSignIn("mal", provider({ parseRedirect: () => ({ kind: "error", error: "access_denied", state: "old" }) }), "hibiki://mal-auth?error=x");
+    expect((await loadSession("mal")).pendingState).toBe("abc");
+    await completeSignIn("mal", provider({ parseRedirect: () => ({ kind: "error", error: "access_denied", state: "abc" }) }), "hibiki://mal-auth?error=x");
+    const session = await loadSession("mal");
+    expect(session.pendingState).toBeNull();
+    expect(session.signInError).toBe("access_denied");
+  });
+
+  it("exchanges a code once when the link is handed over twice at once", async () => {
+    await saveSession("mal", { pendingSince: Date.now(), pendingState: "abc", pendingVerifier: "v" });
+    const mal = redirecting("abc");
+    await Promise.all([
+      completeSignIn("mal", mal, "hibiki://mal-auth?code=the-code&state=abc"),
+      completeSignIn("mal", mal, "hibiki://mal-auth?code=the-code&state=abc"),
+    ]);
+    expect(mal.exchangeCode).toHaveBeenCalledTimes(1);
+    const session = await loadSession("mal");
+    expect(session.accessToken).toBe("new");
+    expect(session.signInError ?? null).toBeNull();
   });
 
   it("refuses a redirect no sign-in here was waiting for", async () => {

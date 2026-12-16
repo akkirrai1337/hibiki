@@ -12,7 +12,8 @@ describe("parseCodeRedirect", () => {
   });
 
   it("reports a sign-in the person declined", () => {
-    expect(parseCodeRedirect("hibiki://mal-auth?error=access_denied&error_description=Denied", MAL)).toEqual({ kind: "error", error: "Denied" });
+    expect(parseCodeRedirect("hibiki://mal-auth?error=access_denied&error_description=Denied", MAL)).toEqual({ kind: "error", error: "Denied", state: null });
+    expect(parseCodeRedirect("hibiki://mal-auth?error=access_denied&state=abc", MAL)).toEqual({ kind: "error", error: "access_denied", state: "abc" });
   });
 
   it("leaves other links alone, look-alike hosts included", () => {

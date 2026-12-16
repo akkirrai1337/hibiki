@@ -12,7 +12,8 @@ import { AniListAuthError } from "../tracking/anilist";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
 import { importFile, importTracker, watchTarget } from "../tracking/import";
-import { dropListCache, isFresh, listGeneration, patchListCache, readListCache, writeListCache } from "../tracking/listCache";
+import { dropListCache, isFresh, listGeneration, readListCache, recordEntryWrite, writeListCache } from "../tracking/listCache";
+import { withEntryLock } from "../tracking/entryLock";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
@@ -66,8 +67,9 @@ function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
     (await provider.library(token, viewerId)).map((item) => toListEntry(provider, item)));
 }
 
-// Two callers asking at once (two screens, a quick tab switch) share one network run per tracker.
-const listRuns = new Map<TrackerId, Promise<TrackerListEntry[]>>();
+// Two callers asking at once (two screens, a quick tab switch) share one network run per tracker -
+// while nothing has been written since it began; after a write, its answer is older than the write.
+const listRuns = new Map<TrackerId, { generation: number; run: Promise<TrackerListEntry[]> }>();
 
 /** The signed-in account's id, or null when there is no usable sign-in. */
 async function signedInUser(tracker: TrackerId): Promise<number | null> {
@@ -77,9 +79,11 @@ async function signedInUser(tracker: TrackerId): Promise<number | null> {
 
 /**
  * The account's list: from disk while it is fresh, from the service otherwise or when `refresh`
- * asks. Empty when signed out. A fetch that failed for the network or the service falls back to
- * the stored list of the same account - an older list beats an error screen; a refused sign-in is
- * thrown, the account then asking to sign in again.
+ * asks. Empty when signed out. A fetch the screen made on its own that failed for the network or the
+ * service falls back to the stored list of the same account - an older list beats an error screen.
+ * A refresh the person asked for throws instead: they asked for the list as it is now, and a quiet
+ * old one would be edited as if it were. A refused sign-in is thrown, the account then asking to
+ * sign in again.
  */
 async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
   if (tracker !== "anilist") codeFlow(tracker);
@@ -87,28 +91,28 @@ async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEnt
   if (userId == null) return [];
   const cached = await readListCache(tracker);
   if (!refresh && isFresh(cached, userId)) return cached.entries;
-  const running = listRuns.get(tracker);
-  if (running) return running;
-
   const generation = listGeneration(tracker);
+  const running = listRuns.get(tracker);
+  if (running && running.generation === generation) return running.run;
+
   const run = fetchList(tracker)
     .then(async (entries) => {
       // A save, sign-in or sign-out while this was on its way makes its answer old: not stored.
-      if (listGeneration(tracker) === generation) await writeListCache(tracker, userId, entries);
+      await writeListCache(tracker, userId, entries, generation);
       return entries;
     })
     .catch((error: unknown) => {
       const refused = error instanceof oauth.TrackerSignedOutError || error instanceof AniListAuthError;
-      if (!refused && cached && cached.userId === userId && listGeneration(tracker) === generation) {
+      if (!refresh && !refused && cached && cached.userId === userId && listGeneration(tracker) === generation) {
         logger.warn("tracking", `${tracker} list not refreshed, the stored one is shown: ${error instanceof Error ? error.message : String(error)}`);
         return cached.entries;
       }
       throw error;
     })
     .finally(() => {
-      if (listRuns.get(tracker) === run) listRuns.delete(tracker);
+      if (listRuns.get(tracker)?.run === run) listRuns.delete(tracker);
     });
-  listRuns.set(tracker, run);
+  listRuns.set(tracker, { generation, run });
   return run;
 }
 
@@ -161,23 +165,25 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
     const episodes = await knownEpisodes(tracker, mediaId);
     if (episodes) clean.progress = Math.min(clean.progress, episodes);
   }
-  try {
-    if (tracker === "anilist") {
-      await anilist.updateEntry(mediaId, clean);
-    } else {
-      const provider = codeFlow(tracker);
-      await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
-      logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
+  // In line with the app's own pushes to the same entry (entryLock.ts).
+  await withEntryLock(tracker, mediaId, async () => {
+    try {
+      if (tracker === "anilist") {
+        await anilist.updateEntry(mediaId, clean);
+      } else {
+        const provider = codeFlow(tracker);
+        await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
+        logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
+      }
+    } catch (error) {
+      // Even a failed write may have gone through before the answer was lost: the list is read again.
+      await listChanged(tracker);
+      throw error;
     }
-  } catch (error) {
-    // Even a failed write may have gone through before the answer was lost: the list is read again.
-    await listChanged(tracker);
-    throw error;
-  }
-  // Written: the stored list takes the change as it is, the screens read it from there.
-  listRuns.delete(tracker);
-  if (await patchListCache(tracker, mediaId, clean)) oauth.emitTrackingChanged(tracker);
-  else await listChanged(tracker);
+    // Written: the stored list takes the change as it is, the screens read it from there.
+    await recordEntryWrite(tracker, mediaId, clean);
+  });
+  oauth.emitTrackingChanged(tracker);
 }
 
 // --- imports -----------------------------------------------------------------------------------

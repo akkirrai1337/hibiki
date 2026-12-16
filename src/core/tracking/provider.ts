@@ -19,7 +19,7 @@ export interface TrackerTokens {
 /** What the browser came back with. */
 export type CodeRedirect =
   | { kind: "code"; code: string; state: string | null }
-  | { kind: "error"; error: string };
+  | { kind: "error"; error: string; state: string | null };
 
 /** One title's entry on the account's list. */
 export interface TrackerEntry {
@@ -46,6 +46,15 @@ export class TrackerAuthError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "TrackerAuthError";
+  }
+}
+
+/** The service answered that there is no such title (404) - unlike a timeout or a refusal, which say
+ * nothing about whether it exists. */
+export class TrackerNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TrackerNotFoundError";
   }
 }
 
@@ -85,9 +94,10 @@ export function parseCodeRedirect(raw: string, redirectUri: string): CodeRedirec
   if (!lower.startsWith(prefix) || !/^(?:$|[/?#])/.test(lower.slice(prefix.length))) return null;
   const params = new URLSearchParams(raw.slice(redirectUri.length).replace(/^\/?[?#]/, ""));
   const error = params.get("error");
-  if (error) return { kind: "error", error: params.get("error_description") || error };
+  const state = params.get("state");
+  if (error) return { kind: "error", error: params.get("error_description") || error, state };
   const code = params.get("code");
-  if (!code) return { kind: "error", error: "no code in the redirect" };
+  if (!code) return { kind: "error", error: "no code in the redirect", state };
   return { kind: "code", code, state: params.get("state") };
 }
 

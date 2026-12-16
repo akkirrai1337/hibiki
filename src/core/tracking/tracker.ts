@@ -12,7 +12,7 @@
 // Every push is fire-and-forget, like the source-account sync beside it (api/library.ts): a library
 // change is local and succeeds whether or not AniList is reachable. A push that failed is made good
 // by the next one, and opening the title page reconciles its progress (getLink).
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { IPC } from "@shared/ipc";
 import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerEntryChange, TrackerId, TrackerImportReport, TrackerLink, TrackerListEntry, TrackerMedia, TrackerMediaDetails } from "@shared/types";
 import { cachedAnime, library, trackerLinks, watchProgress } from "../db/schema";
@@ -38,8 +38,10 @@ import {
   type AniListMedia,
 } from "./anilist";
 import { anilistFormatToType, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
-import { categoryChange, favouriteChange, importedCategory, progressChange } from "./rules";
-import { loadSession, saveSession } from "./session";
+import { withEntryLock } from "./entryLock";
+import { dropListCache, recordEntryWrite } from "./listCache";
+import { favouriteChange, importedCategory, progressChange, syncChange } from "./rules";
+import { loadSession, newSessionEpoch, saveSession, updateSession } from "./session";
 
 const TRACKER: TrackerId = "anilist";
 const getDb = () => getPlatform().db.get();
@@ -65,7 +67,7 @@ async function activeToken(): Promise<string | null> {
   const session = await loadSession(TRACKER);
   if (!session.accessToken || session.needsSignIn) return null;
   if (session.expiresAt != null && session.expiresAt <= Date.now()) {
-    await saveSession(TRACKER, { ...session, needsSignIn: true });
+    await updateSession(TRACKER, { needsSignIn: true });
     logger.warn("tracking", "AniList token expired; sign-in needed");
     emitChanged();
     return null;
@@ -77,7 +79,7 @@ async function activeToken(): Promise<string | null> {
 async function markSignInNeeded(): Promise<void> {
   const session = await loadSession(TRACKER);
   if (session.needsSignIn) return;
-  await saveSession(TRACKER, { ...session, needsSignIn: true });
+  await updateSession(TRACKER, { needsSignIn: true });
   logger.warn("tracking", "AniList refused the token; sign-in needed");
   emitChanged();
 }
@@ -100,8 +102,7 @@ export async function getAccount(): Promise<TrackerAccount> {
 export async function beginSignIn(): Promise<void> {
   const clientId = anilistClientId();
   if (!clientId) throw new Error("This build has no AniList client id");
-  const session = await loadSession(TRACKER);
-  await saveSession(TRACKER, { ...session, pendingSince: Date.now(), signInError: null });
+  await updateSession(TRACKER, { pendingSince: Date.now(), signInError: null });
   logger.info("tracking", "AniList sign-in started in the browser");
   await getPlatform().app.openExternal(anilistAuthorizeUrl(clientId));
 }
@@ -117,9 +118,11 @@ export async function completeSignIn(url: string): Promise<void> {
   const session = await loadSession(TRACKER);
   const redirect = parseAniListRedirect(url);
   logger.info("tracking", `AniList sign-in redirect received (${redirect ? (redirect.ok ? "with a token" : "with an error") : "unreadable"})`);
+  // Ends this sign-in only: one started since, or finished since, is left as it is.
   const fail = async (error: string) => {
-    logger.warn("tracking", `AniList sign-in failed: ${error}`);
-    await saveSession(TRACKER, { ...session, pendingSince: null, signInError: error });
+    logger.warn("tracking", `AniList sign-in failed: ${error.slice(0, 200)}`);
+    if ((await loadSession(TRACKER)).pendingSince !== session.pendingSince) return;
+    await updateSession(TRACKER, { pendingSince: null, signInError: error.slice(0, 200) });
     emitChanged();
   };
   if (!redirect) return;
@@ -139,6 +142,7 @@ export async function completeSignIn(url: string): Promise<void> {
   }
   try {
     const user = await getViewer(redirect.accessToken);
+    newSessionEpoch(TRACKER);
     await saveSession(TRACKER, {
       syncOff: session.syncOff,
       accessToken: redirect.accessToken,
@@ -157,6 +161,7 @@ export async function completeSignIn(url: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   // Links stay: they describe titles, not the account, and are right for whoever signs in next.
+  newSessionEpoch(TRACKER);
   await saveSession(TRACKER, { syncOff: (await loadSession(TRACKER)).syncOff });
   logger.info("tracking", "AniList signed out");
   emitChanged();
@@ -175,15 +180,19 @@ async function getLinkRow(sourceId: string, animeId: string): Promise<LinkRow | 
   return row ?? null;
 }
 
-async function writeLinkRow(row: LinkRow): Promise<void> {
+/** Stores a link and returns the one stored; one made on the app's own never replaces one the
+ * person made (see writeLinkRow in liveSync.ts). */
+async function writeLinkRow(row: LinkRow): Promise<LinkRow> {
   await getDb()
     .insert(trackerLinks)
     .values(row)
     .onConflictDoUpdate({
       target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
       set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+      ...(row.linkedBy === "user" ? {} : { setWhere: ne(trackerLinks.linkedBy, "user") }),
     })
     .run();
+  return (await getLinkRow(row.sourceId, row.animeId)) ?? row;
 }
 
 async function libraryRow(sourceId: string, animeId: string) {
@@ -254,11 +263,15 @@ async function ensureLink(token: string, sourceId: string, animeId: string, anim
     linkedBy: "auto",
     checkedAt: Date.now(),
   };
-  await writeLinkRow(row);
-  logger.info("tracking", media
-    ? `${key} linked to AniList ${media.id} "${row.remoteTitle}"`
-    : `${key}: no confident AniList match among ${candidates.length} result(s)`);
-  return media ? row : null;
+  const stored = await writeLinkRow(row);
+  if (stored.linkedBy === "user") {
+    logger.info("tracking", `${key}: linked by hand while AniList was searched; the pick by hand stays`);
+  } else {
+    logger.info("tracking", media
+      ? `${key} linked to AniList ${media.id} "${row.remoteTitle}"`
+      : `${key}: no confident AniList match among ${candidates.length} result(s)`);
+  }
+  return stored.remoteId != null ? stored : null;
 }
 
 // --- pushing ---------------------------------------------------------------------------------------
@@ -290,39 +303,44 @@ async function watchedEpisodes(sourceId: string, animeId: string): Promise<numbe
   return rows.filter((row) => row.watched).reduce((max, row) => Math.max(max, Math.floor(row.episodeNumber)), 0);
 }
 
-/** Raises AniList's progress to what has been watched here, moving the status along with it. */
-async function pushProgress(token: string, row: LinkRow, sourceId: string, animeId: string): Promise<void> {
-  if (row.remoteId == null) return;
-  const watched = await watchedEpisodes(sourceId, animeId);
-  if (watched <= 0) return;
-  const { media, entry } = await getMediaWithEntry(token, row.remoteId);
-  const change = progressChange(watched, entry, media.episodes ?? null);
-  if (!change) {
-    logger.debug("tracking", `${sourceId}/${animeId}: AniList ${row.remoteId} already at ep ${entry?.progress ?? 0} (${entry?.status ?? "not listed"}), watched here ${watched}; nothing to send`);
-    return;
-  }
-  await saveEntry(token, row.remoteId, change);
-  logger.info("tracking", `${sourceId}/${animeId} -> AniList ${row.remoteId} ep ${change.progress}${change.status ? ` (${change.status})` : ""}`);
-}
-
-/** Sets AniList's status from a category picked here. */
-async function pushCategory(token: string, row: LinkRow, category: LibraryCategory, previous: LibraryCategory | null = null): Promise<void> {
-  if (row.remoteId == null) return;
-  const { media, entry, favourite } = await getMediaWithEntry(token, row.remoteId);
-  const favouriteNext = favouriteChange(previous, category, favourite);
-  // ToggleFavourite flips whatever is there, so it goes only when the answer differs.
-  if (favouriteNext !== null) {
-    await toggleFavourite(token, row.remoteId);
-    logger.info("tracking", `${row.sourceId}/${row.animeId} -> AniList ${row.remoteId} favourite ${favouriteNext ? "on" : "off"}`);
-  }
-  if (category === "favorite") return;
-  const change = categoryChange(category, entry, media.episodes ?? null);
-  if (!change) {
-    logger.debug("tracking", `${row.sourceId}/${row.animeId}: "${category}" leaves AniList ${row.remoteId} as it is (${entry?.status ?? "not listed"})`);
-    return;
-  }
-  await saveEntry(token, row.remoteId, change);
-  logger.info("tracking", `${row.sourceId}/${row.animeId} -> AniList ${row.remoteId} ${change.status}`);
+/**
+ * Sends the category just picked (if this push is for one, favourite included) and the episodes
+ * watched here, worked out from one reading of the entry, inside the entry's lock (entryLock.ts).
+ * Checked again right before writing: syncing still on, the title still linked to that entry. True
+ * when something was written.
+ */
+async function pushState(row: LinkRow, category: LibraryCategory | null, previous: LibraryCategory | null = null): Promise<boolean> {
+  if (row.remoteId == null) return false;
+  const remoteId = row.remoteId;
+  const key = `${row.sourceId}/${row.animeId}`;
+  return withEntryLock(TRACKER, remoteId, async () => {
+    const current = await getLinkRow(row.sourceId, row.animeId);
+    if (current?.remoteId !== remoteId) return false;
+    const watched = (await tracksProgress(current)) ? await watchedEpisodes(row.sourceId, row.animeId) : 0;
+    if (category === null && watched <= 0) return false;
+    // Read again now: syncing may have been turned off, or the account signed out, meanwhile.
+    const token = await syncToken();
+    if (!token) return false;
+    const { media, entry, favourite } = await getMediaWithEntry(token, remoteId);
+    let wrote = false;
+    const favouriteNext = category ? favouriteChange(previous, category, favourite) : null;
+    // ToggleFavourite flips whatever is there, so it goes only when the answer differs.
+    if (favouriteNext !== null) {
+      await toggleFavourite(token, remoteId);
+      await dropListCache(TRACKER);
+      wrote = true;
+      logger.info("tracking", `${key} -> AniList ${remoteId} favourite ${favouriteNext ? "on" : "off"}`);
+    }
+    const change = syncChange(category === "favorite" ? null : category, watched, entry, media.episodes ?? null);
+    if (!change) {
+      logger.debug("tracking", `${key}: AniList ${remoteId} left as it is (${entry?.status ?? "not listed"}, ep ${entry?.progress ?? 0}; watched here ${watched})`);
+      return wrote;
+    }
+    await saveEntry(token, remoteId, change);
+    await recordEntryWrite(TRACKER, remoteId, change);
+    logger.info("tracking", `${key} -> AniList ${remoteId}${change.status ? ` ${change.status}` : ""}${change.progress != null ? ` ep ${change.progress}` : ""}`);
+    return true;
+  });
 }
 
 /**
@@ -339,10 +357,8 @@ export function onLibraryChanged(change: { sourceId: string; animeId: string; an
     logger.debug("tracking", `${key}: library ${change.previous ?? "none"} -> ${category}, pushing to AniList`);
     const row = await ensureLink(token, change.sourceId, change.animeId, change.anime);
     if (!row) return;
-    await pushCategory(token, row, category, change.previous);
-    // Progress made before the title was linked (watched first, added after) goes along now.
-    await pushProgress(token, row, change.sourceId, change.animeId);
-    emitChanged();
+    // Progress made before the title was linked (watched first, added after) goes along with it.
+    if (await pushState(row, category, change.previous)) emitChanged();
   });
 }
 
@@ -364,8 +380,7 @@ export function onEpisodeWatched(sourceId: string, animeId: string): void {
       logger.debug("tracking", `${sourceId}/${animeId}: episode watched; ${row?.remoteId != null ? "not in the library" : "not linked"}, AniList left alone`);
       return;
     }
-    await pushProgress(token, row, sourceId, animeId);
-    emitChanged();
+    if (await pushState(row, null)) emitChanged();
   });
 }
 
@@ -411,7 +426,8 @@ export function getLink(sourceId: string, animeId: string, find = false): Promis
     if (!row || row.remoteId == null) return null;
     const view = await linkView(token, row);
     const watched = view && (await tracksProgress(row)) ? await watchedEpisodes(sourceId, animeId) : 0;
-    if (view && watched > (view.entry?.progress ?? 0)) {
+    // Behind only by what a push would actually send (27 watched of a title AniList counts 26 is not).
+    if (view && progressChange(watched, view.entry ? { status: view.entry.status, progress: view.entry.progress } : null, view.media.episodes ?? null) !== null) {
       logger.info("tracking", `${sourceId}/${animeId}: AniList at ep ${view.entry?.progress ?? 0}, watched here ${watched}; catching up`);
       onEpisodeWatched(sourceId, animeId);
     }
@@ -434,14 +450,11 @@ export function setLink(sourceId: string, animeId: string, mediaId: number | nul
       return null;
     }
     const { media } = await getMediaWithEntry(token, mediaId);
-    const row: LinkRow = { tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, linkedBy: "user", checkedAt: Date.now() };
-    await writeLinkRow(row);
+    const row = await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, linkedBy: "user", checkedAt: Date.now() });
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to AniList ${media.id} "${row.remoteTitle}"`);
-    if (!(await loadSession(TRACKER)).syncOff) {
-      const local = await libraryRow(sourceId, animeId);
-      if (local) await pushCategory(token, row, local.category as LibraryCategory);
-      await pushProgress(token, row, sourceId, animeId);
-    }
+    const local = await libraryRow(sourceId, animeId);
+    // pushState checks that syncing is on.
+    await pushState(row, local ? (local.category as LibraryCategory) : null);
     emitChanged();
     return linkView(token, row);
   }, null);
@@ -458,6 +471,7 @@ export function removeFromList(sourceId: string, animeId: string): Promise<Track
     if (row?.remoteId == null) return null;
     const { entry } = await getMediaWithEntry(token, row.remoteId);
     if (entry?.id != null) await deleteEntry(token, entry.id);
+    await dropListCache(TRACKER);
     logger.info("tracking", `${sourceId}/${animeId}: removed from the AniList list (${row.remoteId}), syncing stopped`);
     await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: null, remoteTitle: null, linkedBy: "user", checkedAt: Date.now() });
     emitChanged();
@@ -472,7 +486,10 @@ export function setFavourite(sourceId: string, animeId: string, favourite: boole
     if (row?.remoteId == null) return null;
     const current = await getMediaWithEntry(token, row.remoteId);
     // ToggleFavourite flips whatever is there, so it is sent only when the answer differs.
-    if (current.favourite !== favourite) await toggleFavourite(token, row.remoteId);
+    if (current.favourite !== favourite) {
+      await toggleFavourite(token, row.remoteId);
+      await dropListCache(TRACKER);
+    }
     logger.info("tracking", `${sourceId}/${animeId} -> AniList ${row.remoteId} favourite ${favourite ? "on" : "off"}${current.favourite === favourite ? " (already)" : ""}`);
     emitChanged();
     return linkView(token, row);

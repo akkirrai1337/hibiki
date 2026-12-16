@@ -46,7 +46,29 @@ export async function readListCache(tracker: TrackerId): Promise<CachedList | nu
   }
 }
 
-export async function writeListCache(tracker: TrackerId, userId: number, entries: TrackerListEntry[]): Promise<void> {
+// Every change to one tracker's file runs after the one before: two patches reading the same copy
+// would each write back their own change only, losing the other's.
+const fileOps = new Map<TrackerId, Promise<unknown>>();
+
+function inOrder<T>(tracker: TrackerId, op: () => Promise<T>): Promise<T> {
+  const run = (fileOps.get(tracker) ?? Promise.resolve()).catch(() => undefined).then(op);
+  fileOps.set(tracker, run);
+  void run.catch(() => undefined).finally(() => {
+    if (fileOps.get(tracker) === run) fileOps.delete(tracker);
+  });
+  return run;
+}
+
+/** Stores a fetched list - unless `generation` (taken when the fetch began) is no longer current:
+ * something wrote to the list since, and this answer is older than what the file should say. */
+export function writeListCache(tracker: TrackerId, userId: number, entries: TrackerListEntry[], generation = listGeneration(tracker)): Promise<void> {
+  return inOrder(tracker, async () => {
+    if (listGeneration(tracker) !== generation) return;
+    await writeCacheFile(tracker, userId, entries);
+  });
+}
+
+async function writeCacheFile(tracker: TrackerId, userId: number, entries: TrackerListEntry[]): Promise<void> {
   const { files } = getPlatform();
   try {
     await files.mkdir(listsDir());
@@ -66,14 +88,16 @@ export function listGeneration(tracker: TrackerId): number {
   return generations.get(tracker) ?? 0;
 }
 
-export async function dropListCache(tracker: TrackerId): Promise<void> {
+export function dropListCache(tracker: TrackerId): Promise<void> {
   generations.set(tracker, listGeneration(tracker) + 1);
-  const { files } = getPlatform();
-  try {
-    await files.remove(cacheFile(tracker));
-  } catch (error) {
-    logger.warn("tracking", `${tracker} list cache not removed: ${String(error)}`);
-  }
+  return inOrder(tracker, async () => {
+    const { files } = getPlatform();
+    try {
+      await files.remove(cacheFile(tracker));
+    } catch (error) {
+      logger.warn("tracking", `${tracker} list cache not removed: ${String(error)}`);
+    }
+  });
 }
 
 /** `entries` with one entry changed as it was just saved; null when the entry is not among them. */
@@ -98,17 +122,28 @@ export function patchedEntries(entries: TrackerListEntry[], mediaId: number, cha
  * are not stored. False when there is no list to patch or the entry is not on it - the caller then
  * drops the list instead.
  */
-export async function patchListCache(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<boolean> {
-  const cached = await readListCache(tracker);
-  const entries = cached && patchedEntries(cached.entries, mediaId, change);
-  if (!cached || !entries) return false;
+export function patchListCache(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<boolean> {
   generations.set(tracker, listGeneration(tracker) + 1);
-  const { files } = getPlatform();
-  try {
-    await files.writeText(cacheFile(tracker), JSON.stringify({ ...cached, entries } satisfies CachedList));
-    return true;
-  } catch (error) {
-    logger.warn("tracking", `${tracker} list cache not patched: ${String(error)}`);
-    return false;
-  }
+  return inOrder(tracker, async () => {
+    const cached = await readListCache(tracker);
+    const entries = cached && patchedEntries(cached.entries, mediaId, change);
+    if (!cached || !entries) return false;
+    const { files } = getPlatform();
+    try {
+      await files.writeText(cacheFile(tracker), JSON.stringify({ ...cached, entries } satisfies CachedList));
+      return true;
+    } catch (error) {
+      logger.warn("tracking", `${tracker} list cache not patched: ${String(error)}`);
+      return false;
+    }
+  });
+}
+
+/**
+ * A write to an entry went through - by hand or on the app's own: the stored list takes it, or is
+ * dropped when it cannot (the entry was not on it). Either way it never again shows the entry as it
+ * was before, which an edit would then be made from.
+ */
+export async function recordEntryWrite(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
+  if (!(await patchListCache(tracker, mediaId, change))) await dropListCache(tracker);
 }
