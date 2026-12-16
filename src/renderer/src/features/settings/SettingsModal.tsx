@@ -4,7 +4,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Search, X } from "lucide-react";
+import { useRouterState } from "@tanstack/react-router";
+import { ArrowDownToLine, Search, X } from "lucide-react";
+import appIcon from "@/assets/app-icon.svg";
+import { useAppUpdate } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
@@ -23,6 +26,15 @@ export function SettingsModal() {
     if (accountOf) openSettings("tracking");
   }, [accountOf, openSettings]);
 
+  // Going to another page from the sidebar closes it.
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Not when stepping back from /settings itself: that way in opened it (routes/__root.tsx).
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current !== pathname && previousPath.current !== "/settings" && pathname !== "/settings") close();
+    previousPath.current = pathname;
+  }, [pathname, close]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -36,8 +48,9 @@ export function SettingsModal() {
   return (
     <AnimatePresence>
       {open && (
-        // Below the title bar: the window's own buttons stay usable.
-        <div className="fixed inset-x-0 bottom-0 top-10 z-50 flex items-center justify-center p-6">
+        // Below the title bar and beside the sidebar: both stay as they are and usable (the gear
+        // closes it again, any other entry leaves for its page).
+        <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 top-10 z-50 flex items-center justify-center p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -169,7 +182,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
                 );
               })}
           </nav>
-          <VersionFooter />
+          <VersionFooter active={category.id === "about"} onOpen={() => show("about")} />
         </aside>
         <div ref={contentRef} className="min-w-0 flex-1 overflow-y-auto">
           <div className="max-w-[780px] px-10 pb-10 pt-8">
@@ -246,13 +259,30 @@ function SearchResults({ query, categories, onPick }: { query: string; categorie
   );
 }
 
-function VersionFooter() {
+/** The rail's foot: the app, its version and whether an update waits; opens "About". */
+function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void }) {
+  const { t } = useTranslation();
   const version = useAppVersion();
+  const update = useAppUpdate();
   const platform = platformName();
   return (
-    <div className="shrink-0 border-t border-border px-5 py-3 text-xs leading-relaxed text-muted">
-      <p className="select-text tabular-nums">hibiki {version ?? ""}</p>
-      {platform && <p>{platform}</p>}
+    <div className="shrink-0 border-t border-border p-2">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors", active ? "bg-text/[.06]" : "hover:bg-text/[.05]")}
+      >
+        <img src={appIcon} alt="" className="h-9 w-9 shrink-0 rounded-[10px]" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold text-text">
+            hibiki <span className="font-medium tabular-nums text-muted">{version ?? ""}</span>
+          </span>
+          <span className={cn("block truncate text-xs", update ? "text-emerald-400" : "text-muted")}>
+            {update ? t("update.settingsAvailable", { version: update.version }) : [t("update.settingsLatest"), platform].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        {update && <ArrowDownToLine className="h-4 w-4 shrink-0 text-emerald-400" strokeWidth={2} />}
+      </button>
     </div>
   );
 }
