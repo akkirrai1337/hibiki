@@ -22,3 +22,12 @@ it("distinguishes proxied images and excludes cache hits", () => {
   expect(trafficBreakdown()).toContainEqual(expect.objectContaining({ purpose: "logo", hits: 1, transferred: 0 }));
   expect(trafficBreakdown()).toContainEqual(expect.objectContaining({ purpose: "banner", transferred: 99 }));
 });
+
+it("does not count AniSkip's 404 (no times for the episode) as an error, but counts others", async () => {
+  const request = vi.fn().mockResolvedValue({ status: 404, body: "{}", headers: {} });
+  const http = measuredHttp({ request });
+  await http.request({ url: "https://api.aniskip.com/v2/skip-times/1/1" });
+  await http.request({ url: "https://graphql.anilist.co/" });
+  expect(trafficBreakdown()).toContainEqual(expect.objectContaining({ purpose: "aniskip", requests: 1, errors: 0 }));
+  expect(trafficBreakdown()).toContainEqual(expect.objectContaining({ purpose: "anilist", requests: 1, errors: 1 }));
+});

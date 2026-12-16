@@ -48,7 +48,8 @@ export function measuredHttp(port: HttpPort): HttpPort {
       if (input.retry) row.retries++;
       try {
         const result = await port.request(input);
-        if (result.status >= 400) row.errors++;
+        // AniSkip answers 404 for an episode it has no times for: an answer, not a failure.
+        if (result.status >= 400 && !(result.status === 404 && row.purpose === "aniskip")) row.errors++;
         if (result.status === 304) row.hits++;
         const decoded = new TextEncoder().encode(result.body).byteLength;
         row.decoded += decoded;

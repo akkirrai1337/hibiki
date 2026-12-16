@@ -120,11 +120,13 @@ async function addOtherNames<T extends Named>(candidates: T[]): Promise<T[]> {
     freshNames.push({ id: String(media.idMal), value: info, ttl: titleLifetime(media.status === "FINISHED") });
   }
   await writeBatch("names:anilist", freshNames);
-  // An English-only match still lacks the name needed on Russian sources.
+  // Russian sources file titles under Shikimori's Russian name. A Russian synonym on AniList is
+  // user-entered and often differs, so only names the list itself carries (a Shikimori export)
+  // stand in for asking Shikimori.
   const russian = new Map<number, string[]>();
   for (const candidate of candidates) {
     if (!candidate.malId) continue;
-    const names = [...candidate.names, ...fromAniList.get(candidate.malId)?.names ?? []].filter(name => /[а-яё]/i.test(name));
+    const names = candidate.names.filter(name => /[а-яё]/i.test(name));
     if (names.length) russian.set(candidate.malId, names);
   }
   const missing = malIds.filter((id) => !russian.has(id));

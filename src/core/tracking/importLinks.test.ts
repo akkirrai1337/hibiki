@@ -30,13 +30,26 @@ it("imports linked MAL ids without requesting names or searching the source", as
   expect((await importLinks("another", new Set([4])))(4)).toBeUndefined();
 });
 
-it("uses a cached Russian synonym within the two source queries and skips both name services", async () => {
+it("still asks Shikimori when only AniList has a Russian synonym, and caches its answer", async () => {
   on(await openDevice());
   await writeMetadata("names:anilist", "9", { names: ["Title", "Other name", "Название"], year: 2005, format: "TV" }, 60_000);
+  vi.mocked(shikimoriNamesByMalIds).mockResolvedValueOnce(new Map([[9, ["Шикимори"]]]));
   const search = vi.fn(async (_sourceId: string, _request: { query: string }) => []);
   const rows = [{ id: 9, title: "Title", status: "watching" }];
   await importFile({ search, getById: vi.fn() }, "s", "list.json", JSON.stringify(rows), vi.fn());
-  expect(search.mock.calls.map(([, request]) => request.query)).toEqual(["Title", "Название"]);
   expect(getMediaByMalIds).not.toHaveBeenCalled();
+  expect(shikimoriNamesByMalIds).toHaveBeenCalledWith([9]);
+  expect(search.mock.calls.map(([, request]) => request.query)).toContain("Шикимори");
+  vi.mocked(shikimoriNamesByMalIds).mockClear();
+  await importFile({ search, getById: vi.fn() }, "s", "list.json", JSON.stringify(rows), vi.fn());
+  expect(shikimoriNamesByMalIds).not.toHaveBeenCalled();
+});
+
+it("does not ask Shikimori when the list itself carries the Russian name", async () => {
+  on(await openDevice());
+  await writeMetadata("names:anilist", "8", { names: ["Title"], year: 2005, format: "TV" }, 60_000);
+  const search = vi.fn(async (_sourceId: string, _request: { query: string }) => []);
+  const rows = [{ id: 8, title: "Название", status: "watching" }];
+  await importFile({ search, getById: vi.fn() }, "s", "list.json", JSON.stringify(rows), vi.fn());
   expect(shikimoriNamesByMalIds).not.toHaveBeenCalled();
 });
