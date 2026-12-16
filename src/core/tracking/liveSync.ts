@@ -249,7 +249,7 @@ function linkView(provider: TrackerProvider, row: LinkRow, media: TrackerMediaDe
     animeId: row.animeId,
     linkedBy: row.linkedBy === "user" ? "user" : "auto",
     media,
-    entry: entry ? { status: entry.status, progress: entry.progress, favourite: false } : null,
+    entry: entry ? { status: entry.status, progress: entry.progress, favourite: false, score: entry.score } : null,
   };
 }
 
@@ -265,9 +265,10 @@ async function guarded<T>(provider: TrackerProvider, work: (token: string, viewe
 
 /** The title's link and the account's entry for it; a title in the library is linked on the way,
  * and progress that did not get through before is sent now. */
-export function getLink(provider: TrackerProvider, sourceId: string, animeId: string): Promise<TrackerLink | null> {
+export function getLink(provider: TrackerProvider, sourceId: string, animeId: string, find = false): Promise<TrackerLink | null> {
   return guarded(provider, async (token, viewerId) => {
-    const row = (await inLibrary(sourceId, animeId))
+    // `find`: the title page's trackers dialog looks for a title outside the library too.
+    const row = find || (await inLibrary(sourceId, animeId))
       ? await ensureLink(provider, token, sourceId, animeId, null)
       : await getLinkRow(provider.id, sourceId, animeId);
     if (!row || row.remoteId == null) return null;
@@ -306,4 +307,20 @@ export function setLink(provider: TrackerProvider, sourceId: string, animeId: st
     const current = await provider.entry(token, viewerId, media.id);
     return linkView(provider, row, current.media, current.entry);
   }, null);
+}
+
+/** The tracker title a source title is linked to, for any tracker; null when it is not. */
+export async function linkedMediaId(tracker: TrackerId, sourceId: string, animeId: string): Promise<number | null> {
+  return (await getLinkRow(tracker, sourceId, animeId))?.remoteId ?? null;
+}
+
+/**
+ * The person edited the entry from the title page: they keep this title on that list, so its link
+ * counts as theirs - progress follows it even outside the library, and it is never re-matched.
+ */
+export async function confirmLink(tracker: TrackerId, sourceId: string, animeId: string): Promise<void> {
+  const row = await getLinkRow(tracker, sourceId, animeId);
+  if (row?.remoteId == null || row.linkedBy === "user") return;
+  await writeLinkRow({ ...row, linkedBy: "user", checkedAt: Date.now() });
+  logger.info("tracking", `${sourceId}/${animeId}: ${tracker} link ${row.remoteId} kept by hand (edited from the title page)`);
 }

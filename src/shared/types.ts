@@ -928,7 +928,7 @@ export interface TrackerLink {
   linkedBy: "auto" | "user";
   media: TrackerMedia;
   /** The account's list entry for it; null when the title is on no list there. */
-  entry: { status: TrackerStatus | null; progress: number; favourite: boolean } | null;
+  entry: { status: TrackerStatus | null; progress: number; favourite: boolean; /** 0-10, null when not rated. */ score: number | null } | null;
 }
 
 /**

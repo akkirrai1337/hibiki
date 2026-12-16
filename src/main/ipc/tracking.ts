@@ -9,7 +9,9 @@ export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
   ipcMain.handle(IPC.trackingAccount, (_e, tracker: TrackerId) => tracking.account(tracker));
   ipcMain.handle(IPC.trackingSignIn, (_e, tracker: TrackerId) => tracking.signIn(tracker));
   ipcMain.handle(IPC.trackingSignOut, (_e, tracker: TrackerId) => tracking.signOut(tracker));
-  ipcMain.handle(IPC.trackingGetLink, (_e, tracker: TrackerId, sourceId: string, animeId: string) => tracking.getLink(tracker, sourceId, animeId));
+  ipcMain.handle(IPC.trackingGetLink, (_e, tracker: TrackerId, sourceId: string, animeId: string, find?: boolean) => tracking.getLink(tracker, sourceId, animeId, find));
+  ipcMain.handle(IPC.trackingEditLinked, (_e, tracker: TrackerId, sourceId: string, animeId: string, change: TrackerEntryChange) =>
+    tracking.editLinked(tracker, sourceId, animeId, change));
   ipcMain.handle(IPC.trackingSearch, (_e, tracker: TrackerId, query: string) => tracking.search(tracker, query));
   ipcMain.handle(IPC.trackingSetLink, (_e, tracker: TrackerId, sourceId: string, animeId: string, mediaId: number | null) =>
     tracking.setLink(tracker, sourceId, animeId, mediaId),

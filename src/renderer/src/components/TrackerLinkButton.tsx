@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
@@ -11,22 +11,26 @@ import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
+import { TrackerEntryControls } from "@/components/TrackerEntryControls";
 
 /**
  * Where this title stands on the trackers the person is signed in to, next to the rating: one chip
  * with the marks of the services it is linked to and the first one's status and progress, opening a
- * dialog with a section per service. Shown only while signed in somewhere - a button for a sync that
- * cannot run would only be noise.
+ * dialog with a section per service. Shown on every title while signed in somewhere - a button for
+ * a sync that cannot run would only be noise.
  *
- * The links themselves are made in the background (core/tracking) for anything in the library; this
- * is where a person sees what each was matched to, and picks one by hand when the match was not sure
- * enough to make, or was wrong.
+ * The links are made in the background (core/tracking) for anything in the library; opening the
+ * dialog looks for any other title too, since it is where a title is put on a list. Each section
+ * edits the entry (status, episodes, score - picking a status adds the title to that list), shows
+ * what it was matched to, and picks another when the match was not sure enough to make, or was wrong.
  */
 export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: { sourceId: string; animeId: string; searchName: string; inLibrary: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   useTrackingRefresh();
   const [open, setOpen] = useState(false);
+  // Set once the dialog has been opened: links are then looked for even outside the library.
+  const find = useRef(false);
   const accounts = useQueries({
     queries: TRACKERS.map((tracker) => ({ queryKey: [TRACKING_KEY, tracker.id, "account"], queryFn: () => hibiki.tracking.account(tracker.id) })),
   });
@@ -34,7 +38,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   const links = useQueries({
     queries: active.map((tracker) => ({
       queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId],
-      queryFn: () => hibiki.tracking.getLink(tracker, sourceId, animeId),
+      queryFn: () => hibiki.tracking.getLink(tracker, sourceId, animeId, find.current),
       staleTime: 30_000,
     })),
   });
@@ -45,18 +49,23 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   }, [inLibrary, queryClient, sourceId, animeId]);
 
   if (active.length === 0 || links.some((link) => link.isPending)) return null;
-  const linked = active.map((tracker, index) => ({ tracker, link: links[index].data ?? null }));
-  const withLink = linked.filter((item): item is { tracker: TrackerId; link: TrackerLink } => item.link !== null);
-  // A title that is neither linked nor kept has nothing to do with the accounts: an offer to link
-  // every title browsed past was noise. Kept but not linked yet, the chip waits for the attempts to
-  // link it - then shows the links, or, when there was no sure match, the offer to pick one.
-  if (withLink.length === 0 && (!inLibrary || links.some((link) => link.isFetching))) return null;
+  const linked = active.map((tracker, index) => ({ tracker, link: links[index].data ?? null, searching: links[index].isFetching && !links[index].data }));
+  const withLink = linked.filter((item): item is { tracker: TrackerId; link: TrackerLink; searching: boolean } => item.link !== null);
 
   const label = withLink[0] ? entryLabel(withLink[0].link, t) : t("tracking.link.chipUnlinked");
+  const openDialog = () => {
+    setOpen(true);
+    if (find.current) return;
+    find.current = true;
+    // Not linked yet: now look for it, whether it is kept or not.
+    active.forEach((tracker, index) => {
+      if (!links[index].data) void queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId], exact: true });
+    });
+  };
 
   const body = (
     <div className="space-y-5">
-      {linked.map(({ tracker, link }, index) => (
+      {linked.map(({ tracker, link, searching }, index) => (
         <section key={tracker} className={cn(index > 0 && "border-t border-border pt-5")}>
           <div className="mb-3 flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-text/[.07] text-text"><TrackerMark tracker={tracker} className="h-3.5 w-3.5" /></span>
@@ -65,7 +74,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
               <span className="text-xs text-muted">· {t("tracking.link.syncOff")}</span>
             )}
           </div>
-          <TrackerLinkPanel tracker={tracker} link={link} sourceId={sourceId} animeId={animeId} searchName={searchName} />
+          <TrackerLinkPanel tracker={tracker} link={link} searching={searching} sourceId={sourceId} animeId={animeId} searchName={searchName} />
         </section>
       ))}
     </div>
@@ -74,7 +83,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           "mobile:h-9 mobile:gap-1.5 mobile:px-3 mobile:text-[13px]",
@@ -123,9 +132,11 @@ function progressLabel(link: TrackerLink): string | null {
   return link.media.episodes ? `${progress}/${link.media.episodes}` : String(progress);
 }
 
-function TrackerLinkPanel({ tracker, link, sourceId, animeId, searchName }: {
+function TrackerLinkPanel({ tracker, link, searching, sourceId, animeId, searchName }: {
   tracker: TrackerId;
   link: TrackerLink | null;
+  /** Not linked, and being looked for on the service right now. */
+  searching: boolean;
   sourceId: string;
   animeId: string;
   searchName: string;
@@ -161,7 +172,18 @@ function TrackerLinkPanel({ tracker, link, sourceId, animeId, searchName }: {
       {link && !choosing && (
         <>
           <MediaCard media={link.media} caption={link.linkedBy === "user" ? t("tracking.link.linkedUser") : t("tracking.link.linkedAuto")} />
-          <p className="mt-3 text-sm font-semibold text-text">{entryLabel(link, t)}</p>
+          <div className="mt-4">
+            <TrackerEntryControls
+              key={link.media.id}
+              tracker={tracker}
+              entry={link.entry?.status ? link.entry : null}
+              episodes={link.media.episodes ?? null}
+              save={async (change) => {
+                const result = await hibiki.tracking.editLinked(tracker, sourceId, animeId, change);
+                queryClient.setQueryData(linkKey, result);
+              }}
+            />
+          </div>
           {confirmingRemove ? (
             <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 dark:border-rose-400/20 dark:bg-rose-400/5">
               <p className="text-xs leading-relaxed text-rose-700 dark:text-rose-200">{t("tracking.link.removeConfirm", { title: link.media.title })}</p>
@@ -175,7 +197,7 @@ function TrackerLinkPanel({ tracker, link, sourceId, animeId, searchName }: {
               </div>
             </div>
           ) : (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               <a href={link.media.url} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON}>
                 <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
                 {t("tracking.link.open", { name })}
@@ -201,7 +223,10 @@ function TrackerLinkPanel({ tracker, link, sourceId, animeId, searchName }: {
           )}
         </>
       )}
-      {!link && !choosing && (
+      {!link && !choosing && searching && (
+        <p className="flex items-center gap-2 text-xs text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.25} />{t("tracking.link.finding", { name })}</p>
+      )}
+      {!link && !choosing && !searching && (
         <>
           <p className="text-xs leading-relaxed text-muted">{t("tracking.link.none", { name })}</p>
           <button onClick={() => setChoosing(true)} className={cn(SECONDARY_BUTTON, "mt-3")}>

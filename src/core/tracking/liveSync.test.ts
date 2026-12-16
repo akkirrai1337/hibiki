@@ -29,7 +29,7 @@ vi.mock("./oauth", () => ({
   withToken: (_tracker: string, _provider: unknown, work: (token: string, viewerId: number) => Promise<unknown>) => work("token", 7),
 }));
 
-const { getLink, onEpisodeWatched, onLibraryChanged } = await import("./liveSync");
+const { confirmLink, getLink, onEpisodeWatched, onLibraryChanged } = await import("./liveSync");
 
 const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
 const journal = JSON.parse(readFileSync(`${migrationsDir}/meta/_journal.json`, "utf-8")) as MigrationJournal;
@@ -128,6 +128,23 @@ describe("MyAnimeList/Shikimori live sync", () => {
     onEpisodeWatched(provider, "src", "651");
     await settle();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("sends episodes for a title outside the library once its entry was edited from the title page", async () => {
+    await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
+    await confirmLink("mal", "src", "651");
+    await watched(db, 3);
+    const { provider, save } = fakeProvider();
+    onEpisodeWatched(provider, "src", "651");
+    await settle();
+    expect(save).toHaveBeenCalledWith("token", 7, 1, expect.objectContaining({ progress: 3 }));
+  });
+
+  it("looks for a title outside the library when the dialog asks", async () => {
+    const { provider } = fakeProvider();
+    expect(await getLink(provider, "src", "651")).toBeNull();
+    // Nothing kept to read names from: no match without names, so it stays unlinked - asked, not skipped.
+    expect(await getLink(provider, "src", "651", true)).toBeNull();
   });
 
   it("writes nothing while syncing is off", async () => {

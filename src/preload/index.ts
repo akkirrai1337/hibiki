@@ -186,8 +186,10 @@ const api: HibikiApi = {
     account: (tracker: TrackerId): Promise<TrackerAccount> => ipcRenderer.invoke(IPC.trackingAccount, tracker),
     signIn: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignIn, tracker),
     signOut: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingSignOut, tracker),
-    getLink: (tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null> =>
-      ipcRenderer.invoke(IPC.trackingGetLink, tracker, sourceId, animeId),
+    getLink: (tracker: TrackerId, sourceId: string, animeId: string, find?: boolean): Promise<TrackerLink | null> =>
+      ipcRenderer.invoke(IPC.trackingGetLink, tracker, sourceId, animeId, find),
+    editLinked: (tracker: TrackerId, sourceId: string, animeId: string, change: TrackerEntryChange): Promise<TrackerLink | null> =>
+      ipcRenderer.invoke(IPC.trackingEditLinked, tracker, sourceId, animeId, change),
     search: (tracker: TrackerId, query: string): Promise<TrackerMedia[]> => ipcRenderer.invoke(IPC.trackingSearch, tracker, query),
     setLink: (tracker: TrackerId, sourceId: string, animeId: string, mediaId: number | null): Promise<TrackerLink | null> =>
       ipcRenderer.invoke(IPC.trackingSetLink, tracker, sourceId, animeId, mediaId),

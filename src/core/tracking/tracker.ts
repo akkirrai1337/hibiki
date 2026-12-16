@@ -380,7 +380,7 @@ async function linkView(token: string, row: LinkRow): Promise<TrackerLink | null
     animeId: row.animeId,
     linkedBy: row.linkedBy === "user" ? "user" : "auto",
     media: toTrackerMedia(media),
-    entry: entry || favourite ? { status: entry?.status ?? null, progress: entry?.progress ?? 0, favourite } : null,
+    entry: entry || favourite ? { status: entry?.status ?? null, progress: entry?.progress ?? 0, favourite, score: entry?.score ?? null } : null,
   };
 }
 
@@ -402,10 +402,12 @@ async function guarded<T>(work: (token: string) => Promise<T>, signedOut: T): Pr
  * The title's link and the account's entry for it. A title in the library is linked here if it was
  * not yet, and progress watched while AniList could not be reached is sent now.
  */
-export function getLink(sourceId: string, animeId: string): Promise<TrackerLink | null> {
+export function getLink(sourceId: string, animeId: string, find = false): Promise<TrackerLink | null> {
   return guarded(async (token) => {
+    // `find`: asked for on the title page's trackers dialog, where a title outside the library is
+    // looked for too - someone about to put it on their list.
     const inLibrary = (await libraryRow(sourceId, animeId)) !== null;
-    const row = inLibrary ? await ensureLink(token, sourceId, animeId, null) : await getLinkRow(sourceId, animeId);
+    const row = inLibrary || find ? await ensureLink(token, sourceId, animeId, null) : await getLinkRow(sourceId, animeId);
     if (!row || row.remoteId == null) return null;
     const view = await linkView(token, row);
     const watched = view && (await tracksProgress(row)) ? await watchedEpisodes(sourceId, animeId) : 0;

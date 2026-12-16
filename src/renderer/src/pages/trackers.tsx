@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLink, ListChecks, Loader2, LogIn, Minus, Play, Plus, RefreshCw, Star, TriangleAlert } from "lucide-react";
-import type { SourceInfo, TrackerEntryChange, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
+import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, TriangleAlert } from "lucide-react";
+import type { SourceInfo, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
 import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
-import { TRACKERS, TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, scoreTone, trackerName } from "@/lib/trackers";
+import { TRACKERS, TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, trackerName } from "@/lib/trackers";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { PosterCard, SkeletonCard } from "@/components/AnimeCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,6 +18,7 @@ import { TabButton } from "@/components/TabButton";
 import { Modal } from "@/components/Modal";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SmoothImage } from "@/components/SmoothImage";
+import { TrackerEntryControls } from "@/components/TrackerEntryControls";
 
 /**
  * The accounts' own lists on AniList, MyAnimeList and Shikimori, one service to a tab, as the
@@ -293,56 +294,10 @@ function WatchButton({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
 }
 
 /** How long episode presses gather before they go out as one change: a run of "+" is one request. */
-const PROGRESS_SETTLE_MS = 700;
-
 function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () => void }) {
   const { t } = useTranslation();
   const tracker = entry.tracker;
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
-
-  // What was changed here and is not yet in the list the service sent back.
-  const [draft, setDraft] = useState<TrackerEntryChange>({});
-  const save = useMutation({
-    mutationFn: (change: TrackerEntryChange) => hibiki.tracking.saveEntry(tracker, entry.mediaId, change),
-  });
-  const status = draft.status ?? entry.status;
-  const progress = draft.progress ?? entry.progress;
-  const score = draft.score !== undefined ? (draft.score || null) : entry.score;
-
-  // Episode presses still gathering (see changeProgress); sent when the timer runs out.
-  const progressTimer = useRef<number | null>(null);
-  const queuedProgress = useRef<number | null>(null);
-
-  // The service's answer arrived (the list reads again after every save): it is what shows now -
-  // apart from episodes still gathering here, which it has not been sent yet.
-  useEffect(() => setDraft((current) => (queuedProgress.current !== null ? { progress: current.progress } : {})), [entry.status, entry.progress, entry.score, entry.updatedAt]);
-
-  const send = (change: TrackerEntryChange) => {
-    setDraft((current) => ({ ...current, ...change }));
-    save.mutate(change);
-  };
-
-  // Counted from the last press, not from what was drawn: presses faster than a render add up.
-  const shownProgress = useRef(progress);
-  shownProgress.current = queuedProgress.current ?? progress;
-  const changeProgress = (delta: number) => {
-    const value = shownProgress.current + delta;
-    const next = Math.max(0, entry.episodes ? Math.min(value, entry.episodes) : value);
-    shownProgress.current = next;
-    setDraft((current) => ({ ...current, progress: next }));
-    queuedProgress.current = next;
-    if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
-    progressTimer.current = window.setTimeout(() => {
-      progressTimer.current = null;
-      queuedProgress.current = null;
-      save.mutate({ progress: next });
-    }, PROGRESS_SETTLE_MS);
-  };
-  // Closed with presses still gathering: they go out anyway.
-  useEffect(() => () => {
-    if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
-    if (queuedProgress.current !== null) void hibiki.tracking.saveEntry(tracker, entry.mediaId, { progress: queuedProgress.current });
-  }, [tracker, entry.mediaId]);
 
   const site = TRACKERS.find((item) => item.id === tracker)?.site ?? "";
   const meta = [entry.format?.toUpperCase(), entry.year, entry.episodes && t("common.episodesShort", { count: entry.episodes })].filter(Boolean).join(" · ");
@@ -369,48 +324,14 @@ function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
         </div>
         <WatchButton entry={entry} onClose={onClose} />
 
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.statusLabel")}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {TRACKER_STATUSES.map((value) => {
-            const Icon = TRACKER_STATUS_ICONS[value];
-            return (
-              <button
-                key={value}
-                onClick={() => value !== status && send({ status: value })}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors mobile:rounded-full mobile:px-3 mobile:py-2",
-                  value === status ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={2} />
-                {t(TRACKER_STATUS_LABEL_KEYS[value])}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.episodesLabel")}</p>
-            <div className="flex items-center gap-1">
-              <StepButton label={t("trackers.episodeLess")} disabled={progress <= 0} onClick={() => changeProgress(-1)}><Minus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
-              <span className="min-w-[4.5rem] text-center text-base font-bold tabular-nums text-text">
-                {progress}<span className="font-medium text-muted"> / {entry.episodes ?? "?"}</span>
-              </span>
-              <StepButton label={t("trackers.episodeMore")} disabled={entry.episodes != null && progress >= entry.episodes} onClick={() => changeProgress(1)}><Plus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
-            </div>
-          </div>
-          <ScorePicker score={score} onPick={(value) => send({ score: value === score ? 0 : value })} />
-        </div>
-
-        <div className="mt-2 h-4 text-[11px] text-muted">
-          {save.isPending || queuedProgress.current !== null ? (
-            <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.5} />{t("trackers.saving")}</span>
-          ) : save.isError ? (
-            <span className="select-text text-rose-500">{t("trackers.saveFailed", { error: (save.error as Error).message })}</span>
-          ) : save.isSuccess ? (
-            t("trackers.saved", { name: trackerName(tracker) })
-          ) : null}
+        <div className="mt-4">
+          <TrackerEntryControls
+            tracker={tracker}
+            entry={entry}
+            episodes={entry.episodes}
+            version={entry.updatedAt}
+            save={(change) => hibiki.tracking.saveEntry(tracker, entry.mediaId, change)}
+          />
         </div>
 
         <div className="mt-3 border-t border-border pt-3">
@@ -422,50 +343,6 @@ function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
             <p className="text-[13px] text-muted">{details.isError ? t("trackers.detailsFailed") : t("trackers.noDescription")}</p>
           )}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function StepButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className="flex h-8 w-8 items-center justify-center rounded-lg bg-text/[.06] text-text transition-colors hover:bg-text/[.1] disabled:opacity-40 mobile:h-10 mobile:w-10 mobile:rounded-full"
-    >
-      {children}
-    </button>
-  );
-}
-
-function ScorePicker({ score, onPick }: { score: number | null; onPick: (value: number) => void }) {
-  const { t } = useTranslation();
-  const [hovered, setHovered] = useState<number | null>(null);
-  const shown = hovered ?? score;
-  return (
-    <div className="min-w-0 mobile:w-full">
-      <p className="mb-2 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-        {t("trackers.scoreLabel")}
-        <span className={cn("text-sm font-bold normal-case tracking-normal tabular-nums", shown == null ? "text-muted/60" : scoreTone(shown))}>{shown ?? "–"}</span>
-        <span className="truncate text-[11px] font-medium normal-case tracking-normal">{shown == null ? t("trackers.noScore") : t(`detail.rating.labels.${shown}`)}</span>
-      </p>
-      <div className="flex gap-0.5" onMouseLeave={() => setHovered(null)}>
-        {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
-          <button
-            key={value}
-            onMouseEnter={() => setHovered(value)}
-            onClick={() => onPick(value)}
-            aria-label={String(value)}
-            className="group/star flex h-8 w-7 items-center justify-center rounded-md transition-colors hover:bg-text/[.06] mobile:h-11 mobile:w-auto mobile:flex-1"
-          >
-            <Star
-              className={cn("h-[18px] w-[18px] transition-[color,transform] duration-150 group-hover/star:scale-110 mobile:h-6 mobile:w-6", shown != null && value <= shown ? cn(scoreTone(shown), "fill-current") : "text-muted/40")}
-              strokeWidth={2}
-            />
-          </button>
-        ))}
       </div>
     </div>
   );
