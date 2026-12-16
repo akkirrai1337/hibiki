@@ -135,18 +135,19 @@ export function CatalogFilters({
       </div>
 
       {/* A drawer over the catalog, not part of it: portaled to <body> below the title bar. Its scrim
-          dims the catalog (which reloads live behind it as filters are picked) and closes it. */}
+          dims the catalog (which reloads live behind it as filters are picked) and closes it. The
+          sidebar stays as it is and usable: the layer passes clicks through outside the scrim. */}
       {createPortal(
         <AnimatePresence>
           {open && (
-            <div className="fixed inset-x-0 bottom-0 top-10 z-50">
+            <div className="pointer-events-none fixed inset-x-0 bottom-0 top-10 z-50">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
                 onClick={() => setOpen(false)}
-                className="absolute inset-0 bg-black/45"
+                className="pointer-events-auto absolute inset-y-0 left-[var(--sidebar-width,0px)] right-0 bg-black/45"
               />
               <motion.aside
                 initial={{ x: "100%" }}
@@ -154,7 +155,7 @@ export function CatalogFilters({
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", stiffness: 420, damping: 42 }}
                 style={popoverTheme}
-                className="absolute inset-y-0 right-0 flex w-[420px] max-w-[92vw] flex-col border-l border-border bg-app-popover shadow-2xl"
+                className="pointer-events-auto absolute inset-y-0 right-0 flex w-[420px] max-w-[92vw] flex-col border-l border-border bg-app-popover shadow-2xl"
               >
                 <div className="flex items-center justify-between px-5 pb-2 pt-4">
                   <h2 className="text-base font-bold text-text">{t("search.filters.button")}</h2>
