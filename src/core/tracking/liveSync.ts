@@ -220,7 +220,9 @@ async function pushState(provider: TrackerProvider, token: string, viewerId: num
     if (current?.remoteId !== remoteId) return false;
     const watched = (await tracksProgress(current)) ? await watchedEpisodes(row.sourceId, row.animeId) : 0;
     if (category === null && watched <= 0) return false;
-    const { media, entry } = await provider.entry(token, viewerId, remoteId);
+    const { media, entry } = provider.syncEntry
+      ? await provider.syncEntry(token, viewerId, remoteId)
+      : await provider.entry(token, viewerId, remoteId);
     const change = syncChange(category, watched, entry, media.episodes);
     if (!change) return false;
     if (!(await syncing(provider.id))) {
