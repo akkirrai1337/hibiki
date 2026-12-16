@@ -116,7 +116,7 @@ function tokenCall(values: Record<string, string>, what: string): Promise<Tracke
   }).then((response) => tokensFrom(response, what));
 }
 
-function toDetails(anime: MalAnime): TrackerMediaDetails {
+function toDetails(anime: MalAnime, view: "summary" | "card" = "summary"): TrackerMediaDetails {
   const english = anime.alternative_titles?.en?.trim() || null;
   const names = [anime.title, english, anime.alternative_titles?.ja, ...(anime.alternative_titles?.synonyms ?? [])]
     .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
@@ -132,7 +132,7 @@ function toDetails(anime: MalAnime): TrackerMediaDetails {
     // Upper case, as AniList and Shikimori give theirs: TV, MOVIE, OVA...
     format: anime.media_type?.toUpperCase() ?? null,
     episodes: anime.num_episodes && anime.num_episodes > 0 ? anime.num_episodes : null,
-    coverUrl: anime.main_picture?.large ?? anime.main_picture?.medium ?? null,
+    coverUrl: (view === "card" ? anime.main_picture?.large : null) ?? anime.main_picture?.medium ?? null,
     url: `https://myanimelist.net/anime/${anime.id}`,
     description: anime.synopsis?.trim() || null,
   };
@@ -179,7 +179,8 @@ export const myAnimeListProvider: TrackerProvider = {
 
   async media(token, mediaId, view) {
     const fields = view === "card" ? `${MEDIA_FIELDS},synopsis` : MEDIA_FIELDS;
-    return toDetails(ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${fields}`, headers: bearer(token) }), "title"));
+    const anime = ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${fields}`, headers: bearer(token) }), "title");
+    return toDetails(anime, view);
   },
 
   async search(token, query, limit) {
