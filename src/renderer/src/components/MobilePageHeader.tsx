@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
@@ -64,12 +64,7 @@ let lastSegmentIndex: number | null = null;
  */
 export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[number]["to"] }) {
   const { t } = useTranslation();
-  // The other two views' code, fetched while this one is on screen, so switching to them is instant.
-  useEffect(() => {
-    void import("@/pages/history");
-    void import("@/pages/downloads");
-    void import("@/pages/trackers");
-  }, []);
+  // RootLayout already preloads these chunks one at a time during idle periods.
   // Each view is its own page with its own copy of this switch, and switching shows the other page
   // in place (no page transition between them - see usePageTransition). So the switch looks like
   // one control that stays put: the newly shown copy slides its highlight over from where the
@@ -86,10 +81,18 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
     const from = lastSegmentIndex;
     lastSegmentIndex = index;
     if (from === null || from === index || !pill.current) return;
-    pill.current.animate(
-      [{ transform: `translateX(${(from - index) * 100}%)` }, { transform: "none" }],
+    // Returning to a scrolled list restores its offset. Animating an offscreen highlight
+    // would ask WebView to composite the top of the list alongside the visible rows.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const bounds = pill.current.getBoundingClientRect();
+    if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+    // On Android a transformed highlight promotes the overlapping labels as well.
+    // Move only this absolutely positioned box, without shifting the grid's links.
+    const slide = pill.current.animate(
+      [{ marginLeft: `${(from - index) * bounds.width}px` }, { marginLeft: "0px" }],
       { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
     );
+    return () => slide.cancel();
   }, [pathname, active, index]);
   return (
     <div className="mb-4">
