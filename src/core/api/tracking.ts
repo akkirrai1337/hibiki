@@ -216,7 +216,15 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     list,
     media,
     saveEntry,
-    getLink: async (tracker, sourceId, animeId) => (tracker === "anilist" ? anilist.getLink(sourceId, animeId) : live.getLink(codeFlow(tracker), sourceId, animeId)),
+    getLink: async (tracker, sourceId, animeId, find) =>
+      tracker === "anilist" ? anilist.getLink(sourceId, animeId, find) : live.getLink(codeFlow(tracker), sourceId, animeId, find),
+    editLinked: async (tracker, sourceId, animeId, change) => {
+      const mediaId = await live.linkedMediaId(tracker, sourceId, animeId);
+      if (mediaId == null) throw new Error(`Not linked to ${tracker}`);
+      await saveEntry(tracker, mediaId, change);
+      await live.confirmLink(tracker, sourceId, animeId);
+      return tracker === "anilist" ? anilist.getLink(sourceId, animeId) : live.getLink(codeFlow(tracker), sourceId, animeId);
+    },
     search: async (tracker, query) => (tracker === "anilist" ? anilist.search(query) : live.search(codeFlow(tracker), query)),
     setLink: async (tracker, sourceId, animeId, mediaId) =>
       tracker === "anilist" ? anilist.setLink(sourceId, animeId, mediaId) : live.setLink(codeFlow(tracker), sourceId, animeId, mediaId),

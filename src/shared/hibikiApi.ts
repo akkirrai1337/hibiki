@@ -381,7 +381,11 @@ export interface HibikiApi {
      * creates the entry when the title is not on the list. */
     saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void>;
     /** The title's link with the account's entry for it; a title in the library is linked first. */
-    getLink(tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null>;
+    /** `find`: look for the title on the tracker even outside the library (the title page's dialog). */
+    getLink(tracker: TrackerId, sourceId: string, animeId: string, find?: boolean): Promise<TrackerLink | null>;
+    /** Edits the account's entry for a linked title, putting it on the list when it is not; the link
+     * then counts as the person's (progress follows it outside the library too). */
+    editLinked(tracker: TrackerId, sourceId: string, animeId: string, change: TrackerEntryChange): Promise<TrackerLink | null>;
     search(tracker: TrackerId, query: string): Promise<TrackerMedia[]>;
     /** Links the title to `mediaId` by hand, or unlinks it (null). */
     setLink(tracker: TrackerId, sourceId: string, animeId: string, mediaId: number | null): Promise<TrackerLink | null>;

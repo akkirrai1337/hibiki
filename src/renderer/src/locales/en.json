@@ -1027,7 +1027,7 @@
       "service": "Service"
     },
     "link": {
-      "chipUnlinked": "Link a tracker",
+      "chipUnlinked": "Trackers",
       "notOnList": "Not on your list",
       "dialogTitle": "Trackers",
       "linkedAuto": "Matched automatically",
@@ -1035,7 +1035,7 @@
       "search": "Search {{name}}",
       "noResults": "Nothing found",
       "open": "Open on {{name}}",
-      "none": "Not linked to {{name}} yet. Pick the title and progress starts syncing.",
+      "none": "Could not find this title on {{name}} for sure. Pick it yourself to put it on your list.",
       "episodes": "{{count}} ep.",
       "favourite": "Favourite",
       "addFavourite": "Add to favourites",
@@ -1045,7 +1045,8 @@
       "removeConfirm": "Remove “{{title}}” from your AniList list? This title will stop syncing.",
       "wrongTitle": "Wrong title?",
       "pick": "Pick the title",
-      "syncOff": "syncing is off"
+      "syncOff": "syncing is off",
+      "finding": "Looking on {{name}}…"
     },
     "status": {
       "watching": "Watching",
@@ -1214,6 +1215,7 @@
     "watchOn": "Watch on {{source}}",
     "watchFinding": "Looking on {{source}}…",
     "watchNoSource": "Install a source to watch from here.",
-    "watchFailed": "Could not look it up: {{error}}"
+    "watchFailed": "Could not look it up: {{error}}",
+    "pickStatusToAdd": "Pick a status to add the title to your {{name}} list."
   }
 }
