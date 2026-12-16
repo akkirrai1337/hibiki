@@ -406,7 +406,8 @@
     "segments": {
       "saved": "Saved",
       "history": "History",
-      "downloads": "Downloads"
+      "downloads": "Downloads",
+      "trackers": "Trackers"
     },
     "empty": "Nothing here yet",
     "filterAll": "All",
@@ -1013,15 +1014,18 @@
       "howItWorks": "Progress goes up as you finish episodes, and picking a category here sets the status there. Syncing never deletes anything on AniList on its own."
     },
     "import": {
-      "title": "Import from AniList",
-      "hint": "Adds the titles on your AniList lists to the library, finding each one on the source you pick.",
+      "title": "Import into the library",
+      "hint": "Adds the titles from a service's list or an exported list file (MyAnimeList XML, JSON) to the library, finding each one on the source you pick.",
       "source": "Source",
       "action": "Import",
       "running": "Importing… {{done}} / {{total}}",
       "result": "Added {{added}} · updated {{updated}} · not found {{missing}}",
       "failed": "{{count}} couldn't be checked: the source didn't answer.",
       "unmatched": "Not found on {{source}}",
-      "error": "Import failed: {{error}}"
+      "error": "Import failed: {{error}}",
+      "fromTracker": "From {{name}}",
+      "fromFile": "From a file",
+      "service": "Service"
     },
     "link": {
       "chipUnlinked": "Link AniList",
@@ -1049,7 +1053,10 @@
       "dropped": "Dropped",
       "on_hold": "Paused",
       "rewatching": "Rewatching"
-    }
+    },
+    "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
+    "signedOutHint": "Sign in to see and change your {{name}} list on the Trackers screen and import it into the library.",
+    "listOnly": "Your list is on the Trackers screen. Nothing is sent to {{name}} by itself: only what you change there."
   },
   "backgroundWork": {
     "downloadingTitle_one": "Downloading {{count}} episode",
@@ -1164,5 +1171,40 @@
     "channel": "{{source}} notifications",
     "summary_one": "{{count}} new notification",
     "summary_other": "{{count}} new notifications"
+  },
+  "trackers": {
+    "title": "Trackers",
+    "all": "All",
+    "refresh": "Load the list again",
+    "status": {
+      "watching": "Watching",
+      "planned": "Plan to watch",
+      "completed": "Completed",
+      "rewatching": "Rewatching",
+      "on_hold": "On hold",
+      "dropped": "Dropped"
+    },
+    "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
+    "signedOut": "Sign in to {{name}} to see your list here and change it.",
+    "signIn": "Sign in to {{name}}",
+    "signInAgain": "Sign in again",
+    "waiting": "Finish signing in in the browser and come back here.",
+    "signInFailed": "Sign-in failed: {{error}}",
+    "expired": "Your {{name}} sign-in has expired.",
+    "empty": "Your {{name}} list is empty.",
+    "statusEmpty": "Nothing with this status.",
+    "progress": "{{done}}/{{total}} ep.",
+    "openOn": "Open on {{site}}",
+    "statusLabel": "Status",
+    "episodesLabel": "Episodes",
+    "episodeLess": "One episode less",
+    "episodeMore": "One episode more",
+    "scoreLabel": "Score",
+    "noScore": "not rated",
+    "saving": "Saving…",
+    "saveFailed": "Not saved: {{error}}",
+    "saved": "Saved to {{name}}",
+    "detailsFailed": "Couldn't load the description.",
+    "noDescription": "No description."
   }
 }

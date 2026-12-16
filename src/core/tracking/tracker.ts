@@ -118,6 +118,12 @@ export async function completeSignIn(url: string): Promise<void> {
   };
   if (!redirect) return;
   if (!session.pendingSince || Date.now() - session.pendingSince > SIGN_IN_WINDOW_MS) {
+    // The browser handing the same redirect over again (a reload, a second "open hibiki"), after
+    // the sign-in it finished: nothing to do, and no error over an account that works.
+    if (session.accessToken && !session.needsSignIn) {
+      logger.info("tracking", "AniList sign-in redirect ignored: no sign-in is waiting and the account is signed in");
+      return;
+    }
     await fail("no sign-in was started from this app");
     return;
   }

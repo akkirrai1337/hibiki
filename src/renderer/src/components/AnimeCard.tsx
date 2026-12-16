@@ -116,14 +116,17 @@ interface PosterCardProps {
   /** For browsing: the rating on the poster, and the type, year and genres under the title, so a card
    * says what it is without being hovered. */
   detailed?: boolean;
+  /** The line under the title, said by the caller instead of the year/episodes/rating one: a tracker
+   * entry tells how far the viewer got ("3/26 ep.") rather than how long the show is. */
+  meta?: string;
 }
 
 const GENRES_ON_CARD = 2;
 
 /** Shared visual body for source titles and provider entries; navigation stays with each caller. */
-export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact, detailed }: PosterCardProps) {
+export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact, detailed, meta: metaLine }: PosterCardProps) {
   const { t } = useTranslation();
-  const meta = detailed ? [
+  const meta = metaLine ?? (detailed ? [
     type && prettifyTypeLabel(type, type.toUpperCase(), t),
     year,
     episodeCount && t("common.episodesShort", { count: episodeCount }),
@@ -131,7 +134,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
     year,
     episodeCount && t("common.episodesShort", { count: episodeCount }),
     rating != null && `★ ${formatRating(rating)}`,
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" · "));
   // The poster downloads once its card nears the screen - see useNearViewport.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
   return <>

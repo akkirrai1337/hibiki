@@ -12,7 +12,7 @@ import { AniListAuthError } from "../tracking/anilist";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
 import { importFile, importTracker } from "../tracking/import";
-import { dropListCache, isFresh, listGeneration, readListCache, writeListCache } from "../tracking/listCache";
+import { dropListCache, isFresh, listGeneration, patchListCache, readListCache, writeListCache } from "../tracking/listCache";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
@@ -168,10 +168,15 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
       await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
       logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
     }
-  } finally {
-    // Even a failed write may have gone through before the answer was lost.
+  } catch (error) {
+    // Even a failed write may have gone through before the answer was lost: the list is read again.
     await listChanged(tracker);
+    throw error;
   }
+  // Written: the stored list takes the change as it is, the screens read it from there.
+  listRuns.delete(tracker);
+  if (await patchListCache(tracker, mediaId, clean)) oauth.emitTrackingChanged(tracker);
+  else await listChanged(tracker);
 }
 
 // --- imports -----------------------------------------------------------------------------------

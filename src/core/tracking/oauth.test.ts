@@ -134,3 +134,14 @@ describe("completeSignIn", () => {
     expect((await loadSession("mal")).signInError).toMatch(/no sign-in/);
   });
 });
+
+describe("a redirect handed over again", () => {
+  it("leaves a signed-in account alone", async () => {
+    await saveSession("mal", { accessToken: "old", refreshToken: "r", expiresAt: Date.now() + 3_600_000, user: { id: 7, name: "someone", avatarUrl: null } });
+    const mal = provider({ parseRedirect: () => ({ kind: "code", code: "c", state: "s" }) });
+    await completeSignIn("mal", mal, "hibiki://mal-auth?code=c&state=s");
+    const session = await loadSession("mal");
+    expect(session.signInError ?? null).toBeNull();
+    expect(session.accessToken).toBe("old");
+  });
+});

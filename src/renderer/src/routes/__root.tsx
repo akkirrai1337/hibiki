@@ -56,6 +56,7 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
   "/library": lazyPage(() => import("@/pages/library").then((module) => module.LibraryPage)),
   "/history": lazyPage(() => import("@/pages/history").then((module) => module.HistoryPage)),
   "/downloads": lazyPage(() => import("@/pages/downloads").then((module) => module.DownloadsPage)),
+  "/trackers": lazyPage(() => import("@/pages/trackers").then((module) => module.TrackersPage)),
   "/profile": lazyPage(() => import("@/pages/profile").then((module) => module.ProfilePage)),
   "/settings": lazyPage(() => import("@/pages/settings").then((module) => module.SettingsPage)),
   "/sources": lazyPage(() => import("@/pages/sources").then((module) => module.SourcesPage)),
@@ -65,8 +66,8 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
 // place for that brief interval so the app-wide theme gradient never flashes through before the
 // page's `bg-app-bg` root mounts.
 function PageShellFallback({ path }: { path: string }) {
-  // Phone: the library's three views share their header, so it stays put while the next one loads.
-  if (isMobile && (path === "/library" || path === "/history" || path === "/downloads")) {
+  // Phone: the library's views share their header, so it stays put while the next one loads.
+  if (isMobile && (path === "/library" || path === "/history" || path === "/downloads" || path === "/trackers")) {
     return <div className="min-h-full bg-app-bg px-4 pt-4" aria-busy="true"><LibrarySegments active={path} /></div>;
   }
   return <div className="min-h-full bg-app-bg" aria-busy="true" />;
