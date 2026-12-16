@@ -65,21 +65,15 @@ export function installBackButton(goBack: () => void, goUp: () => boolean): () =
 
 // --- page transitions ---------------------------------------------------------------------------
 // Only the incoming page moves - the outgoing one is already gone (hidden or unmounted) by the
-// time the route resolves. Switching tabs does not move at all; going
+// time the route resolves. Tabs settle vertically; going
 // to a title slides in from the right, coming back from the left. Nothing for the player: the screen
 // turns on the way in and out, and a slide on top of that only reads as a stutter.
 // Never from fully transparent: the WebView does not draw a layer at opacity 0, so the new page
 // stayed blank for the whole animation and only popped in after it - a flash on every switch.
 
-// Tabs, and the screens that are part of one (the library's views; settings and sources under the
-// profile): moving between them just shows the other one. Each is kept ready, so it appears whole;
-// fading it in from a dimmed page made the screen blink dark at every switch.
+// The library views already animate their shared selection indicator.
+const LIBRARY = new Set(["/library", "/history", "/downloads", "/trackers"]);
 const TOP_LEVEL = new Set(["/", "/catalog", "/search", "/library", "/history", "/downloads", "/trackers", "/profile", "/settings", "/sources"]);
-
-// Tab pages already shown once. A tab's first visit builds it from nothing - its first render, its
-// data, its images - which on a phone outlasts the transition, so it played out unseen over a
-// skeleton and the page popped in after. The first visit just shows the page.
-const shownPages = new WeakSet<HTMLElement>();
 
 function tabPageBox(pathname: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-page-scroll="${CSS.escape(pathname)}"]`);
@@ -92,27 +86,22 @@ function historyIndex(): number {
 /** Animates the page box that `pathname` shows, each time it changes (phone only). */
 export function usePageTransition(pathname: string): void {
   const previous = useRef<{ pathname: string; index: number } | null>(null);
-  // The transition waiting for its first frame, so a newer navigation can call it off.
-  const pending = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (!isMobile) return;
-    pending.current?.();
-    pending.current = null;
     const from = previous.current;
     const index = historyIndex();
     previous.current = { pathname, index };
     const tabBox = tabPageBox(pathname);
-    const firstVisit = tabBox !== null && !shownPages.has(tabBox);
-    if (tabBox) shownPages.add(tabBox);
-    if (!from || from.pathname === pathname || firstVisit) return;
+    if (!from || from.pathname === pathname) return;
     if (pathname.startsWith("/watch/") || from.pathname.startsWith("/watch/")) return;
-    if (TOP_LEVEL.has(pathname) && TOP_LEVEL.has(from.pathname)) return;
+    if (LIBRARY.has(pathname) && LIBRARY.has(from.pathname)) return;
+    const tab = TOP_LEVEL.has(pathname) && TOP_LEVEL.has(from.pathname);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const box = tabBox ?? document.querySelector<HTMLElement>('[data-scroll-restoration-id="app-main"]');
     if (!box) return;
 
-    const start: Keyframe = { opacity: 0.5, transform: `translateX(${index < from.index ? -32 : 32}px)` };
-    const options: KeyframeAnimationOptions = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+    const start: Keyframe = tab ? { opacity: 0.94, transform: "translateY(8px)" } : { opacity: 0.5, transform: `translateX(${index < from.index ? -32 : 32}px)` };
+    const options: KeyframeAnimationOptions = { duration: tab ? 180 : 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 
     // A page shown for the first time can take longer to lay out and draw than the whole animation,
     // which then ran out before anything was on screen - no transition at all. So the page is first
@@ -123,15 +112,29 @@ export function usePageTransition(pathname: string): void {
       box.style.opacity = "";
       box.style.transform = "";
     };
-    let frame = requestAnimationFrame(() => {
+    let frame = 0;
+    let animation: Animation | undefined;
+    const begin = () => {
       frame = requestAnimationFrame(() => {
-        pending.current = null;
-        reset();
-        box.animate([start, { opacity: 1, transform: "none" }], options);
+        frame = requestAnimationFrame(() => {
+          reset();
+          animation = box.animate([start, { opacity: 1, transform: "none" }], options);
+        });
       });
+    };
+    // Let Suspense replace the placeholder before spending the transition on an empty box.
+    const observer = new MutationObserver(() => {
+      if (!box.querySelector(":scope > [data-page-loading]")) {
+        observer.disconnect();
+        begin();
+      }
     });
-    pending.current = () => {
+    if (box.querySelector(":scope > [data-page-loading]")) observer.observe(box, { childList: true });
+    else begin();
+    return () => {
+      observer.disconnect();
       cancelAnimationFrame(frame);
+      animation?.cancel();
       reset();
     };
   }, [pathname]);

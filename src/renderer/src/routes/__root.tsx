@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRootRoute, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/uiStore";
@@ -19,6 +19,7 @@ import { useSystemSiteNotices } from "@/lib/siteNotifications";
 import { useTrackingRefresh } from "@/lib/tracking";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
+import { idleQueue } from "@/lib/idleQueue";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
 import { SearchSpotlight } from "@/components/SearchSpotlight";
 import { AchievementToast } from "@/components/AchievementToast";
@@ -51,7 +52,7 @@ function lazyPage(load: () => Promise<React.ComponentType>): PersistedPage {
     const [Direct] = useState(() => loaded);
     return Direct ? <Direct /> : <Lazy />;
   }
-  return Object.assign(Page, { preload });
+  return Object.assign(memo(Page), { preload });
 }
 
 const PERSISTED_PAGES: Record<string, PersistedPage> = {
@@ -72,9 +73,9 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
 function PageShellFallback({ path }: { path: string }) {
   // Phone: the library's views share their header, so it stays put while the next one loads.
   if (isMobile && (path === "/library" || path === "/history" || path === "/downloads" || path === "/trackers")) {
-    return <div className="min-h-full bg-app-bg px-4 pt-4" aria-busy="true"><LibrarySegments active={path} /></div>;
+    return <div className="min-h-full bg-app-bg px-4 pt-4" aria-busy="true" data-page-loading=""><LibrarySegments active={path} /></div>;
   }
-  return <div className="min-h-full bg-app-bg" aria-busy="true" />;
+  return <div className="min-h-full bg-app-bg" aria-busy="true" data-page-loading="" />;
 }
 
 // Development StrictMode intentionally remounts effects once. This is a real account write, not
@@ -251,16 +252,13 @@ function RootLayoutContent() {
   // lazyPage) instead of an empty screen in the middle of the page transition.
   useEffect(() => {
     if (!isMobile) return;
-    const timer = window.setTimeout(() => {
-      void Promise.all(Object.values(PERSISTED_PAGES).map((page) => page.preload())).catch(() => undefined);
-      // The title page's and the player's own code too (split per route): the first title opened
-      // otherwise slid in as an empty box while its chunk loaded - the transition looked skipped.
-      for (const id of ["/anime/$sourceId/$animeId", "/watch/$sourceId/$animeId/$groupId/$episodeId"] as const) {
-        const route = router.routesById[id];
-        if (route) void Promise.resolve(router.loadRouteChunk(route)).catch(() => undefined);
-      }
-    }, 1500);
-    return () => window.clearTimeout(timer);
+    const chunks = ["/anime/$sourceId/$animeId", "/watch/$sourceId/$animeId/$groupId/$episodeId"] as const;
+    const [title, player] = chunks.map(id => async () => {
+      const route = router.routesById[id];
+      if (route) await router.loadRouteChunk(route);
+    });
+    const pages = Object.values(PERSISTED_PAGES).map(page => page.preload);
+    return idleQueue([title, ...pages, player]);
   }, [router]);
   const mountedPages = (pathname in PERSISTED_PAGES && !visited.includes(pathname) ? [...visited, pathname] : visited)
     // Desktop: Settings is a window over the app, never a page of its own.
