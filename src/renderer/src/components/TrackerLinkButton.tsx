@@ -6,7 +6,7 @@ import { ExternalLink, Heart, Link2, Loader2, Search, Trash2 } from "lucide-reac
 import type { TrackerId, TrackerLink, TrackerMedia } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
-import { TRACKING_KEY, isTracking, useTrackingRefresh } from "@/lib/tracking";
+import { TRACKING_KEY, isTracking } from "@/lib/tracking";
 import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Modal } from "@/components/Modal";
@@ -27,7 +27,6 @@ import { TrackerEntryControls } from "@/components/TrackerEntryControls";
 export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: { sourceId: string; animeId: string; searchName: string; inLibrary: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  useTrackingRefresh();
   const [open, setOpen] = useState(false);
   // Set once the dialog has been opened: links are then looked for even outside the library.
   const find = useRef(false);
