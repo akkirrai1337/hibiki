@@ -38,7 +38,6 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
       queryKey: [TRACKING_KEY, tracker, "link", sourceId, animeId, userId(tracker)],
       queryFn: () => hibiki.tracking.getLink(tracker, sourceId, animeId, open),
       staleTime: 30_000,
-      refetchInterval: 15 * 60_000,
     })),
   });
   // Added to the library: the backend links it on the way (getLink matches a title in the library),
