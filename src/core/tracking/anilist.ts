@@ -4,7 +4,7 @@
 // Sign-in is AniList's implicit grant, as in the Kotlin app: the browser comes back to
 // hibiki://anilist-auth with the token in the URL fragment, and no client secret exists anywhere.
 // The client id is public by nature (it is in every sign-in URL) and baked in at build time.
-import type { TrackerMedia, TrackerStatus } from "@shared/types";
+import type { TrackerEntryChange, TrackerMedia, TrackerStatus } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -86,6 +86,10 @@ export interface AniListMedia {
 export interface AniListEntry {
   status: TrackerStatus | null;
   progress: number;
+  /** 0-10 whatever scale the account rates in (asked for as POINT_10); null when not rated. */
+  score?: number | null;
+  /** Epoch ms of the entry's last change. */
+  updatedAt?: number | null;
   /** The list entry's own id, which deleting it needs; absent where AniList did not send it. */
   id?: number;
 }
@@ -121,9 +125,28 @@ export function toTrackerMedia(media: AniListMedia): TrackerMedia {
   };
 }
 
-function entryFrom(raw: { id?: number | null; status?: string | null; progress?: number | null } | null | undefined): AniListEntry | null {
+interface RawEntry {
+  id?: number | null;
+  status?: string | null;
+  progress?: number | null;
+  score?: number | null;
+  /** Unix seconds. */
+  updatedAt?: number | null;
+}
+
+/** The entry fields every query asks for. The score in POINT_10 whatever the account's own scale
+ * is (POINT_100, 5 stars...): a bare `score` comes in the account's scale. */
+const ENTRY_FIELDS = "id status progress score(format: POINT_10) updatedAt";
+
+function entryFrom(raw: RawEntry | null | undefined): AniListEntry | null {
   if (!raw) return null;
-  return { status: raw.status ? (STATUS_FROM_ANILIST[raw.status] ?? null) : null, progress: raw.progress ?? 0, ...(raw.id != null ? { id: raw.id } : {}) };
+  return {
+    status: raw.status ? (STATUS_FROM_ANILIST[raw.status] ?? null) : null,
+    progress: raw.progress ?? 0,
+    score: raw.score && raw.score > 0 ? raw.score : null,
+    updatedAt: raw.updatedAt ? raw.updatedAt * 1000 : null,
+    ...(raw.id != null ? { id: raw.id } : {}),
+  };
 }
 
 // AniList allows 90 requests a minute (30 while it is under load). Everything this app sends goes
@@ -233,23 +256,35 @@ export async function searchMedia(token: string | null, query: string, perPage =
 
 /** A title with the signed-in account's own entry for it and whether it is a favourite there. */
 export async function getMediaWithEntry(token: string, mediaId: number): Promise<{ media: AniListMedia; entry: AniListEntry | null; favourite: boolean }> {
-  const data = await anilistQuery<{ Media: AniListMedia & { isFavourite?: boolean; mediaListEntry?: { status?: string | null; progress?: number | null } | null } }>(
+  const data = await anilistQuery<{ Media: AniListMedia & { isFavourite?: boolean; mediaListEntry?: RawEntry | null } }>(
     token,
-    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} isFavourite mediaListEntry { id status progress } } }`,
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} isFavourite mediaListEntry { ${ENTRY_FIELDS} } } }`,
     { id: mediaId },
   );
   return { media: data.Media, entry: entryFrom(data.Media.mediaListEntry), favourite: data.Media.isFavourite ?? false };
 }
 
-/** Creates or updates the account's entry. An omitted field stays as it is on AniList. */
-export async function saveEntry(token: string, mediaId: number, change: { status?: TrackerStatus; progress?: number }): Promise<AniListEntry> {
-  const data = await anilistQuery<{ SaveMediaListEntry: { status?: string | null; progress?: number | null } }>(
+/** A title with its synopsis (as AniList stores it: it may still hold <br> and <i>), for a details view. */
+export async function getMediaDetails(token: string, mediaId: number): Promise<AniListMedia & { description: string | null }> {
+  const data = await anilistQuery<{ Media: AniListMedia & { description?: string | null } }>(
     token,
-    "mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress) { status progress } }",
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} description(asHtml: false) } }`,
+    { id: mediaId },
+  );
+  return { ...data.Media, description: data.Media.description?.trim() || null };
+}
+
+/** Creates or updates the account's entry. An omitted field stays as it is on AniList. */
+export async function saveEntry(token: string, mediaId: number, change: TrackerEntryChange): Promise<AniListEntry> {
+  const data = await anilistQuery<{ SaveMediaListEntry: RawEntry }>(
+    token,
+    `mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $scoreRaw: Int) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, scoreRaw: $scoreRaw) { ${ENTRY_FIELDS} } }`,
     {
       mediaId,
       status: change.status ? STATUS_TO_ANILIST[change.status] : undefined,
       progress: change.progress,
+      // scoreRaw is always 0-100, whatever scale the account shows; a 0-10 score is ten times less.
+      scoreRaw: change.score != null ? Math.max(0, Math.min(10, Math.round(change.score))) * 10 : undefined,
     },
   );
   return entryFrom(data.SaveMediaListEntry) ?? { status: change.status ?? null, progress: change.progress ?? 0 };
@@ -275,10 +310,10 @@ export interface AniListListItem {
  * as well comes once, with its status-list entry. */
 export async function getUserLibrary(token: string, userId: number): Promise<AniListListItem[]> {
   const collection = await anilistQuery<{
-    MediaListCollection: { lists: Array<{ isCustomList?: boolean | null; entries?: Array<{ status?: string | null; progress?: number | null; media: AniListMedia }> | null }> | null };
+    MediaListCollection: { lists: Array<{ isCustomList?: boolean | null; entries?: Array<RawEntry & { media: AniListMedia }> | null }> | null };
   }>(
     token,
-    `query ($userId: Int) { MediaListCollection(userId: $userId, type: ANIME) { lists { isCustomList entries { status progress media { ${MEDIA_FIELDS} } } } } }`,
+    `query ($userId: Int) { MediaListCollection(userId: $userId, type: ANIME) { lists { isCustomList entries { ${ENTRY_FIELDS} media { ${MEDIA_FIELDS} } } } } }`,
     { userId },
   );
   const items = new Map<number, AniListListItem>();

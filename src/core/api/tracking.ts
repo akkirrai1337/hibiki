@@ -1,37 +1,220 @@
-// The `window.hibiki.tracking` part both hosts share. Only AniList exists today; the tracker id is in
-// every call so MyAnimeList can join without the renderer changing shape.
+// The `window.hibiki.tracking` part both hosts share. The tracker id is in every call.
+//
+// AniList is the live tracker: titles are linked and the library mirrored to it (tracking/tracker.ts).
+// Shikimori and MyAnimeList, for now, are lists to look at, edit entry by entry and import from;
+// linking and mirroring stay AniList's until they are built for the others.
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
-import type { TrackerId } from "@shared/types";
+import type { TrackerEntryChange, TrackerId, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
+import { logger } from "../logger";
 import { getPlatform } from "../platform";
+import { AniListAuthError } from "../tracking/anilist";
 import * as anilist from "../tracking/tracker";
+import * as oauth from "../tracking/oauth";
+import { importFile, importTracker } from "../tracking/import";
+import { dropListCache, isFresh, listGeneration, readListCache, writeListCache } from "../tracking/listCache";
+import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
+import { myAnimeListProvider } from "../tracking/providers/myanimelist";
+import { shikimoriProvider } from "../tracking/providers/shikimori";
+import { loadSession } from "../tracking/session";
 
 export type TrackingApi = Omit<HibikiApi["tracking"], "onChanged" | "onImportProgress">;
 
-function only(tracker: TrackerId): void {
-  if (tracker !== "anilist") throw new Error(`Unknown tracker: ${String(tracker)}`);
+const CODE_FLOW: Partial<Record<TrackerId, TrackerProvider>> = {
+  shikimori: shikimoriProvider,
+  mal: myAnimeListProvider,
+};
+
+function codeFlow(tracker: TrackerId): TrackerProvider {
+  const provider = CODE_FLOW[tracker];
+  if (!provider) throw new Error(`Unknown tracker: ${String(tracker)}`);
+  return provider;
+}
+
+/** Linking and mirroring exist for AniList only. */
+function anilistOnly(tracker: TrackerId): void {
+  if (tracker !== "anilist") throw new Error(`Linking titles to ${tracker} is not available`);
+}
+
+// --- lists -------------------------------------------------------------------------------------
+
+function toListEntry(provider: TrackerProvider, item: TrackerLibraryItem): TrackerListEntry {
+  return {
+    tracker: provider.id,
+    mediaId: item.media.id,
+    malId: item.media.malId,
+    title: item.media.title,
+    altTitle: item.media.altTitle,
+    coverUrl: item.media.coverUrl,
+    format: item.media.format,
+    year: item.media.year,
+    status: item.entry.status,
+    progress: item.entry.progress,
+    episodes: item.media.episodes,
+    score: item.entry.score,
+    favourite: false,
+    updatedAt: item.entry.updatedAt,
+    url: item.media.url,
+  };
+}
+
+function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
+  if (tracker === "anilist") return anilist.listEntries();
+  const provider = codeFlow(tracker);
+  return oauth.withToken(tracker, provider, async (token, viewerId) =>
+    (await provider.library(token, viewerId)).map((item) => toListEntry(provider, item)));
+}
+
+// Two callers asking at once (two screens, a quick tab switch) share one network run per tracker.
+const listRuns = new Map<TrackerId, Promise<TrackerListEntry[]>>();
+
+/** The signed-in account's id, or null when there is no usable sign-in. */
+async function signedInUser(tracker: TrackerId): Promise<number | null> {
+  const session = await loadSession(tracker);
+  return session.accessToken && session.user && !session.needsSignIn ? session.user.id : null;
+}
+
+/**
+ * The account's list: from disk while it is fresh, from the service otherwise or when `refresh`
+ * asks. Empty when signed out. A fetch that failed for the network or the service falls back to
+ * the stored list of the same account - an older list beats an error screen; a refused sign-in is
+ * thrown, the account then asking to sign in again.
+ */
+async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
+  if (tracker !== "anilist") codeFlow(tracker);
+  const userId = await signedInUser(tracker);
+  if (userId == null) return [];
+  const cached = await readListCache(tracker);
+  if (!refresh && isFresh(cached, userId)) return cached.entries;
+  const running = listRuns.get(tracker);
+  if (running) return running;
+
+  const generation = listGeneration(tracker);
+  const run = fetchList(tracker)
+    .then(async (entries) => {
+      // A save, sign-in or sign-out while this was on its way makes its answer old: not stored.
+      if (listGeneration(tracker) === generation) await writeListCache(tracker, userId, entries);
+      return entries;
+    })
+    .catch((error: unknown) => {
+      const refused = error instanceof oauth.TrackerSignedOutError || error instanceof AniListAuthError;
+      if (!refused && cached && cached.userId === userId && listGeneration(tracker) === generation) {
+        logger.warn("tracking", `${tracker} list not refreshed, the stored one is shown: ${error instanceof Error ? error.message : String(error)}`);
+        return cached.entries;
+      }
+      throw error;
+    })
+    .finally(() => {
+      if (listRuns.get(tracker) === run) listRuns.delete(tracker);
+    });
+  listRuns.set(tracker, run);
+  return run;
+}
+
+/** The stored list is now behind: the next read goes to the service, a fetch on its way is not
+ * stored, and the screens read again. */
+async function listChanged(tracker: TrackerId): Promise<void> {
+  listRuns.delete(tracker);
+  await dropListCache(tracker);
+  oauth.emitTrackingChanged(tracker);
+}
+
+async function media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails> {
+  if (tracker === "anilist") return anilist.mediaDetails(mediaId);
+  const provider = codeFlow(tracker);
+  return oauth.withToken(tracker, provider, (token) => provider.media(token, mediaId));
+}
+
+/** Only what the services accept: a known status, whole episodes, a 0-10 score. */
+function cleanChange(change: TrackerEntryChange): TrackerEntryChange {
+  const clean: TrackerEntryChange = {};
+  if (change.status) clean.status = change.status;
+  if (change.progress != null) {
+    if (!Number.isFinite(change.progress) || change.progress < 0) throw new Error("Episodes must be zero or more");
+    clean.progress = Math.floor(change.progress);
+  }
+  if (change.score != null) {
+    if (!Number.isFinite(change.score)) throw new Error("The score must be a number");
+    clean.score = clampScore(change.score);
+  }
+  if (Object.keys(clean).length === 0) throw new Error("Nothing to save");
+  return clean;
+}
+
+async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void> {
+  const clean = cleanChange(change);
+  try {
+    if (tracker === "anilist") {
+      await anilist.updateEntry(mediaId, clean);
+    } else {
+      const provider = codeFlow(tracker);
+      await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
+      logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
+    }
+  } finally {
+    // Even a failed write may have gone through before the answer was lost.
+    await listChanged(tracker);
+  }
+}
+
+// --- imports -----------------------------------------------------------------------------------
+
+let importRunning = false;
+
+/** One import at a time, across every tracker and file: each is many requests to a source. */
+async function oneImport<T>(work: () => Promise<T>): Promise<T> {
+  if (importRunning) throw new Error("Another import is already running");
+  importRunning = true;
+  try {
+    return await work();
+  } finally {
+    importRunning = false;
+  }
+}
+
+function progress(done: number, total: number): void {
+  getPlatform().events.emit(IPC.trackingImportProgress, { done, total });
 }
 
 export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
   return {
-    account: async (tracker) => (only(tracker), anilist.getAccount()),
-    signIn: async (tracker) => (only(tracker), anilist.beginSignIn()),
-    signOut: async (tracker) => (only(tracker), anilist.signOut()),
-    getLink: async (tracker, sourceId, animeId) => (only(tracker), anilist.getLink(sourceId, animeId)),
-    search: async (tracker, query) => (only(tracker), anilist.search(query)),
-    setLink: async (tracker, sourceId, animeId, mediaId) => (only(tracker), anilist.setLink(sourceId, animeId, mediaId)),
-    removeFromList: async (tracker, sourceId, animeId) => (only(tracker), anilist.removeFromList(sourceId, animeId)),
-    setFavourite: async (tracker, sourceId, animeId, favourite) => (only(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
-    importLibrary: async (tracker, sourceId) => {
-      only(tracker);
-      return anilist.importLibrary(runtime, sourceId, (done, total) => getPlatform().events.emit(IPC.trackingImportProgress, { done, total }));
+    account: async (tracker) => (tracker === "anilist" ? anilist.getAccount() : oauth.getAccount(tracker, codeFlow(tracker))),
+    signIn: async (tracker, inApp = false) => {
+      if (tracker === "anilist") await anilist.beginSignIn(inApp);
+      else await oauth.beginSignIn(tracker, codeFlow(tracker), inApp);
+      // A new account starts from its own list, never the previous one's.
+      await dropListCache(tracker);
     },
+    signOut: async (tracker) => {
+      if (tracker === "anilist") await anilist.signOut();
+      else await oauth.signOut(tracker, codeFlow(tracker));
+      await listChanged(tracker);
+    },
+    list,
+    media,
+    saveEntry,
+    getLink: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.getLink(sourceId, animeId)),
+    search: async (tracker, query) => (anilistOnly(tracker), anilist.search(query)),
+    setLink: async (tracker, sourceId, animeId, mediaId) => (anilistOnly(tracker), anilist.setLink(sourceId, animeId, mediaId)),
+    removeFromList: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.removeFromList(sourceId, animeId)),
+    setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
+    importLibrary: (tracker, sourceId) =>
+      oneImport(() => (tracker === "anilist" ? anilist.importLibrary(runtime, sourceId, progress) : importTracker(codeFlow(tracker), runtime, sourceId, progress))),
+    importFile: (sourceId, fileName, content) => oneImport(() => importFile(runtime, sourceId, fileName, content, progress)),
   };
 }
 
-/** For the hosts' deep-link handlers: true when `url` was AniList's sign-in redirect (and is handled). */
+/** For the hosts' deep-link handlers: true when `url` was a tracker's sign-in redirect (and is handled). */
 export function handleTrackingRedirect(url: string): boolean {
-  if (!anilist.isAniListRedirect(url)) return false;
-  void anilist.completeSignIn(url);
-  return true;
+  if (anilist.isAniListRedirect(url)) {
+    void anilist.completeSignIn(url).then(() => dropListCache("anilist"));
+    return true;
+  }
+  for (const provider of Object.values(CODE_FLOW)) {
+    if (provider && provider.parseRedirect(url)) {
+      void oauth.completeSignIn(provider.id, provider, url).then(() => dropListCache(provider.id));
+      return true;
+    }
+  }
+  return false;
 }

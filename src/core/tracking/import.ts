@@ -1,0 +1,210 @@
+// Bringing a Shikimori or MyAnimeList list - or an exported list file - into the library, each
+// title found on the chosen source. AniList has its own import in tracker.ts; the rules are the
+// same:
+// - a title is taken only on a confident match (matching.ts), the closest few opened for their
+//   year when the source's search left it out;
+// - the library is written directly, not through library.upsert: what came from outside has
+//   nothing to send back;
+// - nothing is ever written to the tracker here.
+import { and, eq } from "drizzle-orm";
+import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport } from "@shared/types";
+import { library, trackerLinks } from "../db/schema";
+import { logger } from "../logger";
+import { getPlatform } from "../platform";
+import { parseListFile } from "./fileImport";
+import { anilistFormatToType, normalizeTitleForMatch, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
+import { withToken } from "./oauth";
+import type { TrackerProvider } from "./provider";
+import { importedCategory } from "./rules";
+import type { ImportRuntime } from "./tracker";
+
+const getDb = () => getPlatform().db.get();
+
+/** How many of the closest-named results are opened for their year when the search left it out. */
+const DETAIL_LOOKUPS = 2;
+/** Two at a time: each title is a handful of requests to the source. */
+const IMPORT_CONCURRENCY = 2;
+
+interface ImportCandidate {
+  names: string[];
+  year: number | null;
+  format: string | null;
+  category: LibraryCategory;
+  /** Where it came from, kept as a link; absent for a file. */
+  link?: { tracker: TrackerId; mediaId: number; title: string };
+}
+
+/** Russian names count too: Shikimori files titles under them, and so do many sources. */
+function namesOf(title: AnimeTitle): string[] {
+  return [...new Set([...trackerNamesOf(title), title.russianName].filter((name): name is string => Boolean(name?.trim())))];
+}
+
+function comparableOf(title: AnimeTitle): Comparable {
+  return { names: namesOf(title), year: title.year ?? null, type: title.type ?? null };
+}
+
+async function findOnSource(runtime: ImportRuntime, sourceId: string, wanted: Comparable): Promise<{ animeId: string; anime: AnimeTitle | null } | null> {
+  const results = new Map<string, AnimeTitle>();
+  for (const query of searchQueriesFor(wanted.names, 2)) {
+    for (const title of await runtime.search(sourceId, { query })) {
+      if (!results.has(title.id)) results.set(title.id, title);
+    }
+  }
+  // A name alone cannot tell a season from its sequel, and search results rarely say the year.
+  const plausible = [...results.values()]
+    .filter((title) => title.year == null && scoreMatch({ names: wanted.names }, { names: namesOf(title) }) >= 0.7)
+    .slice(0, DETAIL_LOOKUPS);
+  for (const title of plausible) {
+    try {
+      results.set(title.id, { ...title, ...(await runtime.getById(sourceId, title.id)) });
+    } catch {
+      // Judged on what the search said, then.
+    }
+  }
+  const picked = pickConfident(wanted, [...results.values()].map((title) => ({ key: title.id, comparable: comparableOf(title) })));
+  return picked ? { animeId: picked.key, anime: results.get(picked.key) ?? null } : null;
+}
+
+async function linkedTitles(tracker: TrackerId, sourceId: string): Promise<Map<number, string>> {
+  const rows = await getDb()
+    .select()
+    .from(trackerLinks)
+    .where(and(eq(trackerLinks.tracker, tracker), eq(trackerLinks.sourceId, sourceId)))
+    .all();
+  return new Map(rows.filter((row) => row.remoteId != null).map((row) => [row.remoteId as number, row.animeId]));
+}
+
+/** Records which tracker title a library title is. A link picked by hand stays the person's. */
+async function writeLink(link: NonNullable<ImportCandidate["link"]>, sourceId: string, animeId: string): Promise<void> {
+  const db = getDb();
+  const existing = await db
+    .select()
+    .from(trackerLinks)
+    .where(and(eq(trackerLinks.tracker, link.tracker), eq(trackerLinks.sourceId, sourceId), eq(trackerLinks.animeId, animeId)))
+    .get();
+  if (existing?.linkedBy === "user") return;
+  const row = { tracker: link.tracker, sourceId, animeId, remoteId: link.mediaId, remoteTitle: link.title, linkedBy: "auto", checkedAt: Date.now() };
+  await db
+    .insert(trackerLinks)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [trackerLinks.tracker, trackerLinks.sourceId, trackerLinks.animeId],
+      set: { remoteId: row.remoteId, remoteTitle: row.remoteTitle, linkedBy: row.linkedBy, checkedAt: row.checkedAt },
+    })
+    .run();
+}
+
+async function importCandidates(
+  runtime: ImportRuntime,
+  sourceId: string,
+  candidates: ImportCandidate[],
+  linked: Map<number, string>,
+  onProgress: (done: number, total: number) => void,
+): Promise<TrackerImportReport> {
+  const report: TrackerImportReport = { added: 0, updated: 0, unmatched: [], failed: 0 };
+  // A file may list a title twice; it is one import.
+  const seen = new Set<string>();
+  const wanted = candidates.filter((candidate) => {
+    const key = candidate.link ? `${candidate.link.tracker}:${candidate.link.mediaId}` : normalizeTitleForMatch(candidate.names[0] ?? "");
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  let done = 0;
+  let next = 0;
+  onProgress(0, wanted.length);
+
+  const worker = async () => {
+    for (;;) {
+      const current = wanted[next++];
+      if (!current) return;
+      const label = current.names[0] ?? "";
+      try {
+        const known = current.link ? linked.get(current.link.mediaId) : undefined;
+        const found = known
+          ? { animeId: known, anime: null }
+          : await findOnSource(runtime, sourceId, { names: current.names, year: current.year, type: anilistFormatToType(current.format?.toUpperCase()) });
+        if (!found) {
+          report.unmatched.push(label);
+          logger.debug("tracking", `import: "${label}" not found on ${sourceId}`);
+        } else {
+          const existing = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId))).get();
+          if (!existing) {
+            const anime = found.anime ?? (await runtime.getById(sourceId, found.animeId));
+            await getDb()
+              .insert(library)
+              .values({ sourceId, animeId: found.animeId, category: current.category, addedAt: Date.now(), animeJson: JSON.stringify(anime) })
+              .run();
+            report.added++;
+          } else if (existing.category !== current.category) {
+            await getDb()
+              .update(library)
+              .set({ category: current.category })
+              .where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId)))
+              .run();
+            report.updated++;
+          }
+          if (current.link && !known) await writeLink(current.link, sourceId, found.animeId);
+        }
+      } catch (error) {
+        report.failed++;
+        logger.warn("tracking", `import of "${label}" failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      onProgress(++done, wanted.length);
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(IMPORT_CONCURRENCY, wanted.length) }, worker));
+  report.unmatched.sort((a, b) => a.localeCompare(b));
+  return report;
+}
+
+/** A Shikimori or MyAnimeList account's whole list into the library. */
+export async function importTracker(
+  provider: TrackerProvider,
+  runtime: ImportRuntime,
+  sourceId: string,
+  onProgress: (done: number, total: number) => void,
+): Promise<TrackerImportReport> {
+  const items = await withToken(provider.id, provider, (token, viewerId) => provider.library(token, viewerId));
+  const candidates: ImportCandidate[] = [];
+  for (const item of items) {
+    const category = importedCategory(item.entry.status, false);
+    if (!category) continue;
+    candidates.push({
+      names: item.media.names,
+      year: item.media.year,
+      format: item.media.format,
+      category,
+      link: { tracker: provider.id, mediaId: item.media.id, title: item.media.title },
+    });
+  }
+  const linked = await linkedTitles(provider.id, sourceId);
+  logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} list entries, ${candidates.length} to bring in, ${linked.size} already linked here`);
+  const startedAt = Date.now();
+  const report = await importCandidates(runtime, sourceId, candidates, linked, onProgress);
+  logger.info("tracking", `${provider.name} import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
+  return report;
+}
+
+/** A MyAnimeList XML export or a JSON list export into the library. */
+export async function importFile(
+  runtime: ImportRuntime,
+  sourceId: string,
+  fileName: string,
+  content: string,
+  onProgress: (done: number, total: number) => void,
+): Promise<TrackerImportReport> {
+  const entries = parseListFile(fileName, content);
+  const candidates: ImportCandidate[] = [];
+  for (const entry of entries) {
+    const category = importedCategory(entry.status, false);
+    if (category) candidates.push({ names: [entry.title], year: null, format: null, category });
+  }
+  logger.info("tracking", `file import into ${sourceId} started: ${entries.length} entries in the file, ${candidates.length} with a status`);
+  const startedAt = Date.now();
+  const report = await importCandidates(runtime, sourceId, candidates, new Map(), onProgress);
+  logger.info("tracking", `file import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
+  return report;
+}

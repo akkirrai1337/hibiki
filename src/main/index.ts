@@ -12,6 +12,7 @@ import { ExtensionRuntime } from "../core/extensions/runtime";
 import { destroyAllPooledWindows } from "./extensions/browserFetchHost";
 import { destroyIdleResolverWindows } from "./extensions/browserResolveHost";
 import { destroyAllLoginWindows } from "./extensions/webLogin";
+import { destroyAllSignInWindows } from "../platform/electron/signInWindow";
 import { registerSourceHandlers } from "./ipc/sources";
 import { registerLibraryHandlers } from "./ipc/library";
 import { registerTrackingHandlers } from "./ipc/tracking";
@@ -124,7 +125,7 @@ let pendingDeepLinkUrl: string | null = null;
 // forward it to yet, remembers it for the flush below. Invalid/unrelated links are dropped here -
 // nothing downstream ever sees a link this app didn't itself produce.
 function handleDeepLink(rawUrl: string): void {
-  // AniList coming back from a sign-in started in Settings (see core/tracking): the account is
+  // A tracker coming back from a sign-in started in Settings (see core/tracking): the account is
   // finished in core and announced to the renderer through tracking:changed.
   if (handleTrackingRedirect(rawUrl)) return;
   const target = parseDeepLink(rawUrl);
@@ -432,6 +433,7 @@ app.on("before-quit", () => {
   destroyAllPooledWindows();
   destroyIdleResolverWindows();
   destroyAllLoginWindows();
+  destroyAllSignInWindows();
   // Idle extension worker threads would otherwise keep the process alive past the last window.
   extensionRuntime?.dispose();
   shutdownDiscordRpc();

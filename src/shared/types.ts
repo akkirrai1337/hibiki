@@ -839,11 +839,12 @@ export interface MemorySnapshot {
   rendererCount: number;
 }
 
-// --- Tracking (AniList now, MyAnimeList later) ----------------------------------------------------
+// --- Tracking (AniList, Shikimori, MyAnimeList) -----------------------------------------------------
 // A tracker is a list site the library is mirrored to. Only tracking: a linked entry's names and
 // numbers are shown as what the tracker says, never written over the source's own title data.
 
-export type TrackerId = "anilist";
+/** "mal" is MyAnimeList; its title id is the key the three services share. */
+export type TrackerId = "anilist" | "shikimori" | "mal";
 
 /** A list status on a tracker, in the app's own words (each tracker maps its own onto these). */
 export type TrackerStatus = "watching" | "planned" | "completed" | "dropped" | "on_hold" | "rewatching";
@@ -872,6 +873,47 @@ export interface TrackerMedia {
   format: string | null;
   episodes: number | null;
   coverUrl: string | null;
+  url: string;
+}
+
+/** What a write to an entry on a tracker may change. An omitted field stays as it is there. */
+export interface TrackerEntryChange {
+  status?: TrackerStatus;
+  progress?: number;
+  /** A whole number 0-10; 0 clears the score. */
+  score?: number;
+}
+
+/** A title with what the tracker knows of it beyond the search card. */
+export interface TrackerMediaDetails extends TrackerMedia {
+  /** The MyAnimeList id - the key the three services share - when the tracker knows it. */
+  malId: number | null;
+  /** Every name the tracker files it under. */
+  names: string[];
+  /** Synopsis as the tracker sends it (may hold HTML on AniList). */
+  description: string | null;
+}
+
+/** One title on the signed-in account's list, as the tracker has it - never merged with another. */
+export interface TrackerListEntry {
+  tracker: TrackerId;
+  /** The tracker's own id for the title. */
+  mediaId: number;
+  malId: number | null;
+  title: string;
+  altTitle: string | null;
+  coverUrl: string | null;
+  format: string | null;
+  year: number | null;
+  status: TrackerStatus | null;
+  progress: number;
+  episodes: number | null;
+  /** 0-10, null when not rated. */
+  score: number | null;
+  /** In the account's favourites; AniList only (the others' APIs do not say). */
+  favourite: boolean;
+  /** Epoch ms of the last change to the entry, when the tracker says. */
+  updatedAt: number | null;
   url: string;
 }
 

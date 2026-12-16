@@ -49,11 +49,14 @@ import type {
   SourceReview,
   TitleExtras,
   TrackerAccount,
+  TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
   TrackerImportReport,
   TrackerLink,
+  TrackerListEntry,
   TrackerMedia,
+  TrackerMediaDetails,
   UpdateDownloadProgress,
   WatchProgress,
   XpEvent,
@@ -364,9 +367,19 @@ export interface HibikiApi {
    */
   tracking: {
     account(tracker: TrackerId): Promise<TrackerAccount>;
-    /** Opens the tracker's sign-in page in the system browser; the account arrives through onChanged. */
-    signIn(tracker: TrackerId): Promise<void>;
+    /** Opens the tracker's sign-in page: in a window of the app when `inApp` and the platform has
+     * one (the desktop; resolves once that window is done), else in the system browser. The account
+     * arrives through onChanged either way. */
+    signIn(tracker: TrackerId, inApp?: boolean): Promise<void>;
     signOut(tracker: TrackerId): Promise<void>;
+    /** The signed-in account's whole list on the tracker, as the tracker has it. Kept on disk for
+     * half a day; `refresh` asks the tracker now. Empty when signed out. */
+    list(tracker: TrackerId, refresh?: boolean): Promise<TrackerListEntry[]>;
+    /** One title on the tracker, with its synopsis. */
+    media(tracker: TrackerId, mediaId: number): Promise<TrackerMediaDetails>;
+    /** Writes status/episodes/score of the account's entry, as asked (lower episodes included);
+     * creates the entry when the title is not on the list. */
+    saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<void>;
     /** The title's link with the account's entry for it; a title in the library is linked first. */
     getLink(tracker: TrackerId, sourceId: string, animeId: string): Promise<TrackerLink | null>;
     search(tracker: TrackerId, query: string): Promise<TrackerMedia[]>;
@@ -377,8 +390,11 @@ export interface HibikiApi {
     setFavourite(tracker: TrackerId, sourceId: string, animeId: string, favourite: boolean): Promise<TrackerLink | null>;
     /** Brings the account's lists into the library, finding each title on `sourceId`. */
     importLibrary(tracker: TrackerId, sourceId: string): Promise<TrackerImportReport>;
+    /** Brings a MyAnimeList XML export or a JSON list export into the library, matched on `sourceId`. */
+    importFile(sourceId: string, fileName: string, content: string): Promise<TrackerImportReport>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;
-    onChanged(callback: () => void): () => void;
+    /** Something of `tracker` changed: its account, a link, its list. */
+    onChanged(callback: (tracker: TrackerId) => void): () => void;
   };
   xp: {
     list(): Promise<XpEvent[]>;

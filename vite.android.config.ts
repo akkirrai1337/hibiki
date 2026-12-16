@@ -14,6 +14,14 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const shim = (name: string) => path.join(root, `src/platform/android/shims/${name}.ts`);
 // See vite.config.ts.
 const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
+// Shikimori's and MyAnimeList's OAuth clients, from the same places. A desktop or phone app cannot
+// keep a client secret from its own users; it stays out of the repository all the same.
+const trackerClients = {
+  __SHIKIMORI_CLIENT_ID__: JSON.stringify(buildSecret("SHIKIMORI_CLIENT_ID", root)),
+  __SHIKIMORI_CLIENT_SECRET__: JSON.stringify(buildSecret("SHIKIMORI_CLIENT_SECRET", root)),
+  __MAL_CLIENT_ID__: JSON.stringify(buildSecret("MAL_CLIENT_ID", root)),
+  __MAL_CLIENT_SECRET__: JSON.stringify(buildSecret("MAL_CLIENT_SECRET", root)),
+};
 const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8")) as { version: string };
 
 const androidEntry: Plugin = {
@@ -48,7 +56,7 @@ const aliases = {
 
 export default defineConfig({
   root: "src/renderer",
-  define: { __APP_VERSION__: JSON.stringify(version), __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId) },
+  define: { __APP_VERSION__: JSON.stringify(version), __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId), ...trackerClients },
   resolve: { alias: aliases },
   plugins: [
     TanStackRouterVite({
