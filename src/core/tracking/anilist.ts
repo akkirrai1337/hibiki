@@ -246,6 +246,21 @@ export async function getViewer(token: string): Promise<AniListViewer> {
   return { id: data.Viewer.id, name: data.Viewer.name, avatarUrl: data.Viewer.avatar?.large ?? null };
 }
 
+/** Titles by their MyAnimeList ids - public data, asked without an account, 50 to a request. A
+ * title AniList does not have is left out. */
+export async function getMediaByMalIds(malIds: number[]): Promise<AniListMedia[]> {
+  const media: AniListMedia[] = [];
+  for (let i = 0; i < malIds.length; i += 50) {
+    const data = await anilistQuery<{ Page: { media: AniListMedia[] | null } }>(
+      null,
+      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { ${MEDIA_FIELDS} } } }`,
+      { ids: malIds.slice(i, i + 50) },
+    );
+    media.push(...(data.Page.media ?? []));
+  }
+  return media;
+}
+
 export async function searchMedia(token: string | null, query: string, perPage = 10): Promise<AniListMedia[]> {
   const data = await anilistQuery<{ Page: { media: AniListMedia[] | null } }>(
     token,

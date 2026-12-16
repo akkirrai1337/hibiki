@@ -169,6 +169,30 @@ function entryOf(rate: ShikimoriRate): TrackerEntry {
   };
 }
 
+/**
+ * Titles' names on Shikimori - its own and the Russian one - by MyAnimeList id, which Shikimori's
+ * ids are. Public data, asked without an account; whatever Shikimori refuses or fails is left out.
+ */
+export async function shikimoriNamesByMalIds(malIds: number[]): Promise<Map<number, string[]>> {
+  const names = new Map<number, string[]>();
+  for (const batch of chunks(malIds, BATCH)) {
+    try {
+      const response = await request<ShikimoriAnime[]>({ url: `${BASE}/api/v1/animes?ids=${batch.join(",")}&limit=${BATCH}` });
+      if (response.status < 200 || response.status >= 300 || !Array.isArray(response.data)) {
+        logger.warn("tracking", `Shikimori names for an import: HTTP ${response.status}`);
+        break;
+      }
+      for (const anime of response.data) {
+        names.set(anime.id, [anime.russian?.trim(), anime.name?.trim()].filter((name): name is string => Boolean(name)));
+      }
+    } catch (error) {
+      logger.warn("tracking", `Shikimori names for an import: ${error instanceof Error ? error.message : String(error)}`);
+      break;
+    }
+  }
+  return names;
+}
+
 async function animesByIds(token: string, ids: number[]): Promise<Map<number, ShikimoriAnime>> {
   const animes = new Map<number, ShikimoriAnime>();
   for (const batch of chunks(ids, BATCH)) {

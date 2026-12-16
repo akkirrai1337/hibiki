@@ -11,10 +11,12 @@ import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport } from
 import { library, trackerLinks } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
+import { aniListNames, aniListYear, getMediaByMalIds } from "./anilist";
 import { parseListFile } from "./fileImport";
 import { anilistFormatToType, normalizeTitleForMatch, pickConfident, scoreMatch, searchQueriesFor, trackerNamesOf, type Comparable } from "./matching";
 import { withToken } from "./oauth";
 import type { TrackerProvider } from "./provider";
+import { shikimoriNamesByMalIds } from "./providers/shikimori";
 import { importedCategory } from "./rules";
 import type { ImportRuntime } from "./tracker";
 
@@ -25,11 +27,13 @@ const DETAIL_LOOKUPS = 2;
 /** Two at a time: each title is a handful of requests to the source. */
 const IMPORT_CONCURRENCY = 2;
 
-interface ImportCandidate {
+export interface ImportCandidate {
   names: string[];
   year: number | null;
   format: string | null;
   category: LibraryCategory;
+  /** For asking AniList and Shikimori what else the title is called. */
+  malId?: number | null;
   /** Where it came from, kept as a link; absent for a file. */
   link?: { tracker: TrackerId; mediaId: number; title: string };
 }
@@ -63,6 +67,52 @@ async function findOnSource(runtime: ImportRuntime, sourceId: string, wanted: Co
   }
   const picked = pickConfident(wanted, [...results.values()].map((title) => ({ key: title.id, comparable: comparableOf(title) })));
   return picked ? { animeId: picked.key, anime: results.get(picked.key) ?? null } : null;
+}
+
+/** What AniList and Shikimori know of a title beyond what the list said. */
+export interface OtherNames {
+  /** Shikimori's: the Russian name first. */
+  shikimori?: string[];
+  /** AniList's: romaji, English, native, synonyms (Russian among them, often). */
+  anilist?: { names: string[]; year: number | null; format: string | null };
+}
+
+/**
+ * A candidate with the other services' names added. The list's own name stays first and the Russian
+ * one comes next: the first two are what the source is searched for, and many sources are Russian
+ * (their titles often carry nothing else). A year or format the list left out is taken from AniList.
+ */
+export function withOtherNames(candidate: ImportCandidate, other: OtherNames): ImportCandidate {
+  const [first, ...rest] = candidate.names;
+  const names = [first, ...(other.shikimori ?? []), ...rest, ...(other.anilist?.names ?? [])].filter((name): name is string => Boolean(name?.trim()));
+  return {
+    ...candidate,
+    names: [...new Map(names.map((name) => [normalizeTitleForMatch(name), name])).values()],
+    year: candidate.year ?? other.anilist?.year ?? null,
+    format: candidate.format ?? other.anilist?.format ?? null,
+  };
+}
+
+/**
+ * Every candidate with a MyAnimeList id, with what AniList and Shikimori call it: a list from
+ * MyAnimeList or a file has English and Japanese names only, and a Russian source has none of those.
+ * Both are public data, asked in batches; whichever does not answer just adds nothing.
+ */
+async function addOtherNames(candidates: ImportCandidate[]): Promise<ImportCandidate[]> {
+  const malIds = [...new Set(candidates.map((candidate) => candidate.malId).filter((id): id is number => Boolean(id)))];
+  if (malIds.length === 0) return candidates;
+  const [anilist, shikimori] = await Promise.all([
+    getMediaByMalIds(malIds).catch((error: unknown) => {
+      logger.warn("tracking", `import: AniList names not had: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }),
+    shikimoriNamesByMalIds(malIds),
+  ]);
+  const fromAniList = new Map(anilist.filter((media) => media.idMal).map((media) => [media.idMal as number, { names: aniListNames(media), year: aniListYear(media), format: media.format ?? null }]));
+  logger.info("tracking", `import: other names for ${malIds.length} titles - AniList ${fromAniList.size}, Shikimori ${shikimori.size}`);
+  return candidates.map((candidate) =>
+    candidate.malId ? withOtherNames(candidate, { anilist: fromAniList.get(candidate.malId), shikimori: shikimori.get(candidate.malId) }) : candidate,
+  );
 }
 
 async function linkedTitles(tracker: TrackerId, sourceId: string): Promise<Map<number, string>> {
@@ -177,13 +227,16 @@ export async function importTracker(
       year: item.media.year,
       format: item.media.format,
       category,
+      malId: item.media.malId,
       link: { tracker: provider.id, mediaId: item.media.id, title: item.media.title },
     });
   }
   const linked = await linkedTitles(provider.id, sourceId);
   logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} list entries, ${candidates.length} to bring in, ${linked.size} already linked here`);
   const startedAt = Date.now();
-  const report = await importCandidates(runtime, sourceId, candidates, linked, onProgress);
+  // A title already linked here is not searched for, so it needs no other names.
+  const wanted = await addOtherNames(candidates.filter((candidate) => !candidate.link || !linked.has(candidate.link.mediaId)));
+  const report = await importCandidates(runtime, sourceId, [...wanted, ...candidates.filter((candidate) => candidate.link && linked.has(candidate.link.mediaId))], linked, onProgress);
   logger.info("tracking", `${provider.name} import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   return report;
 }
@@ -200,11 +253,11 @@ export async function importFile(
   const candidates: ImportCandidate[] = [];
   for (const entry of entries) {
     const category = importedCategory(entry.status, false);
-    if (category) candidates.push({ names: [entry.title], year: null, format: null, category });
+    if (category) candidates.push({ names: [entry.title], year: null, format: null, category, malId: entry.malId });
   }
   logger.info("tracking", `file import into ${sourceId} started: ${entries.length} entries in the file, ${candidates.length} with a status`);
   const startedAt = Date.now();
-  const report = await importCandidates(runtime, sourceId, candidates, new Map(), onProgress);
+  const report = await importCandidates(runtime, sourceId, await addOtherNames(candidates), new Map(), onProgress);
   logger.info("tracking", `file import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   return report;
 }
