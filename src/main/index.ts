@@ -248,6 +248,7 @@ function createWindow(): void {
   }
 }
 
+app.commandLine.appendSwitch("disk-cache-size", String(300 * 1024 * 1024));
 app.whenReady().then(async () => {
   // First, before any handler can run core code. `mainWindow` is read lazily: it does not exist
   // yet, and the macOS `activate` path can replace it later.

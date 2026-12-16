@@ -8,7 +8,7 @@ import { anilistFormatToType } from "./matching";
 
 export async function rememberMalId(service: string, id: number, malId?: number | null) {
   if (malId && Number.isSafeInteger(malId) && malId > 0) {
-    await writeMetadata("mal-id", service + ":" + id, { service, id, malId }, Number.MAX_SAFE_INTEGER - Date.now() - 60_000);
+    await writeMetadata("mal-id", service + ":" + id, { service, id, malId }, Infinity);
   }
 }
 

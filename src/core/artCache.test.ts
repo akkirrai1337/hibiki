@@ -48,3 +48,13 @@ it("releases a failed promise and retries after ten minutes, not seven days", as
   await load();
   expect(request.mock.calls.length).toBeGreaterThan(count);
 });
+
+it("revalidates public metadata after expiry and uses the saved body on 304", async () => {
+  request.mockResolvedValueOnce(answer({ metas: [{ ...show, background: undefined }] }))
+    .mockResolvedValueOnce({ ...answer({ meta: show }), headers: { etag: ["tag"], "last-modified": ["date"] } })
+    .mockResolvedValueOnce({ status: 304, headers: {}, body: "" });
+  expect((await load())?.background).toBe(show.background);
+  vi.advanceTimersByTime(31 * DAY);
+  expect((await load())?.background).toBe(show.background);
+  expect(request.mock.calls[2][0].headers).toMatchObject({ "If-None-Match": "tag", "If-Modified-Since": "date" });
+});

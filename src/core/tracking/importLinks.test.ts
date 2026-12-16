@@ -3,6 +3,7 @@ import { library, trackerLinks } from "../db/schema";
 import { on, openDevice } from "../sync/syncDevices.testkit";
 import { getMediaByMalIds, anilistQuery } from "./anilist";
 import { shikimoriNamesByMalIds } from "./providers/shikimori";
+import { writeMetadata } from "../metadata";
 import { importFile } from "./import";
 import { importLinks, rememberMalId } from "./importLinks";
 
@@ -27,4 +28,15 @@ it("imports linked MAL ids without requesting names or searching the source", as
   expect(resolve(4, 2005, "MOVIE")).toBeUndefined();
   expect(resolve(30)).toBeUndefined();
   expect((await importLinks("another", new Set([4])))(4)).toBeUndefined();
+});
+
+it("uses a cached Russian synonym within the two source queries and skips both name services", async () => {
+  on(await openDevice());
+  await writeMetadata("names:anilist", "9", { names: ["Title", "Other name", "Название"], year: 2005, format: "TV" }, 60_000);
+  const search = vi.fn(async (_sourceId: string, _request: { query: string }) => []);
+  const rows = [{ id: 9, title: "Title", status: "watching" }];
+  await importFile({ search, getById: vi.fn() }, "s", "list.json", JSON.stringify(rows), vi.fn());
+  expect(search.mock.calls.map(([, request]) => request.query)).toEqual(["Title", "Название"]);
+  expect(getMediaByMalIds).not.toHaveBeenCalled();
+  expect(shikimoriNamesByMalIds).not.toHaveBeenCalled();
 });

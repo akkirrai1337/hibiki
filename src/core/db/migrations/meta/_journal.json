@@ -176,6 +176,13 @@
       "when": 1797442100402,
       "tag": "0024_metadata_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797442991644,
+      "tag": "0025_metadata_bytes",
+      "breakpoints": true
     }
   ]
 }

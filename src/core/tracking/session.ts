@@ -85,7 +85,7 @@ async function writeSessionFile(tracker: TrackerId, session: TrackerSession): Pr
 /** Replaces the whole session - a sign-in finished, a sign-out. */
 export async function saveSession(tracker: TrackerId, session: TrackerSession): Promise<void> {
   sessions.set(tracker, session);
-  await Promise.all([persist(tracker), clearMetadata("link:" + tracker)]);
+  await Promise.all([persist(tracker), clearMetadata("link:" + tracker), clearMetadata("list:" + tracker)]);
 }
 
 /** Applies `change` to the session as it is now. The merge happens with nothing awaited between

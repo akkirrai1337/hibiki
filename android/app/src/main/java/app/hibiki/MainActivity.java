@@ -61,6 +61,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         // Capacitor builds its own client and starts loading during super.onCreate(). Swap in ours
         // and load again, so every request from the first page on goes through it.
+        bridge.getWebView().getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
         bridge.setWebViewClient(new HibikiWebViewClient(bridge));
         bridge.reload();
         // Back belongs to the page: it closes whatever sheet is open, steps back through the app's own

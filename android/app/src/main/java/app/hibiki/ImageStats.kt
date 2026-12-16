@@ -78,22 +78,14 @@ object ImageStats {
         "failed" to failed.get(),
     )
 
-    /**
-     * Keeps a picture on disk for at least a week, whatever its server said. Some send max-age=3600
-     * (AniLiberty) or 4 hours (AniKappa), and every poster older than that was asked about again on
-     * the next screen that showed it - a round trip each, for a picture that never changes. Posters
-     * that do change get a new address, so a week-old copy is never the wrong picture.
-     */
+    // Only supply a default for anonymous images without a provider cache policy.
     val keepPictures = Interceptor { chain ->
         val response = chain.proceed(chain.request())
         val type = response.header("Content-Type").orEmpty()
-        val maxAge = Regex("max-age=(\\d+)").find(response.header("Cache-Control").orEmpty())?.groupValues?.get(1)?.toLongOrNull() ?: 0
-        if (response.code != 200 || !type.startsWith("image/") || maxAge >= MIN_KEEP_SECONDS) response
-        else response.newBuilder()
-            .header("Cache-Control", "max-age=$MIN_KEEP_SECONDS")
-            .removeHeader("Expires")
-            .removeHeader("Pragma")
-            .build()
+        val policy = listOf("Cache-Control", "Pragma", "Expires", "Set-Cookie", "Vary")
+        if (response.code != 200 || !type.startsWith("image/") || policy.any { response.header(it) != null } ||
+            response.request.header("Authorization") != null || response.request.header("Cookie") != null) response
+        else response.newBuilder().header("Cache-Control", "max-age=$MIN_KEEP_SECONDS").build()
     }
 
     private const val MIN_KEEP_SECONDS = 7L * 24 * 60 * 60

@@ -1,3 +1,4 @@
+import { imageCachePolicy } from "./imageCache";
 // Some sources require request headers (Referer, User-Agent, ...) that the Fetch/XHR spec
 // forbids scripts from setting themselves (Referer especially — see VideoPlayer.tsx), and a plain
 // `<video src>` request offers no header hook at all. The only place these can actually be
@@ -109,6 +110,10 @@ export function installPlayerHeaderInjector(): void {
     const responseHeaders: Record<string, string[]> = {};
     for (const [key, value] of Object.entries(details.responseHeaders ?? {})) {
       if (!CORS_RESPONSE_HEADER_NAMES.includes(key.toLowerCase())) responseHeaders[key] = value;
+    }
+    if (details.resourceType === "image" && details.statusCode === 200 && details.method === "GET") {
+      const policy = imageCachePolicy(details.url, responseHeaders);
+      if (policy) responseHeaders["Cache-Control"] = [policy];
     }
     responseHeaders["Access-Control-Allow-Origin"] = ["*"];
     responseHeaders["Access-Control-Allow-Methods"] = ["GET, HEAD, OPTIONS"];

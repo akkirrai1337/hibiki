@@ -70,6 +70,7 @@ const STATUS_TO_ANILIST: Record<TrackerStatus, string> = {
 const MEDIA_FIELDS = "id idMal title { romaji english native userPreferred } synonyms seasonYear startDate { year } format episodes coverImage { large } siteUrl";
 
 export interface AniListMedia {
+  status?: string;
   id: number;
   /** The same show's MyAnimeList id, when AniList knows it (core/skipTimes.ts). */
   idMal?: number | null;
@@ -254,7 +255,7 @@ export async function getMediaByMalIds(malIds: number[]): Promise<AniListMedia[]
   for (let i = 0; i < malIds.length; i += 50) {
     const data = await anilistQuery<{ Page: { media: AniListMedia[] | null } }>(
       null,
-      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { ${MEDIA_FIELDS} } } }`,
+      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { id idMal status title { romaji english native } synonyms seasonYear startDate { year } format } } }`,
       { ids: malIds.slice(i, i + 50) },
     );
     media.push(...(data.Page.media ?? []));
@@ -291,7 +292,7 @@ export async function getMediaWithEntry(token: string, mediaId: number): Promise
 export async function getMediaDetails(token: string, mediaId: number): Promise<AniListMedia & { description: string | null }> {
   const data = await anilistQuery<{ Media: AniListMedia & { description?: string | null } }>(
     token,
-    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} description(asHtml: false) } }`,
+    `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} status description(asHtml: false) } }`,
     { id: mediaId },
   );
   return { ...data.Media, description: data.Media.description?.trim() || null };

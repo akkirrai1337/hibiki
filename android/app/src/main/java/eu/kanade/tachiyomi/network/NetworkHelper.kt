@@ -50,7 +50,7 @@ class NetworkHelper(context: Context) {
      */
     val imageClient: OkHttpClient by lazy {
         nonCloudflareClient.newBuilder()
-            .cache(Cache(File(appContext.cacheDir, "image_cache"), 100L * 1024 * 1024))
+            .cache(Cache(File(appContext.cacheDir, "image_cache"), 150L * 1024 * 1024))
             .addNetworkInterceptor(app.hibiki.ImageStats.keepPictures)
             .build()
     }
