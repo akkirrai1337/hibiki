@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
+import { ScoreStar } from "./score/ScoreStar";
 import { Star } from "lucide-react";
 import type { RatingSyncResult, SourceInfo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
@@ -108,14 +109,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
               aria-label={String(value)}
               className="group/star flex h-9 w-7 mobile:h-12 mobile:w-auto mobile:flex-1 mobile:items-center mobile:pb-0 items-end justify-center rounded-md pb-1 transition-colors hover:bg-text/[.06]"
             >
-              <Star
-                className={cn(
-                  "h-[18px] w-[18px] transition-[color,transform] duration-150 mobile:h-6 mobile:w-6",
-                  filled ? cn(toneText(shown!), "fill-current") : "text-muted/40",
-                  "group-hover/star:scale-110",
-                )}
-                strokeWidth={2}
-              />
+              <ScoreStar filled={filled} tone={shown != null ? toneText(shown) : ""} />
             </button>
           );
         })}
