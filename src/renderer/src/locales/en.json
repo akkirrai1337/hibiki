@@ -1209,6 +1209,7 @@
     "noScore": "not rated",
     "saving": "Saving…",
     "saveFailed": "Not saved: {{error}}",
+    "notSavedTo": "Not saved to {{name}}",
     "saved": "Saved to {{name}}",
     "detailsFailed": "Couldn't load the description.",
     "noDescription": "No description.",

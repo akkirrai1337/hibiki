@@ -1255,6 +1255,7 @@
     "noScore": "без оценки",
     "saving": "Сохраняется…",
     "saveFailed": "Не сохранено: {{error}}",
+    "notSavedTo": "Не сохранено в {{name}}",
     "saved": "Сохранено в {{name}}",
     "detailsFailed": "Не удалось загрузить описание.",
     "noDescription": "Описания нет.",
