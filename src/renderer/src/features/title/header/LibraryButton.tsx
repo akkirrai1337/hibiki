@@ -4,14 +4,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, Check, X } from "lucide-react";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { cn } from "@/lib/cn";
-import { isMobile, useBackHandler } from "@/lib/mobile";
+import { isMobile } from "@/lib/mobile";
 import { ASSIGNABLE_LIBRARY_CATEGORIES, LIBRARY_CATEGORY_ICONS, LIBRARY_CATEGORY_LABEL_KEYS } from "@/lib/libraryCategories";
 import type { LibraryCategory } from "@shared/types";
 
 export function LibraryButton({ category, onSelect, onRemove }: { category: LibraryCategory | null; onSelect: (category: LibraryCategory) => void; onRemove: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  useBackHandler(open, () => setOpen(false));
   const Icon = category ? LIBRARY_CATEGORY_ICONS[category] : Bookmark;
   if (isMobile) {
     return (
@@ -25,7 +24,7 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
               filled solid turned into a blob. */}
           <Icon className={cn("h-5 w-5", category === "favorite" && "fill-current")} strokeWidth={2} />
         </button>
-        <BottomSheet open={open} onClose={() => setOpen(false)} title={category ? t(LIBRARY_CATEGORY_LABEL_KEYS[category]) : t("detail.addToLibrary")}>
+        <BottomSheet prewarm open={open} onClose={() => setOpen(false)} title={category ? t(LIBRARY_CATEGORY_LABEL_KEYS[category]) : t("detail.addToLibrary")}>
           {ASSIGNABLE_LIBRARY_CATEGORIES.map((option) => {
             const OptionIcon = LIBRARY_CATEGORY_ICONS[option];
             return <SheetOption key={option} icon={<OptionIcon className="h-5 w-5" strokeWidth={2} />} label={t(LIBRARY_CATEGORY_LABEL_KEYS[option])} selected={option === category} onClick={() => { onSelect(option); setOpen(false); }} />;

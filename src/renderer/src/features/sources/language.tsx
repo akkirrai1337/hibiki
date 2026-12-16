@@ -7,7 +7,16 @@ import { Switch } from "@/components/Switch";
  * every real language, so there is no list here to keep in step with the repositories; a tag it does
  * not know is shown as the tag.
  */
-function languageLabel(lang: string): { native: string; english: string } {
+const labels = new Map<string, { native: string; english: string }>();
+function languageLabel(lang: string) {
+  const cached = labels.get(lang);
+  if (cached) return cached;
+  const label = resolveLanguage(lang);
+  if (labels.size < 512) labels.set(lang, label);
+  return label;
+}
+
+function resolveLanguage(lang: string): { native: string; english: string } {
   const tag = lang.replace("_", "-");
   try {
     const native = new Intl.DisplayNames([tag], { type: "language" }).of(tag);

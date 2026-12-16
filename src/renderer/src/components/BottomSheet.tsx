@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, animate, motion, useDragControls, useIsPresent, useMotionValue, type MotionValue } from "motion/react";
+import { AnimatePresence, animate, motion, useDragControls, useIsPresent, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useBackHandler } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
@@ -37,16 +37,19 @@ export function BottomSheet({
   const drag = useDragControls();
   const y = useMotionValue(0);
   useBackHandler(open, onClose);
+  useLayoutEffect(() => {
+    if (open) y.jump(0);
+  }, [open, y]);
 
   // Prewarmed: built once the page is idle (or when first opened), then only hidden.
   const [built, setBuilt] = useState(open);
   const [hidden, setHidden] = useState(!open);
   useEffect(() => {
-    if (open) {
+    if (prewarm && open) {
       setBuilt(true);
       setHidden(false);
     }
-  }, [open]);
+  }, [open, prewarm]);
   useEffect(() => {
     if (!prewarm || built) return;
     const idle = window.requestIdleCallback?.(() => setBuilt(true), { timeout: 2000 });
@@ -57,39 +60,42 @@ export function BottomSheet({
     };
   }, [prewarm, built]);
 
-  const sheet = (props: React.ComponentProps<typeof motion.div>) => (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-hidden={!open || undefined}
-      transition={{ type: "spring", stiffness: 420, damping: 40 }}
-      drag="y"
-      dragListener={false}
-      dragControls={drag}
-      dragConstraints={{ top: 0, bottom: 0 }}
-      dragElastic={{ top: 0, bottom: 0.6 }}
-      onDragEnd={(_, info) => {
-        if (info.offset.y > CLOSE_DISTANCE || info.velocity.y > CLOSE_VELOCITY) onClose();
-      }}
-      style={{ ...popoverTheme, y, willChange: prewarm ? "transform" : undefined, paddingBottom: "var(--safe-bottom)" }}
-      className={cn("absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-[1.5rem] border-t border-border bg-app-popover", className)}
-      {...props}
-    >
-      <div className="shrink-0 touch-none select-none pb-1 pt-2.5" onPointerDown={(event) => drag.start(event)}>
-        <div className="mx-auto h-1 w-10 rounded-full bg-text/20" />
-        {title && <div className="px-5 pb-1 pt-3 text-[15px] font-bold text-text">{title}</div>}
-      </div>
-      <SheetBody y={y} onClose={onClose}>{children}</SheetBody>
-      {/* A visible rule, so the list reads as passing under the footer rather than ending in the
-          air. (A fade mask instead cost a GPU pass every frame of the rise.) */}
-      {footer && <div className="shrink-0 border-t border-text/10 px-4 py-3">{footer}</div>}
-    </motion.div>
+  // A transform string on its own layer lets Chromium run the slide even while React builds rows.
+  // Dragging stays on the inner surface in pixels, never interpolated against a percentage.
+  const sheet = (
+    <SheetSlide open={open} onPark={() => { if (prewarm) setHidden(true); }}>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!open || undefined}
+        transition={{ type: "spring", stiffness: 420, damping: 40 }}
+        drag="y"
+        dragListener={false}
+        dragControls={drag}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > CLOSE_DISTANCE || info.velocity.y > CLOSE_VELOCITY) onClose();
+        }}
+        style={{ ...popoverTheme, y, paddingBottom: "var(--safe-bottom)" }}
+        className={cn("flex max-h-[85vh] flex-col rounded-t-[1.5rem] border-t border-border bg-app-popover", className)}
+      >
+        <div className="shrink-0 touch-none select-none pb-1 pt-2.5" onPointerDown={(event) => drag.start(event)}>
+          <div className="mx-auto h-1 w-10 rounded-full bg-text/20" />
+          {title && <div className="px-5 pb-1 pt-3 text-[15px] font-bold text-text">{title}</div>}
+        </div>
+        <SheetBody y={y} onClose={onClose}>{children}</SheetBody>
+        {/* A visible rule, so the list reads as passing under the footer rather than ending in the
+            air. (A fade mask instead cost a GPU pass every frame of the rise.) */}
+        {footer && <div className="shrink-0 border-t border-text/10 px-4 py-3">{footer}</div>}
+      </motion.div>
+    </SheetSlide>
   );
 
   if (prewarm) {
     if (!built) return null;
     return createPortal(
-      <div className={cn("fixed inset-0 z-[80]", !open && "pointer-events-none")} data-parked={hidden || undefined}>
+      <div inert={!open} className={cn("fixed inset-0 z-[80]", !open && "pointer-events-none", !open && hidden && "invisible")}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: open ? 1 : 0 }}
@@ -97,13 +103,7 @@ export function BottomSheet({
           onClick={onClose}
           className="absolute inset-0 bg-black/55"
         />
-        {sheet({
-          initial: { y: "100%" },
-          animate: open ? { y: 0 } : { y: "100%", transition: LEAVE },
-          onAnimationComplete: () => {
-            if (!open) setHidden(true);
-          },
-        })}
+        {sheet}
       </div>,
       document.body,
     );
@@ -121,7 +121,7 @@ export function BottomSheet({
             onClick={onClose}
             className="absolute inset-0 bg-black/55"
           />
-          {sheet({ initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%", transition: LEAVE } })}
+          {sheet}
         </SheetLayer>
       )}
     </AnimatePresence>,
@@ -129,8 +129,38 @@ export function BottomSheet({
   );
 }
 
-// Leaves on a short curve: the spring's long settling tail kept the closed sheet on the page for most
-// of a second.
+function SheetSlide({ open, onPark, children }: { open: boolean; onPark: () => void; children: React.ReactNode }) {
+  const reduced = useReducedMotion();
+  const [ready, setReady] = useState(false);
+  // Give the browser a frame to lay out a freshly mounted list before starting the clock.
+  // Updating only this wrapper reuses the existing children.
+  useLayoutEffect(() => {
+    if (!open || reduced) {
+      setReady(false);
+      return;
+    }
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setReady(true));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open, reduced]);
+  return (
+    <motion.div
+      className="absolute inset-x-0 bottom-0"
+      initial={BELOW}
+      animate={open && (reduced || ready) ? SHOWN : BELOW}
+      exit={{ ...BELOW, transition: reduced ? { duration: 0 } : LEAVE }}
+      transition={reduced ? { duration: 0 } : open ? ENTER : LEAVE}
+      onAnimationComplete={() => { if (!open) onPark(); }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+const BELOW = { transform: "translateY(100%)" };
+const SHOWN = { transform: "translateY(0%)" };
+const ENTER = { duration: 0.32, ease: [0.22, 0.78, 0.24, 1] as const };
 const LEAVE = { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
 
 /** The full-screen layer; lets touches through once the sheet is leaving, so the page under it scrolls at once. */
