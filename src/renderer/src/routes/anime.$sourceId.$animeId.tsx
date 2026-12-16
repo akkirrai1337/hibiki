@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useElementScrollRestoration, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
@@ -68,6 +68,10 @@ function AnimeDetailPage() {
   // The comments' floating field is on screen: on the phone it takes the pinned buttons' place.
   const [atComments, setAtComments] = useState(false);
   const [posterPreviewOpen, setPosterPreviewOpen] = useState(false);
+  // Phone: a page that opens at its top builds its comments a render later (see CommentsSection). One the
+  // router is about to scroll (come back to) needs them there at once: the scroll may land among them.
+  const restoredScroll = useElementScrollRestoration({ id: "app-main" });
+  const deferComments = isMobile && !restoredScroll?.scrollY;
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
@@ -281,7 +285,7 @@ function AnimeDetailPage() {
       </div>
       {/* Last on the page, and only for a source that has them: comments are the one section here
           that is about the site rather than about the title. */}
-      {source && <CommentsSection key={`${sourceId}/${animeId}`} source={source} animeId={animeId} fieldHidden={selecting} onFieldShown={setAtComments} />}
+      {source && <CommentsSection key={`${sourceId}/${animeId}`} source={source} animeId={animeId} fieldHidden={selecting} onFieldShown={setAtComments} deferList={deferComments} />}
       {/* The phone keeps the page's one main action pinned under the thumb, where the tab bar sits on
           other screens. */}
       {/* Portaled out of the page, as are the round buttons at the top (MobileTitleChrome): a page
