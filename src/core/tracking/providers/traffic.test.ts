@@ -18,6 +18,29 @@ const requests = () => request.mock.calls.map(([input]) => decodeURIComponent(in
 
 beforeEach(() => { request.mockReset(); });
 
+describe("tracker covers", () => {
+  it("uses MAL medium in the grid and large in the open card", async () => {
+    const node = { ...anime, main_picture: { medium: "small.jpg", large: "large.jpg" } };
+    respond({ data: [{ node, list_status: { status: "watching" } }] }, node);
+    expect((await mal.library("token", 7))[0].media.coverUrl).toBe("small.jpg");
+    expect((await mal.media("token", 1, "card")).coverUrl).toBe("large.jpg");
+  });
+
+  it("uses absolute Shikimori previews and reserves original images for the card", async () => {
+    const title = { ...anime, image: { preview: "/preview.jpg", original: "/original.jpg" } };
+    respond([rate], [title], facts, [title], facts);
+    expect((await shiki.library("token", 7))[0].media.coverUrl).toBe("https://shikimori.one/preview.jpg");
+    expect((await shiki.media("token", 1, "card")).coverUrl).toBe("https://shikimori.one/original.jpg");
+  });
+
+  it("never pulls the full-size cover into the grid when a thumbnail is missing", async () => {
+    const node = { ...anime, main_picture: { large: "large.jpg" }, image: { original: "/original.jpg" } };
+    respond({ data: [{ node, list_status: { status: "watching" } }] }, [rate], [node], facts);
+    expect((await mal.library("token", 7))[0].media.coverUrl).toBeNull();
+    expect((await shiki.library("token", 7))[0].media.coverUrl).toBeNull();
+  });
+});
+
 describe("Shikimori sync", () => {
   it.each([null, undefined])("checks REST for a %s userRate before changing progress", async (userRate) => {
     respond({ data: { animes: [{ id: "1", episodes: 26, userRate }] } }, [rate]);

@@ -302,13 +302,14 @@ function EntryEditor({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
   const site = TRACKERS.find((item) => item.id === tracker)?.site ?? "";
   const meta = [entry.format?.toUpperCase(), entry.year, entry.episodes && t("common.episodesShort", { count: entry.episodes })].filter(Boolean).join(" · ");
   const description = details.data?.description;
+  const coverUrl = tracker === "anilist" ? entry.coverUrl : details.data?.coverUrl ?? entry.coverUrl;
 
   return (
     <div className="flex gap-5 mobile:block">
       {!isMobile && (
         <div className="w-40 shrink-0">
           <div className="aspect-[2/3] overflow-hidden rounded-xl bg-text/[.06] ring-1 ring-border">
-            {entry.coverUrl && <SmoothImage src={entry.coverUrl} alt={entry.title} className="h-full w-full" />}
+            {coverUrl && <SmoothImage src={coverUrl} alt={entry.title} className="h-full w-full" />}
           </div>
         </div>
       )}

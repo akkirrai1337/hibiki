@@ -144,7 +144,7 @@ async function factsFor(token: string, ids: number[], includeDescription = false
   return facts;
 }
 
-function toDetails(anime: ShikimoriAnime, facts: Facts | undefined): TrackerMediaDetails {
+function toDetails(anime: ShikimoriAnime, facts: Facts | undefined, view: "summary" | "card" = "summary"): TrackerMediaDetails {
   const russian = anime.russian?.trim() || null;
   const year = Number(anime.aired_on?.slice(0, 4));
   return {
@@ -156,7 +156,7 @@ function toDetails(anime: ShikimoriAnime, facts: Facts | undefined): TrackerMedi
     year: Number.isInteger(year) && year > 0 ? year : null,
     format: anime.kind?.toUpperCase() ?? null,
     episodes: anime.episodes && anime.episodes > 0 ? anime.episodes : null,
-    coverUrl: absolute(anime.image?.original ?? anime.image?.preview),
+    coverUrl: absolute((view === "card" ? anime.image?.original : null) ?? anime.image?.preview),
     url: absolute(anime.url) ?? `${BASE}/animes/${anime.id}`,
     description: facts?.description ?? null,
   };
@@ -263,7 +263,7 @@ export const shikimoriProvider: TrackerProvider = {
     const anime = (await animesByIds(token, [mediaId])).get(mediaId);
     if (!anime) throw new TrackerNotFoundError("Shikimori has no such title");
     const facts = await factsFor(token, [mediaId], view === "card");
-    return toDetails(anime, facts.get(mediaId));
+    return toDetails(anime, facts.get(mediaId), view);
   },
 
   async search(token, query, limit) {
