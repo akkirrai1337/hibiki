@@ -1,13 +1,11 @@
-import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { SmoothImage } from "@/components/SmoothImage";
 import { PosterImage } from "@/components/PosterImage";
 import { cn } from "@/lib/cn";
-import { resizedBackdropUrl } from "@/lib/titleLogo";
+import { useArtSource } from "@/lib/titleLogo";
 import { TitleLogoImage } from "./TitleLogoImage";
 
 function fadeDown(solid: number): React.CSSProperties {
@@ -27,9 +25,8 @@ export function MobileTitleChrome({ posterUrl, backdropUrl, logoUrl, siteUrl, be
   const { t } = useTranslation();
   const router = useRouter();
   const navigate = useNavigate();
-  // Kept by address, so moving on to another title starts from its poster again.
-  const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
-  const wide = backdropUrl !== null && loadedBackdrop === backdropUrl;
+  const art = useArtSource(backdropUrl, "banner");
+  const wide = art.visible;
   const fade = "transition-opacity duration-500 ease-out motion-reduce:transition-none";
   // Dense enough to read over the page's text once it scrolls underneath, not only over artwork.
   const button = "flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/10 backdrop-blur-md active:bg-black/80";
@@ -45,13 +42,13 @@ export function MobileTitleChrome({ posterUrl, backdropUrl, logoUrl, siteUrl, be
     </div>}
     {/* The wide art keeps its own 16:9, so nothing is cut off its sides: it ends about where the name
         begins. Only a screen much narrower or wider than a phone's crops it. */}
-    {backdropUrl && <div key={backdropUrl} className={cn("absolute inset-x-0 -z-10 aspect-video max-h-[calc(19rem+var(--safe-top))] min-h-[calc(12.5rem+var(--safe-top))] overflow-hidden", fade, !wide && "opacity-0")} style={{ top: "calc(-1 * var(--safe-top))", ...fadeDown(62) }}>
-      <SmoothImage src={resizedBackdropUrl(backdropUrl)} alt="" onLoad={() => setLoadedBackdrop(backdropUrl)} className="h-full w-full object-cover object-[center_22%]" />
+    {backdropUrl && <div ref={art.ref} className={cn("absolute inset-x-0 -z-10 aspect-video max-h-[calc(19rem+var(--safe-top))] min-h-[calc(12.5rem+var(--safe-top))] overflow-hidden", fade, !wide && "opacity-0")} style={{ top: "calc(-1 * var(--safe-top))", ...fadeDown(62) }}>
+      {art.src && <img key={art.src} src={art.src} alt="" onLoad={art.onLoad} className="h-full w-full object-cover object-[center_22%]" />}
       <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.45), transparent 35%)" }} />
     </div>}
     {/* The logo, centred on the clear part of the art: between the round buttons' row and the name
         (Overview starts it at 11.5rem). */}
-    <TitleLogoImage url={logoUrl} className="absolute inset-x-0 top-12 -z-10 h-32 items-center justify-center" imageClassName="h-24 w-[min(70%,18rem)] object-contain" />
+    <TitleLogoImage url={logoUrl} className="absolute inset-x-0 mx-auto w-[min(70%,18rem)] top-12 -z-10 h-32 items-center justify-center" imageClassName="h-24 w-full object-contain" />
     {createPortal(<div className="pointer-events-none fixed inset-x-0 z-40 flex justify-between px-3" style={{ top: "calc(0.375rem + var(--safe-top))" }}>
       <button
         type="button"
