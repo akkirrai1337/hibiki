@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Loader2, Minus, Plus, Star } from "lucide-react";
+import { Loader2, Minus, Plus } from "lucide-react";
 import type { TrackerEntryChange, TrackerId, TrackerStatus } from "@shared/types";
+import { ScoreStar } from "./score/ScoreStar";
 import { cn } from "@/lib/cn";
 import { TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, scoreTone, trackerName } from "@/lib/trackers";
 import { useTrackerSaveErrorStore } from "@/stores/trackerSaveErrorStore";
@@ -181,10 +182,7 @@ function ScorePicker({ score, onPick }: { score: number | null; onPick: (value: 
             aria-label={String(value)}
             className="group/star flex h-8 w-7 items-center justify-center rounded-md transition-colors hover:bg-text/[.06] mobile:h-11 mobile:w-auto mobile:flex-1"
           >
-            <Star
-              className={cn("h-[18px] w-[18px] transition-[color,transform] duration-150 group-hover/star:scale-110 mobile:h-6 mobile:w-6", shown != null && value <= shown ? cn(scoreTone(shown), "fill-current") : "text-muted/40")}
-              strokeWidth={2}
-            />
+            <ScoreStar filled={shown != null && value <= shown} tone={shown != null ? scoreTone(shown) : ""} />
           </button>
         ))}
       </div>
