@@ -134,7 +134,7 @@ function DesktopArt({ posterUrl, backdropUrl, label, onClick }: { posterUrl: str
       <SmoothImage src={posterUrl} alt="" className="h-full w-full object-cover object-[center_12%]" />
     </span>}
     {backdropUrl && <span ref={art.ref} className={cn(layer, "w-[74%]", !wide && "opacity-0")} style={ART_MASK}>
-      {art.src && <img key={art.src} src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
+      {art.src && <img key={art.src} decoding="async" src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
     </span>}
     {/* As wide as the text whatever the window is, so on a narrow one the words that reach the art still read. */}
     <span className="absolute inset-y-0 left-0 w-[58rem] max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" />

@@ -61,16 +61,18 @@ export function PosterImage({ src, srcSet, lazy = false, alt, onError, ...props 
   // Measured once the element is laid out; until then (or at width 0) the browser's own guess.
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const ref = useCallback((element: HTMLImageElement | null) => {
-    if (lazy) nearRef(element);
     if (element && srcSet) {
       const width = element.getBoundingClientRect().width;
       if (width > 0) setLayoutWidth(width);
     }
-  }, [lazy, nearRef, srcSet]);
+    // Forward React 19 ref cleanup even when we leave before the image comes into view.
+    if (lazy && !near) return nearRef(element);
+  }, [lazy, near, nearRef, srcSet]);
   const [wanted, handleError] = useResizeProxyFallback(src, onError);
   const shown = lazy && !near ? undefined : wanted;
   return (
     <img
+      decoding="async"
       {...props}
       // A new element once there is a picture to show: an <img> that has stood without one draws the
       // browser's broken-image mark until the download is through, a fresh one draws nothing.

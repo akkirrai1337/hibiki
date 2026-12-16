@@ -11,7 +11,7 @@ export function TitleLogoImage({ url, className, imageClassName }: { url: string
   if (!url) return null;
   return <div ref={ref} className={cn("pointer-events-none !hidden dark:!flex", className)}>
     {src && <img
-      key={src}
+      key={src} decoding="async"
       src={src}
       alt=""
       onLoad={onLoad}

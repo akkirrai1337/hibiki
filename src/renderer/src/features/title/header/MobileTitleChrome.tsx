@@ -43,7 +43,7 @@ export function MobileTitleChrome({ posterUrl, backdropUrl, logoUrl, siteUrl, be
     {/* The wide art keeps its own 16:9, so nothing is cut off its sides: it ends about where the name
         begins. Only a screen much narrower or wider than a phone's crops it. */}
     {backdropUrl && <div ref={art.ref} className={cn("absolute inset-x-0 -z-10 aspect-video max-h-[calc(19rem+var(--safe-top))] min-h-[calc(12.5rem+var(--safe-top))] overflow-hidden", fade, !wide && "opacity-0")} style={{ top: "calc(-1 * var(--safe-top))", ...fadeDown(62) }}>
-      {art.src && <img key={art.src} src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
+      {art.src && <img key={art.src} decoding="async" src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
       <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.45), transparent 35%)" }} />
     </div>}
     {/* The logo, centred on the clear part of the art: between the round buttons' row and the name
