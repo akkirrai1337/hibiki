@@ -256,3 +256,13 @@ export const episodeWatch = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.sourceId, t.animeId] }), index("episode_watch_next_check").on(t.nextCheckAt)],
 );
+
+// Device-local cache only. Personal entries are scoped by service and account.
+export const metadataCache = sqliteTable("metadata_cache", {
+  key: text("key").primaryKey(),
+  scope: text("scope").notNull(),
+  account: text("account").notNull(),
+  payload: text("payload").notNull(),
+  expires: integer("expires").notNull(),
+  touched: integer("touched").notNull(),
+}, (t) => [index("metadata_expiry").on(t.expires), index("metadata_lru").on(t.scope, t.touched)]);

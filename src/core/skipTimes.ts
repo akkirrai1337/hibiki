@@ -9,6 +9,8 @@ import { and, eq } from "drizzle-orm";
 import type { AnimeTitle, SkipTimesResult, VideoSegment } from "@shared/types";
 import { trackerLinks } from "./db/schema";
 import { logger } from "./logger";
+import { cacheHit } from "./traffic";
+import { DAY, readMetadata, writeMetadata } from "./metadata";
 import { getPlatform } from "./platform";
 import { anilistQuery, aniListNames, aniListYear, searchMedia } from "./tracking/anilist";
 import { anilistFormatToType, pickConfident, searchQueriesFor, trackerNamesOf } from "./tracking/matching";
@@ -25,8 +27,6 @@ const SKIP_TIMES_MATCH = 0.8;
 
 /** MAL id by "sourceId\nanimeId"; null once looked for and not found. */
 const malIds = new Map<string, number | null>();
-/** Segments by "malId:episode:seconds". */
-const skipCache = new Map<string, VideoSegment[]>();
 
 interface AniSkipResult {
   interval?: { startTime?: number; endTime?: number };
@@ -117,14 +117,18 @@ export async function skipTimesFor(
   if (malId == null || !(episodeNumber > 0)) return { malId, segments: [] };
   const seconds = Math.round(durationMs / 1000);
   const cacheKey = `${malId}:${episodeNumber}:${seconds}`;
-  const cached = skipCache.get(cacheKey);
-  if (cached) return { malId, segments: cached };
+  const cached = await readMetadata<VideoSegment[]>("skip", cacheKey);
+  if (cached) {
+    cacheHit(ANISKIP_URL);
+    return { malId, segments: cached.value };
+  }
   try {
     const url = `${ANISKIP_URL}/${malId}/${episodeNumber}?types[]=op&types[]=ed&types[]=mixed-op&types[]=mixed-ed&episodeLength=${seconds}`;
     const response = await getPlatform().http.request({ url, method: "GET", headers: { Accept: "application/json" }, timeoutMs: REQUEST_TIMEOUT_MS });
     // 404 is AniSkip's "no times for this episode": an answer, kept like any other.
     const segments = response.status === 200 ? parseAniSkip(response.body) : [];
-    if (response.status === 200 || response.status === 404) skipCache.set(cacheKey, segments);
+    const valid = response.status === 404 || (response.status === 200 && typeof JSON.parse(response.body)?.found === "boolean");
+    if (valid) await writeMetadata("skip", cacheKey, segments, (segments.length ? 90 : 3) * DAY);
     logger.info("skip", `MAL ${malId} ep ${episodeNumber} (${seconds}s): ${segments.length ? segments.map((s) => `${s.type} ${s.startMs / 1000}-${s.endMs / 1000}s`).join(", ") : `none (http ${response.status})`}`);
     return { malId, segments };
   } catch (error) {
