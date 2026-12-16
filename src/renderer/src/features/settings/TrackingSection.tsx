@@ -43,11 +43,11 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
   });
   const setSync = useMutation({
     mutationFn: (on: boolean) => hibiki.tracking.setSync(tracker, on),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker] }),
+    onError: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker] }),
   });
   const signOut = useMutation({
     mutationFn: () => hibiki.tracking.signOut(tracker),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY] }),
+    onError: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker] }),
   });
   const data = account.data;
   // The browser came back: whichever way it went, stop saying it is awaited.

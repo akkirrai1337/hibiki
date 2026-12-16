@@ -14,6 +14,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
 import { useSystemSiteNotices } from "@/lib/siteNotifications";
+import { useTrackingRefresh } from "@/lib/tracking";
 import { DownloadFlyLayer } from "@/components/DownloadFlyLayer";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { installBackButton, isMobile, PageActiveContext, usePageTransition } from "@/lib/mobile";
@@ -111,6 +112,7 @@ function SystemSiteNotices() {
 }
 
 function RootLayoutContent() {
+  useTrackingRefresh();
   const theme = useUiStore((s) => s.theme);
   // useLayoutEffect (not useEffect) - a passive effect only runs after the browser has already
   // painted the frame, which left one extra frame where the page was still showing the old theme;

@@ -3,21 +3,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TrackerId } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 
-/** Every tracking query lives under this key, so one event refreshes them all. */
+/** The second key is always the service that owns the query. */
 export const TRACKING_KEY = "tracking";
 
-/**
- * Keeps tracking queries current: a sign-in finishing in the browser, a link made in the background,
- * a push that moved a title's progress there - the backend announces each, and whatever is on
- * screen reads again.
- */
+/** Subscribe once in the root, even when several tracker views are mounted. */
 export function useTrackingRefresh(): void {
   const queryClient = useQueryClient();
-  useEffect(() => hibiki.tracking.onChanged(() => void queryClient.invalidateQueries({ queryKey: [TRACKING_KEY] })), [queryClient]);
+  useEffect(() => hibiki.tracking.onChanged((tracker) => void queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker] })), [queryClient]);
 }
 
 export function useTrackerAccount(tracker: TrackerId = "anilist") {
-  useTrackingRefresh();
   return useQuery({ queryKey: [TRACKING_KEY, tracker, "account"], queryFn: () => hibiki.tracking.account(tracker) });
 }
 
