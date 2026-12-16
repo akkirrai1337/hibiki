@@ -68,10 +68,10 @@ function AnimeDetailPage() {
   // The comments' floating field is on screen: on the phone it takes the pinned buttons' place.
   const [atComments, setAtComments] = useState(false);
   const [posterPreviewOpen, setPosterPreviewOpen] = useState(false);
-  // Phone: a page that opens at its top builds its comments a render later (see CommentsSection). One the
+  // A page that opens at its top builds its comments a render later (see CommentsSection). One the
   // router is about to scroll (come back to) needs them there at once: the scroll may land among them.
   const restoredScroll = useElementScrollRestoration({ id: "app-main" });
-  const deferComments = isMobile && !restoredScroll?.scrollY;
+  const deferComments = !restoredScroll?.scrollY;
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
