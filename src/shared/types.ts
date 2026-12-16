@@ -38,6 +38,8 @@ export interface PosterVariant {
 }
 
 export interface AnimeTitle {
+  /** Explicit MAL identity when carried by the source or an imported library title. */
+  malId?: number | null;
   id: string;
   sourceId: string;
   russianName?: string | null;

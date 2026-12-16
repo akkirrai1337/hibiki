@@ -1,3 +1,4 @@
+import { importLinks, rememberMalId } from "./importLinks";
 // Live tracking: the library mirrored to AniList as it changes, the way Aniyomi's trackers work.
 //
 // The Kotlin app synced in batches - an import, and a "send" behind a preview - so a finished episode
@@ -265,6 +266,7 @@ async function ensureLink(token: string, sourceId: string, animeId: string, anim
     checkedAt: Date.now(),
   };
   const stored = await writeLinkRow(row);
+  if (media) await rememberMalId(TRACKER, media.id, media.idMal);
   if (stored.linkedBy === "user") {
     logger.info("tracking", `${key}: linked by hand while AniList was searched; the pick by hand stays`);
   } else {
@@ -465,6 +467,7 @@ export function setLink(sourceId: string, animeId: string, mediaId: number | nul
     }
     const { media } = await getMediaWithEntry(token, mediaId);
     const row = await writeLinkRow({ tracker: TRACKER, sourceId, animeId, remoteId: media.id, remoteTitle: toTrackerMedia(media).title, linkedBy: "user", checkedAt: Date.now() });
+    await rememberMalId(TRACKER, media.id, media.idMal);
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to AniList ${media.id} "${row.remoteTitle}"`);
     const local = await libraryRow(sourceId, animeId);
     // pushState checks that syncing is on.
@@ -618,6 +621,7 @@ export async function importLibrary(runtime: ImportRuntime, sourceId: string, on
     .from(trackerLinks)
     .where(and(eq(trackerLinks.tracker, TRACKER), eq(trackerLinks.sourceId, sourceId)))
     .all();
+  const byMal = await importLinks(sourceId, new Set(), false);
   const animeIdByMedia = new Map(linked.filter((row) => row.remoteId != null).map((row) => [row.remoteId as number, row.animeId]));
   logger.info("tracking", `AniList import into ${sourceId} started: ${items.length} list entries, ${wanted.length} to bring in, ${animeIdByMedia.size} already linked here`);
   const startedAt = Date.now();
@@ -633,7 +637,7 @@ export async function importLibrary(runtime: ImportRuntime, sourceId: string, on
       if (!current) return;
       const { item, category } = current;
       try {
-        const known = animeIdByMedia.get(item.media.id);
+        const known = animeIdByMedia.get(item.media.id) ?? byMal(item.media.idMal, aniListYear(item.media), item.media.format);
         const found = known ? { animeId: known, anime: await knownAnime(sourceId, known) } : await findOnSource(runtime, sourceId, item.media);
         if (!found) {
           report.unmatched.push(toTrackerMedia(item.media).title);
@@ -651,7 +655,8 @@ export async function importLibrary(runtime: ImportRuntime, sourceId: string, on
             await getDb().update(library).set({ category }).where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId))).run();
             report.updated++;
           }
-          if (!known) {
+          await rememberMalId(TRACKER, item.media.id, item.media.idMal);
+          if (!animeIdByMedia.has(item.media.id)) {
             const link = await getLinkRow(sourceId, found.animeId);
             // A pick by hand stays the person's, even when the import found something else.
             if (link?.linkedBy !== "user") {
