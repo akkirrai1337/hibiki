@@ -146,18 +146,20 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
     </div>
     <AnimatePresence>
       {(settingsOpen || episodeListOpen) && (
-        <motion.div key="panel" className="absolute inset-0 z-30" onClick={stop} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-          <div className="absolute inset-0 bg-black/40" onClick={() => { setSettingsOpen(false); setEpisodeListOpen(false); }} />
+        <motion.div key="panel" className="absolute inset-0 z-30" onClick={stop}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+            className="absolute inset-0 bg-black/40" onClick={() => { setSettingsOpen(false); setEpisodeListOpen(false); }} />
           <motion.div
             // The menus' own refs, so their outside-click closing (see the effects above) knows taps
             // inside the panel from taps on the dimmed video beside it.
             ref={settingsOpen ? settingsRef : episodeListRef}
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
+            // A single transform lets WebView run the spring without JS updates on every frame.
+            initial={{ transform: "translateX(100%)" }}
+            animate={{ transform: "translateX(0%)" }}
+            exit={{ transform: "translateX(100%)" }}
             transition={{ type: "spring", stiffness: 420, damping: 42 }}
             data-player-panel=""
-            className="absolute inset-y-0 right-0 w-[min(400px,48vw)] overflow-y-auto overscroll-contain bg-[#141418]/[.97] shadow-[-12px_0_40px_rgba(0,0,0,0.5)]"
+            className="absolute inset-y-0 right-0 w-[min(400px,48vw)] overflow-y-auto overscroll-contain bg-[#141418]"
             style={{ paddingRight: "max(0.5rem, var(--safe-right))", paddingTop: "0.5rem", paddingBottom: "0.5rem" }}
           >
             {settingsOpen ? settingsMenu : episodeListPanel}
