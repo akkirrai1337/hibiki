@@ -48,6 +48,7 @@ const LIBRARY_SEGMENTS = [
   { to: "/library", labelKey: "library.segments.saved" },
   { to: "/history", labelKey: "library.segments.history" },
   { to: "/downloads", labelKey: "library.segments.downloads" },
+  { to: "/trackers", labelKey: "library.segments.trackers" },
 ] as const;
 
 const SEGMENT_PATHS: readonly string[] = LIBRARY_SEGMENTS.map((segment) => segment.to);
@@ -67,6 +68,7 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
   useEffect(() => {
     void import("@/pages/history");
     void import("@/pages/downloads");
+    void import("@/pages/trackers");
   }, []);
   // Each view is its own page with its own copy of this switch, and switching shows the other page
   // in place (no page transition between them - see usePageTransition). So the switch looks like
@@ -91,12 +93,12 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
   }, [pathname, active, index]);
   return (
     <div className="mb-4">
-      <div className="relative grid grid-cols-3 rounded-full bg-text/[.06] p-1">
+      <div className="relative grid grid-cols-4 rounded-full bg-text/[.06] p-1">
         <span
           ref={pill}
           aria-hidden
           className="absolute inset-y-1 rounded-full bg-app-popover shadow-[0_1px_4px_rgba(0,0,0,0.35)]"
-          style={{ width: "calc((100% - 0.5rem) / 3)", left: `calc(0.25rem + ${index} * (100% - 0.5rem) / 3)` }}
+          style={{ width: `calc((100% - 0.5rem) / ${LIBRARY_SEGMENTS.length})`, left: `calc(0.25rem + ${index} * (100% - 0.5rem) / ${LIBRARY_SEGMENTS.length})` }}
         />
         {LIBRARY_SEGMENTS.map((segment) => (
           <Link
@@ -104,7 +106,8 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
             to={segment.to}
             replace
             className={cn(
-              "relative truncate rounded-full px-2 py-2 text-center text-[13px] font-semibold transition-colors duration-200",
+              // Four views share the row: the narrow padding and type keep "Сохранённое" whole on a 360px screen.
+              "relative truncate rounded-full px-1 py-2 text-center text-[12px] font-semibold transition-colors duration-200",
               segment.to === active ? "text-text" : "text-muted",
             )}
           >

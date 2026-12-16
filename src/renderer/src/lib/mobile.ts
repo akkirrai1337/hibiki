@@ -74,7 +74,7 @@ export function installBackButton(goBack: () => void, goUp: () => boolean): () =
 // Tabs, and the screens that are part of one (the library's views; settings and sources under the
 // profile): moving between them just shows the other one. Each is kept ready, so it appears whole;
 // fading it in from a dimmed page made the screen blink dark at every switch.
-const TOP_LEVEL = new Set(["/", "/catalog", "/search", "/library", "/history", "/downloads", "/profile", "/settings", "/sources"]);
+const TOP_LEVEL = new Set(["/", "/catalog", "/search", "/library", "/history", "/downloads", "/trackers", "/profile", "/settings", "/sources"]);
 
 // Tab pages already shown once. A tab's first visit builds it from nothing - its first render, its
 // data, its images - which on a phone outlasts the transition, so it played out unseen over a

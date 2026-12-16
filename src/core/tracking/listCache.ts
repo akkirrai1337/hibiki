@@ -4,7 +4,7 @@
 //
 // One file per tracker (tracking/lists/<tracker>.json), dropped on sign-in, sign-out and after a
 // write, so one account never sees another's list and a save is never followed by the old list.
-import type { TrackerId, TrackerListEntry } from "@shared/types";
+import type { TrackerEntryChange, TrackerId, TrackerListEntry } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 
@@ -73,5 +73,42 @@ export async function dropListCache(tracker: TrackerId): Promise<void> {
     await files.remove(cacheFile(tracker));
   } catch (error) {
     logger.warn("tracking", `${tracker} list cache not removed: ${String(error)}`);
+  }
+}
+
+/** `entries` with one entry changed as it was just saved; null when the entry is not among them. */
+export function patchedEntries(entries: TrackerListEntry[], mediaId: number, change: TrackerEntryChange, now = Date.now()): TrackerListEntry[] | null {
+  const index = entries.findIndex((entry) => entry.mediaId === mediaId);
+  if (index < 0) return null;
+  const entry = entries[index];
+  const patched: TrackerListEntry = {
+    ...entry,
+    ...(change.status !== undefined ? { status: change.status } : {}),
+    ...(change.progress !== undefined ? { progress: change.progress } : {}),
+    // 0 clears a score, as the services take it.
+    ...(change.score !== undefined ? { score: change.score > 0 ? change.score : null } : {}),
+    updatedAt: now,
+  };
+  return entries.map((current, i) => (i === index ? patched : current));
+}
+
+/**
+ * The stored list with a just-saved change written in, instead of asking the service again: right
+ * after a write, MyAnimeList can still answer with the list as it was. Fetches already on their way
+ * are not stored. False when there is no list to patch or the entry is not on it - the caller then
+ * drops the list instead.
+ */
+export async function patchListCache(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<boolean> {
+  const cached = await readListCache(tracker);
+  const entries = cached && patchedEntries(cached.entries, mediaId, change);
+  if (!cached || !entries) return false;
+  generations.set(tracker, listGeneration(tracker) + 1);
+  const { files } = getPlatform();
+  try {
+    await files.writeText(cacheFile(tracker), JSON.stringify({ ...cached, entries } satisfies CachedList));
+    return true;
+  } catch (error) {
+    logger.warn("tracking", `${tracker} list cache not patched: ${String(error)}`);
+    return false;
   }
 }

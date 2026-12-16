@@ -69,6 +69,11 @@ export async function completeSignIn(tracker: TrackerId, provider: TrackerProvid
   };
 
   if (!session.pendingSince || !session.pendingState || Date.now() - session.pendingSince > SIGN_IN_WINDOW_MS) {
+    // The same redirect handed over again after the sign-in it finished: no error over a working account.
+    if (session.accessToken && !session.needsSignIn) {
+      logger.info("tracking", `${provider.name} sign-in redirect ignored: no sign-in is waiting and the account is signed in`);
+      return;
+    }
     await fail("no sign-in was started from this app");
     return;
   }

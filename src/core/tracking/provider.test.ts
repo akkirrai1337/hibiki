@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIST_CACHE_TTL_MS, isFresh, type CachedList } from "./listCache";
+import { LIST_CACHE_TTL_MS, isFresh, patchedEntries, type CachedList } from "./listCache";
 import { clampScore, parseCodeRedirect } from "./provider";
 
 describe("parseCodeRedirect", () => {
@@ -41,5 +41,19 @@ describe("isFresh", () => {
     expect(isFresh(cached(now), 8, now)).toBe(false);
     expect(isFresh(cached(now + 60_000), 7, now)).toBe(false);
     expect(isFresh(null, 7, now)).toBe(false);
+  });
+});
+
+describe("patchedEntries", () => {
+  const entry = { tracker: "mal", mediaId: 1, malId: 1, title: "Cowboy Bebop", altTitle: null, coverUrl: null, format: "TV", year: 1998, status: "planned", progress: 0, episodes: 26, score: null, favourite: false, updatedAt: 1, url: "" } as const;
+
+  it("writes in what was saved and leaves the rest", () => {
+    const [patched] = patchedEntries([entry], 1, { progress: 3, score: 7 }, 500)!;
+    expect(patched).toMatchObject({ status: "planned", progress: 3, score: 7, updatedAt: 500 });
+  });
+
+  it("clears the score on 0, and knows nothing of an entry not on the list", () => {
+    expect(patchedEntries([{ ...entry, score: 7 }], 1, { score: 0 })![0].score).toBeNull();
+    expect(patchedEntries([entry], 2, { progress: 1 })).toBeNull();
   });
 });

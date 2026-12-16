@@ -5,7 +5,7 @@ import { PAGE_AREA } from "@/components/pageArea";
 
 /** The app's one centered dialog shell: a click-to-dismiss scrim, a close button, and whatever the
  * caller puts inside. Wrap it in AnimatePresence so the exit transition actually plays. */
-export function Modal({ onDismiss, children }: { onDismiss: () => void; children: React.ReactNode }) {
+export function Modal({ onDismiss, children, wide }: { onDismiss: () => void; children: React.ReactNode; /** For a card with a poster and a text beside it, not a question. */ wide?: boolean }) {
   // Leaving, it lets touches through at once: the card's spring kept the closed dialog's scrim on
   // the page, swallowing taps, for most of a second.
   const present = useIsPresent();
@@ -27,7 +27,7 @@ export function Modal({ onDismiss, children }: { onDismiss: () => void; children
           exit={{ opacity: 0, y: 6 }}
           transition={{ type: "spring", stiffness: 420, damping: 32 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl"
+          className={cn("w-full rounded-2xl border border-border bg-surface p-5 shadow-2xl", wide ? "max-h-full max-w-2xl overflow-y-auto" : "max-w-sm")}
         >
           <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
             <X className="h-4 w-4" strokeWidth={2} />

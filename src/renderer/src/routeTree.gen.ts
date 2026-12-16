@@ -18,6 +18,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SourcesRouteImport } from './routes/sources'
+import { Route as TrackersRouteImport } from './routes/trackers'
 import { Route as AnimeSourceIdAnimeIdRouteImport } from './routes/anime.$sourceId.$animeId'
 import { Route as WatchSourceIdAnimeIdGroupIdEpisodeIdRouteImport } from './routes/watch.$sourceId.$animeId.$groupId.$episodeId'
 
@@ -66,6 +67,11 @@ const SourcesRoute = SourcesRouteImport.update({
   path: '/sources',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrackersRoute = TrackersRouteImport.update({
+  id: '/trackers',
+  path: '/trackers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnimeSourceIdAnimeIdRoute = AnimeSourceIdAnimeIdRouteImport.update({
   id: '/anime/$sourceId/$animeId',
   path: '/anime/$sourceId/$animeId',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
+  '/trackers': typeof TrackersRoute
   '/anime/$sourceId/$animeId': typeof AnimeSourceIdAnimeIdRoute
   '/watch/$sourceId/$animeId/$groupId/$episodeId': typeof WatchSourceIdAnimeIdGroupIdEpisodeIdRoute
 }
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
+  '/trackers': typeof TrackersRoute
   '/anime/$sourceId/$animeId': typeof AnimeSourceIdAnimeIdRoute
   '/watch/$sourceId/$animeId/$groupId/$episodeId': typeof WatchSourceIdAnimeIdGroupIdEpisodeIdRoute
 }
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
+  '/trackers': typeof TrackersRoute
   '/anime/$sourceId/$animeId': typeof AnimeSourceIdAnimeIdRoute
   '/watch/$sourceId/$animeId/$groupId/$episodeId': typeof WatchSourceIdAnimeIdGroupIdEpisodeIdRoute
 }
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/sources'
+    | '/trackers'
     | '/anime/$sourceId/$animeId'
     | '/watch/$sourceId/$animeId/$groupId/$episodeId'
   fileRoutesByTo: FileRoutesByTo
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/sources'
+    | '/trackers'
     | '/anime/$sourceId/$animeId'
     | '/watch/$sourceId/$animeId/$groupId/$episodeId'
   id:
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/sources'
+    | '/trackers'
     | '/anime/$sourceId/$animeId'
     | '/watch/$sourceId/$animeId/$groupId/$episodeId'
   fileRoutesById: FileRoutesById
@@ -170,6 +182,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   SourcesRoute: typeof SourcesRoute
+  TrackersRoute: typeof TrackersRoute
   AnimeSourceIdAnimeIdRoute: typeof AnimeSourceIdAnimeIdRoute
   WatchSourceIdAnimeIdGroupIdEpisodeIdRoute: typeof WatchSourceIdAnimeIdGroupIdEpisodeIdRoute
 }
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trackers': {
+      id: '/trackers'
+      path: '/trackers'
+      fullPath: '/trackers'
+      preLoaderRoute: typeof TrackersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/anime/$sourceId/$animeId': {
       id: '/anime/$sourceId/$animeId'
       path: '/anime/$sourceId/$animeId'
@@ -266,6 +286,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   SourcesRoute: SourcesRoute,
+  TrackersRoute: TrackersRoute,
   AnimeSourceIdAnimeIdRoute: AnimeSourceIdAnimeIdRoute,
   WatchSourceIdAnimeIdGroupIdEpisodeIdRoute:
     WatchSourceIdAnimeIdGroupIdEpisodeIdRoute,

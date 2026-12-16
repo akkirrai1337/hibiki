@@ -17,7 +17,7 @@ const tabs = [
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid, owns: ["/catalog"] },
   { to: "/search", labelKey: "nav.search", icon: Search, owns: ["/search"] },
   { to: "/sources", labelKey: "nav.sources", icon: Radio, owns: ["/sources"] },
-  { to: "/library", labelKey: "library.title", icon: Bookmark, owns: ["/library", "/history", "/downloads"] },
+  { to: "/library", labelKey: "library.title", icon: Bookmark, owns: ["/library", "/history", "/downloads", "/trackers"] },
   { to: "/profile", labelKey: "nav.profile", icon: User, owns: ["/profile", "/settings"] },
 ] as const;
 
