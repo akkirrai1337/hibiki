@@ -82,6 +82,8 @@ export interface TrackerProvider {
   search(token: string, query: string, limit: number): Promise<TrackerMediaDetails[]>;
   /** One title with the account's entry for it (null when it is on no list there). */
   entry(token: string, viewerId: number, mediaId: number): Promise<{ media: TrackerMediaDetails; entry: TrackerEntry | null }>;
+  /** Fresh progress and episode count when the service can fetch both without a full title. */
+  syncEntry?(token: string, viewerId: number, mediaId: number): Promise<{ media: Pick<TrackerMediaDetails, "episodes">; entry: TrackerEntry | null }>;
   /** Writes only the fields `change` names; creates the entry when the title is not listed yet. */
   save(token: string, viewerId: number, mediaId: number, change: TrackerEntryChange): Promise<void>;
   library(token: string, viewerId: number): Promise<TrackerLibraryItem[]>;

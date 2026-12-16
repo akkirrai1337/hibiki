@@ -12,6 +12,10 @@ import { applyMigrations, type MigrationJournal } from "../db/migrate";
 import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import { TrackerNotFoundError, type TrackerEntry, type TrackerProvider } from "./provider";
+import { shikimoriProvider } from "./providers/shikimori";
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("./http", () => ({ createJsonClient: () => request }));
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const session = { accessToken: "token", user: { id: 7, name: "someone", avatarUrl: null }, syncOff: false };
@@ -96,6 +100,22 @@ beforeEach(async () => {
 });
 
 describe("MyAnimeList/Shikimori live sync", () => {
+  it("reads Shikimori once for a linked episode and uses the live total for completion", async () => {
+    await db.insert(trackerLinks).values({ tracker: "shikimori", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "user", checkedAt: 1 }).run();
+    await watched(db, 27);
+    const userRate = { id: "9", status: "watching", episodes: 25, score: 8 };
+    request.mockResolvedValueOnce({ status: 200, data: { data: { animes: [{ id: "1", episodes: 26, userRate }] } } });
+    const save = vi.fn(async () => undefined);
+    onEpisodeWatched({ ...shikimoriProvider, save }, "src", "651");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("token", 7, 1, { progress: 26, status: "completed" }));
+    expect(request).toHaveBeenCalledTimes(1);
+    const [input] = request.mock.calls[0];
+    expect(input.url).toBe("https://shikimori.one/api/graphql");
+    expect(input.headers.Authorization).toBe("Bearer token");
+    expect(JSON.parse(input.body)).toEqual({ query: expect.stringContaining("id episodes userRate { id status episodes score }"), variables: { ids: "1" } });
+    expect(input.body).not.toContain("description");
+  });
+
   it("links by the id an AniList link gives, with no search, and sends the category", async () => {
     await addToLibrary(db);
     await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();

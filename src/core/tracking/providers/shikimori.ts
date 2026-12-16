@@ -162,13 +162,24 @@ function toDetails(anime: ShikimoriAnime, facts: Facts | undefined): TrackerMedi
   };
 }
 
-function entryOf(rate: ShikimoriRate): TrackerEntry {
+type RateFields = Pick<ShikimoriRate, "status" | "episodes" | "score" | "updated_at">;
+
+function entryOf(rate: RateFields): TrackerEntry {
   return {
     status: STATUS_FROM[rate.status] ?? null,
     progress: rate.episodes ?? 0,
     score: rate.score > 0 ? rate.score : null,
     updatedAt: timeOf(rate.updated_at),
   };
+}
+
+async function restEntry(token: string, viewerId: number, mediaId: number): Promise<TrackerEntry | null> {
+  const rates = ensureOk(await request<ShikimoriRate[]>({
+    url: `${BASE}/api/v2/user_rates?user_id=${viewerId}&target_id=${mediaId}&target_type=Anime`,
+    headers: bearer(token),
+  }), "entry");
+  if (!Array.isArray(rates) || (rates.length && rates[0]?.target_id !== mediaId)) throw new Error("Invalid Shikimori entry");
+  return rates[0] ? entryOf(rates[0]) : null;
 }
 
 /**
@@ -266,11 +277,28 @@ export const shikimoriProvider: TrackerProvider = {
 
   async entry(token, viewerId, mediaId) {
     const media = await this.media(token, mediaId);
-    const rates = ensureOk(await request<ShikimoriRate[]>({
-      url: `${BASE}/api/v2/user_rates?user_id=${viewerId}&target_id=${mediaId}&target_type=Anime`,
-      headers: bearer(token),
-    }), "entry");
-    return { media, entry: rates[0] ? entryOf(rates[0]) : null };
+    return { media, entry: await restEntry(token, viewerId, mediaId) };
+  },
+
+  async syncEntry(token, viewerId, mediaId) {
+    const query = "query ($ids: String) { animes(ids: $ids, limit: 1) { id episodes userRate { id status episodes score } } }";
+    type SyncAnime = { id: string; episodes: number; userRate?: (RateFields & { id: string }) | null };
+    const result = ensureOk(await request<{ data?: { animes?: SyncAnime[] }; errors?: unknown[] }>({
+      url: `${BASE}/api/graphql`,
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables: { ids: String(mediaId) } }),
+    }), "sync");
+    const anime = result.data?.animes?.find((item) => Number(item?.id) === mediaId);
+    if (!anime || !Number.isInteger(anime.episodes) || anime.episodes < 0) {
+      throw new Error("Shikimori sync: missing title or episode count");
+    }
+    // A missing private field is not proof that the account has no entry.
+    const rate = anime.userRate;
+    const entry = rate?.id && !result.errors?.length && Number.isInteger(rate.episodes) && rate.episodes >= 0 && STATUS_FROM[rate.status]
+      ? entryOf(rate)
+      : await restEntry(token, viewerId, mediaId);
+    return { media: { episodes: anime.episodes || null }, entry };
   },
 
   async save(token, viewerId, mediaId, change: TrackerEntryChange) {
