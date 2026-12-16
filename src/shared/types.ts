@@ -908,6 +908,7 @@ export interface TrackerEntryChange {
 
 /** A title with what the tracker knows of it beyond the search card. */
 export interface TrackerMediaDetails extends TrackerMedia {
+  finished?: boolean;
   /** The MyAnimeList id - the key the three services share - when the tracker knows it. */
   malId: number | null;
   /** Every name the tracker files it under. */

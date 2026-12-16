@@ -259,6 +259,7 @@ export const episodeWatch = sqliteTable(
 
 // Device-local cache only. Personal entries are scoped by service and account.
 export const metadataCache = sqliteTable("metadata_cache", {
+  bytes: integer("bytes").notNull().default(0),
   key: text("key").primaryKey(),
   scope: text("scope").notNull(),
   account: text("account").notNull(),

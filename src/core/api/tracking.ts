@@ -1,3 +1,4 @@
+import { cardDetails } from "../tracking/mediaCache";
 // The `window.hibiki.tracking` part both hosts share. The tracker id is in every call.
 //
 // AniList is the live tracker: titles are linked and the library mirrored to it (tracking/tracker.ts).
@@ -72,7 +73,7 @@ function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
 
 // Two callers asking at once (two screens, a quick tab switch) share one network run per tracker -
 // while nothing has been written since it began; after a write, its answer is older than the write.
-const listRuns = new Map<TrackerId, { generation: number; run: Promise<TrackerListEntry[]> }>();
+const listRuns = new Map<TrackerId, { generation: number; epoch: number; userId: number; run: Promise<TrackerListEntry[]> }>();
 
 /** The signed-in account's id, or null when there is no usable sign-in. */
 async function signedInUser(tracker: TrackerId): Promise<number | null> {
@@ -90,21 +91,29 @@ async function signedInUser(tracker: TrackerId): Promise<number | null> {
  */
 async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
   if (tracker !== "anilist") codeFlow(tracker);
+  const epoch = sessionEpoch(tracker);
   const userId = await signedInUser(tracker);
   if (userId == null) return [];
-  const cached = await readListCache(tracker);
-  if (!refresh && isFresh(cached, userId)) return cached.entries;
   const generation = listGeneration(tracker);
+  const cached = await readListCache(tracker, userId);
+  if (epoch !== sessionEpoch(tracker)) return [];
+  if (generation !== listGeneration(tracker)) return list(tracker, refresh);
+  if (!refresh && isFresh(cached, userId)) {
+    cacheHit("https://local.invalid", tracker);
+    return cached.entries;
+  }
   const running = listRuns.get(tracker);
-  if (running && running.generation === generation) return running.run;
+  if (running && running.epoch === epoch && running.userId === userId && running.generation === generation) return running.run;
 
   const run = fetchList(tracker)
     .then(async (entries) => {
       // A save, sign-in or sign-out while this was on its way makes its answer old: not stored.
+      if (epoch !== sessionEpoch(tracker)) return [];
       await writeListCache(tracker, userId, entries, generation);
-      return entries;
+      return epoch === sessionEpoch(tracker) ? entries : [];
     })
     .catch((error: unknown) => {
+      if (epoch !== sessionEpoch(tracker)) return [];
       const refused = error instanceof oauth.TrackerSignedOutError || error instanceof AniListAuthError;
       if (!refresh && !refused && cached && cached.userId === userId && listGeneration(tracker) === generation) {
         logger.warn("tracking", `${tracker} list not refreshed, the stored one is shown: ${error instanceof Error ? error.message : String(error)}`);
@@ -115,7 +124,7 @@ async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEnt
     .finally(() => {
       if (listRuns.get(tracker)?.run === run) listRuns.delete(tracker);
     });
-  listRuns.set(tracker, { generation, run });
+  listRuns.set(tracker, { generation, epoch, userId, run });
   return run;
 }
 
@@ -280,7 +289,7 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
       await listChanged(tracker);
     },
     list,
-    media: (tracker, mediaId) => media(tracker, mediaId, "card"),
+    media: (tracker, mediaId) => cardDetails(tracker, mediaId, () => media(tracker, mediaId, "card")),
     saveEntry: (tracker, mediaId, change) => saveEntry(tracker, mediaId, change),
     getLink,
     editLinked: async (tracker, sourceId, animeId, change) => {

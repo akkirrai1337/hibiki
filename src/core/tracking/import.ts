@@ -1,3 +1,5 @@
+import { writeBatch } from "../metadata";
+import { cachedNames, titleLifetime } from "./mediaCache";
 // Bringing a Shikimori or MyAnimeList list - or an exported list file - into the library, each
 // title found on the chosen source. AniList has its own import in tracker.ts; the rules are the
 // same:
@@ -104,17 +106,38 @@ export function withOtherNames<T extends Named>(candidate: T, other: OtherNames)
 async function addOtherNames<T extends Named>(candidates: T[]): Promise<T[]> {
   const malIds = [...new Set(candidates.map((candidate) => candidate.malId).filter((id): id is number => Boolean(id)))];
   if (malIds.length === 0) return candidates;
-  const anilist = await getMediaByMalIds(malIds).catch((error: unknown) => {
+  const fromAniList = await cachedNames("anilist", malIds);
+  const needed = malIds.filter((id) => !fromAniList.has(id));
+  const anilist = !needed.length ? [] : await getMediaByMalIds(needed).catch((error: unknown) => {
     logger.warn("tracking", `import: AniList names not had: ${error instanceof Error ? error.message : String(error)}`);
     return [];
   });
-  const fromAniList = new Map(anilist.filter((media) => media.idMal).map((media) => [media.idMal as number, { names: aniListNames(media), year: aniListYear(media), format: media.format ?? null }]));
+  const freshNames = [];
+  for (const media of anilist) {
+    if (!media.idMal) continue;
+    const info = { names: aniListNames(media), year: aniListYear(media), format: media.format ?? null };
+    fromAniList.set(media.idMal, info);
+    freshNames.push({ id: String(media.idMal), value: info, ttl: titleLifetime(media.status === "FINISHED") });
+  }
+  await writeBatch("names:anilist", freshNames);
   // An English-only match still lacks the name needed on Russian sources.
-  const missing = malIds.filter((id) => !fromAniList.get(id)?.names.some((name) => /[а-яё]/i.test(name)));
-  const shikimori = missing.length ? await shikimoriNamesByMalIds(missing) : new Map<number, string[]>();
+  const russian = new Map<number, string[]>();
+  for (const candidate of candidates) {
+    if (!candidate.malId) continue;
+    const names = [...candidate.names, ...fromAniList.get(candidate.malId)?.names ?? []].filter(name => /[а-яё]/i.test(name));
+    if (names.length) russian.set(candidate.malId, names);
+  }
+  const missing = malIds.filter((id) => !russian.has(id));
+  const saved = await cachedNames("shikimori", missing);
+  const absent = missing.filter(id => !saved.has(id));
+  const shikimori = absent.length ? await shikimoriNamesByMalIds(absent) : new Map<number, string[]>();
+  await writeBatch("names:shikimori", [...shikimori].map(([id, names]) => ({
+    id: String(id), value: { names, year: null, format: null }, ttl: titleLifetime(),
+  })));
+  for (const [id, info] of saved) shikimori.set(id, info.names);
   logger.info("tracking", `import: other names for ${malIds.length} titles - AniList ${fromAniList.size}, Shikimori ${shikimori.size}`);
   return candidates.map((candidate) =>
-    candidate.malId ? withOtherNames(candidate, { anilist: fromAniList.get(candidate.malId), shikimori: shikimori.get(candidate.malId) }) : candidate,
+    candidate.malId ? withOtherNames(candidate, { anilist: fromAniList.get(candidate.malId), shikimori: russian.get(candidate.malId) ?? shikimori.get(candidate.malId) }) : candidate,
   );
 }
 

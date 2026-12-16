@@ -568,7 +568,7 @@ export function currentEntry(mediaId: number) {
 export function mediaDetails(mediaId: number): Promise<TrackerMediaDetails> {
   return withAuth(async (token) => {
     const media = await getMediaDetails(token, mediaId);
-    return { ...toTrackerMedia(media), malId: media.idMal ?? null, names: aniListNames(media), description: media.description };
+    return { ...toTrackerMedia(media), malId: media.idMal ?? null, names: aniListNames(media), description: media.description, finished: media.status === "FINISHED" };
   });
 }
 

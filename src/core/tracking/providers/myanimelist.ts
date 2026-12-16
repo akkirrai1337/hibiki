@@ -36,6 +36,7 @@ interface OAuthTokens {
 }
 
 interface MalAnime {
+  status?: string;
   id: number;
   title: string;
   synopsis?: string | null;
@@ -178,9 +179,9 @@ export const myAnimeListProvider: TrackerProvider = {
   },
 
   async media(token, mediaId, view) {
-    const fields = view === "card" ? `${MEDIA_FIELDS},synopsis` : MEDIA_FIELDS;
+    const fields = view === "card" ? `${MEDIA_FIELDS},synopsis,status` : MEDIA_FIELDS;
     const anime = ensureOk(await request<MalAnime>({ url: `${API}/anime/${mediaId}?fields=${fields}`, headers: bearer(token) }), "title");
-    return toDetails(anime, view);
+    return { ...toDetails(anime, view), finished: anime.status === "finished_airing" };
   },
 
   async search(token, query, limit) {

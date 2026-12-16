@@ -2,10 +2,9 @@
 // slowly: keeping them means a restart (or coming back to the screen) shows the list at once and
 // asks the service nothing until it is actually old, or the person asks for a refresh.
 //
-// One file per tracker (tracking/lists/<tracker>.json), dropped on sign-in, sign-out and after a
-// write, so one account never sees another's list and a save is never followed by the old list.
+// SQLite keys separate accounts even during sign-in changes.
 import type { TrackerEntryChange, TrackerId, TrackerListEntry } from "@shared/types";
-import { clearMetadata } from "../metadata";
+import { clearMetadata, readMetadata, writeMetadata } from "../metadata";
 import { loadSession } from "./session";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -39,51 +38,36 @@ export function isFresh(cached: CachedList | null, userId: number, now = Date.no
   return cached !== null && cached.userId === userId && now - cached.fetchedAt >= 0 && now - cached.fetchedAt < LIST_CACHE_TTL_MS;
 }
 
-export async function readListCache(tracker: TrackerId): Promise<CachedList | null> {
-  const { files } = getPlatform();
-  try {
-    const file = cacheFile(tracker);
-    if (!(await files.exists(file))) return null;
-    const parsed = JSON.parse(await files.readText(file)) as Partial<CachedList>;
-    if (parsed.format !== LIST_CACHE_FORMAT || !Array.isArray(parsed.entries) || typeof parsed.fetchedAt !== "number" || typeof parsed.userId !== "number") return null;
-    return parsed as CachedList;
-  } catch (error) {
-    logger.warn("tracking", `${tracker} list cache unreadable, ignored: ${String(error)}`);
-    return null;
-  }
+export async function readListCache(tracker: TrackerId, userId: number): Promise<CachedList | null> {
+  // An expired copy is still useful when the service is unreachable.
+  const parsed = (await readMetadata<CachedList>("list:" + tracker, "entries", String(userId), true))?.value;
+  if (parsed?.format !== LIST_CACHE_FORMAT || parsed.userId !== userId || !Array.isArray(parsed.entries)) return null;
+  return parsed;
 }
 
-// Every change to one tracker's file runs after the one before: two patches reading the same copy
-// would each write back their own change only, losing the other's.
-const fileOps = new Map<TrackerId, Promise<unknown>>();
+// Serialize patches so concurrent saves cannot lose one another.
+const listOps = new Map<TrackerId, Promise<unknown>>();
 
 function inOrder<T>(tracker: TrackerId, op: () => Promise<T>): Promise<T> {
-  const run = (fileOps.get(tracker) ?? Promise.resolve()).catch(() => undefined).then(op);
-  fileOps.set(tracker, run);
+  const run = (listOps.get(tracker) ?? Promise.resolve()).catch(() => undefined).then(op);
+  listOps.set(tracker, run);
   void run.catch(() => undefined).finally(() => {
-    if (fileOps.get(tracker) === run) fileOps.delete(tracker);
+    if (listOps.get(tracker) === run) listOps.delete(tracker);
   });
   return run;
 }
 
 /** Stores a fetched list - unless `generation` (taken when the fetch began) is no longer current:
- * something wrote to the list since, and this answer is older than what the file should say. */
+ * something wrote to the list since, and this answer is older than what the cache should say. */
 export function writeListCache(tracker: TrackerId, userId: number, entries: TrackerListEntry[], generation = listGeneration(tracker)): Promise<void> {
   return inOrder(tracker, async () => {
     if (listGeneration(tracker) !== generation) return;
-    await writeCacheFile(tracker, userId, entries);
+    await storeList(tracker, { format: LIST_CACHE_FORMAT, fetchedAt: Date.now(), userId, entries });
   });
 }
 
-async function writeCacheFile(tracker: TrackerId, userId: number, entries: TrackerListEntry[]): Promise<void> {
-  const { files } = getPlatform();
-  try {
-    await files.mkdir(listsDir());
-    await files.writeText(cacheFile(tracker), JSON.stringify({ format: LIST_CACHE_FORMAT, fetchedAt: Date.now(), userId, entries } satisfies CachedList));
-  } catch (error) {
-    // A cache that cannot be written is nothing the person needs to hear about.
-    logger.warn("tracking", `${tracker} list cache not written: ${String(error)}`);
-  }
+function storeList(tracker: TrackerId, list: CachedList) {
+  return writeMetadata("list:" + tracker, "entries", list, list.fetchedAt + LIST_CACHE_TTL_MS - Date.now(), String(list.userId));
 }
 
 // A fetch that started before a write must not store its older answer after it. Whoever knows the
@@ -101,7 +85,9 @@ export function dropListCache(tracker: TrackerId): Promise<void> {
     const { files } = getPlatform();
     try {
       await clearMetadata("link:" + tracker);
-      await files.remove(cacheFile(tracker));
+      await clearMetadata("list:" + tracker);
+      // Remove any legacy JSON file on sign-out as well.
+      if (files && await files.exists(cacheFile(tracker))) await files.remove(cacheFile(tracker));
     } catch (error) {
       logger.warn("tracking", `${tracker} list cache not removed: ${String(error)}`);
     }
@@ -133,17 +119,12 @@ export function patchedEntries(entries: TrackerListEntry[], mediaId: number, cha
 export function patchListCache(tracker: TrackerId, mediaId: number, change: TrackerEntryChange): Promise<boolean> {
   generations.set(tracker, listGeneration(tracker) + 1);
   return inOrder(tracker, async () => {
-    const cached = await readListCache(tracker);
+    const user = (await loadSession(tracker)).user;
+    if (!user) return false;
+    const cached = await readListCache(tracker, user.id);
     const entries = cached && patchedEntries(cached.entries, mediaId, change);
     if (!cached || !entries) return false;
-    const { files } = getPlatform();
-    try {
-      await files.writeText(cacheFile(tracker), JSON.stringify({ ...cached, entries } satisfies CachedList));
-      return true;
-    } catch (error) {
-      logger.warn("tracking", `${tracker} list cache not patched: ${String(error)}`);
-      return false;
-    }
+    return storeList(tracker, { ...cached, entries });
   });
 }
 

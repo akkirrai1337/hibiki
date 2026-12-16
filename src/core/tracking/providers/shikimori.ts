@@ -37,6 +37,7 @@ interface OAuthTokens {
 }
 
 interface ShikimoriAnime {
+  status?: string;
   id: number;
   name: string;
   russian?: string | null;
@@ -263,7 +264,7 @@ export const shikimoriProvider: TrackerProvider = {
     const anime = (await animesByIds(token, [mediaId])).get(mediaId);
     if (!anime) throw new TrackerNotFoundError("Shikimori has no such title");
     const facts = await factsFor(token, [mediaId], view === "card");
-    return toDetails(anime, facts.get(mediaId), view);
+    return { ...toDetails(anime, facts.get(mediaId), view), finished: anime.status === "released" };
   },
 
   async search(token, query, limit) {

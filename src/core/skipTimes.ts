@@ -2,8 +2,7 @@
 // AniSkip knows shows by their MyAnimeList id, which no source here gives, so it is found the way
 // tracking finds a title on AniList: the AniList entry the title is linked to, or else AniList's
 // public search with the same strict match the import uses (core/tracking/matching.ts) - AniList
-// entries carry their MAL id. Both answers are kept for the session; the renderer keeps the MAL id
-// across sessions and hands it back, so a title is looked up on AniList once per device.
+// entries carry their MAL id. Persist the lookup under the current tracker link or release.
 // Asked only by the player, only when the link has no segments and data saver is off.
 import { and, eq } from "drizzle-orm";
 import type { AnimeTitle, SkipTimesResult, VideoSegment } from "@shared/types";
@@ -24,9 +23,6 @@ const REQUEST_TIMEOUT_MS = 8_000;
  * here - nothing is written, and AniSkip itself drops times measured on an episode of another length.
  */
 const SKIP_TIMES_MATCH = 0.8;
-
-/** MAL id by "sourceId\nanimeId"; null once looked for and not found. */
-const malIds = new Map<string, number | null>();
 
 interface AniSkipResult {
   interval?: { startTime?: number; endTime?: number };
@@ -54,17 +50,6 @@ export function parseAniSkip(body: string): VideoSegment[] {
   return segments.sort((a, b) => a.startMs - b.startMs);
 }
 
-async function linkedMalId(sourceId: string, animeId: string): Promise<number | null | undefined> {
-  const row = await getDb()
-    .select()
-    .from(trackerLinks)
-    .where(and(eq(trackerLinks.tracker, "anilist"), eq(trackerLinks.sourceId, sourceId), eq(trackerLinks.animeId, animeId)))
-    .get();
-  if (row?.remoteId == null) return undefined;
-  const data = await anilistQuery<{ Media: { idMal?: number | null } | null }>(null, "query ($id: Int) { Media(id: $id) { idMal } }", { id: row.remoteId });
-  return data.Media?.idMal ?? null;
-}
-
 async function searchedMalId(anime: AnimeTitle): Promise<number | null> {
   const names = trackerNamesOf(anime);
   if (names.length === 0) return null;
@@ -80,24 +65,35 @@ async function searchedMalId(anime: AnimeTitle): Promise<number | null> {
 }
 
 async function findMalId(sourceId: string, animeId: string, anime: () => Promise<AnimeTitle | null>): Promise<number | null> {
-  const key = `${sourceId}\n${animeId}`;
-  if (malIds.has(key)) return malIds.get(key) ?? null;
-  let malId: number | null = null;
   try {
-    const linked = await linkedMalId(sourceId, animeId);
-    if (linked !== undefined) malId = linked;
-    else {
-      const title = await anime();
-      if (title) malId = await searchedMalId(title);
+    const rows = await getDb().select().from(trackerLinks)
+      .where(and(eq(trackerLinks.sourceId, sourceId), eq(trackerLinks.animeId, animeId))).all();
+    const mal = rows.find(row => row.tracker === "mal")?.remoteId;
+    if (mal) return mal;
+    const ani = rows.find(row => row.tracker === "anilist")?.remoteId;
+    if (ani) {
+      const id = "anilist:" + ani;
+      const saved = await readMetadata<{ malId: number }>("mal-id", id);
+      if (saved) return saved.value.malId;
+      const data = await anilistQuery<{ Media: { idMal?: number | null } | null }>(null, "query ($id: Int) { Media(id: $id) { idMal } }", { id: ani });
+      const malId = data.Media?.idMal ?? null;
+      if (malId) await writeMetadata("mal-id", id, { service: "anilist", id: ani, malId }, Infinity);
+      return malId;
     }
+    const title = await anime();
+    if (!title) return null;
+    if (title.malId) return title.malId;
+    const key = JSON.stringify([sourceId, animeId, title.year, title.type, trackerNamesOf(title)]);
+    const saved = await readMetadata<number | null>("skip-id", key);
+    if (saved) return saved.value;
+    const malId = await searchedMalId(title);
+    await writeMetadata("skip-id", key, malId, (malId ? 90 : 3) * DAY);
+    return malId;
   } catch (error) {
     // Not remembered: AniList being down now says nothing about the next try.
     logger.warn("skip", `${sourceId}/${animeId}: no MAL id (${error instanceof Error ? error.message : String(error)})`);
     return null;
   }
-  malIds.set(key, malId);
-  logger.info("skip", `${sourceId}/${animeId}: MAL id ${malId ?? "not found"}`);
-  return malId;
 }
 
 /**
@@ -112,8 +108,7 @@ export async function skipTimesFor(
   knownMalId: number | null | undefined,
   anime: () => Promise<AnimeTitle | null>,
 ): Promise<SkipTimesResult> {
-  if (knownMalId != null) malIds.set(`${sourceId}\n${animeId}`, knownMalId);
-  const malId = await findMalId(sourceId, animeId, anime);
+  const malId = knownMalId ?? await findMalId(sourceId, animeId, anime);
   if (malId == null || !(episodeNumber > 0)) return { malId, segments: [] };
   const seconds = Math.round(durationMs / 1000);
   const cacheKey = `${malId}:${episodeNumber}:${seconds}`;

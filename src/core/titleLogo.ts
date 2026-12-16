@@ -8,7 +8,7 @@
 // public infrastructure, not a documented API: if either changes or goes away the title page simply
 // keeps its text heading, which is also what a title without a logo gets.
 import type { AnimeTitle, AnimeType, TitleLogo } from "@shared/types";
-import { DAY, readMetadata, writeMetadata } from "./metadata";
+import { clearMetadata, DAY, readMetadata, writeMetadata } from "./metadata";
 import { cacheHit } from "./traffic";
 import { getPlatform } from "./platform";
 import { anilistFormatToType, normalizeTitleForMatch, pickConfident, searchQueriesFor, trackerNamesOf } from "./tracking/matching";
@@ -105,8 +105,22 @@ export function pickCinemetaMatch(anime: Pick<AnimeTitle, "englishName" | "origi
 }
 
 async function getJson(url: string): Promise<string> {
-  const response = await getPlatform().http.request({ url, method: "GET", headers: { Accept: "application/json" }, timeoutMs: REQUEST_TIMEOUT_MS });
+  // Persist only public GET responses with validators. The query itself isn't a cache key.
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url));
+  const key = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+  const saved = await readMetadata<{ body: string; etag?: string; modified?: string }>("art-http", key);
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (saved?.value.etag) headers["If-None-Match"] = saved.value.etag;
+  if (saved?.value.modified) headers["If-Modified-Since"] = saved.value.modified;
+  const response = await getPlatform().http.request({ url, method: "GET", headers, timeoutMs: REQUEST_TIMEOUT_MS });
+  if (response.status === 304 && saved) return saved.value.body;
   if (response.status !== 200) throw new Error(`${new URL(url).host}: http ${response.status}`);
+  const etag = response.headers?.etag?.[0];
+  const modified = response.headers?.["last-modified"]?.[0];
+  if ((etag || modified) && response.body.length <= 256_000 && !/no-store|private/i.test(response.headers["cache-control"]?.join() ?? "")) {
+    JSON.parse(response.body);
+    await writeMetadata("art-http", key, { body: response.body, etag, modified }, 90 * DAY);
+  } else if (saved) await clearMetadata("art-http", key);
   return response.body;
 }
 
@@ -151,7 +165,7 @@ async function lookup(title: AnimeTitle, key: string, catalog: Reference["catalo
       const id = kitsu ? match?.id : match?.imdb_id;
       if (!match || !id) continue;
       const ref = { catalog, kind, id };
-      await writeMetadata("art-id", refKey, ref, 90 * DAY);
+      await writeMetadata("art-id", refKey, ref, Infinity);
       return details(ref, match);
     }
   }

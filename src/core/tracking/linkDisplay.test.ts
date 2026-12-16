@@ -6,7 +6,8 @@ import { readMetadata } from "../metadata";
 import { installPlatform } from "../platform";
 import { openDevice } from "../sync/syncDevices.testkit";
 import { myAnimeListProvider } from "./providers/myanimelist";
-import { saveSession } from "./session";
+import { readListCache } from "./listCache";
+import { newSessionEpoch, saveSession } from "./session";
 
 vi.mock("./hooks", () => ({ startRetryingPushes: vi.fn() }));
 const api = createTrackingApi({ search: vi.fn(), getById: vi.fn() });
@@ -70,4 +71,22 @@ it("never writes a delta after a failed read or removal on the service", async (
   await expect(api.saveEntry("mal", 1, { progressDelta: 1 })).rejects.toThrow("offline");
   await expect(api.saveEntry("mal", 1, { progressDelta: 1 })).rejects.toThrow("no longer");
   expect(save).not.toHaveBeenCalled();
+});
+
+it("discards a list response after switching accounts, even with the old request in flight", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const library = vi.spyOn(myAnimeListProvider, "library")
+    .mockImplementationOnce(async () => { await pending; return [state(3)]; })
+    .mockResolvedValue([state(8)]);
+  const first = api.list("mal");
+  await vi.waitFor(() => expect(library).toHaveBeenCalledTimes(1));
+  newSessionEpoch("mal");
+  await saveSession("mal", { accessToken: "other", user: user(8) });
+  expect((await api.list("mal"))[0].progress).toBe(8);
+  release();
+  expect(await first).toEqual([]);
+  expect(await readListCache("mal", 7)).toBeNull();
+  expect((await api.list("mal"))[0].progress).toBe(8);
+  expect(library).toHaveBeenCalledTimes(2);
 });
