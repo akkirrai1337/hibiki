@@ -3,7 +3,7 @@
 import { installAndroidHibiki } from "../platform/android/bootstrap";
 import { HibikiApp } from "../platform/android/native";
 
-// The native launch splash (the same cat as #splash, which index.html hides on Android) stays
+// The native launch splash (the same cat as the desktop splash) stays
 // up until React has put its first screen into #root, or the start has failed.
 const hideSplash = () => void HibikiApp.hideSplash().catch(() => {});
 const root = document.getElementById("root")!;

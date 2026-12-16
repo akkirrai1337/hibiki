@@ -42,7 +42,8 @@ const androidEntry: Plugin = {
         if (!html.includes(from)) throw new Error(`index.html no longer contains ${from} - update vite.android.config.ts`);
         html = html.replace(from, to);
       }
-      return html;
+      // MainActivity provides the splash. Skip its desktop SVG, animations and preview API.
+      return html.replace(/<!-- desktop-only:start -->[\s\S]*?<!-- desktop-only:end -->/g, "");
     },
   },
 };
@@ -66,6 +67,18 @@ export default defineConfig({
     }),
     react(),
     androidEntry,
+    {
+      name: "hibiki-preload-renderer",
+      apply: "build",
+      transformIndexHtml(_html, { bundle }) {
+        // Let WebView fetch and parse React while native storage opens. Evaluation
+        // still waits for window.hibiki in android-entry.ts.
+        const main = Object.values(bundle ?? {}).find(chunk =>
+          chunk.type === "chunk" && chunk.moduleIds.some(id => id.endsWith("/src/renderer/src/main.tsx")));
+        if (!main) throw new Error("Android renderer entry chunk missing");
+        return [{ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: "/" + main.fileName }, injectTo: "head" }];
+      },
+    },
   ],
   worker: { format: "es", plugins: () => [] },
   build: {

@@ -19,9 +19,12 @@
       are external files (not inline <script>) because the CSP above doesn't allow inline script.
     -->
     <script src="/theme-init.js"></script>
-    <script src="/preview-mock.js"></script>
     <style>
       html, body { background: rgb(12 12 15); }
+    </style>
+    <!-- desktop-only:start -->
+    <script src="/preview-mock.js"></script>
+    <style>
       /* The icon's cat (assets/app-icon.svg), its head whole, and the app's name. Colours repeat globals.css, which loads later. */
       #splash {
         --splash-bg: 250 250 251;
@@ -52,8 +55,6 @@
         --splash-track: 49 58 79;
       }
       #splash.hidden { opacity: 0; pointer-events: none; }
-      /* Android shows the same cat as its native launch splash (MainActivity) until #root fills. */
-      html.mobile #splash { display: none; }
       /* Stands in for TitleBar.tsx until it is drawn: the window can be moved and closed meanwhile. */
       #splash-bar {
         display: flex;
@@ -246,9 +247,11 @@
         .wink #splash-fill { transform: none; }
       }
     </style>
+    <!-- desktop-only:end -->
   </head>
   <body class="bg-bg text-text">
     <div id="root"></div>
+    <!-- desktop-only:start -->
     <div id="splash">
       <div id="splash-bar">
         <img id="splash-icon" src="/src/assets/app-icon-small.svg" alt="" />
@@ -277,6 +280,7 @@
       </div>
     </div>
     <script src="/splash-init.js"></script>
+    <!-- desktop-only:end -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
