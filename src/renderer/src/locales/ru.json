@@ -118,7 +118,7 @@
       "unwatched": "Непросмотренные",
       "all": "Все",
       "pick": "Выбрать серии для скачивания",
-      "pickHint": "Выберите серии · Shift — диапазон",
+      "pickHint": "Выберите серии",
       "picked_one": "Выбрана {{count}} серия",
       "picked_few": "Выбрано {{count}} серии",
       "picked_many": "Выбрано {{count}} серий",
@@ -133,7 +133,8 @@
       "downloadCount_one": "Скачать {{count}} серию",
       "downloadCount_few": "Скачать {{count}} серии",
       "downloadCount_many": "Скачать {{count}} серий",
-      "downloadCount_other": "Скачать {{count}} серии"
+      "downloadCount_other": "Скачать {{count}} серии",
+      "qualityFailed": "Не удалось получить качество"
     },
     "relatedTitles": "Связанные тайтлы",
     "relatedCurrentTitle": "Вы сейчас здесь",

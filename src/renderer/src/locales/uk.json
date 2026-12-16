@@ -118,7 +118,7 @@
       "unwatched": "Непереглянуті",
       "all": "Усі",
       "pick": "Вибрати серії для завантаження",
-      "pickHint": "Виберіть серії · Shift — діапазон",
+      "pickHint": "Виберіть серії",
       "picked_one": "Вибрано {{count}} серію",
       "picked_few": "Вибрано {{count}} серії",
       "picked_many": "Вибрано {{count}} серій",
@@ -133,7 +133,8 @@
       "downloadCount_one": "Завантажити {{count}} серію",
       "downloadCount_few": "Завантажити {{count}} серії",
       "downloadCount_many": "Завантажити {{count}} серій",
-      "downloadCount_other": "Завантажити {{count}} серії"
+      "downloadCount_other": "Завантажити {{count}} серії",
+      "qualityFailed": "Не вдалося отримати якість"
     },
     "relatedTitles": "Пов'язані тайтли",
     "relatedCurrentTitle": "Ви зараз тут",
