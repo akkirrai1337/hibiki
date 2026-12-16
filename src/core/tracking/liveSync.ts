@@ -21,6 +21,7 @@ import { allNamesOf, anilistFormatToType, pickConfident, searchQueriesFor, type 
 import { TrackerSignedOutError, emitTrackingChanged, withToken } from "./oauth";
 import { withEntryLock } from "./entryLock";
 import { recordEntryWrite } from "./listCache";
+import { pushDone, pushFailed } from "./pendingSync";
 import { TrackerNotFoundError, type TrackerEntry, type TrackerProvider } from "./provider";
 import { progressChange, syncChange } from "./rules";
 import { loadSession } from "./session";
@@ -236,17 +237,25 @@ async function pushState(provider: TrackerProvider, token: string, viewerId: num
 // One title's pushes to one service run one after another, so two never read the same old entry.
 const queues = new Map<string, Promise<void>>();
 
-function serialize(provider: TrackerProvider, key: string, work: (token: string, viewerId: number) => Promise<void>): void {
+// A push that failed is kept and made again later (pendingSync.ts); `category` is what it was to send.
+function serialize(provider: TrackerProvider, sourceId: string, animeId: string, category: LibraryCategory | null, work: (token: string, viewerId: number) => Promise<void>): void {
+  const key = `${sourceId}/${animeId}`;
   const queueKey = `${provider.id}:${key}`;
   const next = (queues.get(queueKey) ?? Promise.resolve())
     .then(async () => {
-      if (!(await syncing(provider.id))) return;
-      await withToken(provider.id, provider, work);
+      if (await syncing(provider.id)) await withToken(provider.id, provider, work);
+      await pushDone(provider.id, sourceId, animeId, category);
     })
-    .catch((error: unknown) => {
-      if (error instanceof TrackerSignedOutError) return;
-      logger.warn("tracking", `${key} not synced to ${provider.name}: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    .catch(async (error: unknown) => {
+      // Signed out or refused: not a push to make again - the account asks to sign in instead.
+      if (error instanceof TrackerSignedOutError) {
+        await pushDone(provider.id, sourceId, animeId, category);
+        return;
+      }
+      logger.warn("tracking", `${key} not synced to ${provider.name}, will try again: ${error instanceof Error ? error.message : String(error)}`);
+      await pushFailed(provider.id, sourceId, animeId, category);
+    })
+    .catch(() => undefined);
   queues.set(queueKey, next);
   void next.finally(() => {
     if (queues.get(queueKey) === next) queues.delete(queueKey);
@@ -257,7 +266,7 @@ function serialize(provider: TrackerProvider, key: string, work: (token: string,
 export function onLibraryChanged(provider: TrackerProvider, change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }): void {
   if (change.category === null || change.category === change.previous) return;
   const category = change.category;
-  serialize(provider, `${change.sourceId}/${change.animeId}`, async (token, viewerId) => {
+  serialize(provider, change.sourceId, change.animeId, category, async (token, viewerId) => {
     const row = await ensureLink(provider, token, change.sourceId, change.animeId, change.anime);
     if (!row) return;
     if (await pushState(provider, token, viewerId, row, category)) emitTrackingChanged(provider.id);
@@ -266,7 +275,7 @@ export function onLibraryChanged(provider: TrackerProvider, change: { sourceId: 
 
 /** An episode was just watched to the end. */
 export function onEpisodeWatched(provider: TrackerProvider, sourceId: string, animeId: string): void {
-  serialize(provider, `${sourceId}/${animeId}`, async (token, viewerId) => {
+  serialize(provider, sourceId, animeId, null, async (token, viewerId) => {
     const row = await getLinkRow(provider.id, sourceId, animeId);
     if (!row || !(await tracksProgress(row))) return;
     if (await pushState(provider, token, viewerId, row, null)) emitTrackingChanged(provider.id);
