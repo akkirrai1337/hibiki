@@ -68,6 +68,10 @@ export interface TrackerProvider {
 
   // --- the account's list ----------------------------------------------------------------------
   media(token: string, mediaId: number): Promise<TrackerMediaDetails>;
+  /** Titles by name, for linking one: its own and the closest few. */
+  search(token: string, query: string, limit: number): Promise<TrackerMediaDetails[]>;
+  /** One title with the account's entry for it (null when it is on no list there). */
+  entry(token: string, viewerId: number, mediaId: number): Promise<{ media: TrackerMediaDetails; entry: TrackerEntry | null }>;
   /** Writes only the fields `change` names; creates the entry when the title is not listed yet. */
   save(token: string, viewerId: number, mediaId: number, change: TrackerEntryChange): Promise<void>;
   library(token: string, viewerId: number): Promise<TrackerLibraryItem[]>;

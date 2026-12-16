@@ -90,6 +90,7 @@ export async function completeSignIn(tracker: TrackerId, provider: TrackerProvid
     const tokens = await provider.exchangeCode(redirect.code, session.pendingVerifier ?? "");
     const user = await provider.viewer(tokens.accessToken);
     await saveSession(tracker, {
+      syncOff: session.syncOff,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       expiresAt: tokens.expiresAt,
@@ -202,11 +203,12 @@ export async function getAccount(tracker: TrackerId, provider: TrackerProvider):
     // Expiry alone is no reason to ask: the refresh token renews it without the person.
     needsSignIn: Boolean(session.accessToken) && Boolean(session.needsSignIn),
     signInError: session.signInError ?? null,
+    sync: !session.syncOff,
   };
 }
 
 export async function signOut(tracker: TrackerId, provider: TrackerProvider): Promise<void> {
-  await saveSession(tracker, {});
+  await saveSession(tracker, { syncOff: (await loadSession(tracker)).syncOff });
   logger.info("tracking", `${provider.name} signed out`);
   emitTrackingChanged(tracker);
 }

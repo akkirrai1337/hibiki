@@ -860,6 +860,8 @@ export interface TrackerAccount {
   needsSignIn: boolean;
   /** Why the last sign-in did not complete, until the next attempt. */
   signInError: string | null;
+  /** Whether what is watched and filed here goes to the account on its own (on unless turned off). */
+  sync: boolean;
 }
 
 /** One title on the tracker, as its search shows it - for picking a link by hand. */

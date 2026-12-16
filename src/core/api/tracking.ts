@@ -16,7 +16,8 @@ import { dropListCache, isFresh, listGeneration, patchListCache, readListCache, 
 import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
-import { loadSession } from "../tracking/session";
+import * as live from "../tracking/liveSync";
+import { loadSession, updateSession } from "../tracking/session";
 
 export type TrackingApi = Omit<HibikiApi["tracking"], "onChanged" | "onImportProgress">;
 
@@ -215,9 +216,15 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     list,
     media,
     saveEntry,
-    getLink: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.getLink(sourceId, animeId)),
-    search: async (tracker, query) => (anilistOnly(tracker), anilist.search(query)),
-    setLink: async (tracker, sourceId, animeId, mediaId) => (anilistOnly(tracker), anilist.setLink(sourceId, animeId, mediaId)),
+    getLink: async (tracker, sourceId, animeId) => (tracker === "anilist" ? anilist.getLink(sourceId, animeId) : live.getLink(codeFlow(tracker), sourceId, animeId)),
+    search: async (tracker, query) => (tracker === "anilist" ? anilist.search(query) : live.search(codeFlow(tracker), query)),
+    setLink: async (tracker, sourceId, animeId, mediaId) =>
+      tracker === "anilist" ? anilist.setLink(sourceId, animeId, mediaId) : live.setLink(codeFlow(tracker), sourceId, animeId, mediaId),
+    setSync: async (tracker, on) => {
+      await updateSession(tracker, { syncOff: !on });
+      logger.info("tracking", `${tracker} syncing turned ${on ? "on" : "off"}`);
+      oauth.emitTrackingChanged(tracker);
+    },
     removeFromList: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.removeFromList(sourceId, animeId)),
     setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
     importLibrary: (tracker, sourceId) =>

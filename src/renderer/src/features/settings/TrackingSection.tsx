@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogIn, LogOut, ArrowDownToLine, ChevronDown, FileUp, Info, Radio, TriangleAlert } from "lucide-react";
+import { LogIn, LogOut, ArrowDownToLine, ChevronDown, FileUp, Radio, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useUiStore } from "@/stores/uiStore";
 import { SelectDropdown } from "@/components/SelectDropdown";
+import { Switch } from "@/components/Switch";
 import { hibiki } from "@/lib/hibiki";
 import { TRACKING_KEY, isTracking, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
@@ -39,6 +40,10 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
   const signIn = useMutation({
     mutationFn: () => hibiki.tracking.signIn(tracker),
     onSuccess: () => setWaiting(true),
+  });
+  const setSync = useMutation({
+    mutationFn: (on: boolean) => hibiki.tracking.setSync(tracker, on),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [TRACKING_KEY, tracker] }),
   });
   const signOut = useMutation({
     mutationFn: () => hibiki.tracking.signOut(tracker),
@@ -102,10 +107,13 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
       {/* A failure is old news once the account works. */}
       {data.signInError && (!user || data.needsSignIn) && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{t("trackers.signInFailed", { error: data.signInError })}</p>}
       {user && !data.needsSignIn && (
-        <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-          {anilist ? t("tracking.anilist.howItWorks") : t("tracking.listOnly", { name })}
-        </p>
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-text/[.04] px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-text">{t("tracking.sync.title", { name })}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">{data.sync ? t("tracking.sync.on", { name }) : t("tracking.sync.off", { name })}</p>
+          </div>
+          <Switch checked={data.sync} onChange={(on) => setSync.mutate(on)} />
+        </div>
       )}
     </SettingsRow>
   );

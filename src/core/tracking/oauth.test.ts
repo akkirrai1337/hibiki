@@ -36,6 +36,8 @@ function provider(overrides: Partial<TrackerProvider> = {}): TrackerProvider {
     refreshTokens: vi.fn(async () => ({ accessToken: "fresh", refreshToken: "refresh-2", expiresAt: Date.now() + 3_600_000 })),
     viewer: vi.fn(async () => ({ id: 7, name: "someone", avatarUrl: null })),
     media: vi.fn(),
+    search: vi.fn(),
+    entry: vi.fn(),
     save: vi.fn(),
     library: vi.fn(),
     ...overrides,

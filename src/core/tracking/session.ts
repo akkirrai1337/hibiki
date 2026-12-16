@@ -24,6 +24,9 @@ export interface TrackerSession {
   pendingState?: string | null;
   pendingVerifier?: string | null;
   signInError?: string | null;
+  /** The person turned syncing off: the app writes nothing to the account on its own. Kept across
+   * signing out and in - it is a choice about this app, not about one sign-in. */
+  syncOff?: boolean;
 }
 
 const ENCRYPTED_PREFIX = "enc:";
