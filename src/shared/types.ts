@@ -929,6 +929,12 @@ export interface TrackerLink {
   entry: { status: TrackerStatus | null; progress: number; favourite: boolean } | null;
 }
 
+/**
+ * Where a tracker's entry is on a source: the title, when it was linked before or found for sure
+ * (and is linked from then on); otherwise every name it goes by, for a search by hand.
+ */
+export type TrackerWatchTarget = { kind: "found"; animeId: string } | { kind: "search"; names: string[] };
+
 export interface TrackerImportReport {
   added: number;
   updated: number;

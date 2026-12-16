@@ -7,7 +7,7 @@
 //   nothing to send back;
 // - nothing is ever written to the tracker here.
 import { and, eq } from "drizzle-orm";
-import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport } from "@shared/types";
+import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport, TrackerListEntry, TrackerWatchTarget } from "@shared/types";
 import { library, trackerLinks } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -26,6 +26,9 @@ const getDb = () => getPlatform().db.get();
 const DETAIL_LOOKUPS = 2;
 /** Two at a time: each title is a handful of requests to the source. */
 const IMPORT_CONCURRENCY = 2;
+
+/** What other services' names are looked up for. */
+type Named = { names: string[]; year: number | null; format: string | null; malId?: number | null };
 
 export interface ImportCandidate {
   names: string[];
@@ -82,7 +85,7 @@ export interface OtherNames {
  * one comes next: the first two are what the source is searched for, and many sources are Russian
  * (their titles often carry nothing else). A year or format the list left out is taken from AniList.
  */
-export function withOtherNames(candidate: ImportCandidate, other: OtherNames): ImportCandidate {
+export function withOtherNames<T extends Named>(candidate: T, other: OtherNames): T {
   const [first, ...rest] = candidate.names;
   const names = [first, ...(other.shikimori ?? []), ...rest, ...(other.anilist?.names ?? [])].filter((name): name is string => Boolean(name?.trim()));
   return {
@@ -98,7 +101,7 @@ export function withOtherNames(candidate: ImportCandidate, other: OtherNames): I
  * MyAnimeList or a file has English and Japanese names only, and a Russian source has none of those.
  * Both are public data, asked in batches; whichever does not answer just adds nothing.
  */
-async function addOtherNames(candidates: ImportCandidate[]): Promise<ImportCandidate[]> {
+async function addOtherNames<T extends Named>(candidates: T[]): Promise<T[]> {
   const malIds = [...new Set(candidates.map((candidate) => candidate.malId).filter((id): id is number => Boolean(id)))];
   if (malIds.length === 0) return candidates;
   const [anilist, shikimori] = await Promise.all([
@@ -260,4 +263,26 @@ export async function importFile(
   const report = await importCandidates(runtime, sourceId, await addOtherNames(candidates), new Map(), onProgress);
   logger.info("tracking", `file import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   return report;
+}
+
+/**
+ * Where a list entry is on `sourceId`, to watch it: the title linked to it before, or one found for
+ * sure - linked then, so the next time needs no search (and nothing is added to the library). Found
+ * as an import finds a title, with AniList's and Shikimori's names; when it is not, every name the
+ * entry goes by, for a search by hand.
+ */
+export async function watchTarget(runtime: ImportRuntime, entry: TrackerListEntry, sourceId: string): Promise<TrackerWatchTarget> {
+  const linked = (await linkedTitles(entry.tracker, sourceId)).get(entry.mediaId);
+  if (linked) return { kind: "found", animeId: linked };
+  const [wanted] = await addOtherNames([
+    { names: [entry.title, entry.altTitle].filter((name): name is string => Boolean(name?.trim())), year: entry.year, format: entry.format, malId: entry.malId },
+  ]);
+  const found = await findOnSource(runtime, sourceId, { names: wanted.names, year: wanted.year, type: anilistFormatToType(wanted.format?.toUpperCase()) });
+  if (!found) {
+    logger.info("tracking", `watch: ${entry.tracker} ${entry.mediaId} not found for sure on ${sourceId}`);
+    return { kind: "search", names: wanted.names };
+  }
+  await writeLink({ tracker: entry.tracker, mediaId: entry.mediaId, title: entry.title }, sourceId, found.animeId);
+  logger.info("tracking", `watch: ${entry.tracker} ${entry.mediaId} found on ${sourceId} as ${found.animeId}, linked`);
+  return { kind: "found", animeId: found.animeId };
 }

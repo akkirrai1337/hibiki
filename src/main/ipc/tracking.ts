@@ -20,6 +20,7 @@ export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
   );
   ipcMain.handle(IPC.trackingImport, (_e, tracker: TrackerId, sourceId: string) => tracking.importLibrary(tracker, sourceId));
   ipcMain.handle(IPC.trackingImportFile, (_e, sourceId: string, fileName: string, content: string) => tracking.importFile(sourceId, fileName, content));
+  ipcMain.handle(IPC.trackingWatchTarget, (_e, tracker: TrackerId, mediaId: number, sourceId: string) => tracking.watchTarget(tracker, mediaId, sourceId));
   ipcMain.handle(IPC.trackingList, (_e, tracker: TrackerId, refresh?: boolean) => tracking.list(tracker, refresh === true));
   ipcMain.handle(IPC.trackingMedia, (_e, tracker: TrackerId, mediaId: number) => tracking.media(tracker, mediaId));
   ipcMain.handle(IPC.trackingSaveEntry, (_e, tracker: TrackerId, mediaId: number, change: TrackerEntryChange) => tracking.saveEntry(tracker, mediaId, change));

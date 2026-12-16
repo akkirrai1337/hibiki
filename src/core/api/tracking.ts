@@ -11,7 +11,7 @@ import { getPlatform } from "../platform";
 import { AniListAuthError } from "../tracking/anilist";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
-import { importFile, importTracker } from "../tracking/import";
+import { importFile, importTracker, watchTarget } from "../tracking/import";
 import { dropListCache, isFresh, listGeneration, patchListCache, readListCache, writeListCache } from "../tracking/listCache";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
@@ -223,6 +223,14 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     importLibrary: (tracker, sourceId) =>
       oneImport(() => (tracker === "anilist" ? anilist.importLibrary(runtime, sourceId, progress) : importTracker(codeFlow(tracker), runtime, sourceId, progress))),
     importFile: (sourceId, fileName, content) => oneImport(() => importFile(runtime, sourceId, fileName, content, progress)),
+    watchTarget: async (tracker, mediaId, sourceId) => {
+      const entry = (await list(tracker)).find((item) => item.mediaId === mediaId);
+      if (!entry) throw new Error(`${mediaId} is not on the ${tracker} list`);
+      const target = await watchTarget(runtime, entry, sourceId);
+      // A new link changes what the title page says of the tracker.
+      if (target.kind === "found") oauth.emitTrackingChanged(tracker);
+      return target;
+    },
   };
 }
 

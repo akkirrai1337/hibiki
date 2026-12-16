@@ -53,6 +53,7 @@ import type {
   TrackerId,
   TrackerImportProgress,
   TrackerImportReport,
+  TrackerWatchTarget,
   TrackerLink,
   TrackerListEntry,
   TrackerMedia,
@@ -391,6 +392,8 @@ export interface HibikiApi {
     importLibrary(tracker: TrackerId, sourceId: string): Promise<TrackerImportReport>;
     /** Brings a MyAnimeList XML export or a JSON list export into the library, matched on `sourceId`. */
     importFile(sourceId: string, fileName: string, content: string): Promise<TrackerImportReport>;
+    /** Finds a list entry's title on `sourceId` to watch it; a title found for sure is linked to the entry. */
+    watchTarget(tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;
     /** Something of `tracker` changed: its account, a link, its list. */
     onChanged(callback: (tracker: TrackerId) => void): () => void;
