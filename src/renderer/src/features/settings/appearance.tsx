@@ -29,12 +29,13 @@ export function SwatchDivider() {
   return <span aria-hidden className="mx-0.5 h-5 w-px bg-text/[.12]" />;
 }
 
-export function AccentSwatch({ color, active, onClick }: { color: string; active: boolean; onClick: () => void }) {
+export function AccentSwatch({ color, label, active, onClick }: { color: string; label?: string; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      title={color}
+      title={label ?? color}
+      aria-label={label ?? color}
       aria-pressed={active}
       style={{ backgroundColor: color }}
       className={cn(SWATCH, "shadow-[inset_0_0_0_1px_rgb(var(--color-text)/0.14)]", active && SWATCH_ACTIVE)}

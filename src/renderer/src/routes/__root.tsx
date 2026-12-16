@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUiStore } from "@/stores/uiStore";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
-import { applyAccentColor, applyBackgroundTheme, DEFAULT_MOBILE_ACCENT, DEFAULT_MOBILE_ACCENT_LIGHT, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss } from "@/lib/theme";
+import { applyAccentColor, applyBackgroundTheme, MONO_ACCENT, BACKGROUND_THEME_PRESETS, CUSTOM_BACKGROUND_THEME_ID, customBackgroundGradientCss } from "@/lib/theme";
 import { SettingsModal } from "@/features/settings/SettingsModal";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { TitleBar } from "@/components/TitleBar";
@@ -165,8 +165,7 @@ function RootLayoutContent() {
 
   // No pick yet: the CSS pink on desktop, white on the phone (black in its light theme).
   useEffect(() => {
-    const mobileDefault = theme === "light" ? DEFAULT_MOBILE_ACCENT_LIGHT : DEFAULT_MOBILE_ACCENT;
-    applyAccentColor(accentColor ?? (isMobile ? mobileDefault : null), theme);
+    applyAccentColor(accentColor ?? (isMobile ? MONO_ACCENT : null), theme);
   }, [accentColor, theme]);
   const backgroundTheme = useUiStore((s) => s.backgroundTheme);
   useEffect(() => { applyBackgroundTheme(backgroundTheme); }, [backgroundTheme, applyBackgroundTheme]);

@@ -186,10 +186,6 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
         </aside>
         <div ref={contentRef} className="min-w-0 flex-1 overflow-y-auto">
           <div className="max-w-[780px] px-10 pb-10 pt-8">
-            <div className="mb-7">
-              <h2 className="text-[22px] font-bold tracking-tight text-text">{category.label}</h2>
-              <p className="mt-1 text-[13.5px] text-muted">{t(`settings.descriptions.${category.id}`)}</p>
-            </div>
             <SettingsCategoryContent id={category.id} />
           </div>
         </div>

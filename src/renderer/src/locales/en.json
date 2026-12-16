@@ -805,7 +805,8 @@
       "backgroundThemeCustom": "Custom",
       "backgroundThemeCustomFrom": "Start color",
       "backgroundThemeCustomTo": "End color",
-      "customColor": "Custom color"
+      "customColor": "Custom color",
+      "monoAccent": "Plain (white or black, follows the theme)"
     },
     "general": "General",
     "language": "Language",
@@ -971,18 +972,6 @@
       "watching": "Watching",
       "accounts": "Accounts",
       "system": "System"
-    },
-    "descriptions": {
-      "appearance": "Theme, accent color and app background. Changes apply right away.",
-      "language": "The language of the interface.",
-      "home": "How titles are sorted on the home page.",
-      "player": "Skipping openings, marking episodes watched and picture quality.",
-      "network": "Cache, downloads, proxy and traffic.",
-      "tracking": "Tracker accounts, list import and sync between devices.",
-      "general": "Discord, catalog loading and app updates.",
-      "data": "Back up your data and restore it.",
-      "diagnostics": "Logs and memory use, for bug reports.",
-      "about": "Version, updates and project links."
     }
   },
   "update": {
