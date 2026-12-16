@@ -7,7 +7,7 @@ import { useArtSource } from "@/lib/titleLogo";
  * goes without.
  */
 export function TitleLogoImage({ url, className, imageClassName }: { url: string | null | undefined; className: string; imageClassName: string }) {
-  const { ref, src, onLoad, visible } = useArtSource(url, "logo");
+  const { ref, src, onLoad, onError, visible } = useArtSource(url, "logo");
   if (!url) return null;
   return <div ref={ref} className={cn("pointer-events-none !hidden dark:!flex", className)}>
     {src && <img
@@ -15,6 +15,7 @@ export function TitleLogoImage({ url, className, imageClassName }: { url: string
       src={src}
       alt=""
       onLoad={onLoad}
+      onError={onError}
       className={cn("drop-shadow-[0_2px_14px_rgba(0,0,0,.6)] transition-opacity duration-500 ease-out motion-reduce:transition-none", imageClassName, visible ? "opacity-100" : "opacity-0")}
     />}
   </div>;

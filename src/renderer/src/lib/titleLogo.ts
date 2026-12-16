@@ -15,11 +15,15 @@ function useCacheOnly() {
 
 // Keep already displayed art when the connection changes. Never assign a new network
 // src while saving data, even when React Query still has the artwork URLs.
+// The art comes resized through wsrv.nl. When that proxy fails (down, or blocked on the network)
+// the original is shown instead - heavier, but the page keeps its art - and nothing once that fails too.
 export function useArtSource(url: string | null | undefined, kind: "banner" | "logo") {
   const cacheOnly = useCacheOnly();
   const [element, ref] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState(0);
   const [loaded, setLoaded] = useState<{ url: string; src: string }>();
+  const [failure, setFailure] = useState<{ url: string; stage: 1 | 2 }>();
+  const stage = url && failure?.url === url ? failure.stage : 0;
   useLayoutEffect(() => {
     if (!element) return;
     const measure = () => setWidth(element.getBoundingClientRect().width * window.devicePixelRatio);
@@ -33,9 +37,15 @@ export function useArtSource(url: string | null | undefined, kind: "banner" | "l
     };
   }, [element]);
   const src = cacheOnly ? (loaded?.url === url ? loaded?.src : undefined)
-    : url && width > 0 ? artworkUrl(url, kind, width, isMobile) : undefined;
+    : !url || stage === 2 ? undefined
+    : stage === 1 ? url
+    : width > 0 ? artworkUrl(url, kind, width, isMobile) : undefined;
   const onLoad = () => { if (url && src) setLoaded({ url, src }); };
-  return { ref, src, onLoad, visible: !!src && loaded?.src === src };
+  const onError = () => {
+    // Saving data: no new download, not even the original.
+    if (url && !cacheOnly) setFailure({ url, stage: stage === 0 ? 1 : 2 });
+  };
+  return { ref, src, onLoad, onError, visible: !!src && loaded?.src === src };
 }
 
 /** The logo for a title's heading (null when there is none) and whether it is still being looked for. */
