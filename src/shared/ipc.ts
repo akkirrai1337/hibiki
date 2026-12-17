@@ -10,6 +10,7 @@ export const IPC = {
   sourceCachedTitles: "source:cachedTitles",
   sourceCachedPlaybackGroups: "source:cachedPlaybackGroups",
   sourcePlaybackGroups: "source:playbackGroups",
+  sourceGroupEpisodes: "source:groupEpisodes",
   sourcePlayerLinks: "source:playerLinks",
   sourceResolvePlayerLink: "source:resolvePlayerLink",
   sourceSkipTimes: "source:skipTimes",

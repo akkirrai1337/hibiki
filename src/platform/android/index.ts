@@ -120,7 +120,8 @@ export async function createAndroidPlatform(version: string): Promise<{ platform
           case "search": return (await HibikiApk.search({ sourceId, request: args[0] ?? {} })).items;
           case "latest": return (await HibikiApk.latest({ sourceId, limit: Number(args[0] ?? 24) })).items;
           case "getById": return HibikiApk.getById({ sourceId, id: String(args[0]) });
-          case "getPlaybackGroups": return (await HibikiApk.playbackGroups({ sourceId, titleId: String(args[0]) })).items;
+          case "getPlaybackGroups": return (await HibikiApk.playbackGroups({ sourceId, titleId: String(args[0]), lazy: (args[1] as { lazy?: boolean } | undefined)?.lazy === true })).items;
+          case "getGroupEpisodes": return (await HibikiApk.groupEpisodes({ sourceId, titleId: String(args[0]), groupId: String(args[1]) })).items;
           // (titleId, groupId, episodeId): an Aniyomi episode is found by its own id; the title is
           // for reading its number and name when the episode list hasn't been loaded this run.
           case "getPlayerLinks": return (await HibikiApk.playerLinks({ sourceId, titleId: String(args[0]), episodeId: String(args[2]) })).items;

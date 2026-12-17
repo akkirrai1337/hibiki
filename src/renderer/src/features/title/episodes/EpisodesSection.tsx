@@ -23,7 +23,7 @@ let phoneGridHasOpened = false;
 
 /** The episode list: its heading and controls (dub, view, order, the download picker), the grid, and the phone's fold. */
 export function EpisodesSection({
-  sourceId, animeId, groups, activeGroup, groupsQuery, setActiveGroupId, continueTarget, progressByEpisode, invalidateProgress,
+  sourceId, animeId, groups, activeGroup, groupsQuery, groupLoading, groupError, setActiveGroupId, continueTarget, progressByEpisode, invalidateProgress,
   downloads, downloadedEpisodeIds, episodesView, setEpisodesView, episodesNewestFirst, setEpisodesNewestFirst, episodesExpanded, setEpisodesExpanded,
   picking, orderedEpisodes, setDownloadEpisode, animeTitle, posterUrl, restoreScroll,
 }: {
@@ -32,6 +32,9 @@ export function EpisodesSection({
   groups: PlaybackGroup[];
   activeGroup: PlaybackGroup | undefined;
   groupsQuery: ReturnType<typeof usePlaybackGroups>;
+  /** The open group's episodes are still being asked for (a season listed on its own). */
+  groupLoading: boolean;
+  groupError: Error | null;
   setActiveGroupId: (id: string) => void;
   continueTarget: ContinueTarget | null;
   progressByEpisode: Map<string, WatchProgress>;
@@ -156,8 +159,9 @@ export function EpisodesSection({
           )}
         </div>
       </div>}
-      {groupsQuery.isLoading && <div className="text-sm text-muted">{t("detail.loadingEpisodes")}</div>}
+      {(groupsQuery.isLoading || groupLoading) && <div className="text-sm text-muted">{t("detail.loadingEpisodes")}</div>}
       {groupsQuery.isError && <ErrorBanner message={(groupsQuery.error as Error).message} />}
+      {!groupsQuery.isError && groupError && <ErrorBanner message={groupError.message} />}
       {groups.length === 0 && !groupsQuery.isLoading && !groupsQuery.isError && <div className="text-sm text-muted">{t("detail.noEpisodesYet")}</div>}
       {activeGroup && <div ref={range.ref} style={range.style} aria-busy={!showGrid || undefined} className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
         {showGrid ? episodes.slice(range.start, range.end).map((ep) => (

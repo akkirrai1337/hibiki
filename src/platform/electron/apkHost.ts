@@ -225,7 +225,8 @@ export function apkSourcesPort(host: ApkHostProcess): ApkSourcesPort {
         case "search": return items(sourceId, "search", { request: args[0] ?? {} });
         case "latest": return items(sourceId, "latest", { limit: Number(args[0] ?? 24) });
         case "getById": return call(sourceId, "getById", { id: String(args[0]) });
-        case "getPlaybackGroups": return items(sourceId, "playbackGroups", { titleId: String(args[0]) });
+        case "getPlaybackGroups": return items(sourceId, "playbackGroups", { titleId: String(args[0]), lazy: (args[1] as { lazy?: boolean } | undefined)?.lazy === true });
+        case "getGroupEpisodes": return items(sourceId, "groupEpisodes", { titleId: String(args[0]), groupId: String(args[1]) });
         // (titleId, groupId, episodeId): an Aniyomi episode is found by its own id; the title is
         // for reading its number and name when the episode list hasn't been loaded this run.
         case "getPlayerLinks": return items(sourceId, "playerLinks", { titleId: String(args[0]), episodeId: String(args[2]) });

@@ -28,6 +28,7 @@ import type {
   LibraryEntry,
   MarketplaceExtension,
   PlaybackGroup,
+  Episode,
   PlayerLink,
   PlayerLinkPreference,
   SkipTimesResult,
@@ -86,6 +87,8 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.sourceCachedPlaybackGroups, sourceId, titleId),
     playbackGroups: (sourceId: string, titleId: string): Promise<PlaybackGroup[]> =>
       ipcRenderer.invoke(IPC.sourcePlaybackGroups, sourceId, titleId),
+    groupEpisodes: (sourceId: string, titleId: string, groupId: string): Promise<Episode[]> =>
+      ipcRenderer.invoke(IPC.sourceGroupEpisodes, sourceId, titleId, groupId),
     playerLinks: (sourceId: string, titleId: string, groupId: string, episodeId: string, preference?: PlayerLinkPreference): Promise<PlayerLink[]> =>
       ipcRenderer.invoke(IPC.sourcePlayerLinks, sourceId, titleId, groupId, episodeId, preference),
     resolvePlayerLink: (link: PlayerLink, options?: { dataSaver?: boolean }): Promise<PlayerLink[]> =>

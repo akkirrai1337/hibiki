@@ -128,6 +128,7 @@
     "nextEpisodeOn": "Новая серия {{date}}",
     "addToLibrary": "Добавить в библиотеку",
     "removeFromLibrary": "Убрать из библиотеки",
+    "filler": "Филлер",
     "episodeFallback": "Эпизод {{number}}",
     "downloadDialog": {
       "title": "Скачать серию",

@@ -1,5 +1,5 @@
 import type { HibikiApi } from "@shared/hibikiApi";
-import type { AnimeTitle, PlaybackGroup } from "@shared/types";
+import type { AnimeTitle, Episode, PlaybackGroup } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { openSite, solveChallenge } from "../extensions/cloudflare";
 import { logger } from "../logger";
@@ -12,6 +12,12 @@ import { forCache, mergeKnownExtras, withExtras } from "../titleParts";
 
 /** Everything `window.hibiki.sources` asks of an installed source: catalog, playback, account. */
 export type SourcesApi = Omit<HibikiApi["sources"], "repositories" | "marketplace" | "install" | "uninstall" | "installedVersions" | "missingSources" | "migration" | "onChanged">;
+
+/** Pending groups filled with the episodes known for them; still pending, as those may be out of date. */
+function withKnownEpisodes(groups: PlaybackGroup[], known: PlaybackGroup[]): PlaybackGroup[] {
+  const byId = new Map(known.map((group) => [group.id, group.episodes]));
+  return groups.map((group) => group.pending && group.episodes.length === 0 ? { ...group, episodes: byId.get(group.id) ?? [] } : group);
+}
 
 export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
   return {
@@ -70,9 +76,13 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
       titleLogoFor(sourceId, animeId, async () => (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getTitleCore(sourceId, animeId).catch(() => null))),
     cachedPlaybackGroups: (sourceId, titleId) => getCachedPlaybackGroupsEntry(sourceId, titleId),
 
+    // Lazily where the source can: a season listed `pending` keeps the episodes cached for it, so the
+    // page has them at once while it asks for the season (groupEpisodes below).
     async playbackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
       try {
-        const groups = await runtime.getPlaybackGroups(sourceId, titleId);
+        const listed = await runtime.getPlaybackGroups(sourceId, titleId, { lazy: true });
+        const known = listed.some((group) => group.pending) ? await getCachedPlaybackGroups(sourceId, titleId) : null;
+        const groups = known ? withKnownEpisodes(listed, known) : listed;
         await cachePlaybackGroups(sourceId, titleId, groups);
         return groups;
       } catch (err) {
@@ -80,6 +90,14 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
         if (cached) return cached;
         throw err;
       }
+    },
+    async groupEpisodes(sourceId: string, titleId: string, groupId: string): Promise<Episode[]> {
+      const episodes = await runtime.getGroupEpisodes(sourceId, titleId, groupId);
+      const cached = await getCachedPlaybackGroups(sourceId, titleId);
+      if (cached?.some((group) => group.id === groupId)) {
+        await cachePlaybackGroups(sourceId, titleId, cached.map((group) => group.id === groupId ? { ...group, episodes, pending: false } : group));
+      }
+      return episodes;
     },
     playerLinks: (sourceId, titleId, groupId, episodeId, preference) => runtime.getPlayerLinks(sourceId, titleId, groupId, episodeId, preference),
     resolvePlayerLink: (link) => runtime.resolvePlayerLink(link),

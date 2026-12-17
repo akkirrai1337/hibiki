@@ -34,6 +34,7 @@ import type {
   LibraryEntry,
   MarketplaceExtension,
   PlaybackGroup,
+  Episode,
   PlayerLink,
   PlayerLinkPreference,
   SkipTimesResult,
@@ -122,7 +123,9 @@ export interface HibikiApi {
     titleExtras(sourceId: string, id: string): Promise<TitleExtras | null>;
     cachedTitles(keys: Array<{ sourceId: string; animeId: string }>): Promise<Record<string, CachedAnimeEntry>>;
     cachedPlaybackGroups(sourceId: string, titleId: string): Promise<CachedPlaybackGroupsEntry | null>;
+    /** A source that can lists its seasons alone, `pending`: their episodes come from groupEpisodes. */
     playbackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]>;
+    groupEpisodes(sourceId: string, titleId: string, groupId: string): Promise<Episode[]>;
     playerLinks(sourceId: string, titleId: string, groupId: string, episodeId: string, preference?: PlayerLinkPreference): Promise<PlayerLink[]>;
     resolvePlayerLink(link: PlayerLink, options?: { dataSaver?: boolean }): Promise<PlayerLink[]>;
     /** Opening/ending times from AniSkip for an episode its source marks none in. */

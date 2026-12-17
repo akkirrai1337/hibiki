@@ -11,7 +11,7 @@ import * as schema from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
 import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
-import type { AnimeTitle, RelatedAnimeTitle, TitleExtras } from "@shared/types";
+import type { AnimeTitle, Episode, PlaybackGroup, RelatedAnimeTitle, TitleExtras } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { getCachedAnime } from "../offlineCache";
 import { createSourcesApi } from "./sources";
@@ -26,7 +26,7 @@ const sqlByTag = Object.fromEntries(
 
 const similar = (...ids: string[]): RelatedAnimeTitle[] => ids.map((id) => ({ id, title: `Title ${id}` }));
 
-async function setup(runtimeParts: Partial<Record<"getById" | "getTitleCore" | "getTitleExtras", unknown>>) {
+async function setup(runtimeParts: Partial<Record<"getById" | "getTitleCore" | "getTitleExtras" | "getPlaybackGroups" | "getGroupEpisodes", unknown>>) {
   const sqlite = new DatabaseSync(":memory:");
   const values = (sql: string, params: unknown[]) => sqlite.prepare(sql).all(...(params as SQLInputValue[])).map((row) => Object.values(row));
   const db = drizzle(async (sql, params, method) => {
@@ -98,5 +98,32 @@ describe("the title page's two-part load", () => {
     await api.getById("src", "1", { extras: false });
     expect(await api.titleExtras("src", "1")).toBeNull();
     expect((await getCachedAnime("src", "1"))?.extrasPending).toBe(true);
+  });
+});
+
+describe("seasons listed lazily", () => {
+  const episode = (n: number): Episode => ({ id: `e${n}`, number: n, title: `Episode ${n}` });
+  const listed: PlaybackGroup[] = [
+    { id: "season-1", title: "Season 1", episodes: [], pending: true },
+    { id: "season-2", title: "Season 2", episodes: [], pending: true },
+  ];
+
+  it("fills a pending season with the episodes cached for it and keeps it pending", async () => {
+    const api = await setup({ getPlaybackGroups: async () => listed, getGroupEpisodes: async () => [episode(1), episode(2)] });
+    await api.playbackGroups("src", "1");
+    await api.groupEpisodes("src", "1", "season-1");
+    const again = await api.playbackGroups("src", "1");
+    expect(again.find((group) => group.id === "season-1")).toMatchObject({ pending: true, episodes: [episode(1), episode(2)] });
+    expect(again.find((group) => group.id === "season-2")?.episodes).toEqual([]);
+  });
+
+  it("caches a loaded season as complete", async () => {
+    const getPlaybackGroups = vi.fn(async () => listed);
+    const api = await setup({ getPlaybackGroups, getGroupEpisodes: async () => [episode(1)] });
+    await api.playbackGroups("src", "1");
+    await api.groupEpisodes("src", "1", "season-2");
+    expect(getPlaybackGroups).toHaveBeenCalledWith("src", "1", { lazy: true });
+    const cached = await api.cachedPlaybackGroups("src", "1");
+    expect(cached?.groups.find((group) => group.id === "season-2")).toMatchObject({ pending: false, episodes: [episode(1)] });
   });
 });

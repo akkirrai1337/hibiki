@@ -1,5 +1,7 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
+import type { PlaybackGroup } from "@shared/types";
 
 export function playbackGroupsQueryOptions(sourceId: string, animeId: string, staleTime?: number) {
   return queryOptions({
@@ -34,4 +36,32 @@ export function usePlaybackGroups(sourceId: string, animeId: string, staleTime?:
     placeholderData: cached.data?.groups,
     enabled,
   });
+}
+
+/**
+ * A group listed `pending` (an APK source's season, listed alone) with its episodes, asked for once
+ * something on screen shows it: the page's open season, the one being watched. They also go into the
+ * shared groups query, so every screen reading it has them. Any other group comes back as it is.
+ */
+export function usePendingGroup(sourceId: string, animeId: string, group: PlaybackGroup | undefined, staleTime?: number) {
+  const queryClient = useQueryClient();
+  const groupId = group?.id;
+  const pending = group?.pending === true;
+  const query = useQuery({
+    queryKey: ["groupEpisodes", sourceId, animeId, groupId],
+    queryFn: () => hibiki.sources.groupEpisodes(sourceId, animeId, groupId!),
+    enabled: pending && groupId !== undefined,
+    staleTime,
+  });
+  const episodes = query.data;
+  useEffect(() => {
+    if (!episodes || !pending || groupId === undefined) return;
+    queryClient.setQueryData<PlaybackGroup[]>(["playbackGroups", sourceId, animeId], (groups) =>
+      groups?.map((candidate) => (candidate.id === groupId ? { ...candidate, episodes, pending: false } : candidate)));
+  }, [queryClient, sourceId, animeId, groupId, episodes, pending]);
+  const filled = group && pending && episodes ? { ...group, episodes, pending: false } : group;
+  // Still to come: nothing of it known yet, and the request for it under way.
+  const loading = pending && !episodes && (group?.episodes.length ?? 0) === 0 && query.isFetching;
+  const error = pending && !episodes && (group?.episodes.length ?? 0) === 0 ? query.error : null;
+  return { group: filled, loading, error };
 }

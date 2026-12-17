@@ -16,6 +16,7 @@ export function registerSourceHandlers(runtime: ExtensionRuntime): void {
   ipcMain.handle(IPC.sourceCachedTitles, (_e, keys: Array<{ sourceId: string; animeId: string }>) => sources.cachedTitles(keys));
   ipcMain.handle(IPC.sourceCachedPlaybackGroups, (_e, sourceId: string, titleId: string) => sources.cachedPlaybackGroups(sourceId, titleId));
   ipcMain.handle(IPC.sourcePlaybackGroups, (_e, sourceId: string, titleId: string) => sources.playbackGroups(sourceId, titleId));
+  ipcMain.handle(IPC.sourceGroupEpisodes, (_e, sourceId: string, titleId: string, groupId: string) => sources.groupEpisodes(sourceId, titleId, groupId));
   ipcMain.handle(
     IPC.sourcePlayerLinks,
     (_e, sourceId: string, titleId: string, groupId: string, episodeId: string, preference?: PlayerLinkPreference) =>
