@@ -43,31 +43,37 @@ export interface MobileQuickActionsProps {
   toggleFill: () => void;
 }
 
-/** The row under the seek bar: what is reached for while watching, one tap each, as on YouTube. */
+/**
+ * The row under the seek bar: what is reached for while watching, one tap each, as on YouTube - round
+ * icon buttons, their names for the screen reader. The dub alone keeps its words: which one is
+ * playing is the point of it.
+ */
 export function MobileQuickActions({ openEpisodes, dub, subtitlesOn, toggleSubtitles, videoFill, toggleFill }: MobileQuickActionsProps) {
   const { t } = useTranslation();
   return (
     <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
-      {openEpisodes && <QuickPill icon={ListVideo} label={t("detail.episodes")} onClick={openEpisodes} />}
-      {dub && <QuickPill icon={Mic} label={dub.title} onClick={dub.open} wide />}
-      {toggleSubtitles && <QuickPill icon={Captions} label={t("watch.settings.subtitles")} onClick={toggleSubtitles} active={subtitlesOn} />}
-      <QuickPill icon={videoFill ? Shrink : Expand} label={t("watch.player.fillToggle")} onClick={toggleFill} active={videoFill} />
+      {openEpisodes && <QuickPill icon={ListVideo} label={t("detail.episodes")} onClick={openEpisodes} iconOnly />}
+      {dub && <QuickPill icon={Mic} label={dub.title} onClick={dub.open} />}
+      {toggleSubtitles && <QuickPill icon={Captions} label={t("watch.settings.subtitles")} onClick={toggleSubtitles} active={subtitlesOn} iconOnly />}
+      <QuickPill icon={videoFill ? Shrink : Expand} label={t("watch.player.fillToggle")} onClick={toggleFill} active={videoFill} iconOnly />
     </div>
   );
 }
 
-function QuickPill({ icon: Icon, label, onClick, active, wide }: { icon: typeof Mic; label: string; onClick: () => void; active?: boolean; wide?: boolean }) {
+function QuickPill({ icon: Icon, label, onClick, active, iconOnly }: { icon: typeof Mic; label: string; onClick: () => void; active?: boolean; iconOnly?: boolean }) {
   return (
     <button
       onClick={(e) => { stop(e); onClick(); }}
       aria-pressed={active}
+      aria-label={iconOnly ? label : undefined}
       className={cn(
-        "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
+        "flex h-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold transition-colors",
+        iconOnly ? "w-9" : "gap-2 px-3.5",
         active ? "bg-white text-black active:bg-white/85" : "bg-white/14 text-white active:bg-white/24",
       )}
     >
       <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={2} />
-      <span className={cn("truncate", wide && "max-w-[11rem]")}>{label}</span>
+      {!iconOnly && <span className="max-w-[11rem] truncate">{label}</span>}
     </button>
   );
 }
