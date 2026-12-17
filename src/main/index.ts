@@ -224,8 +224,8 @@ function createWindow(): void {
   mainWindow.on("leave-full-screen", () => mainWindow?.webContents.send(IPC.windowFullScreenChanged, false));
 
   if (VITE_DEV_SERVER_URL) {
-    mainWindow.webContents.on("console-message", (_e, level, message, line, sourceId) => {
-      console.log(`[renderer:${level}] ${message} (${sourceId}:${line})`);
+    mainWindow.webContents.on("console-message", ({ level, message, lineNumber, sourceId }) => {
+      console.log(`[renderer:${level}] ${message} (${sourceId}:${lineNumber})`);
     });
   }
 
