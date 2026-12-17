@@ -12,13 +12,6 @@ export interface ContinueWatchingSlot {
   anime: AnimeTitle | null | undefined;
 }
 
-// Shared by the home page, the profile page's own "continue watching" row, and the full history
-// page (a bigger `limit`) - they show the same underlying data, so this fetches it once per limit
-// under query keys every caller agrees on: react-query's cache means whichever page loads first
-// does the actual work for that limit, and another caller asking for the same limit reads it back
-// instantly instead of re-running its own redundant getById calls per title. The limit is part of
-// the key (not a separate query) so a delete's `invalidateQueries({queryKey: ["recent-progress"]})`
-// (a prefix match) still reaches every limit currently in use, not just one.
 /** How long a cached title stays good enough to draw a card from without asking the source again.
  * A day, because the fields a card shows don't change - this is "check back eventually in case a
  * source rewrote a title's name or artwork", not a freshness requirement. */
@@ -38,8 +31,7 @@ function distinctTitles(rows: WatchProgress[]): WatchProgress[] {
 /**
  * Title metadata for a set of progress rows, keyed "sourceId:titleId".
  *
- * Shared by both hooks below deliberately: they each used to carry their own copy of this, which
- * is exactly how the on-disk cache ended up wired into one of them and not the other. A card shows
+ * A card shows
  * four things - name, poster, type, year - and none of them change over a title's life, while
  * fetching them costs a full getById: three requests and ~56KB per card, on every launch.
  *
@@ -141,9 +133,29 @@ function groupHistory(rows: HistoryRow[]) {
   return items;
 }
 
+// React Query deduplicates episodes by title. Combine the distinct titles mounted
+// in one render into a single SQLite call, without reading off-screen metadata.
+function createTitleReader() {
+  type Key = { sourceId: string; animeId: string };
+  let pending: { keys: Key[]; result: Promise<Record<string, CachedAnimeEntry>> } | undefined;
+  return async ({ sourceId, titleId }: HistoryRow) => {
+    if (!pending) {
+      const keys: Key[] = [];
+      const result = Promise.resolve().then(() => {
+        pending = undefined;
+        return hibiki.sources.cachedTitles(keys);
+      });
+      pending = { keys, result };
+    }
+    pending.keys.push({ sourceId, animeId: titleId });
+    const entries = await pending.result;
+    return entries[`${sourceId}:${titleId}`] ?? null;
+  };
+}
+
 export function useWatchHistory(limit: number) {
   const recent = useQuery({ queryKey: ["recent-progress", "history", limit], queryFn: () => hibiki.progress.listHistory(limit) });
-  const { cachedTitles, ready } = useCachedTitles(recent.data ?? []);
+  const readTitle = useMemo(createTitleReader, []);
   const rows = useMemo(() => groupHistory(recent.data ?? []), [recent.data]);
-  return { rows, loading: recent.isLoading, cachedTitles, ready };
+  return { rows, loading: recent.isLoading, readTitle };
 }
