@@ -145,12 +145,6 @@ public class HibikiNetPlugin extends Plugin {
         call.resolve(result);
     }
 
-    @PluginMethod
-    public void bridgeResolve(PluginCall call) {
-        BridgeQueue.complete(call.getString("id"), call.getString("body", ""));
-        call.resolve();
-    }
-
     private static Map<String, String> toMap(JSObject object) {
         Map<String, String> map = new HashMap<>();
         if (object == null) return map;
