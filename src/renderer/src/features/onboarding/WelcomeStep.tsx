@@ -4,11 +4,11 @@ import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import appIcon from "@/assets/app-icon.svg";
 import { LOCALES, setLocale } from "@/lib/i18n";
-import { Check } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { LanguageSelect } from "./LanguageSelect";
 import { PrimaryButton } from "./parts";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
+const LANGUAGES = LOCALES.map(({ code, nativeName }) => ({ value: code, label: nativeName, lang: code }));
 
 /** `intro`: the app's very first screen, whose parts ease in; coming Back to it, it is simply there. */
 /** `onSkipAll`: straight into the app, every later step left at its default. */
@@ -39,28 +39,15 @@ export function WelcomeStep({ intro, onNext, onSkipAll }: { intro: boolean; onNe
           <div aria-hidden className="pointer-events-none absolute -inset-x-24 -inset-y-12 -z-10" style={{ background: "radial-gradient(closest-side, rgb(var(--color-bg) / .92) 55%, rgb(var(--color-bg) / 0))" }} />
           <motion.h1 {...rise(0.12)} className="text-6xl font-bold leading-none tracking-[-.045em] text-text mobile:text-[48px]">hibiki</motion.h1>
           <motion.p {...rise(0.2)} className="mt-4 text-[15px] leading-relaxed text-text/75">{t("onboarding.welcome.lead")}</motion.p>
-          {/* Three languages fit as chips: all of them seen at once, one tap away. */}
-          <motion.div {...rise(0.28)} role="radiogroup" aria-label={t("onboarding.welcome.language")} className="mt-7 flex flex-wrap justify-center gap-1.5">
-            {LOCALES.map(({ code, nativeName }) => {
-              const active = i18n.language === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  lang={code}
-                  onClick={() => setLocale(code)}
-                  className={cn(
-                    "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                    active ? "bg-text text-bg" : "bg-text/[.07] text-muted hover:bg-text/[.12] hover:text-text",
-                  )}
-                >
-                  {active && <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.75} />}
-                  {nativeName}
-                </button>
-              );
-            })}
+          {/* A list, not chips: it has to hold however many languages the app grows to. The icon in it names
+              it, so no separate label sits off-centre above it. */}
+          <motion.div {...rise(0.28)} className="mt-7 w-full max-w-[16rem]">
+            <LanguageSelect
+              label={t("onboarding.welcome.language")}
+              options={LANGUAGES}
+              value={LANGUAGES.find(({ value }) => value === i18n.language)?.value ?? LANGUAGES[0].value}
+              onChange={setLocale}
+            />
           </motion.div>
           <motion.div {...rise(0.36)} className="mt-7 flex w-full flex-col items-center gap-2">
             <PrimaryButton onClick={onNext} className="px-10">{t("onboarding.getStarted")}</PrimaryButton>
