@@ -1,5 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
+
+export function playbackGroupsQueryOptions(sourceId: string, animeId: string, staleTime?: number) {
+  return queryOptions({
+    queryKey: ["playbackGroups", sourceId, animeId],
+    queryFn: () => hibiki.sources.playbackGroups(sourceId, animeId),
+    staleTime,
+    gcTime: Math.min(30 * 60 * 1000, Math.max(5 * 60 * 1000, staleTime ?? 0)),
+  });
+}
 
 /**
  * Paints an episode list from SQLite immediately when one is available, while the live source
@@ -21,12 +30,8 @@ export function usePlaybackGroups(sourceId: string, animeId: string, staleTime?:
   });
 
   return useQuery({
-    queryKey: ["playbackGroups", sourceId, animeId],
+    ...playbackGroupsQueryOptions(sourceId, animeId, staleTime),
     placeholderData: cached.data?.groups,
-    staleTime,
-    // Kept at least as long as it is fresh, so leaving the page and coming back reuses it.
-    gcTime: Math.min(30 * 60 * 1000, Math.max(5 * 60 * 1000, staleTime ?? 0)),
     enabled,
-    queryFn: () => hibiki.sources.playbackGroups(sourceId, animeId),
   });
 }

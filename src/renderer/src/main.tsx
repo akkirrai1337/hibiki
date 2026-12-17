@@ -4,12 +4,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { RouterProvider, createHashHistory, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { preloadHomePage } from "./routes/__root";
 import "./lib/i18n";
 import { startNetworkSync } from "./lib/networkSync";
 import { startHistorySync } from "./lib/historySync";
 import { startNewEpisodeChecks } from "./lib/newEpisodes";
 import { startActiveDownloads } from "./stores/activeDownloadsStore";
 import "./styles/globals.css";
+
+// Parse Home while the router and the initial source lookup get started.
+void preloadHomePage().catch(() => {});
 
 const queryClient = new QueryClient({
   // refetchOnWindowFocus defaults to true in react-query - meant for a browser tab that's been

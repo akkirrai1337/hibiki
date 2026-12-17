@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowDown01, ArrowDown10, ArrowUpDown, ChevronDown, Download, LayoutGrid, List, Mic, SlidersHorizontal } from "lucide-react";
@@ -8,6 +8,7 @@ import { hibiki } from "@/lib/hibiki";
 import { isGenericDubTitle } from "@/lib/dubTitle";
 import { cn } from "@/lib/cn";
 import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
+import { useHoverPreview } from "@/lib/useHoverPreview";
 import { isMobile } from "@/lib/mobile";
 import type { usePlaybackGroups } from "@/lib/playbackGroups";
 import type { DownloadProgress, Episode, PlaybackGroup, WatchProgress } from "@shared/types";
@@ -18,11 +19,13 @@ import { FOLDED_COUNT, foldEpisodes } from "./episodeOrder";
 import { DesktopPickerBar } from "./PickerBars";
 import type { useEpisodePicking } from "./useEpisodePicking";
 
+let phoneGridHasOpened = false;
+
 /** The episode list: its heading and controls (dub, view, order, the download picker), the grid, and the phone's fold. */
 export function EpisodesSection({
   sourceId, animeId, groups, activeGroup, groupsQuery, setActiveGroupId, continueTarget, progressByEpisode, invalidateProgress,
   downloads, downloadedEpisodeIds, episodesView, setEpisodesView, episodesNewestFirst, setEpisodesNewestFirst, episodesExpanded, setEpisodesExpanded,
-  picking, orderedEpisodes, setDownloadEpisode, animeTitle, posterUrl,
+  picking, orderedEpisodes, setDownloadEpisode, animeTitle, posterUrl, restoreScroll,
 }: {
   sourceId: string;
   animeId: string;
@@ -46,9 +49,26 @@ export function EpisodesSection({
   setDownloadEpisode: (episodes: Episode | Episode[]) => void;
   animeTitle: string;
   posterUrl: string | null;
+  restoreScroll: boolean;
 }) {
   const { t } = useTranslation();
+  const hoverPreview = useHoverPreview();
   const queryClient = useQueryClient();
+  const [gridReady, setGridReady] = useState(() => !isMobile || phoneGridHasOpened || restoreScroll);
+  const showGrid = gridReady || restoreScroll;
+  useEffect(() => {
+    if (!activeGroup) return;
+    if (showGrid) {
+      if (isMobile) phoneGridHasOpened = true;
+      return;
+    }
+    // Give the title header and its Watch button a frame before building the first grid of
+    // episode links and context menus. The reserved rows keep the rest of the page in place.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => startTransition(() => setGridReady(true)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeGroup, showGrid]);
   const episodes = foldEpisodes(orderedEpisodes, episodesExpanded);
   const range = useEpisodeWindow(episodes.length, episodesView);
   const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode, startDrag, extendDrag } = picking;
@@ -139,10 +159,11 @@ export function EpisodesSection({
       {groupsQuery.isLoading && <div className="text-sm text-muted">{t("detail.loadingEpisodes")}</div>}
       {groupsQuery.isError && <ErrorBanner message={(groupsQuery.error as Error).message} />}
       {groups.length === 0 && !groupsQuery.isLoading && !groupsQuery.isError && <div className="text-sm text-muted">{t("detail.noEpisodesYet")}</div>}
-      {activeGroup && <div ref={range.ref} style={range.style} className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
-        {episodes.slice(range.start, range.end).map((ep) => (
+      {activeGroup && <div ref={range.ref} style={range.style} aria-busy={!showGrid || undefined} className={cn("grid gap-2.5 mobile:gap-1.5", episodesView === "tiles" ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))] mobile:grid-cols-[repeat(auto-fill,minmax(72px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(300px,1fr))]")}>
+        {showGrid ? episodes.slice(range.start, range.end).map((ep) => (
           <EpisodeChip
             key={ep.id}
+            hoverPreview={hoverPreview}
             sourceId={sourceId}
             animeId={animeId}
             groupId={activeGroup.id}
@@ -184,6 +205,8 @@ export function EpisodesSection({
               invalidateProgress(ep.id);
             }}
           />
+        )) : episodes.slice(0, FOLDED_COUNT).map((episode) => (
+          <div key={episode.id} aria-hidden className={cn("rounded-xl border border-border bg-text/[.04]", episodesView === "tiles" ? "h-[76px]" : "h-[50px]")} />
         ))}
       </div>}
         {selecting && activeGroup && !isMobile && <DesktopPickerBar picking={picking} orderedEpisodes={orderedEpisodes} sourceId={sourceId} animeId={animeId} groupId={activeGroup.id} animeTitle={animeTitle} posterUrl={posterUrl} />}

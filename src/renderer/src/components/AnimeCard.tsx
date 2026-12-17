@@ -138,13 +138,14 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
     rating != null && `★ ${formatRating(rating)}`,
   ].filter(Boolean).join(" · "));
   // The poster downloads once its card nears the screen - see useNearViewport.
-  const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
+  const [frameRef, nearScreen, frameWidth] = useNearViewport<HTMLDivElement>();
   return <>
     <div ref={frameRef} className={cn("relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border",
       preview && "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
       {posterUrl ? <SmoothImage
         src={nearScreen ? posterUrl : undefined}
         srcSet={posterSrcSet}
+        layoutWidth={frameWidth}
         alt={nearScreen ? title : ""}
         // `will-change` only while actually hovered, not unconditionally - applied to every card
         // at once, it makes the browser keep a persistent GPU compositing layer alive for every

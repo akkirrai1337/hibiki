@@ -133,10 +133,12 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
           )}
           <div ref={seekBarRef} onPointerDown={onSeekPointerDown} className="relative flex h-9 touch-none items-center">
             <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
-              <div className="absolute inset-y-0 left-0 bg-white/45" style={{ width: `${bufferedPercent}%` }} />
-              <div className="absolute inset-y-0 left-0 bg-red-600" style={{ width: `${playedPercent}%` }} />
+              <div className="absolute inset-0 origin-left bg-white/45" style={{ transform: `scaleX(${bufferedPercent / 100})` }} />
+              <div className="absolute inset-0 origin-left bg-red-600" style={{ transform: `scaleX(${playedPercent / 100})` }} />
             </div>
-            <div className={cn("absolute -translate-x-1/2 rounded-full bg-red-600 shadow-[0_1px_4px_rgba(0,0,0,0.8)] transition-[width,height]", seeking ? "h-4 w-4" : "h-3 w-3")} style={{ left: `${playedPercent}%` }} />
+            <div className="pointer-events-none absolute inset-x-0 flex items-center" style={{ transform: `translateX(${playedPercent}%)` }}>
+              <div className={cn("h-3 w-3 -translate-x-1/2 rounded-full bg-red-600 shadow-[0_1px_4px_rgba(0,0,0,0.8)] transition-transform", seeking && "scale-[1.3333]")} />
+            </div>
           </div>
         </div>
         <button onClick={(e) => { stop(e); toggleRemainingTime(); }} className="shrink-0 py-2 text-right text-[13px] font-medium tabular-nums text-zinc-100" style={{ minWidth: `${timeLabelChars + 1}ch` }}>

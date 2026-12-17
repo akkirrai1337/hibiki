@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
 import { createFileRoute, useElementScrollRestoration, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,8 +6,10 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { hibiki } from "@/lib/hibiki";
-import { findListedTitle, withKnownPoster } from "@/lib/listedTitles";
+import { withKnownPoster } from "@/lib/listedTitles";
 import { usePlaybackGroups } from "@/lib/playbackGroups";
+import { EPISODES_FRESH_MS, titleQueryOptions } from "@/lib/titleQuery";
+import { useNearViewport } from "@/lib/useNearViewport";
 import { useTitleExtras } from "@/lib/titleExtras";
 import { animeTitle } from "@/components/AnimeCard";
 import { cn } from "@/lib/cn";
@@ -35,9 +37,7 @@ import { ScreenshotsSection } from "@/features/title/ScreenshotsSection";
 import { DetailSkeleton } from "@/features/title/skeletons";
 import { useTitleProgress } from "@/features/title/useTitleProgress";
 
-/** How long a title page reuses what it fetched instead of asking the source again. */
-const TITLE_FRESH_MS = 6 * 60 * 60 * 1000;
-const EPISODES_FRESH_MS = 10 * 60 * 1000;
+const NO_EPISODES: Episode[] = [];
 
 export const Route = createFileRoute("/anime/$sourceId/$animeId")({
   // Kept in the URL (like /catalog's `sort`) rather than component state - so the chosen
@@ -81,41 +81,7 @@ function AnimeDetailPage() {
     setPosterPreviewOpen(false);
     setScreenshotPreview(null);
   }, [sourceId, animeId]);
-  // Arriving here almost always means a card was clicked, and that card's list already carried
-  // this title - the same AnimeTitle shape getById returns, with fewer fields filled in and none
-  // contradicting it (see lib/listedTitles). Drawing it while getById is in flight replaces a
-  // skeleton with the real poster, name, description and genres immediately.
-  //
-  // placeholderData, not setQueryData: a placeholder is never mistaken for fetched data, so
-  // getById still runs and fills in the episode list, studios and related titles. Seeding the
-  // cache instead would leave the page permanently missing the very things it exists to show.
-  const animeQuery = useQuery({
-    queryKey: ["anime", sourceId, animeId],
-    queryFn: async () => {
-      // The title alone: the similar titles come from a request of their own (useTitleExtras below), so
-      // a slow one never holds the page back.
-      const anime = await hibiki.sources.getById(sourceId, animeId, { extras: false });
-      if (anime.posterUrl) return anime;
-      // A source whose details come without a cover: the one its list showed.
-      const listed = findListedTitle(
-        queryClient.getQueryCache().getAll().map((entry) => entry.state.data),
-        sourceId,
-        animeId,
-      );
-      return listed?.posterUrl ? { ...anime, posterUrl: listed.posterUrl } : anime;
-    },
-    // A title's description, genres and related titles don't change from one visit to the next:
-    // coming back to it within the session costs no request. The episode list (below) is separate
-    // and goes stale much sooner, so new episodes still show up.
-    staleTime: TITLE_FRESH_MS,
-    gcTime: TITLE_FRESH_MS,
-    placeholderData: () =>
-      findListedTitle(
-        queryClient.getQueryCache().getAll().map((entry) => entry.state.data),
-        sourceId,
-        animeId,
-      ),
-  });
+  const animeQuery = useQuery(titleQueryOptions(queryClient, sourceId, animeId));
   const sourcesQuery = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   // This page's own source, for the things that are about the site rather than the title: its
   // comments and its rating.
@@ -137,7 +103,7 @@ function AnimeDetailPage() {
     [animeQuery.data, titleKey],
   );
   useTitleExtras(sourceId, animeId, anime);
-  const titleArt = useTitleLogo(sourceId, animeId, isMobile);
+  const titleArt = useTitleLogo(sourceId, animeId, isMobile || !!anime);
   // The desktop page takes a little of its poster's colour. A flat one: the poster itself, blurred, came
   // out as muddy blotches under the episodes.
   const tint = usePosterTint(isMobile || backgroundTheme ? null : anime?.posterUrl);
@@ -154,7 +120,11 @@ function AnimeDetailPage() {
   // between the overview and everything under it.
   const [episodesExpanded, setEpisodesExpanded] = useState(false);
   useEffect(() => setEpisodesExpanded(false), [sourceId, animeId, requestedGroupId]);
-  const orderedEpisodes = activeGroup ? orderEpisodes(activeGroup.episodes, episodesNewestFirst) : [];
+  const groupEpisodes = activeGroup?.episodes;
+  const orderedEpisodes = useMemo(
+    () => groupEpisodes ? orderEpisodes(groupEpisodes, episodesNewestFirst) : NO_EPISODES,
+    [groupEpisodes, episodesNewestFirst],
+  );
   const picking = useEpisodePicking({ sourceId, animeId, requestedGroupId, orderedEpisodes, downloads, downloadedEpisodeIds, watchedEpisodeIds });
   const { selecting, stopSelecting } = picking;
 
@@ -228,6 +198,8 @@ function AnimeDetailPage() {
         bar, scrolling away with it - plus the way back and out, floating over it. */}
     {isMobile && <MobileTitleChrome
       posterUrl={anime?.posterUrl}
+      posterVariants={anime?.posterVariants}
+      themedBackground={!!backgroundTheme}
       backdropUrl={titleArt.logo?.background ?? null}
       logoUrl={titleArt.logo?.url ?? null}
       siteUrl={anime ? anime.pageUrl || source?.website : undefined}
@@ -250,8 +222,9 @@ function AnimeDetailPage() {
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
-      <Overview anime={anime} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
+      <Overview anime={anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
       <EpisodesSection
+        restoreScroll={!deferComments}
         sourceId={sourceId}
         animeId={animeId}
         groups={groups}
@@ -275,17 +248,17 @@ function AnimeDetailPage() {
         animeTitle={animeTitle(anime)}
         posterUrl={anime.posterUrl ?? null}
       />
-      {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
-      <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
-        <TitleStrip
-          items={similar}
-          sourceId={sourceId}
-          heading={<h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text mobile:mb-3 mobile:text-lg">{t("detail.similarTitles")}</h2>}
-        />
-      </div>
-      {/* Last on the page, and only for a source that has them: comments are the one section here
-          that is about the site rather than about the title. */}
-      {source && <CommentsSection key={`${sourceId}/${animeId}`} source={source} animeId={animeId} fieldHidden={selecting} onFieldShown={setAtComments} deferList={deferComments} />}
+      <TitleMore key={titleKey} restoreScroll={!deferComments}>
+        {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
+        {similar.length > 0 && <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
+          <TitleStrip
+            items={similar}
+            sourceId={sourceId}
+            heading={<h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text mobile:mb-3 mobile:text-lg">{t("detail.similarTitles")}</h2>}
+          />
+        </div>}
+        {source && <CommentsSection source={source} animeId={animeId} fieldHidden={selecting} onFieldShown={setAtComments} deferList={deferComments} />}
+      </TitleMore>
       {/* The phone keeps the page's one main action pinned under the thumb, where the tab bar sits on
           other screens. */}
       {/* Portaled out of the page, as are the round buttons at the top (MobileTitleChrome): a page
@@ -318,4 +291,10 @@ function AnimeDetailPage() {
       </AnimatePresence>
     </>}
   </div>;
+}
+
+function TitleMore({ restoreScroll, children }: { restoreScroll: boolean; children: ReactNode }) {
+  const [ref, near] = useNearViewport<HTMLDivElement>();
+  // On back/forward the scroll box needs its real content as soon as it mounts.
+  return <div ref={ref} className="min-h-px">{(restoreScroll || near) && children}</div>;
 }

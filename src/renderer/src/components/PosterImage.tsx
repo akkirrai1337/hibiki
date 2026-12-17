@@ -1,4 +1,4 @@
-import { useCallback, useState, type ImgHTMLAttributes, type SyntheticEvent } from "react";
+import { useState, type ImgHTMLAttributes, type SyntheticEvent } from "react";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { originalOfResizedImage } from "@/lib/imageProxy";
 import type { PosterVariant } from "@shared/types";
@@ -26,6 +26,8 @@ export interface PosterImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   /** Download only once the image comes near the screen (see useNearViewport) - `loading="lazy"`
    * starts 1250-2500px early, which in a sideways strip is every picture in it. */
   lazy?: boolean;
+  /** The card's width from its intersection observer, when the caller already observes it. */
+  layoutWidth?: number;
 }
 
 /** `posterVariants` as an srcset ("url 250w, url 570w"), or undefined when there are none. */
@@ -54,20 +56,11 @@ export function posterSizes(width: number, devicePixelRatio: number): string {
  * sizes="auto" would have asked for 400px. A variant that fails drops the srcset, so src - and from
  * there the resize-proxy fallback - takes over.
  */
-export function PosterImage({ src, srcSet, lazy = false, alt, onError, ...props }: PosterImageProps) {
-  const [nearRef, near] = useNearViewport<HTMLImageElement>();
+export function PosterImage({ src, srcSet, sizes, lazy = false, layoutWidth, alt, onError, ...props }: PosterImageProps) {
+  const [nearRef, near, nearWidth] = useNearViewport<HTMLImageElement>();
   const [srcSetFailed, setSrcSetFailed] = useState<string | null>(null);
   const usingSrcSet = srcSet && srcSetFailed !== srcSet ? srcSet : undefined;
-  // Measured once the element is laid out; until then (or at width 0) the browser's own guess.
-  const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
-  const ref = useCallback((element: HTMLImageElement | null) => {
-    if (element && srcSet) {
-      const width = element.getBoundingClientRect().width;
-      if (width > 0) setLayoutWidth(width);
-    }
-    // Forward React 19 ref cleanup even when we leave before the image comes into view.
-    if (lazy && !near) return nearRef(element);
-  }, [lazy, near, nearRef, srcSet]);
+  const width = layoutWidth ?? nearWidth;
   const [wanted, handleError] = useResizeProxyFallback(src, onError);
   const shown = lazy && !near ? undefined : wanted;
   return (
@@ -77,13 +70,13 @@ export function PosterImage({ src, srcSet, lazy = false, alt, onError, ...props 
       // A new element once there is a picture to show: an <img> that has stood without one draws the
       // browser's broken-image mark until the download is through, a fresh one draws nothing.
       key={shown ? "shown" : "waiting"}
-      ref={ref}
+      ref={lazy && !near ? nearRef : undefined}
       src={shown}
       srcSet={shown ? usingSrcSet : undefined}
       // Unmeasured: sizes="auto" (the laid-out width, needs loading="lazy"), then a rough guess for an
       // engine without it.
-      sizes={usingSrcSet ? (layoutWidth ? posterSizes(layoutWidth, window.devicePixelRatio || 1) : "auto, (max-width: 640px) 34vw, 220px") : undefined}
-      loading={usingSrcSet ? "lazy" : props.loading}
+      sizes={usingSrcSet ? (sizes ?? (width ? posterSizes(width, window.devicePixelRatio || 1) : "auto, (max-width: 640px) 34vw, 220px")) : undefined}
+      loading={props.loading ?? (usingSrcSet && !sizes ? "lazy" : undefined)}
       alt={shown ? alt : ""}
       onError={(event) => {
         if (usingSrcSet) setSrcSetFailed(usingSrcSet);

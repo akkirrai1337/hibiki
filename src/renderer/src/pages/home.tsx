@@ -1,5 +1,5 @@
-import { Children, useCallback, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Children, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,7 @@ import { HERO_ACTION_CLASS, HeroCarousel, type HeroSlide } from "@/components/He
 import { PosterBackdrop } from "@/components/PosterBackdrop";
 import { MobileHero } from "@/components/MobileHero";
 import { NotificationsButton } from "@/components/NotificationsButton";
-import { isMobile } from "@/lib/mobile";
+import { isMobile, usePageVisible } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
 import { useContinueWatching } from "@/lib/continueWatching";
 import { useUiStore } from "@/stores/uiStore";
@@ -22,6 +22,10 @@ import { isCellular, isDataSaverActive } from "@/lib/connectionQuality";
 import { useNetworkPrefsStore, type HomeRefreshMode } from "@/stores/networkPrefsStore";
 import type { AnimeTitle } from "@shared/types";
 import { readPersisted, useFilterCatalog, usePersistedQueryOptions, writePersisted } from "@/lib/persistedQuery";
+import { EPISODES_FRESH_MS, titleQueryOptions } from "@/lib/titleQuery";
+import { playbackGroupsQueryOptions } from "@/lib/playbackGroups";
+import { idleQueue } from "@/lib/idleQueue";
+import { warmPlaybackOrigins } from "@/lib/preconnect";
 
 const RECOMMENDED_COUNT = 20;
 const POOL_WINDOW = 24;
@@ -171,6 +175,8 @@ export function CatalogPage() {
   // caches per-title lookups under query keys both pages agree on so whichever loads first does
   // the actual work.
   const heroSlides = useMemo(() => hero.data ?? [], [hero.data]);
+  const sourceIcon = source?.iconUrl;
+  const slides = useMemo(() => heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), sourceIcon)), [heroSlides, sourceIcon, t]);
   const poolTitles = useMemo(() => pool.data ?? [], [pool.data]);
   const isNew = !hasHistory;
   const sourceById = useMemo(() => new Map((sources.data ?? []).map((s) => [s.id, s])), [sources.data]);
@@ -189,6 +195,9 @@ export function CatalogPage() {
     return { genre: topGenre, items: items.filter((item) => item.genres?.includes(topGenre!)) };
   }, [poolTitles]);
   const queryClient = useQueryClient();
+  const recentTitle = continueSlots.find((slot) => slot.anime && sourceById.has(slot.progress.sourceId))?.anime;
+  const warmCandidate = recentTitle ?? (hero.isSuccess ? heroSlides[0] : undefined);
+  const loadingHome = hero.isFetching || pool.isFetching || latest.isFetching;
   // The poster of the hero slide on screen, painted blurred behind the top of the page.
   const [backdropPoster, setBackdropPoster] = useState<string | null>(null);
   const onSlideChange = useCallback((slide: HeroSlide) => setBackdropPoster(slide.posterUrl ?? null), []);
@@ -200,6 +209,7 @@ export function CatalogPage() {
     queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
   ]);
   return <div className="relative min-h-full bg-app-bg pb-12">
+    <HomeTitleWarmup candidate={settingsReady && !loadingHome ? warmCandidate : undefined} />
     <PullToRefresh onRefresh={refreshHome} />
     {isMobile && <NotificationsButton variant="floating" className="absolute right-3 top-1.5 z-30" />}
     {source && <PosterBackdrop posterUrl={backdropPoster} />}
@@ -211,8 +221,8 @@ export function CatalogPage() {
           from disk meanwhile; they were always different titles, swapped out a second later.) */}
       {hero.isError && pool.isError ? <SourceUnavailable name={source.name} error={hero.error} retrying={hero.isFetching || pool.isFetching} onRetry={() => void refreshHome()} /> : heroSlides.length > 0
         ? isMobile
-          ? <MobileHero slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
-          : <HeroCarousel slides={heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), source.iconUrl))} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
+          ? <MobileHero slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
+          : <HeroCarousel slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
       <div className="relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5">
         {pool.isError && !hero.isError && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
@@ -244,6 +254,29 @@ export function CatalogPage() {
       </div>
     </>}
   </div>;
+}
+
+/** Visibility changes should pause the warm-up without rendering every row on Home again. */
+function HomeTitleWarmup({ candidate }: { candidate: AnimeTitle | undefined }) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const visible = usePageVisible();
+  const warmedTitle = useRef(false);
+  useEffect(() => {
+    if (!visible || !candidate || warmedTitle.current) return;
+    return idleQueue([async () => {
+      if (router.state.location.pathname !== "/" || document.hidden || !navigator.onLine || isCellular() || isDataSaverActive()) return;
+      warmedTitle.current = true;
+      const { sourceId, id } = candidate;
+      warmPlaybackOrigins(sourceId);
+      // One title per launch. A click during the warm-up joins these same queries.
+      await Promise.all([
+        queryClient.prefetchQuery(titleQueryOptions(queryClient, sourceId, id)),
+        queryClient.prefetchQuery(playbackGroupsQueryOptions(sourceId, id, EPISODES_FRESH_MS)),
+      ]);
+    }]);
+  }, [candidate, queryClient, router, visible]);
+  return null;
 }
 /** A source title as the shared carousel wants it - see HeroSlide for why this mapping exists at
  * all rather than the carousel taking an AnimeTitle. */

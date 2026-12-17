@@ -12,7 +12,7 @@ import { useCallback, useState } from "react";
 const ROOT_MARGIN = "300px 0px";
 const SCROLL_MARGIN = "300px 160px";
 
-const pending = new Map<Element, () => void>();
+const pending = new Map<Element, (entry: IntersectionObserverEntry) => void>();
 let observer: IntersectionObserver | null = null;
 
 function sharedObserver(): IntersectionObserver {
@@ -23,19 +23,19 @@ function sharedObserver(): IntersectionObserver {
       const reveal = pending.get(entry.target);
       pending.delete(entry.target);
       observer?.unobserve(entry.target);
-      reveal?.();
+      reveal?.(entry);
     }
   }, { rootMargin: ROOT_MARGIN, scrollMargin: SCROLL_MARGIN } as IntersectionObserverInit);
   return observer;
 }
 
-/** A ref for the element, and whether it has been near the screen yet. */
-export function useNearViewport<T extends Element>(): [(element: T | null) => void | (() => void), boolean] {
-  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+/** A ref, whether the element has been near the screen, and its width at that point. */
+export function useNearViewport<T extends Element>(): [(element: T | null) => void | (() => void), boolean, number | undefined] {
+  const [seen, setSeen] = useState<{ width?: number } | null>(() => typeof IntersectionObserver === "undefined" ? {} : null);
   const ref = useCallback((element: T | null) => {
     if (!element || typeof IntersectionObserver === "undefined") return;
     const io = sharedObserver();
-    pending.set(element, () => setNear(true));
+    pending.set(element, (entry) => setSeen({ width: entry.boundingClientRect.width }));
     io.observe(element);
     // React calls a ref callback's returned cleanup when the element goes away (React 19).
     return () => {
@@ -43,5 +43,5 @@ export function useNearViewport<T extends Element>(): [(element: T | null) => vo
       io.unobserve(element);
     };
   }, []);
-  return [ref, near];
+  return [ref, seen !== null, seen?.width];
 }

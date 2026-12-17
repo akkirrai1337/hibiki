@@ -1,5 +1,5 @@
 // The in-player episode picker (panel + loading skeleton).
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
 import { Check } from "lucide-react";
 import type { Episode } from "@shared/types";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 // The episode picker's own panel - a plain scrollable list rather than the settings menu's
 // drill-down, since there's only ever this one page of it. Numbered rows (not just titles) so a
 // title-less episode ("Episode 7" everywhere) is still distinguishable at a glance.
-export function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, t }: {
+export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, t }: {
   episodes: Episode[];
   currentEpisodeId: string | undefined;
   onSelect: (episodeId: string) => void;
@@ -60,7 +60,7 @@ export function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, 
       </div>
     </div>
   </div>;
-}
+});
 
 export function EpisodeListSkeleton({ title }: { title: string }) {
   return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">

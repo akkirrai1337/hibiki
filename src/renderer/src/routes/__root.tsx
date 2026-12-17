@@ -49,7 +49,11 @@ type PersistedPage = React.ComponentType & { preload: () => Promise<unknown> };
 // the two and remounts.
 function lazyPage(load: () => Promise<React.ComponentType>): PersistedPage {
   let loaded: React.ComponentType | null = null;
-  const preload = () => load().then((component) => { loaded = component; return component; });
+  let pending: Promise<React.ComponentType> | undefined;
+  const preload = () => pending ??= load().then(
+    (component) => { loaded = component; return component; },
+    (error: unknown) => { pending = undefined; throw error; },
+  );
   const Lazy = lazy(() => preload().then((component) => ({ default: component })));
   function Page() {
     const [Direct] = useState(() => loaded);
@@ -69,6 +73,8 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
   "/settings": lazyPage(() => import("@/pages/settings").then((module) => module.SettingsPage)),
   "/sources": lazyPage(() => import("@/pages/sources").then((module) => module.SourcesPage)),
 };
+
+export const preloadHomePage = PERSISTED_PAGES["/"].preload;
 
 // A lazy page has no DOM of its own until its chunk arrives. Keep the same page background in
 // place for that brief interval so the app-wide theme gradient never flashes through before the
@@ -113,7 +119,7 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   return (
     // The player fills its box itself (own black background, own fullscreen) and must not scroll
     // inside it; every other param route (anime details) scrolls here as before.
-    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
+    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:relative mobile:z-[2] mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
       <Outlet />
     </div>
   );
@@ -285,23 +291,10 @@ function RootLayoutContent() {
   // previous page already hidden and this one not there yet - just the app-wide theme gradient, which
   // read as a flash the first time each tab was opened (most visible with a custom theme).
   usePageTransition(pathname);
-  // Phone: load every tab's page code shortly after start, so a first visit renders at once (see
-  // lazyPage) instead of an empty screen in the middle of the page transition.
-  useEffect(() => {
-    if (!isMobile) return;
-    const chunks = ["/anime/$sourceId/$animeId", "/watch/$sourceId/$animeId/$groupId/$episodeId"] as const;
-    const [title, player] = chunks.map(id => async () => {
-      const route = router.routesById[id];
-      if (route) await router.loadRouteChunk(route);
-    });
-    const pages = Object.values(PERSISTED_PAGES).map(page => page.preload);
-    const dates = async () => warmUpDateFormat(i18n.language);
-    // Last: the blurs drawn over moving content, once, so their first real frame does not stall.
-    return idleQueue([title, ...pages, player, dates, warmUpBackdropBlur]);
-  }, [router]);
   const mountedPages = (pathname in PERSISTED_PAGES && !visited.includes(pathname) ? [...visited, pathname] : visited)
     // Desktop: Settings is a window over the app, never a page of its own.
     .filter((path) => isMobile || path !== "/settings");
+  const keepHomeLayer = isMobile && pathname.startsWith("/anime/") && mountedPages.includes("/");
   // Desktop: a way into /settings (history, an old link) opens the window and leaves the page behind
   // where it was - or the home page, when there is nothing before it.
   const openSettings = useSettingsModalStore((s) => s.openSettings);
@@ -359,6 +352,33 @@ function RootLayoutContent() {
   // read. A genuinely fresh install resolves to an empty list and then enters onboarding.
   const onboardingResolved = onboardingCompleted || sourcesQuery.isSuccess;
   const shouldShowOnboarding = !onboardingCompleted && !onboardingInferredFromSources;
+  const appReady = onboardingResolved && !shouldShowOnboarding;
+
+  useEffect(() => {
+    if (!appReady) return;
+    let active = true;
+    const canWarm = () => active && !router.state.location.pathname.startsWith("/watch/");
+    // The two chunks a Home visit most often leads to are warmed before the other tabs.
+    const chunks = ["/anime/$sourceId/$animeId", "/watch/$sourceId/$animeId/$groupId/$episodeId"] as const;
+    const tasks: (() => Promise<unknown>)[] = chunks.map(id => async () => {
+      const route = router.routesById[id];
+      if (route) await router.loadRouteChunk(route);
+    });
+    if (isMobile) {
+      tasks.push(
+        async () => warmUpDateFormat(i18n.language),
+        ...Object.entries(PERSISTED_PAGES).filter(([path]) => path !== "/").map(([, page]) => page.preload),
+        () => warmUpBackdropBlur(canWarm),
+      );
+    }
+    const stop = idleQueue(tasks.map((task) => async () => {
+      if (canWarm()) await task();
+    }));
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [appReady, router]);
 
   // Gated ahead of everything else below (including isWatching, though there's nothing to watch
   // yet at this point anyway) - nothing in the real app is usable without at least one source
@@ -378,7 +398,7 @@ function RootLayoutContent() {
     {!isMobile && <SettingsModal />}
     <div className="flex min-h-0 flex-1">
       {!isMobile && <Sidebar />}
-      <main className="app-main-area relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <main className="app-main-area relative flex min-h-0 min-w-0 flex-1 flex-col" data-home-behind-title={keepHomeLayer ? "" : undefined}>
         {/* The router destroys a route's whole component tree on navigating away, which was silently
             resetting anything living in its component state one piece at a time (a carousel's slide,
             a scroll position, a random pool re-rolling on every visit) - patching each of those
@@ -390,6 +410,8 @@ function RootLayoutContent() {
         {mountedPages.map((path) => {
           const Page = PERSISTED_PAGES[path];
           const isActive = pathname === path;
+          const mobileHome = isMobile && path === "/";
+          const homeBehindTitle = mobileHome && keepHomeLayer;
           // This wrapper only needs to be a flex ITEM of `main` (`flex-1 min-h-0`, so it claims its
           // share of main's height instead of growing to fit content) - it does NOT need to be a
           // flex CONTAINER itself for its one single child (the page). Making it one anyway (via
@@ -412,14 +434,14 @@ function RootLayoutContent() {
           // remembered for free just by staying in the DOM, with no explicit save/restore needed and
           // no way for it to leak into any other page's.
           // Keep the React tree mounted so component state and the element's scrollTop survive page
-          // changes, but remove inactive pages from layout and painting. Keeping every visited page
-          // as an invisible, composited viewport permanently spent GPU memory on all of their cards
-          // and artwork, which then made the active catalog less smooth to scroll.
+          // changes. Mobile Home is the one surface worth keeping drawn behind a title so Back
+          // can reuse its tiles. Other inactive pages, and Home behind the player, release them.
           return <div
             key={path}
             data-browse-section={path === "/" ? "home" : path === "/catalog" ? "catalog" : undefined}
             data-page-scroll={path}
             aria-hidden={!isActive}
+            inert={homeBehindTitle}
             className={cn(
               "no-scrollbar min-h-0 overflow-y-auto",
               // Phone: a page starts clear of the status bar and ends clear of the floating tab bar, but
@@ -427,7 +449,12 @@ function RootLayoutContent() {
               // own ground up to the screen's edge (the search field, RevealOnScrollUp).
               // Never sideways: one over-wide line (a long link in a comment) must not let the page pan.
               "mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]",
-              isActive ? "flex-1" : "hidden",
+              // Keep the same box geometry when the title covers Home. Switching flex item to
+              // absolute and back made Chromium lay out the full page again on return.
+              mobileHome && "absolute inset-0 z-0",
+              isActive && !mobileHome && "flex-1",
+              homeBehindTitle && "pointer-events-none",
+              !isActive && !homeBehindTitle && "hidden",
             )}
           >
             <PageActiveContext.Provider value={isActive}><Suspense fallback={<PageShellFallback path={path} />}><Page /></Suspense></PageActiveContext.Provider>
@@ -448,7 +475,7 @@ function RootLayoutContent() {
     {isMobile && <BackgroundWorkNotice />}
     <SyncListener />
     <MissingSourcesPrompt />
-    {isMobile && !isWatching && !pathname.startsWith("/anime/") && <MobileTabBar />}
+    {isMobile && !isWatching && <MobileTabBar hidden={pathname.startsWith("/anime/")} />}
     {/* Phone: the downloads indicator floats over every screen, at the right above the tab bar (or a
         title page's pinned buttons), shown only while something is downloading. */}
     {isMobile && !isWatching && <div className="fixed right-4 z-40" style={{ bottom: "calc(var(--tabbar-space) + 0.75rem)" }}><DownloadsButton variant="floating" /></div>}

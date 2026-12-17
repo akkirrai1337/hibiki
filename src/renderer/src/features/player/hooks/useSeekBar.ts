@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export function useSeekBar({ videoRef, duration, setCurrentTime }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   duration: number;
-  setCurrentTime: Dispatch<SetStateAction<number>>;
+  setCurrentTime: (seconds: number) => void;
 }) {
   const seekBarRef = useRef<HTMLDivElement>(null);
   const [seeking, setSeeking] = useState(false);
@@ -22,7 +22,7 @@ export function useSeekBar({ videoRef, duration, setCurrentTime }: {
     video.currentTime = ratio * duration;
     setCurrentTime(ratio * duration);
     setHoverRatio(ratio);
-  }, [duration, ratioFromClientX]);
+  }, [duration, ratioFromClientX, setCurrentTime, videoRef]);
 
   const onSeekPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
