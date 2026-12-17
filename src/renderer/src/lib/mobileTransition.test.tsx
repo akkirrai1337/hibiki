@@ -52,3 +52,19 @@ it("does not start another preload while busy or after unmount", async () => {
   await vi.advanceTimersByTimeAsync(500);
   expect(next).not.toHaveBeenCalled();
 });
+
+it("bounds the idle wait per chunk even when the splash prevents idle frames", async () => {
+  const callbacks: (() => Promise<void>)[] = [];
+  vi.stubGlobal("requestIdleCallback", (run: () => Promise<void>, options: IdleRequestOptions) => {
+    expect(options.timeout).toBeLessThanOrEqual(150);
+    return callbacks.push(run);
+  });
+  const retryable = vi.fn().mockRejectedValue(new Error("offline"));
+  const next = vi.fn().mockResolvedValue(undefined);
+  idleQueue([retryable, next]);
+  expect(callbacks).toHaveLength(1);
+  await callbacks[0]();
+  expect(next).not.toHaveBeenCalled();
+  await callbacks[1]();
+  expect(next).toHaveBeenCalledOnce();
+});

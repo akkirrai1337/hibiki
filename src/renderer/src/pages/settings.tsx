@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { cn } from "@/lib/cn";
 import { isMobile, useBackHandler } from "@/lib/mobile";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
@@ -53,15 +52,15 @@ export function SettingsPage() {
       <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent="/profile" onBack={mobileOpen ? leaveMobileCategory : undefined} />
     </div>
     {!mobileOpen && <MobileSettingsList categories={categories} onOpen={openMobileCategory} />}
-    <motion.div
+    {mobileOpen && <motion.div
       // A section slides in over where the list was, as a screen of its own.
-      key={mobileOpen?.id ?? "list"}
-      initial={mobileOpen ? { opacity: 0.5, x: 28 } : false}
+      key={mobileOpen.id}
+      initial={{ opacity: 0.5, x: 28 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-      className={cn("min-w-0 flex-1 px-4 pb-6 pt-1", !mobileOpen && "hidden")}
+      className="min-w-0 flex-1 px-4 pb-6 pt-1"
     >
-      {mobileOpen && <SettingsCategoryContent id={mobileOpen.id} />}
-    </motion.div>
+      <SettingsCategoryContent id={mobileOpen.id} />
+    </motion.div>}
   </div>;
 }

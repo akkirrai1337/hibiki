@@ -65,7 +65,7 @@ export function CatalogBrowsePage() {
   // The catalog's own filters, apart from the search box's: picking one here must not narrow a search.
   const [filters, setFilters] = useState<SearchFilters>({});
   // A different source has its own filter ids and options.
-  useEffect(() => setFilters({}), [source?.id]);
+  useEffect(() => setFilters((current) => Object.keys(current).length ? {} : current), [source?.id]);
   // "More of this genre" from a title page: taken once the catalog is showing that source, after the
   // reset above so it is not wiped by it.
   const intent = useCatalogIntentStore((s) => s.intent);
