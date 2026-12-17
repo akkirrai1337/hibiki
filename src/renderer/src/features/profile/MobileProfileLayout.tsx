@@ -10,7 +10,7 @@ import { type LevelProgress } from "@/lib/levelProgress";
 import { WatchStyleCard } from "@/components/WatchStyle";
 import { type WatchStats } from "@/lib/watchStats";
 import type { DailyActivity, LibraryEntry, XpEvent } from "@shared/types";
-import { MOBILE_CORNER_BUTTON, BannerMedia, BannerActions } from "./banner";
+import { mobileCornerButton, BannerMedia, BannerActions } from "./banner";
 import { LevelBar } from "./LevelBar";
 import { RecentRow, XpHistoryRow } from "./rows";
 import { MobileActivityBars } from "./activity";
@@ -66,12 +66,12 @@ export function MobileProfileLayout({
         {/* Dissolves into whatever is behind the page - a mask, not a fade to the plain background
             colour, which against a background theme left a hard edge right under the name row. */}
         <div
-          className="relative overflow-hidden bg-gradient-to-br from-accent/25 via-text/[.04] to-transparent"
+          className={cn("relative overflow-hidden", bannerFilename ? "bg-gradient-to-br from-accent/25 via-text/[.04] to-transparent" : "bg-gradient-to-b from-accent/15 to-transparent")}
           style={{
             // Without a banner there is nothing to show up there: only the row of corner buttons.
             height: bannerFilename ? "calc(10rem + var(--safe-top))" : "calc(3.75rem + var(--safe-top))",
-            maskImage: "linear-gradient(to bottom, #000 45%, transparent)",
-            WebkitMaskImage: "linear-gradient(to bottom, #000 45%, transparent)",
+            maskImage: bannerFilename ? "linear-gradient(to bottom, #000 45%, transparent)" : undefined,
+            WebkitMaskImage: bannerFilename ? "linear-gradient(to bottom, #000 45%, transparent)" : undefined,
           }}
         >
           <BannerMedia filename={bannerFilename} />
@@ -79,7 +79,7 @@ export function MobileProfileLayout({
               corner where an app keeps them, with the banner's own edit beside. */}
           <div className="absolute right-3 flex items-center gap-2" style={{ top: "calc(0.5rem + var(--safe-top))" }}>
             <BannerActions filename={bannerFilename} onChange={onBannerChange} inline />
-            <Link to="/settings" aria-label={t("nav.settings")} className={MOBILE_CORNER_BUTTON}>
+            <Link to="/settings" aria-label={t("nav.settings")} className={mobileCornerButton(bannerFilename)}>
               <Settings className="h-[18px] w-[18px]" strokeWidth={2} />
             </Link>
           </div>

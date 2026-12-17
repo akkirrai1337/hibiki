@@ -1,3 +1,4 @@
+import { usePageVisible } from "@/lib/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
@@ -50,7 +51,9 @@ export interface HeroSlide {
 
 export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { slides: HeroSlide[]; label: string; sourceName: string; onSlideChange?: (slide: HeroSlide) => void }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const visible = usePageVisible();
+  const paused = hovered || !visible;
   const slideKey = slides.map((slide) => slide.key).join(",");
   // The one source of truth for "when does the current slide end" - a wall-clock timestamp,
   // instead of a countdown that has to be manually decremented on every pause/resume/skip. The
@@ -64,15 +67,8 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
   const deadlineRef = useRef(Date.now() + HERO_INTERVAL_MS);
   const pausedAtRef = useRef<number | null>(null);
   useEffect(() => { setIndex(0); deadlineRef.current = Date.now() + HERO_INTERVAL_MS; }, [slideKey]);
-  // A pause set by the pointer resting on the hero has no matching "it left" to clear it if the
-  // window gets minimized (or the app loses focus some other way) while that's still true - no
-  // mouse events reach a hidden window at all, mouse-leave included, so without this the carousel
-  // stayed paused forever after coming back, not just while actually minimized.
-  useEffect(() => {
-    const onVisibilityChange = () => { if (document.hidden) setPaused(false); };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, []);
+  // A hidden page may never receive the matching mouse-leave.
+  useEffect(() => { if (!visible) setHovered(false); }, [visible]);
   useEffect(() => {
     if (paused) {
       pausedAtRef.current = Date.now();
@@ -131,8 +127,8 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
     ref={containerRef}
     className="relative overflow-hidden transition-[height] duration-300 ease-in-out"
     style={sectionHeight ? { height: sectionHeight } : undefined}
-    onMouseEnter={() => setPaused(true)}
-    onMouseLeave={() => setPaused(false)}
+    onMouseEnter={() => setHovered(true)}
+    onMouseLeave={() => setHovered(false)}
   >
     <AnimatePresence mode="wait">
       <motion.div key={current.key} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: "easeOut" }}>

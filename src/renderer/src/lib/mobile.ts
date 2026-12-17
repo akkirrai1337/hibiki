@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { hibiki } from "@/lib/hibiki";
 
 /**
@@ -24,6 +24,19 @@ const backHandlers: Array<{ current: () => void }> = [];
  * Back on whatever screen came next and closed itself out of sight, and the gesture looked swallowed.
  */
 export const PageActiveContext = createContext(true);
+
+function subscribeVisibility(listener: () => void) {
+  document.addEventListener("visibilitychange", listener);
+  return () => document.removeEventListener("visibilitychange", listener);
+}
+const isDocumentVisible = () => !document.hidden;
+
+/** Kept-alive screens should pause decorative media and UI polling when hidden. */
+export function usePageVisible() {
+  const active = useContext(PageActiveContext);
+  const visible = useSyncExternalStore(subscribeVisibility, isDocumentVisible);
+  return active && visible;
+}
 
 /** While `active`, Back calls `onBack` instead of navigating - for sheets, menus and overlays. */
 export function useBackHandler(active: boolean, onBack: () => void): void {
