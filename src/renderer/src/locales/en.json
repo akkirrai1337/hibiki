@@ -796,7 +796,9 @@
       "consistencyShort_other": "{{count}} days of 30",
       "varietyShort_one": "{{count}} genre",
       "varietyShort_other": "{{count}} genres"
-    }
+    },
+    "freshTitle": "Your stats will show up here",
+    "freshHint": "Watch your first episode — time, episodes and your watch style are counted from there."
   },
   "settings": {
     "subtitle": "Fine-tune how hibiki looks and plays",

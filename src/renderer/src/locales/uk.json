@@ -822,7 +822,9 @@
       "varietyShort_few": "{{count}} жанри",
       "varietyShort_many": "{{count}} жанрів",
       "varietyShort_other": "{{count}} жанру"
-    }
+    },
+    "freshTitle": "Тут з’явиться ваша статистика",
+    "freshHint": "Перегляньте першу серію — час, серії та стиль перегляду почнуть рахуватися самі."
   },
   "settings": {
     "subtitle": "Налаштуйте, як hibiki виглядає та відтворює відео",

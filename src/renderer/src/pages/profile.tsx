@@ -21,7 +21,7 @@ import { ClearXpHistoryDialog } from "@/features/profile/ClearXpHistoryDialog";
 import { ProfileHeader } from "@/features/profile/ProfileHeader";
 import { AvatarPicker } from "@/features/profile/avatar";
 import { NameEditor } from "@/features/profile/NameEditor";
-import { StatCard, RecentRow, XpHistoryRow } from "@/features/profile/rows";
+import { StatCard, RecentRow, XpHistoryRow, formatHours } from "@/features/profile/rows";
 import { ActivityBars } from "@/features/profile/activity";
 
 const RECENT_LIMIT = 5;
@@ -134,7 +134,7 @@ export function ProfilePage() {
           weeklyPace={weeklyPace}
           librarySize={entries.length}
           activitySeries={activitySeries}
-          watchStyle={<ProfileWatchStyle entries={entries} activity={lifetimeRows} />}
+          watchStyle={<ProfileWatchStyle entries={entries} activity={lifetimeRows} bare />}
           achievements={achievements}
           xpEvents={xpEventsQuery.data ?? []}
           onClearXpHistory={() => setClearHistoryOpen(true)}
@@ -171,7 +171,7 @@ export function ProfilePage() {
           <div className="grid grid-cols-5 gap-4">
             <StatCard icon={Film} label={t("profile.statCompletedTitles")} value={completedTitlesCount} />
             <StatCard icon={Library} label={t("profile.statLibrarySize")} value={entries.length} />
-            <StatCard icon={Clock} label={t("profile.statWatchTime")} value={t("profile.hours", { hours: (totalWatchedMs / 3_600_000).toFixed(1) })} />
+            <StatCard icon={Clock} label={t("profile.statWatchTime")} value={t("profile.hours", { hours: formatHours(totalWatchedMs) })} />
             <StatCard icon={CheckCircle2} label={t("profile.episodesCompleted")} value={totalCompleted} />
             <StatCard icon={Gauge} label={t("profile.statPace")} value={t("common.episodesShort", { count: weeklyPace })} />
           </div>
@@ -323,7 +323,7 @@ function DesktopContinueWatching() {
 }
 
 // Keep the history read and its updates local to the only card that uses them.
-function ProfileWatchStyle({ entries, activity }: { entries: LibraryEntry[]; activity: DailyActivity[] }) {
+function ProfileWatchStyle({ entries, activity, bare }: { entries: LibraryEntry[]; activity: DailyActivity[]; bare?: boolean }) {
   // Read fresh on every visit: both change from the player and the title page, which don't tell
   // these queries so.
   // The page has just read it (ProfilePage waits for it): no second read as the card mounts.
@@ -336,5 +336,5 @@ function ProfileWatchStyle({ entries, activity }: { entries: LibraryEntry[]; act
     [pending, entries, statsEpisodesQuery.data, ratingsQuery.data, activity],
   );
   if (!watchStats) return <div data-watch-style-loading="" className="h-80 rounded-2xl bg-text/3 mobile:h-112" />;
-  return <WatchStyleCard stats={watchStats} compact={isMobile} />;
+  return <WatchStyleCard stats={watchStats} compact={isMobile} bare={bare} />;
 }

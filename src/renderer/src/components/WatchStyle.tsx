@@ -166,7 +166,7 @@ function hourLabel(hour: number, locale: string): string {
 }
 
 /** The radar and the numbers beside it. */
-export function WatchStyleCard({ stats, compact }: { stats: WatchStats; compact?: boolean }) {
+export function WatchStyleCard({ stats, compact, bare }: { stats: WatchStats; compact?: boolean; /** Inside a sheet: no card around it and no title of its own - the sheet's header has it. */ bare?: boolean }) {
   const { t, i18n } = useTranslation();
   const empty = stats.episodesWatched === 0 && stats.activeDays === 0;
   const round1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString(i18n.language);
@@ -192,10 +192,10 @@ export function WatchStyleCard({ stats, compact }: { stats: WatchStats; compact?
   ];
 
   return (
-    <section className={cn("rounded-2xl border border-border bg-text/3", compact ? "p-3.5" : "p-5")}>
+    <section className={cn(!bare && "rounded-2xl border border-border bg-text/3", bare ? "px-4 pb-4" : compact ? "p-3.5" : "p-5")}>
       {/* Wraps on a narrow phone, so the switch drops under the title instead of squeezing it. */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-        <h2 className={cn("font-bold text-text", compact ? "text-[15px]" : "text-sm")}>{t("profile.style.title")}</h2>
+        {!bare && <h2 className={cn("font-bold text-text", compact ? "text-[15px]" : "text-sm")}>{t("profile.style.title")}</h2>}
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted/70">{t("profile.style.allTime")}</span>
         {canShowGenres && (
           <div className="ml-1 flex self-center rounded-lg bg-text/5 p-0.5" role="tablist">
