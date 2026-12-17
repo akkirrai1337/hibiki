@@ -13,7 +13,7 @@ import { AvatarNavIcon } from "@/components/AvatarNavIcon";
 // anime comes from used to be profile > settings > sources. Search is a tab too - an icon in the corner
 // of two screens was hard to find - and opens with what was last searched.
 const tabs = [
-  { to: "/", labelKey: "nav.home", icon: Home, owns: ["/"] },
+  { to: "/", labelKey: "nav.home", icon: Home, owns: ["/", "/notifications"] },
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid, owns: ["/catalog"] },
   { to: "/search", labelKey: "nav.search", icon: Search, owns: ["/search"] },
   { to: "/sources", labelKey: "nav.sources", icon: Radio, owns: ["/sources"] },

@@ -73,6 +73,7 @@ const PERSISTED_PAGES: Record<string, PersistedPage> = {
   "/profile": lazyPage(() => import("@/pages/profile").then((module) => module.ProfilePage)),
   "/settings": lazyPage(() => import("@/pages/settings").then((module) => module.SettingsPage)),
   "/sources": lazyPage(() => import("@/pages/sources").then((module) => module.SourcesPage)),
+  "/notifications": lazyPage(() => import("@/components/NotificationsButton").then((module) => module.NotificationsPage)),
 };
 
 export const preloadHomePage = PERSISTED_PAGES["/"].preload;

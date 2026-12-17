@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
  */
 export function MobilePageHeader({ title, parent, onBack, actions }: {
   title: string;
-  parent?: "/library" | "/profile" | "/settings";
+  parent?: "/" | "/library" | "/profile" | "/settings";
   /** Back within the screen itself (a settings section back to the list), instead of leaving it. */
   onBack?: () => void;
   /** The screen's own buttons, at the right end of the header. */

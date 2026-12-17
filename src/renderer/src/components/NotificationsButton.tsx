@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, Clapperboard, MessageSquare, Star } from "lucide-react";
 import type { SourceNotification, StoredEpisodeNotice } from "@shared/types";
-import { BottomSheet } from "@/components/BottomSheet";
+import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
@@ -18,21 +18,14 @@ type Entry = { kind: "site"; at: number; item: SourceNotification } | { kind: "e
 
 const KIND_ICONS: Record<SourceNotification["kind"], typeof Bell> = { episode: Clapperboard, comment: MessageSquare, review: Star };
 
-/**
- * The bell: in the desktop title bar, and over the top of the phone's home page. One list, newest first,
- * of the new episodes the app's own checks found (core/newEpisodes, kept a month) and, while someone is
- * signed in to a source whose site has notices, of those.
- */
-export function NotificationsButton({ variant, className }: { variant: "titlebar" | "floating"; className?: string }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+/** Both lists as one, newest first, with what the bell and the screen need around them. */
+function useNotificationFeed(onOpened?: () => void) {
   const navigate = useNavigate();
   const site = useSiteNotifications();
   const episodes = useEpisodeNotices();
   const openNotification = useOpenNotification();
   const { account } = site;
-  const hasEpisodes = !!hibiki.newEpisodes;
-  if (!account && !hasEpisodes) return null;
+  const available = !!account || !!hibiki.newEpisodes;
   const entries: Entry[] = [
     ...(account ? site.items.map((item): Entry => ({ kind: "site", at: item.createdAt, item })) : []),
     ...episodes.items.map((item): Entry => ({ kind: "episode", at: item.createdAt, item })),
@@ -42,56 +35,71 @@ export function NotificationsButton({ variant, className }: { variant: "titlebar
     if (account) site.markRead(site.items.filter((item) => !item.read).map((item) => item.id));
     episodes.markRead(episodes.items.filter((item) => !item.read).map((item) => item.id));
   };
-  const lists = [...(account ? [site.list] : []), ...(hasEpisodes ? [episodes.list] : [])];
+  const lists = [...(account ? [site.list] : []), ...(hibiki.newEpisodes ? [episodes.list] : [])];
   const failed = lists.find((list) => list.isError);
   const loading = entries.length === 0 && lists.some((list) => list.isPending);
+  const open = (entry: Entry) => {
+    onOpened?.();
+    if (entry.kind === "site") {
+      if (!entry.item.read) site.markRead([entry.item.id]);
+      if (account) void openNotification(account.source.id, entry.item);
+      return;
+    }
+    const notice = entry.item;
+    if (!notice.read) episodes.markRead([notice.id]);
+    void navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: { sourceId: notice.sourceId, animeId: notice.animeId, groupId: notice.groupId, episodeId: notice.episodeId } });
+  };
+  return { available, hasAccount: !!account, entries, unread, readAll, failed, loading, open };
+}
+
+type Feed = ReturnType<typeof useNotificationFeed>;
+
+function ReadAllButton({ feed }: { feed: Feed }) {
+  const { t } = useTranslation();
+  if (feed.unread === 0) return null;
+  return (
+    <button type="button" onClick={feed.readAll} className="text-xs font-semibold text-muted transition-colors hover:text-text mobile:-my-2 mobile:px-2 mobile:py-2 mobile:text-[13px]">
+      {t("notifications.readAll")}
+    </button>
+  );
+}
+
+function NotificationList({ feed }: { feed: Feed }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {feed.failed && <ErrorBanner className="m-2" message={(feed.failed.error as Error).message} onRetry={() => void feed.failed!.refetch()} />}
+      {feed.loading && <p className="px-3 py-6 text-center text-sm text-muted">{t("notifications.loading")}</p>}
+      {!feed.loading && !feed.failed && feed.entries.length === 0 && (
+        <p className="px-3 py-8 text-center text-sm leading-relaxed text-muted">{t(feed.hasAccount ? "notifications.empty" : "notifications.emptyEpisodes")}</p>
+      )}
+      {feed.entries.map((entry) => entry.kind === "site"
+        ? <NotificationRow key={`site-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />
+        : <EpisodeNoticeRow key={`episode-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />)}
+    </>
+  );
+}
+
+/**
+ * The bell: in the desktop title bar, and over the top of the phone's home page. One list, newest first,
+ * of the new episodes the app's own checks found (core/newEpisodes, kept a month) and, while someone is
+ * signed in to a source whose site has notices, of those. On the desktop it drops down under the bell;
+ * on the phone it is a screen of its own (NotificationsPage).
+ */
+export function NotificationsButton({ variant, className }: { variant: "titlebar" | "floating"; className?: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const feed = useNotificationFeed(() => setOpen(false));
+  if (!feed.available) return null;
+  const unread = feed.unread;
 
   const toggle = () => {
     // The system asks once, and here it is clear what for.
     if (!open) void hibiki.newEpisodes?.ensurePermission?.().catch(() => undefined);
-    setOpen(!open);
+    if (isMobile) void navigate({ to: "/notifications" });
+    else setOpen(!open);
   };
-  const header = (
-    <div className="flex items-center justify-between gap-3">
-      <span>{t("notifications.title")}</span>
-      {unread > 0 && (
-        <button type="button" onClick={readAll} className="text-xs font-semibold text-muted transition-colors hover:text-text mobile:-my-2 mobile:py-2 mobile:text-[13px]">
-          {t("notifications.readAll")}
-        </button>
-      )}
-    </div>
-  );
-  const panel = (
-    <>
-      {failed && <ErrorBanner className="m-2" message={(failed.error as Error).message} onRetry={() => void failed.refetch()} />}
-      {loading && <p className="px-3 py-6 text-center text-sm text-muted">{t("notifications.loading")}</p>}
-      {!loading && !failed && entries.length === 0 && (
-        <p className="px-3 py-8 text-center text-sm leading-relaxed text-muted">{t(account ? "notifications.empty" : "notifications.emptyEpisodes")}</p>
-      )}
-      {entries.map((entry) => entry.kind === "site" ? (
-        <NotificationRow
-          key={`site-${entry.item.id}`}
-          item={entry.item}
-          onOpen={() => {
-            if (!entry.item.read) site.markRead([entry.item.id]);
-            setOpen(false);
-            if (account) void openNotification(account.source.id, entry.item);
-          }}
-        />
-      ) : (
-        <EpisodeNoticeRow
-          key={`episode-${entry.item.id}`}
-          item={entry.item}
-          onOpen={() => {
-            const notice = entry.item;
-            if (!notice.read) episodes.markRead([notice.id]);
-            setOpen(false);
-            void navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: { sourceId: notice.sourceId, animeId: notice.animeId, groupId: notice.groupId, episodeId: notice.episodeId } });
-          }}
-        />
-      ))}
-    </>
-  );
 
   return (
     <div className={cn("relative flex shrink-0 items-center", className)}>
@@ -99,7 +107,7 @@ export function NotificationsButton({ variant, className }: { variant: "titlebar
         type="button"
         onClick={toggle}
         aria-label={unread > 0 ? t("notifications.titleUnread", { count: unread }) : t("notifications.title")}
-        aria-expanded={open}
+        aria-expanded={isMobile ? undefined : open}
         title={variant === "titlebar" ? t("notifications.title") : undefined}
         className={cn(
           "relative flex items-center justify-center rounded-full",
@@ -120,9 +128,7 @@ export function NotificationsButton({ variant, className }: { variant: "titlebar
         )}
       </button>
 
-      {isMobile ? (
-        <BottomSheet open={open} onClose={() => setOpen(false)} title={header}>{panel}</BottomSheet>
-      ) : (
+      {!isMobile && (
         <AnimatePresence>
           {open && (
             <>
@@ -134,13 +140,28 @@ export function NotificationsButton({ variant, className }: { variant: "titlebar
                 transition={{ type: "spring", stiffness: 500, damping: 45 }}
                 className="app-no-drag absolute right-0 top-9 z-50 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
               >
-                <div className="px-4 pb-2 pt-3.5 text-sm font-bold text-text">{header}</div>
-                <div className="max-h-[min(68vh,560px)] overflow-y-auto px-1.5 pb-1.5">{panel}</div>
+                <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3.5 text-sm font-bold text-text">
+                  <span>{t("notifications.title")}</span>
+                  <ReadAllButton feed={feed} />
+                </div>
+                <div className="max-h-[min(68vh,560px)] overflow-y-auto px-1.5 pb-1.5"><NotificationList feed={feed} /></div>
               </motion.div>
             </>
           )}
         </AnimatePresence>
       )}
+    </div>
+  );
+}
+
+/** The phone's notifications screen, opened from the bell on the home page. */
+export function NotificationsPage() {
+  const { t } = useTranslation();
+  const feed = useNotificationFeed();
+  return (
+    <div className="min-h-full bg-app-bg px-4 pb-6 pt-4">
+      <MobilePageHeader title={t("notifications.title")} parent="/" actions={<ReadAllButton feed={feed} />} />
+      <div className="-mx-1.5"><NotificationList feed={feed} /></div>
     </div>
   );
 }
