@@ -48,15 +48,15 @@
     "discord-api-types": "^0.38.64",
     "drizzle-orm": "^0.45.4",
     "hls.js": "^1.7.5",
-    "i18next": "^26.7.2",
+    "i18next": "^27.2.13",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^17.1.13",
+    "react-i18next": "^18.0.3",
     "sync-fetch": "^0.7.1",
     "tailwind-merge": "^3.7.3",
-    "undici": "^7.30.5",
+    "undici": "^8.14.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
