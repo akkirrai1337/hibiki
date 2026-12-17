@@ -20,7 +20,7 @@ export function UpscaleRow() {
   // Desktop: the choice beside the name, and the RTX pointer as a note under the explanation.
   if (!isMobile) {
     return (
-      <SettingsRow icon={null}>
+      <SettingsRow icon={<Sparkles className="h-[18px] w-[18px]" strokeWidth={2} />}>
         <div className="flex items-start gap-6">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-text">{t("settings.player.upscale")}</p>

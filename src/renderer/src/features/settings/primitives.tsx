@@ -8,31 +8,34 @@ import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { Switch } from "@/components/Switch";
 import { SKIP_TIMER_MAX_SECONDS, SKIP_TIMER_MIN_SECONDS, WATCHED_THRESHOLD_MAX_PERCENT, WATCHED_THRESHOLD_MIN_PERCENT } from "@/stores/playerPrefsStore";
 import { SelectDropdown } from "@/components/SelectDropdown";
+import { IconTile } from "./tone";
 
-// Desktop: one panel per group of settings - rows that follow each other join into one bordered
-// box divided by hairlines (`.settings-stack`, globals.css), with no icon per row: the window's own
-// header already names the category. Phone: each row its own icon-led card, as it always was.
-const DESKTOP_CARD = "settings-card rounded-xl border border-border bg-text/2.5";
-const DESKTOP_DIVIDE = "divide-y divide-text/6";
+// One panel per group of settings, on the desktop window and the phone alike: rows that follow each
+// other in a section join into one bordered box divided by hairlines (`.settings-stack`,
+// globals.css), each row led by its icon on a tile in the category's colour (see tone.tsx).
+export const CARD = "settings-card rounded-xl border border-border bg-text/2.5";
+const DIVIDE = "divide-y divide-text/6";
 
-// One category's worth of rows. A title names a group of them on desktop (the phone's list of
-// sections already says where you are, and keeps its cards bare).
-export function SettingsSection({ title, children }: { title?: string; children: React.ReactNode }) {
+// One group of rows, under a title with a small icon when it has one.
+export function SettingsSection({ title, icon, children }: { title?: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className={cn("last:mb-0", isMobile ? "mb-6" : "mb-8")}>
-      {title && !isMobile && <h3 className="mb-2.5 ml-0.5 text-[13px] font-semibold text-text">{title}</h3>}
-      <div className={cn("space-y-3", !isMobile && "settings-stack")}>{children}</div>
+    <section className="mb-8 last:mb-0 mobile:mb-6">
+      {title && (
+        <h3 className="mb-2.5 ml-0.5 flex items-center gap-2 text-[13px] font-semibold text-text">
+          {icon && <span className="flex text-muted *:h-[15px] *:w-[15px]">{icon}</span>}
+          {title}
+        </h3>
+      )}
+      <div className="settings-stack space-y-3">{children}</div>
     </section>
   );
 }
 
-// Phone: every row is its own rounded card, icon-led - same visual unit as a source/extension row
-// elsewhere in the app. Desktop: a plain row of a group's panel.
+// A row of a group's panel: its icon tile, then the setting (name, hint and control).
 export function SettingsRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  if (!isMobile) return <div className={cn(DESKTOP_CARD, "px-5 py-4")}>{children}</div>;
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-border bg-text/3 p-4">
-      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>
+    <div className={cn(CARD, "flex items-start gap-3.5 px-5 py-4 mobile:px-4")}>
+      {icon && <IconTile className="mt-0.5">{icon}</IconTile>}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -43,33 +46,21 @@ export function SettingsRow({ icon, children }: { icon: React.ReactNode; childre
 // autoload, auto-update, ...) read as an Android checkbox list once there were enough of them,
 // all that repeated card padding/border adding bulk without adding information density.
 export function SettingsGroup({ children }: { children: React.ReactNode }) {
-  if (!isMobile) return <div className={cn(DESKTOP_CARD, DESKTOP_DIVIDE, "overflow-hidden")}>{children}</div>;
-  return <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-text/3">{children}</div>;
+  return <div className={cn(CARD, DIVIDE, "overflow-hidden")}>{children}</div>;
 }
 
-// One line inside a SettingsGroup - `indent` drops the icon and pushes the text in instead, for a
-// toggle that only makes sense as a sub-setting of the one above it (Discord's NSFW toggle under
-// Discord itself), so it reads as nested without needing its own icon slot.
+// One line inside a SettingsGroup - `indent` drops the icon and lines the text up with the row
+// above's, for a toggle that only makes sense as a sub-setting of it (Discord's NSFW toggle under
+// Discord itself), so it reads as nested without an icon of its own.
 export function SettingsToggleRow({ icon, title, hint, checked, onChange, indent }: { icon?: React.ReactNode; title: string; hint: string; checked: boolean; onChange: (value: boolean) => void; indent?: boolean }) {
-  if (!isMobile) {
-    return (
-      <div className={cn("flex items-center gap-6 px-5 py-3.5", indent && "pl-10")}>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-text">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
-        </div>
-        <Switch checked={checked} onChange={onChange} />
-      </div>
-    );
-  }
   return (
-    <div className={cn("flex items-center gap-3 px-4 py-3", indent ? "pl-[52px]" : "")}>
-      {!indent && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>}
+    <div className={cn("flex items-center gap-3.5 px-5 py-3.5 mobile:px-4 mobile:py-3", indent && "pl-[66px] mobile:pl-[62px]")}>
+      {!indent && icon && <IconTile>{icon}</IconTile>}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-text">{title}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
       </div>
-      <Switch checked={checked} onChange={onChange} />
+      <span className="ml-2.5 flex shrink-0"><Switch checked={checked} onChange={onChange} /></span>
     </div>
   );
 }
@@ -154,8 +145,7 @@ export function ChoiceButtons<T extends string>({ value, options, onChange, clas
 
 /** A card of ChoiceRows. No overflow clipping: a desktop dropdown opens past the card's edge. */
 export function ChoiceGroup({ children }: { children: React.ReactNode }) {
-  if (!isMobile) return <div className={cn(DESKTOP_CARD, DESKTOP_DIVIDE)}>{children}</div>;
-  return <div className="divide-y divide-border rounded-2xl border border-border bg-text/3">{children}</div>;
+  return <div className={cn(CARD, DIVIDE)}>{children}</div>;
 }
 
 /**
@@ -176,22 +166,23 @@ export function ChoiceRow<T extends string>({ icon, title, hint, status, value, 
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.id === value)?.label ?? "";
-  const tile = <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>;
+  const tile = <IconTile>{icon}</IconTile>;
   if (!isMobile) {
     return (
-      <div className="flex items-center gap-6 px-5 py-3.5">
+      <div className="flex items-center gap-3.5 px-5 py-3.5">
+        {tile}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-text">{title}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
           {status && <p className="mt-1 text-xs text-muted">{status}</p>}
         </div>
-        <SelectDropdown className="w-44 shrink-0" value={value} placeholder="" options={options} onChange={(id) => onChange(id as T)} />
+        <SelectDropdown className="ml-2.5 w-44 shrink-0" value={value} placeholder="" options={options} onChange={(id) => onChange(id as T)} />
       </div>
     );
   }
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-2xl last:rounded-b-2xl active:bg-text/5">
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl active:bg-text/5">
         {tile}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-text">{title}</span>

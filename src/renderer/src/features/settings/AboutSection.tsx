@@ -8,7 +8,8 @@ import { ReleaseNotes } from "@/components/ReleaseNotes";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
-import { SettingsGroup, SettingsSection } from "./primitives";
+import { CARD, SettingsGroup, SettingsSection } from "./primitives";
+import { IconTile } from "./tone";
 
 const PROJECT_URL = "https://github.com/akkirrai1337/hibiki";
 const SOURCES_URL = "https://github.com/akkirrai1337/hibiki-sources";
@@ -41,7 +42,7 @@ function VersionCard() {
   const update = useAppUpdate();
   const openSheet = useUpdateFlow((s) => s.openSheet);
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border bg-text/3 p-4">
+    <div className={cn(CARD, "flex items-center gap-4 px-5 py-4 mobile:px-4")}>
       <img src={appIcon} alt="" className="h-16 w-16 shrink-0 rounded-2xl" />
       <div className="min-w-0 flex-1">
         <p className="text-lg font-bold leading-tight tracking-[-.02em] text-text">hibiki</p>
@@ -74,9 +75,9 @@ function WhatsNew() {
 
   if (query.isSuccess && !release) return null;
   return (
-    <div className="rounded-2xl border border-border bg-text/3 p-4">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted"><Sparkles className="h-[18px] w-[18px]" strokeWidth={2} /></span>
+    <div className={cn(CARD, "px-5 py-4 mobile:px-4")}>
+      <div className="flex items-center gap-3.5">
+        <IconTile><Sparkles className="h-[18px] w-[18px]" strokeWidth={2} /></IconTile>
         <p className="min-w-0 flex-1 text-sm font-semibold text-text">{release ? t("settings.about.whatsNew", { version: release.version }) : t("update.whatsNew")}</p>
         {release && (
           <button type="button" onClick={() => void hibiki.updates.openRelease(release.releaseUrl)} title={t("update.releaseNotes")} aria-label={t("update.releaseNotes")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
@@ -111,8 +112,8 @@ function WhatsNew() {
 
 function LinkRow({ icon: Icon, label, url }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; url: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-text/4 active:bg-text/6">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-text/[.07] text-text"><Icon className="h-[18px] w-[18px]" strokeWidth={2} /></span>
+    <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-text/4 active:bg-text/6 mobile:px-4">
+      <IconTile><Icon className="h-4 w-4" strokeWidth={2} /></IconTile>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{label}</span>
       <ExternalLink className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
     </a>
