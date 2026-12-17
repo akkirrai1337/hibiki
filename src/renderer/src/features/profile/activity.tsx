@@ -94,13 +94,12 @@ export function MobileActivityBars({ series, locale }: { series: DailyActivity[]
               className={cn("flex flex-col items-stretch", snap && "snap-start")}
             >
               <div className="flex h-24 items-end px-1">
-                <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: d.watchedMs > 0 ? `${Math.max(8, (d.watchedMs / max) * 100)}%` : 4 }}
-                  transition={{ duration: 0.35, ease: "easeOut" }}
-                  // The same fixed coral as the desktop chart (see ActivityBars).
+                <div
                   className={cn("w-full rounded-md", d.watchedMs === 0 && (active ? "bg-text/[.18]" : "bg-text/[.08]"))}
-                  style={d.watchedMs > 0 ? { backgroundColor: active ? "#FF7A86CC" : "#FF7A86" } : undefined}
+                  style={{
+                    height: d.watchedMs > 0 ? `${Math.max(8, (d.watchedMs / max) * 100)}%` : 4,
+                    backgroundColor: d.watchedMs > 0 ? (active ? "#FF7A86CC" : "#FF7A86") : undefined,
+                  }}
                 />
               </div>
               <span className={cn("mt-2 text-[11px] leading-tight", i === last ? "font-bold text-text" : "text-muted/80")}>

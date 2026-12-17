@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimeCard, SkeletonCard, type AnimeCardSource } from "@/components/AnimeCard";
 import { HorizontalScrollRow } from "@/components/HorizontalScrollRow";
-import { useContinueWatching, type ContinueWatchingSlot } from "@/lib/continueWatching";
+import type { ContinueWatchingSlot } from "@/lib/continueWatching";
 import { WatchFrameCard } from "@/components/WatchFrameCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
@@ -29,8 +29,7 @@ const CARD_WIDTH_CLASSES = "w-[calc((100%-4*1rem)/5.4)] xl:w-[calc((100%-5*1rem)
 // overflow the narrower profile column (clipping the last one under the arrow, needing a scroll to
 // see a title that's supposedly already all there is) or leave a false "you can scroll" affordance
 // with nothing more behind it.
-export function ContinueWatchingRow({ limit, sourceById }: { limit?: number; sourceById?: Map<string, AnimeCardSource> }) {
-  const { slots } = useContinueWatching();
+export function ContinueWatchingRow({ slots, limit, sourceById }: { slots: ContinueWatchingSlot[]; limit?: number; sourceById?: Map<string, AnimeCardSource> }) {
   const visible = limit ? slots.slice(0, limit) : slots;
 
   if (visible.length === 0) return null;
@@ -128,8 +127,7 @@ export function ContinueWatchingCard({ slot, sourceById, compact }: { slot: Cont
 }
 
 // Keep preview geometry identical whether a captured frame is available or not.
-export function ContinueWatchingFrameRow({ sourceById }: { sourceById?: Map<string, AnimeCardSource> }) {
-  const { slots } = useContinueWatching();
+export function ContinueWatchingFrameRow({ slots, sourceById }: { slots: ContinueWatchingSlot[]; sourceById?: Map<string, AnimeCardSource> }) {
   const { t } = useTranslation();
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
