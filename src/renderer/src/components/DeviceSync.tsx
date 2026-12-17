@@ -11,6 +11,8 @@ import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
+import { CARD } from "@/features/settings/primitives";
+import { IconTile } from "@/features/settings/tone";
 
 const DEVICES_KEY = ["syncDevices"];
 const PAIRING_KEY = ["syncPairing"];
@@ -75,11 +77,11 @@ export function DeviceSyncSection() {
   // column, everything else lined up under the title - on a phone the list and buttons take the
   // card's whole width instead.
   return (
-    <section className="rounded-2xl border border-border bg-text/3 p-4">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">
+    <section className={cn(CARD, "px-5 py-4 mobile:px-4")}>
+      <div className="flex items-start gap-3.5">
+        <IconTile className="mt-0.5">
           <Wifi className="h-[18px] w-[18px]" strokeWidth={2} />
-        </span>
+        </IconTile>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-text">{t("deviceSync.title")}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">{t(isMobile ? "deviceSync.hintPhone" : "deviceSync.hint")}</p>

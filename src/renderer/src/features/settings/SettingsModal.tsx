@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
+import { categoryTone, IconTile } from "./tone";
 import { SETTINGS_GROUPS, SETTINGS_SEARCH_INDEX, SettingsCategoryContent, useSettingsCategories, type SettingsCategory, type SettingsCategoryId } from "./categories";
 import { builtInSectionId } from "./BuiltInSourceSection";
 import { useAppVersion } from "./AboutSection";
@@ -186,6 +187,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
         </aside>
         <div ref={contentRef} className="min-w-0 flex-1 overflow-y-auto">
           <div className="max-w-[780px] px-10 pb-10 pt-8">
+            <CategoryHeader category={category} />
             <SettingsCategoryContent id={category.id} />
           </div>
         </div>
@@ -197,6 +199,17 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
 // The category last open, so the window comes back where it was left.
 let lastCategory: SettingsCategoryId = "appearance";
 
+/** The open category's name over its settings, beside its icon in the category's colour. */
+function CategoryHeader({ category }: { category: SettingsCategory }) {
+  const Icon = category.icon;
+  return (
+    <div className="mb-7 flex items-center gap-3.5">
+      <IconTile size="lg" tone={categoryTone(category.id)}><Icon className="h-[22px] w-[22px]" strokeWidth={2} /></IconTile>
+      <h2 className="text-xl font-bold tracking-[-.01em] text-text">{category.label}</h2>
+    </div>
+  );
+}
+
 function RailItem({ category, active, onClick }: { category: SettingsCategory; active: boolean; onClick: () => void }) {
   const Icon = category.icon;
   return (
@@ -205,11 +218,11 @@ function RailItem({ category, active, onClick }: { category: SettingsCategory; a
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium transition-colors",
+        "flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13.5px] font-medium transition-colors",
         active ? "bg-text/8 text-text" : "text-muted hover:bg-text/5 hover:text-text",
       )}
     >
-      <Icon className={cn("h-[17px] w-[17px] shrink-0", active && "text-accent-text")} strokeWidth={2} />
+      <IconTile tone={categoryTone(category.id)} className="h-[26px] w-[26px] rounded-[7px]"><Icon className="h-[15px] w-[15px]" strokeWidth={2} /></IconTile>
       <span className="truncate">{category.label}</span>
     </button>
   );
@@ -243,7 +256,7 @@ function SearchResults({ query, categories, onPick }: { query: string; categorie
             onClick={() => onPick(category.id, title)}
             className="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-text/5"
           >
-            <Icon className="mt-0.5 h-[17px] w-[17px] shrink-0 text-muted" strokeWidth={2} />
+            <IconTile tone={categoryTone(category.id)} className="h-7 w-7 rounded-[8px]"><Icon className="h-4 w-4" strokeWidth={2} /></IconTile>
             <span className="min-w-0">
               <span className="block truncate text-[13.5px] font-medium text-text">{title ?? category.label}</span>
               {title && <span className="block truncate text-xs text-muted">{category.label}</span>}

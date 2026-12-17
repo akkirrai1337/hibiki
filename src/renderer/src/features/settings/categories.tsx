@@ -2,7 +2,7 @@
 // (pages/settings.tsx): the categories, how they are grouped, what search can find, and each one's content.
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, Bell, CheckCircle2, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
+import { ArrowDownToLine, Bell, CheckCircle2, Eye, FastForward, ImageUp, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
 import { isMobile } from "@/lib/mobile";
 import { hibiki } from "@/lib/hibiki";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -21,6 +21,7 @@ import { UpscaleRow } from "./UpscaleRow";
 import { LanguageSection } from "./LanguageSection";
 import { AboutSection } from "./AboutSection";
 import { NetworkSection } from "./NetworkSection";
+import { SettingsToneProvider } from "./tone";
 
 export type SettingsCategoryId = "appearance" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
 export type SettingsGroupId = "interface" | "watching" | "accounts" | "system";
@@ -76,8 +77,12 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
   about: { keys: ["update.releaseNotes", "settings.about.github", "settings.about.license", "settings.about.report"] },
 };
 
-/** One category's settings. */
+/** One category's settings, every row's icon in the category's colour. */
 export function SettingsCategoryContent({ id }: { id: SettingsCategoryId }) {
+  return <SettingsToneProvider category={id}><CategoryBody id={id} /></SettingsToneProvider>;
+}
+
+function CategoryBody({ id }: { id: SettingsCategoryId }) {
   switch (id) {
     case "appearance": return <AppearanceSettings />;
     case "general": return <GeneralSettings />;
@@ -268,7 +273,7 @@ function PlayerSettings() {
   const setWatchedThresholdPercent = usePlayerPrefsStore((s) => s.setWatchedThresholdPercent);
   return (
     <>
-      <SettingsSection title={t("settings.player.groups.skip")}>
+      <SettingsSection title={t("settings.player.groups.skip")} icon={<FastForward strokeWidth={2} />}>
         <SettingsRow icon={<Timer className="h-[18px] w-[18px]" strokeWidth={2} />}>
           <SecondsControl label={t("settings.player.autoSkipDelay")} hint={t("settings.player.autoSkipDelayHint")} value={autoSkipDelaySeconds} onChange={setAutoSkipDelaySeconds} />
         </SettingsRow>
@@ -276,12 +281,12 @@ function PlayerSettings() {
           <SecondsControl label={t("settings.player.skipButtonTimeout")} hint={t("settings.player.skipButtonTimeoutHint")} value={skipButtonTimeoutSeconds} onChange={setSkipButtonTimeoutSeconds} />
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title={t("settings.player.groups.watching")}>
+      <SettingsSection title={t("settings.player.groups.watching")} icon={<Eye strokeWidth={2} />}>
         <SettingsRow icon={<CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={2} />}>
           <PercentControl label={t("settings.player.watchedThreshold")} hint={t("settings.player.watchedThresholdHint")} value={watchedThresholdPercent} onChange={setWatchedThresholdPercent} />
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title={t("settings.player.groups.quality")}>
+      <SettingsSection title={t("settings.player.groups.quality")} icon={<ImageUp strokeWidth={2} />}>
         <UpscaleRow />
       </SettingsSection>
     </>
