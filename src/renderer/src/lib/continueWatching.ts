@@ -107,16 +107,16 @@ function useCardTitles(rows: WatchProgress[]): Record<string, AnimeTitle | null 
   return result;
 }
 
-export function useContinueWatching(limit: number = RECENT_FETCH_LIMIT): { slots: ContinueWatchingSlot[]; hasHistory: boolean } {
-  const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit) });
+export function useContinueWatching(limit: number = RECENT_FETCH_LIMIT, enabled = true): { slots: ContinueWatchingSlot[]; hasHistory: boolean } {
+  const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit), enabled });
   // Progress is tracked per episode, so recently-watched episodes of the same title show up as
   // separate rows - dedupe on the title identity alone, before firing any network calls.
-  const recentUnique = useMemo(() => distinctTitles(recent.data ?? []), [recent.data]);
+  const recentUnique = useMemo(() => enabled ? distinctTitles(recent.data ?? []) : [], [recent.data, enabled]);
   const titles = useCardTitles(recentUnique);
   // Cheap enough (12 items, no work per item) to just recompute on every render rather than reach
   // for useMemo with an awkward dependency key over the per-item query results.
   const slots = recentUnique.map((progress) => ({ progress, anime: titles[`${progress.sourceId}:${progress.titleId}`] }));
-  return { slots, hasHistory: !!recent.data?.length };
+  return { slots, hasHistory: enabled && !!recent.data?.length };
 }
 
 // Adjacent virtual cells share a frame query. Keep the full identity in its key so

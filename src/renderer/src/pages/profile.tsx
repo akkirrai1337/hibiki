@@ -43,11 +43,6 @@ export function ProfilePage() {
   const setBannerFilename = useProfileStore((s) => s.setBannerFilename);
 
   const libraryQuery = useQuery({ queryKey: ["library"], queryFn: () => hibiki.library.list() });
-  // Same ["sources"] key index.tsx/library.tsx already query - without this, ContinueWatchingRow
-  // below had no installed-source map to check a card's source against, so every card here always
-  // fell back to the "source removed" badge (see knownSourcesStore), installed or not.
-  const sourcesQuery = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
-  const sourceById = useMemo(() => new Map((sourcesQuery.data ?? []).map((s) => [s.id, s])), [sourcesQuery.data]);
   const activityQuery = useQuery({ queryKey: ["dailyActivity", ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(ACTIVITY_DAYS) });
   // Separate from the 30-day one above - the level bar's "XP from watching hours" component (see
   // levelProgress.ts) needs a real lifetime total, not just what the visible activity chart
@@ -115,19 +110,12 @@ export function ProfilePage() {
   );
 
   const recent = useMemo(() => [...entries].sort((a, b) => b.addedAt - a.addedAt).slice(0, RECENT_LIMIT), [entries]);
-  // Shared with the home page's own "continue watching" row - see useContinueWatching, which
-  // caches per-title lookups under query keys both pages agree on, so whichever page the user
-  // visits first does the actual fetching and the other reads it straight back out of the cache.
-  const { hasHistory } = useContinueWatching();
+
 
   // Every number on this page (streak, level, stat cards, activity chart, XP history) depends on
   // one of these - rendering the real layout before they've resolved just showed a page full of
   // zeroes and empty sections that then visibly jumped to their real values a moment later, which
-  // read as broken/flaky rather than "still loading". `sourcesQuery` is deliberately left out -
-  // it's only used for a card's source badge (a cosmetic, non-blocking detail), and library/
-  // lifetime-activity are already warmed at the app shell level (see __root.tsx's own
-  // useAchievementUnlocks), so in practice this only actually shows on a genuinely cold first
-  // load, not once per profile visit.
+  // read as broken on the first visit.
   const isLoading = libraryQuery.isLoading || activityQuery.isLoading || lifetimeActivityQuery.isLoading || xpEventsQuery.isLoading || statsEpisodesQuery.isLoading;
   if (isLoading) return <ProfileSkeleton />;
 
@@ -194,12 +182,7 @@ export function ProfilePage() {
 
           <WatchStyleCard stats={watchStats} />
 
-          {hasHistory && (
-            <section>
-              <h2 className="mb-3 text-sm font-bold text-text">{t("profile.continueWatchingTitle")}</h2>
-              <ContinueWatchingRow limit={CONTINUE_LIMIT} sourceById={sourceById} />
-            </section>
-          )}
+          <DesktopContinueWatching />
 
           <section>
             <h2 className="mb-4 text-sm font-bold text-text">{t("profile.activityTitle")}</h2>
@@ -260,6 +243,11 @@ export function ProfilePage() {
 // flipping over to the real content doesn't visibly reflow - same reasoning as AnimeCard's own
 // SkeletonCard.
 function ProfileSkeleton() {
+  if (isMobile) return <div className="min-h-full bg-app-bg px-4 pt-16" aria-busy="true">
+    <div className="mb-5 h-20 rounded-2xl bg-text/[.06]" />
+    <div className="mb-4 h-24 rounded-2xl bg-text/[.04]" />
+    <div className="h-48 rounded-2xl bg-text/[.04]" />
+  </div>;
   return (
     <div className="min-h-full animate-pulse bg-app-bg pb-16">
       <div className="border-b border-border px-8 pb-8 pt-10 mobile:px-4">
@@ -325,5 +313,20 @@ function ProfileSkeleton() {
         </div>
       </div>
     </div>
+  );
+}
+
+// The phone has no continue-watching shelf in the profile.
+function DesktopContinueWatching() {
+  const { t } = useTranslation();
+  const { hasHistory, slots } = useContinueWatching();
+  const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
+  const sourceById = useMemo(() => new Map((sources.data ?? []).map(s => [s.id, s])), [sources.data]);
+  if (!hasHistory) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-sm font-bold text-text">{t("profile.continueWatchingTitle")}</h2>
+      <ContinueWatchingRow slots={slots} limit={CONTINUE_LIMIT} sourceById={sourceById} />
+    </section>
   );
 }

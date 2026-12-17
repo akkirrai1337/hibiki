@@ -154,7 +154,7 @@ export function CatalogPage() {
   });
   // What was watched on this source, turned into what to watch next on it (core/recommendations).
   // Only asked once there is history; the backend reuses its answer until the history changes.
-  const { hasHistory, slots: continueSlots } = useContinueWatching();
+  const { hasHistory, slots: continueSlots } = useContinueWatching(undefined, !!source);
   // The row drops titles it could not resolve (no source here, no cached card); with none left its
   // heading alone would sit over nothing.
   const hasContinueCards = continueSlots.some((slot) => slot.anime !== null);
@@ -220,7 +220,7 @@ export function CatalogPage() {
             changed shape as history filled up, and a single captured frame still reads as "here's
             where you left off" better than a poster does. */}
         {!isNew && hasContinueCards && <Section title={t("catalog.continueWatching")} action={t("catalog.viewHistory")} to="/history">
-          <ContinueWatchingFrameRow sourceById={sourceById} />
+          <ContinueWatchingFrameRow slots={continueSlots} sourceById={sourceById} />
         </Section>}
         {continuations.length > 0 && <Section title={t("catalog.continuations")}>
           <HomeTitles>{continuations.map(({ anime }) => <AnimeCard key={anime.id} anime={anime} />)}</HomeTitles>
