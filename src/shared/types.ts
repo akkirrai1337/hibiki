@@ -145,6 +145,13 @@ export interface NewEpisodeNotice {
   numbers: number[];
 }
 
+/** A new-episode notice as kept for the bell's list (a month). */
+export interface StoredEpisodeNotice extends NewEpisodeNotice {
+  id: number;
+  createdAt: number;
+  read: boolean;
+}
+
 /** AniSkip's openings and endings for an episode (core/skipTimes.ts), and the MAL id they were
  * looked up by - kept by the renderer so the next episode skips the AniList lookup. */
 export interface SkipTimesResult {

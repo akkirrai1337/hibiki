@@ -1204,7 +1204,8 @@
     "empty": "New episodes of the dubs you follow and replies to your comments will show up here.",
     "channel": "{{source}} notifications",
     "summary_one": "{{count}} new notification",
-    "summary_other": "{{count}} new notifications"
+    "summary_other": "{{count}} new notifications",
+    "emptyEpisodes": "New episodes of the ongoing titles in Watching, and of titles with their bell on, will show up here."
   },
   "trackers": {
     "title": "Trackers",

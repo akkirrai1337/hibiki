@@ -6,10 +6,10 @@
 //  1. the details (released episode count, next date, status) - unchanged count, nothing to do;
 //  2. otherwise the episode list (from the title's snapshot when it still holds - titleSnapshots.ts),
 //     looked at in the dub the last episode was watched in.
-import { and, desc, eq, isNotNull } from "drizzle-orm";
-import type { AnimeTitle, EpisodeBell, NewEpisodeNotice, PlaybackGroup } from "@shared/types";
+import { and, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import type { AnimeTitle, EpisodeBell, NewEpisodeNotice, PlaybackGroup, StoredEpisodeNotice } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
-import { episodeWatch, library, watchProgress } from "../db/schema";
+import { episodeNotice, episodeWatch, library, watchProgress } from "../db/schema";
 import { cacheAnime, getCachedAnime } from "../offlineCache";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -225,12 +225,48 @@ export function checkDue(runtime: Runtime, now = Date.now()): Promise<NewEpisode
         const notice = await checkOne(runtime, row, now);
         if (notice) notices.push(notice);
       }
+      await keepNotices(notices, now);
       return notices;
     } finally {
       running = null;
     }
   })();
   return running;
+}
+
+/** How long the bell's list keeps what the checks found. */
+const NOTICE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Keeps what a check found for the bell's list, dropping what is older than a month. */
+async function keepNotices(notices: NewEpisodeNotice[], now: number): Promise<void> {
+  const db = getDb();
+  if (notices.length > 0) {
+    await db.insert(episodeNotice).values(notices.map((notice) => ({
+      sourceId: notice.sourceId,
+      animeId: notice.animeId,
+      title: notice.title,
+      posterUrl: notice.posterUrl,
+      groupId: notice.groupId,
+      groupTitle: notice.groupTitle,
+      episodeId: notice.episodeId,
+      numbers: JSON.stringify(notice.numbers),
+      createdAt: now,
+    }))).run();
+  }
+  await db.delete(episodeNotice).where(lt(episodeNotice.createdAt, now - NOTICE_KEEP_MS)).run();
+}
+
+/** What the checks found in the last month, newest first. */
+export async function listNotices(now = Date.now()): Promise<StoredEpisodeNotice[]> {
+  const rows = await getDb().select().from(episodeNotice).orderBy(desc(episodeNotice.createdAt), desc(episodeNotice.id)).all();
+  return rows
+    .filter((row) => row.createdAt >= now - NOTICE_KEEP_MS)
+    .map((row) => ({ ...row, numbers: JSON.parse(row.numbers) as number[] }));
+}
+
+export async function markNoticesRead(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  await getDb().update(episodeNotice).set({ read: true }).where(inArray(episodeNotice.id, ids)).run();
 }
 
 /** The title page's bell: "auto" follows the library (an ongoing in "Watching"). */

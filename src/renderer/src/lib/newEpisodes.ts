@@ -3,9 +3,10 @@
 // coming back to the app, and every few hours while it stays open - each one only asks the sources
 // of the titles whose time has come (core decides that), so most runs ask nobody at all.
 import { create } from "zustand";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { persist } from "zustand/middleware";
 import type { QueryClient } from "@tanstack/react-query";
-import type { NewEpisodeNotice } from "@shared/types";
+import type { NewEpisodeNotice, StoredEpisodeNotice } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import i18n from "@/lib/i18n";
 import { log } from "@/lib/log";
@@ -49,16 +50,22 @@ let started = false;
 
 async function run(queryClient: QueryClient, reason: string): Promise<void> {
   const api = hibiki.newEpisodes;
-  if (!api?.notify || !useNewEpisodesPrefs.getState().enabled) return;
+  if (!api || !useNewEpisodesPrefs.getState().enabled) return;
   if (reason === "resume" && Date.now() - lastRun < RESUME_GAP_MS) return;
   lastRun = Date.now();
   try {
     const notices = await api.checkDue();
     if (notices.length === 0) return;
+    void queryClient.invalidateQueries({ queryKey: EPISODE_NOTICES_KEY });
     // The title pages these are about show the new episodes the next time they are opened.
     for (const notice of notices) {
       void queryClient.invalidateQueries({ queryKey: ["playbackGroups", notice.sourceId, notice.animeId] });
       void queryClient.invalidateQueries({ queryKey: ["anime", notice.sourceId, notice.animeId] });
+    }
+    // The desktop has no system notices for these: the bell's list is where they show.
+    if (!api.notify) {
+      log.info("episodes", `${notices.length} notice(s) after the ${reason} check`);
+      return;
     }
     const shown = await api.notify(
       notices.map((notice) => ({ key: `${notice.sourceId}\n${notice.animeId}`, title: notice.title, text: noticeText(notice), url: watchUrl(notice) })),
@@ -70,13 +77,38 @@ async function run(queryClient: QueryClient, reason: string): Promise<void> {
   }
 }
 
-/** Starts the checks (once); nothing happens where the host has no notices (desktop). */
+/** Starts the checks (once). */
 export function startNewEpisodeChecks(queryClient: QueryClient): void {
-  if (started || !hibiki.newEpisodes?.notify) return;
+  if (started || !hibiki.newEpisodes) return;
   started = true;
   window.setTimeout(() => void run(queryClient, "start"), START_DELAY_MS);
   window.setInterval(() => void run(queryClient, "timer"), INTERVAL_MS);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void run(queryClient, "resume");
   });
+}
+
+const EPISODE_NOTICES_KEY = ["episodeNotices"];
+
+/** What the checks found in the last month - the app's own part of the bell's list. */
+export function useEpisodeNotices() {
+  const queryClient = useQueryClient();
+  const list = useQuery({
+    queryKey: EPISODE_NOTICES_KEY,
+    queryFn: () => hibiki.newEpisodes!.list(),
+    enabled: !!hibiki.newEpisodes,
+    refetchOnWindowFocus: true,
+  });
+  const read = useMutation({
+    mutationFn: (ids: number[]) => hibiki.newEpisodes!.markRead(ids),
+    onMutate: (ids) => {
+      queryClient.setQueryData<StoredEpisodeNotice[]>(EPISODE_NOTICES_KEY, (items) => items?.map((item) => (ids.includes(item.id) ? { ...item, read: true } : item)));
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: EPISODE_NOTICES_KEY }),
+  });
+  const items = list.data ?? [];
+  const markRead = (ids: number[]) => {
+    if (ids.length > 0) read.mutate(ids);
+  };
+  return { list, items, unread: items.filter((item) => !item.read).length, markRead };
 }

@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { IPC } from "@shared/ipc";
 import type { HibikiApi, LogEntry } from "@shared/hibikiApi";
 import type {
+  EpisodeBell,
+  NewEpisodeNotice,
+  StoredEpisodeNotice,
   AnimeTitle,
   LegacySource,
   MigrationFind,
@@ -70,6 +73,13 @@ import type {
 } from "@shared/types";
 
 const api: HibikiApi = {
+  newEpisodes: {
+    checkDue: (): Promise<NewEpisodeNotice[]> => ipcRenderer.invoke(IPC.newEpisodesCheckDue),
+    getBell: (sourceId: string, animeId: string): Promise<EpisodeBell> => ipcRenderer.invoke(IPC.newEpisodesGetBell, sourceId, animeId),
+    setBell: (sourceId: string, animeId: string, bell: EpisodeBell): Promise<void> => ipcRenderer.invoke(IPC.newEpisodesSetBell, sourceId, animeId, bell),
+    list: (): Promise<StoredEpisodeNotice[]> => ipcRenderer.invoke(IPC.newEpisodesList),
+    markRead: (ids: number[]): Promise<void> => ipcRenderer.invoke(IPC.newEpisodesMarkRead, ids),
+  },
   sources: {
     list: (): Promise<SourceInfo[]> => ipcRenderer.invoke(IPC.sourcesList),
     search: (sourceId: string, request: SearchRequest, requestId?: string): Promise<AnimeTitle[]> =>

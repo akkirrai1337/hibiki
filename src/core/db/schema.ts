@@ -262,6 +262,27 @@ export const episodeWatch = sqliteTable(
   (t) => [primaryKey({ columns: [t.sourceId, t.animeId] }), index("episode_watch_next_check").on(t.nextCheckAt)],
 );
 
+// What the new-episode checks found (core/newEpisodes), kept a month for the bell's list. Like
+// episode_watch, this device's own and not synced.
+export const episodeNotice = sqliteTable(
+  "episode_notice",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sourceId: text("source_id").notNull(),
+    animeId: text("anime_id").notNull(),
+    title: text("title").notNull(),
+    posterUrl: text("poster_url"),
+    groupId: text("group_id").notNull(),
+    groupTitle: text("group_title").notNull(),
+    episodeId: text("episode_id").notNull(),
+    // JSON array of the new episodes' numbers.
+    numbers: text("numbers").notNull(),
+    createdAt: integer("created_at").notNull(),
+    read: integer("read", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [index("episode_notice_created").on(t.createdAt)],
+);
+
 // Device-local cache only. Personal entries are scoped by service and account.
 export const metadataCache = sqliteTable("metadata_cache", {
   bytes: integer("bytes").notNull().default(0),

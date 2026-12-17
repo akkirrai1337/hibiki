@@ -13,6 +13,7 @@ import { destroyAllLoginWindows } from "./extensions/webLogin";
 import { registerSourceHandlers } from "./ipc/sources";
 import { registerLibraryHandlers } from "./ipc/library";
 import { registerTrackingHandlers } from "./ipc/tracking";
+import { registerNewEpisodesHandlers } from "./ipc/newEpisodes";
 import { registerSyncHandlers } from "./ipc/sync";
 import { handleTrackingRedirect } from "../core/api/tracking";
 import { registerXpEventHandlers } from "./ipc/xpEvents";
@@ -372,6 +373,7 @@ app.whenReady().then(async () => {
   registerMarketplaceHandlers(runtime);
   registerLibraryHandlers(runtime);
   registerTrackingHandlers(runtime);
+  registerNewEpisodesHandlers(runtime);
   registerSyncHandlers();
   registerXpEventHandlers();
   // Progress goes out through platform.events, whose window getter is read at send-time: a download
