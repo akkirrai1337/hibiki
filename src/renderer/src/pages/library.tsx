@@ -37,7 +37,7 @@ export function LibraryPage() {
           sidebar's own entries on desktop). */}
       {isMobile && <LibrarySegments active="/library" />}
       {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} />}
-      <div className="mb-6 flex flex-wrap gap-2 mobile:[scrollbar-width:none] mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
+      <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
         <CategoryChip active={filter === "all"} onClick={() => setFilter("all")} label={t("library.filterAll")} count={entries.length} />
         {ALL_LIBRARY_CATEGORIES.map((category) => (
           <CategoryChip
@@ -104,7 +104,7 @@ function LibraryRemoveMenu({ entry }: { entry: LibraryEntry }) {
       >
         <ContextMenu.Item
           onSelect={onRemove}
-          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
         >
           <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
           {t("detail.removeFromLibrary")}
@@ -132,7 +132,7 @@ function CategoryChip({
       onClick={onClick}
       className={cn(
         "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors mobile:shrink-0 mobile:rounded-full mobile:px-3.5 mobile:py-2",
-        active ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
+        active ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}

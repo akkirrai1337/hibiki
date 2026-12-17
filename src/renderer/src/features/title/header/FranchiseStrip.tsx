@@ -44,7 +44,7 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
         const status = item.status ? (STATUS_ID_ALIASES[item.status] ?? item.status) : null;
         const meta = [item.type ? item.type.toUpperCase() : null, item.year ? String(item.year) : null, status === "announced" ? t("detail.status.announced", { defaultValue: status }) : null].filter(Boolean).join(" · ");
         const inner = <>
-          <div className="aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-md bg-surface">
+          <div className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-md bg-surface">
             {item.posterUrl ? <SmoothImage lazy src={item.posterUrl} alt="" className="h-full w-full object-cover" /> : null}
           </div>
           <div className="min-w-0 flex-1 text-left">
@@ -53,10 +53,10 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
           </div>
         </>;
         // The ring is drawn inside the card: outside it, the scroller would cut its top edge off.
-        const base = "flex w-[11.5rem] shrink-0 items-center gap-2.5 rounded-xl p-1.5 ring-1 ring-inset";
+        const base = "flex w-46 shrink-0 items-center gap-2.5 rounded-xl p-1.5 ring-1 ring-inset";
         return item.id === animeId
           ? <div key={item.id} ref={currentRef as React.RefObject<HTMLDivElement>} aria-current="true" className={cn(base, "bg-accent/15 ring-accent/60")}>{inner}</div>
-          : <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} title={item.title} className={cn(base, "bg-text/[.04] opacity-75 ring-border transition hover:bg-text/[.08] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none")}>{inner}</Link>;
+          : <Link key={item.id} to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: item.id }} title={item.title} className={cn(base, "bg-text/4 opacity-75 ring-border transition hover:bg-text/8 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden")}>{inner}</Link>;
       })}
     </div>
   </div>;

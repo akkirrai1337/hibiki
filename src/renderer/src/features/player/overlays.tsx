@@ -26,7 +26,7 @@ export function PlayerSwitchToast({ toast }: { toast: { fromLabel: string; toLab
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12, transition: { duration: 0.2, ease: "easeIn" } }}
           transition={{ type: "spring", stiffness: 380, damping: 34 }}
-          className="pointer-events-none absolute bottom-20 right-5 z-10 flex max-w-xs items-center gap-2.5 rounded-xl border border-white/10 bg-black/80 px-3.5 py-2.5 shadow-2xl backdrop-blur-sm"
+          className="pointer-events-none absolute bottom-20 right-5 z-10 flex max-w-xs items-center gap-2.5 rounded-xl border border-white/10 bg-black/80 px-3.5 py-2.5 shadow-2xl backdrop-blur-xs"
         >
           <TriangleAlert className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={2} />
           <div className="min-w-0">
@@ -61,7 +61,7 @@ export function StreakToast({ streak }: { streak: { current: number; best: numbe
   );
 }
 
-// Cheap drop-shadow (a black copy offset one pixel behind a white one) rather than a filter/
+// Cheap drop shadow (a black copy offset one pixel behind a white one) rather than a filter/
 // text-shadow, matching how the Android app draws its own seek arrow.
 export function SeekArrowIcon({ direction }: { direction: "back" | "forward" }) {
   const Icon = direction === "back" ? ChevronLeft : ChevronRight;

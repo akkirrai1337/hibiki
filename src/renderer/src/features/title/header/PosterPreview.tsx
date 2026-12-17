@@ -35,7 +35,7 @@ export function PosterPreview({ posterUrl, title, onClose }: { posterUrl: string
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className={cn("fixed inset-x-0 bottom-0 top-10 z-[100] flex items-center justify-center bg-black/[.78] p-8 backdrop-blur-sm mobile:top-0 mobile:px-4 mobile:pb-[calc(1rem+var(--safe-bottom))] mobile:pt-[calc(1rem+var(--safe-top))]", !present && "pointer-events-none")}
+      className={cn("fixed inset-x-0 bottom-0 top-10 z-100 flex items-center justify-center bg-black/78 p-8 backdrop-blur-xs mobile:top-0 mobile:px-4 mobile:pb-[calc(1rem+var(--safe-bottom))] mobile:pt-[calc(1rem+var(--safe-top))]", !present && "pointer-events-none")}
       onClick={onClose}
     >
       <motion.div
@@ -55,7 +55,7 @@ export function PosterPreview({ posterUrl, title, onClose }: { posterUrl: string
           onClick={onClose}
           aria-label={t("detail.back")}
           title={t("detail.back")}
-          className="pointer-events-auto absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-xl bg-black/45 text-white/80 shadow-lg backdrop-blur-sm transition-colors hover:bg-black/65 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="pointer-events-auto absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-xl bg-black/45 text-white/80 shadow-lg backdrop-blur-xs transition-colors hover:bg-black/65 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
         >
           <X className="h-5 w-5" strokeWidth={2.5} />
         </button>

@@ -112,7 +112,7 @@ export function ContinueWatchingCard({ slot, sourceById, compact }: { slot: Cont
               >
                 <ContextMenu.Item
                   onSelect={onRemoveProgress}
-                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                   {t("catalog.removeProgress")}
@@ -168,7 +168,7 @@ export function ContinueWatchingFrameRow({ slots, sourceById }: { slots: Continu
       </div>
     );
   }
-  const buttonClass = "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/60 text-zinc-200 shadow-md backdrop-blur-sm transition-[transform,background-color,border-color,color] hover:scale-110 hover:border-white/20 hover:bg-black/80 hover:text-white active:scale-95";
+  const buttonClass = "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/60 text-zinc-200 shadow-md backdrop-blur-xs transition-[transform,background-color,border-color,color] hover:scale-110 hover:border-white/20 hover:bg-black/80 hover:text-white active:scale-95";
   return (
     <div className="relative" style={{ "--frame-width": visible.length > 3 ? "calc((100% - 48px) / 3.2)" : "calc((100% - 32px) / 3)" } as React.CSSProperties}>
       <div ref={scroller} className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
@@ -180,12 +180,12 @@ export function ContinueWatchingFrameRow({ slots, sourceById }: { slots: Continu
       </div>
       {/* Match the arrows to the preview's center, excluding the text below it. */}
       <div className="pointer-events-none absolute left-0 top-0 aspect-video" style={{ width: "var(--frame-width)" }}>
-        {edges.left && <button type="button" aria-label={t("common.scrollLeft")} onClick={() => scroll(-1)} className="pointer-events-auto absolute inset-y-0 left-0 flex w-20 cursor-pointer items-center justify-start bg-gradient-to-r from-black/70 via-black/30 to-transparent pl-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white">
+        {edges.left && <button type="button" aria-label={t("common.scrollLeft")} onClick={() => scroll(-1)} className="pointer-events-auto absolute inset-y-0 left-0 flex w-20 cursor-pointer items-center justify-start bg-linear-to-r from-black/70 via-black/30 to-transparent pl-1 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
           <span aria-hidden="true" className={buttonClass}><ChevronLeft className="h-4 w-4" /></span>
         </button>}
       </div>
       <div className="pointer-events-none absolute right-0 top-0 aspect-video" style={{ width: "var(--frame-width)" }}>
-        {edges.right && <button type="button" aria-label={t("common.scrollRight")} onClick={() => scroll(1)} className="pointer-events-auto absolute inset-y-0 right-0 flex w-20 cursor-pointer items-center justify-end bg-gradient-to-l from-black/70 via-black/30 to-transparent pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white">
+        {edges.right && <button type="button" aria-label={t("common.scrollRight")} onClick={() => scroll(1)} className="pointer-events-auto absolute inset-y-0 right-0 flex w-20 cursor-pointer items-center justify-end bg-linear-to-l from-black/70 via-black/30 to-transparent pr-1 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
           <span aria-hidden="true" className={buttonClass}><ChevronRight className="h-4 w-4" /></span>
         </button>}
       </div>

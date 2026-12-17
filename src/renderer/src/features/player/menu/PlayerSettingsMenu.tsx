@@ -54,7 +54,7 @@ function ToggleRow({ icon, label, checked, onChange }: { icon: typeof Gauge; lab
   // on the knob once checked, since --color-accent-fg is already this app's "contrasts against
   // --color-accent" token - a white accent's track gets a dark knob, everything else keeps the
   // classic white one it always had.
-  return <button onClick={onChange} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[.06] mobile:px-2.5 mobile:py-3">
+  return <button onClick={onChange} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/6 mobile:px-2.5 mobile:py-3">
     <span className="flex min-w-0 items-center gap-2.5">
       <RowIcon icon={icon} />
       <span className="text-sm text-zinc-200 mobile:text-[15px]">{label}</span>
@@ -64,8 +64,8 @@ function ToggleRow({ icon, label, checked, onChange }: { icon: typeof Gauge; lab
         left the knob a pixel low and flush against the right edge when on. Sized to the track's
         content box (h-5 minus a 1px border and 2px padding a side = 14px) it lands centered and
         symmetric on its own - same approach as Settings' own Switch. */}
-    <span className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/[.15] p-0.5 transition-colors", checked ? "bg-accent" : "bg-white/[.15]")}>
-      <span className={cn("h-[14px] w-[14px] rounded-full shadow ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
+    <span className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/15 p-0.5 transition-colors", checked ? "bg-accent" : "bg-white/15")}>
+      <span className={cn("h-[14px] w-[14px] rounded-full shadow-sm ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
     </span>
   </button>;
 }
@@ -78,13 +78,13 @@ function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: s
   if (!onClick) {
     return <div className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-500">
       <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
-      <span className="max-w-[7rem] truncate text-xs mobile:max-w-[11rem] mobile:text-sm">{value}</span>
+      <span className="max-w-28 truncate text-xs mobile:max-w-44 mobile:text-sm">{value}</span>
     </div>;
   }
-  return <button onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
+  return <button onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
     <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
     <span className="flex items-center gap-1 text-zinc-200">
-      <span className="max-w-[7rem] truncate text-xs mobile:max-w-[11rem] mobile:text-sm">{value}</span>
+      <span className="max-w-28 truncate text-xs mobile:max-w-44 mobile:text-sm">{value}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
     </span>
   </button>;
@@ -92,7 +92,7 @@ function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: s
 
 function ListPage({ title, options, selected, onSelect, onBack }: { title: string; options: string[]; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
   return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
@@ -101,7 +101,7 @@ function ListPage({ title, options, selected, onSelect, onBack }: { title: strin
         <button
           key={option}
           onClick={() => onSelect(option)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]"
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6"
         >
           <span className="truncate">{option}</span>
           {selected === option && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
@@ -132,12 +132,12 @@ function SubtitleListPage({
   onBack: () => void;
 }) {
   return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
     <div className="max-h-64 overflow-y-auto mobile:max-h-none">
-      <button onClick={() => onSelect(null)} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
+      <button onClick={() => onSelect(null)} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
         <span className="truncate">{offLabel}</span>
         {selectedId === null && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
       </button>
@@ -145,20 +145,20 @@ function SubtitleListPage({
         <button
           key={option.id}
           onClick={() => onSelect(option.id)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]"
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6"
         >
           <span className="truncate">{option.label}</span>
           {selectedId === option.id && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
         </button>
       ))}
     </div>
-    <div className="my-1 border-t border-white/[.08]" />
-    <button onClick={onAdd} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
+    <div className="my-1 border-t border-white/8" />
+    <button onClick={onAdd} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
       <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       <span className="truncate">{addLabel}</span>
     </button>
     {delay && (
-      <button onClick={delay.onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
+      <button onClick={delay.onOpen} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
         <span className="flex min-w-0 items-center gap-2"><Timer className="h-4 w-4 shrink-0" strokeWidth={2.5} /><span className="truncate">{delay.label}</span></span>
         <span className="flex shrink-0 items-center gap-1">
           <span className="text-xs tabular-nums text-zinc-400 mobile:text-sm">{delay.value}</span>
@@ -166,7 +166,7 @@ function SubtitleListPage({
         </span>
       </button>
     )}
-    <button onClick={onStyle} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/[.06]">
+    <button onClick={onStyle} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
       <span className="flex min-w-0 items-center gap-2"><Type className="h-4 w-4 shrink-0" strokeWidth={2.5} /><span className="truncate">{styleLabel}</span></span>
       <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
     </button>
@@ -186,7 +186,7 @@ function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, local
 }) {
   const seconds = t("watch.subtitleDelay.secondsUnit");
   return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
@@ -196,7 +196,7 @@ function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, local
         <button
           key={step}
           onClick={() => onChange(step)}
-          className="flex h-9 items-center justify-center rounded-lg text-xs tabular-nums text-zinc-200 ring-1 ring-white/[.08] transition-colors hover:bg-white/[.06] mobile:h-11 mobile:text-sm"
+          className="flex h-9 items-center justify-center rounded-lg text-xs tabular-nums text-zinc-200 ring-1 ring-white/8 transition-colors hover:bg-white/6 mobile:h-11 mobile:text-sm"
         >
           {formatSubtitleDelay(step, locale, seconds)}
         </button>
@@ -209,8 +209,8 @@ function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, local
     {!isMobile && <p className="mt-2 px-2.5 text-[11px] text-zinc-500">{t("watch.subtitleDelay.keys")}</p>}
     {delayMs !== 0 && (
       <>
-        <div className="my-1 border-t border-white/[.08]" />
-        <button onClick={onReset} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/[.06] mobile:py-3 mobile:text-[15px]">
+        <div className="my-1 border-t border-white/8" />
+        <button onClick={onReset} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/6 mobile:py-3 mobile:text-[15px]">
           {t("watch.subtitleDelay.reset")}
         </button>
       </>
@@ -233,7 +233,7 @@ function SpeedPage({ title, speed, normalLabel, onChange, onBack }: {
   onBack: () => void;
 }) {
   const fill = ((speed - PLAYBACK_SPEED_MIN) / (PLAYBACK_SPEED_MAX - PLAYBACK_SPEED_MIN)) * 100;
-  const stepButton = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[.1] text-white transition-colors hover:bg-white/[.16] disabled:opacity-40 mobile:h-11 mobile:w-11";
+  const stepButton = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/16 disabled:opacity-40 mobile:h-11 mobile:w-11";
   const value = <p className="text-2xl font-semibold tabular-nums text-white">{speed.toFixed(2)}×</p>;
   const minus = (
     <button onClick={() => onChange(speed - PLAYBACK_SPEED_STEP)} disabled={speed <= PLAYBACK_SPEED_MIN} aria-label="-" className={stepButton}>
@@ -258,7 +258,7 @@ function SpeedPage({ title, speed, normalLabel, onChange, onBack }: {
     />
   );
   return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
@@ -278,7 +278,7 @@ function SpeedPage({ title, speed, normalLabel, onChange, onBack }: {
             onClick={() => onChange(preset)}
             className={cn(
               "flex h-9 w-full items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors mobile:h-11 mobile:text-sm",
-              Math.abs(speed - preset) < 0.001 ? "bg-white text-black" : "bg-white/[.1] text-zinc-200 hover:bg-white/[.16]",
+              Math.abs(speed - preset) < 0.001 ? "bg-white text-black" : "bg-white/10 text-zinc-200 hover:bg-white/16",
             )}
           >
             {Number.isInteger(preset) ? preset.toFixed(1) : String(preset)}
@@ -310,7 +310,7 @@ function StyleChoices<T extends string | number>({ label, options, selected, onS
           aria-pressed={selected === option}
           className={cn(
             "flex h-8 min-w-0 items-center justify-center truncate rounded-lg px-1.5 text-xs text-zinc-200 ring-1 transition-colors mobile:h-10 mobile:text-sm",
-            selected === option ? "bg-white/[.12] ring-accent-text" : "ring-white/[.08] hover:bg-white/[.06]",
+            selected === option ? "bg-white/12 ring-accent-text" : "ring-white/8 hover:bg-white/6",
           )}
         >
           {render(option)}
@@ -328,11 +328,11 @@ function SubtitleStylePage({ title, onBack, t }: { title: string; onBack: () => 
   const isDefault = (Object.keys(DEFAULT_SUBTITLE_STYLE) as (keyof SubtitleStyle)[]).every((key) => style[key] === DEFAULT_SUBTITLE_STYLE[key]);
   const boxStyle = subtitleBoxStyle(style);
   return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
-    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/[.06]">
+    <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
-    <div className="mx-2.5 mb-1.5 flex h-20 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-zinc-500 via-zinc-700 to-zinc-900 px-2">
+    <div className="mx-2.5 mb-1.5 flex h-20 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-zinc-500 via-zinc-700 to-zinc-900 px-2">
       {/* Capped so the largest size still fits the sample's box; the real overlay has no cap. */}
       <span className="max-w-full truncate rounded-md px-3 py-1 font-medium leading-snug" style={{ ...boxStyle, fontSize: `min(${boxStyle.fontSize}, 1.6rem)` }}>
         {t("watch.subtitleStyle.sample")}
@@ -358,8 +358,8 @@ function SubtitleStylePage({ title, onBack, t }: { title: string; onBack: () => 
     <StyleChoices label={t("watch.subtitleStyle.background")} options={SUBTITLE_BACKGROUNDS} columns={2} selected={style.background} onSelect={(background) => setStyle({ background })} render={(background) => t(`watch.subtitleStyle.backgrounds.${background}`)} />
     {!isDefault && (
       <>
-        <div className="my-1 border-t border-white/[.08]" />
-        <button onClick={() => setStyle(DEFAULT_SUBTITLE_STYLE)} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/[.06] mobile:py-3 mobile:text-[15px]">
+        <div className="my-1 border-t border-white/8" />
+        <button onClick={() => setStyle(DEFAULT_SUBTITLE_STYLE)} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-300 transition-colors hover:bg-white/6 mobile:py-3 mobile:text-[15px]">
           {t("watch.subtitleStyle.reset")}
         </button>
       </>
@@ -589,7 +589,7 @@ export function PlayerSettingsMenu({
     />
     {isMobile && <MenuRow icon={RotateCwSquare} label={t("watch.settings.orientation")} value={orientationLabels[playerOrientation]} onClick={() => setPage("orientation")} />}
     {isWebGpuAvailable() && <MenuRow icon={Sparkles} label={t("watch.settings.upscale")} value={upscaleLabels[upscale]} onClick={() => setPage("upscale")} />}
-    <div className="my-1 border-t border-white/[.08]" />
+    <div className="my-1 border-t border-white/8" />
     <ToggleRow icon={FastForward} label={t("watch.settings.autoSkipSegments")} checked={autoSkipSegments} onChange={onToggleAutoSkip} />
     <ToggleRow icon={SkipForward} label={t("watch.settings.autoPlayNextEpisode")} checked={autoPlayNextEpisode} onChange={onToggleAutoPlay} />
     <ToggleRow icon={AudioWaveform} label={t("watch.settings.stableVolume")} checked={stableVolume} onChange={() => setStableVolume(!stableVolume)} />

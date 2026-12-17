@@ -86,7 +86,7 @@ export function TrafficChart({ history, range, onRangeChange }: { history: Traff
               onClick={() => onRangeChange(option)}
               className={cn(
                 "rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                range === option ? "bg-text/[.1] text-text" : "text-muted hover:text-text",
+                range === option ? "bg-text/10 text-text" : "text-muted hover:text-text",
               )}
             >
               {t("settings.network.trafficDays", { count: option })}
@@ -99,7 +99,7 @@ export function TrafficChart({ history, range, onRangeChange }: { history: Traff
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {totals.map((k) => (
           <span key={k.kind} className="flex items-center gap-1.5 text-xs text-muted">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} />
+            <span className="h-2.5 w-2.5 rounded-xs" style={{ background: k.color }} />
             {t(k.label)} <span className="text-text">{formatBytes(k.bytes)}</span>
           </span>
         ))}
@@ -174,7 +174,7 @@ export function TrafficChart({ history, range, onRangeChange }: { history: Traff
             {kinds.map((k) => (
               <p key={k.kind} className="mt-1 flex items-center justify-between gap-3 text-muted">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm" style={{ background: k.color }} />
+                  <span className="h-2 w-2 rounded-xs" style={{ background: k.color }} />
                   {t(k.label)}
                 </span>
                 <span className="text-text">{formatBytes(hovered.values[k.kind])}</span>

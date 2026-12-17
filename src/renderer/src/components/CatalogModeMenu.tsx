@@ -60,7 +60,7 @@ export function CatalogModeMenu<T extends string>({
   if (inSheet) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} aria-label={label && `${label}: ${selected.label}`} aria-expanded={open} className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-text/[.07] px-3.5 text-[13px] font-semibold text-text/85 active:bg-text/[.12]">
+        <button type="button" onClick={() => setOpen(true)} aria-label={label && `${label}: ${selected.label}`} aria-expanded={open} className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-text/[.07] px-3.5 text-[13px] font-semibold text-text/85 active:bg-text/12">
           <ArrowUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
           <span className="truncate">{selected.label}</span>
         </button>
@@ -81,7 +81,7 @@ export function CatalogModeMenu<T extends string>({
         aria-label={label && `${label}: ${selected.label}`}
         aria-expanded={open}
         className={cn(
-          "flex items-center gap-2 bg-text/[.06] font-semibold text-text/80 transition-colors hover:bg-text/[.1]",
+          "flex items-center gap-2 bg-text/6 font-semibold text-text/80 transition-colors hover:bg-text/10",
           besideTitle ? "h-8 rounded-full px-3 text-[13px] mobile:h-9 mobile:bg-text/[.07] mobile:px-3.5" : "rounded-lg px-3.5 py-2 text-sm",
         )}
       >
@@ -110,7 +110,7 @@ export function CatalogModeMenu<T extends string>({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/[.06] mobile:min-h-12 mobile:rounded-xl mobile:text-[15px]"
+                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/6 mobile:min-h-12 mobile:rounded-xl mobile:text-[15px]"
                 >
                   {option.icon && <option.icon className={cn("h-4 w-4 shrink-0 mobile:h-[18px] mobile:w-[18px]", option.value === value ? "text-accent-text" : "text-muted")} strokeWidth={2} />}
                   <span className="min-w-0 flex-1">{option.label}</span>

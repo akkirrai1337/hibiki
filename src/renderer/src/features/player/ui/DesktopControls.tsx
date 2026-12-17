@@ -58,7 +58,7 @@ export function DesktopControls({ bottomBarRef, controlsVisible, onSeekAreaMouse
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   return (
     <>
-      <div ref={bottomBarRef} className={cn("absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-6 pb-4 pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")} onClick={stop}>
+      <div ref={bottomBarRef} className={cn("absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-6 pb-4 pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")} onClick={stop}>
         {/* Seek bar: transparent track, white = buffered, red = played */}
         <div className="relative" onMouseMove={onSeekAreaMouseMove} onMouseLeave={onSeekAreaMouseLeave}>
           {hoverRatio !== null && duration > 0 && (
@@ -101,7 +101,7 @@ export function DesktopControls({ bottomBarRef, controlsVisible, onSeekAreaMouse
             <button
               onClick={(e) => { stop(e); toggleRemainingTime(); }}
               title={t("watch.toggleTimeDisplay")}
-              className="shrink-0 rounded px-1 py-0.5 text-xs font-medium tabular-nums text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="shrink-0 rounded-sm px-1 py-0.5 text-xs font-medium tabular-nums text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
             >
               {showRemainingTime
                 ? `-${formatTime(Math.max(0, displayDuration - displayCurrentTime))}`

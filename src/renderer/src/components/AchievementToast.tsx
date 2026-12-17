@@ -28,7 +28,7 @@ export function AchievementToast() {
     // see TitleBar.tsx) clips the toast to underneath the titlebar rather than through it: without
     // it, the slide-in/out distance below made the toast momentarily overlap the titlebar itself,
     // reading as sliding out *through* the chrome instead of out *from under* it.
-    <div className="pointer-events-none fixed inset-x-0 top-10 z-[100] flex justify-center overflow-hidden">
+    <div className="pointer-events-none fixed inset-x-0 top-10 z-100 flex justify-center overflow-hidden">
       <div className="px-4 pt-3">
         {/* mode="wait" - without it, dequeuing straight into the next queued item (see the timer
             above) changes `current.id` in the same tick, and AnimatePresence's default behavior

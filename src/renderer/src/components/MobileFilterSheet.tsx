@@ -60,13 +60,13 @@ export function MobileFilterSheet({ open, onClose, defs, filters, onChange, load
         <div>
           <div className="flex min-h-10 items-center gap-1">
             {list && (
-              <button type="button" onClick={() => showList(null)} aria-label={t("detail.back")} className="-ml-2.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-text/[.08]">
+              <button type="button" onClick={() => showList(null)} aria-label={t("detail.back")} className="-ml-2.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:bg-text/8">
                 <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.25} />
               </button>
             )}
             <h2 className="min-w-0 flex-1 truncate text-xl font-bold tracking-[-.02em]">{list ? titleOf(list) : t("search.filters.button")}</h2>
             {canReset && (
-              <button type="button" onClick={() => (list ? change(list, "") : reset())} className="-mr-3 h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-muted active:bg-text/[.06]">
+              <button type="button" onClick={() => (list ? change(list, "") : reset())} className="-mr-3 h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-muted active:bg-text/6">
                 {t("search.filters.reset")}
               </button>
             )}
@@ -82,10 +82,10 @@ export function MobileFilterSheet({ open, onClose, defs, filters, onChange, load
                 enterKeyHint="search"
                 placeholder={t("search.filters.findOption")}
                 aria-label={t("search.filters.findOption")}
-                className="h-11 w-full select-text rounded-full bg-text/[.06] pl-11 pr-11 text-[15px] font-normal text-text outline-none placeholder:text-muted"
+                className="h-11 w-full select-text rounded-full bg-text/6 pl-11 pr-11 text-[15px] font-normal text-text outline-hidden placeholder:text-muted"
               />
               {query && (
-                <button type="button" onClick={() => setQuery("")} aria-label={t("search.clear")} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
+                <button type="button" onClick={() => setQuery("")} aria-label={t("search.clear")} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-text/8">
                   <X className="h-4 w-4" strokeWidth={2.25} />
                 </button>
               )}
@@ -127,7 +127,7 @@ function ListRow({ def, title, value, onOpen, onChange }: { def: SearchFilterDef
   };
   return (
     <section>
-      <button type="button" onClick={onOpen} className="flex h-14 w-full items-center gap-3 rounded-2xl bg-text/[.06] px-4 text-left active:bg-text/[.1]">
+      <button type="button" onClick={onOpen} className="flex h-14 w-full items-center gap-3 rounded-2xl bg-text/6 px-4 text-left active:bg-text/10">
         <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-text">{title}</span>
         {picked.length > 0 && <span className="text-sm font-semibold tabular-nums text-muted">{picked.length}</span>}
         <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={2} />

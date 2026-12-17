@@ -36,10 +36,10 @@ export function LevelBar({ levelProgress }: { levelProgress: LevelProgress }) {
         className={cn("relative shrink-0 rounded-md px-2 py-0.5 text-xs font-bold transition-colors duration-500", tier.legendary && "legendary-glow")}
         style={{ background: tier.bg, color: tier.text }}
       >
-        {tier.ring && <span className="pointer-events-none absolute -inset-[3px] rounded-md" style={{ border: `1.5px solid ${tier.text}`, opacity: 0.7 }} />}
+        {tier.ring && <span className="pointer-events-none absolute inset-[-3px] rounded-md" style={{ border: `1.5px solid ${tier.text}`, opacity: 0.7 }} />}
         {t("profile.levelBadge", { level: levelProgress.level })}
       </span>
-      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-text/[.08]">
+      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-text/8">
         <div
           className="h-full rounded-full ring-1 ring-inset ring-border transition-[width,background-color] duration-500"
           style={{ width: `${percent}%`, background: tier.text, boxShadow: tier.min >= 35 ? `0 0 8px ${tier.text}60` : undefined }}

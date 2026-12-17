@@ -60,20 +60,20 @@ export function DiagnosticsSection() {
           <button
             onClick={handleExport}
             disabled={busy}
-            className="rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
+            className="rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
           >
             {t("settings.diagnostics.exportAction")}
           </button>
           {!isMobile && <button
             onClick={() => hibiki.logs.openFolder()}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/6"
           >
             <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
             {t("settings.diagnostics.openFolder")}
           </button>}
           <button
             onClick={() => setExpanded((value) => !value)}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/6"
           >
             <FileText className="h-3.5 w-3.5" strokeWidth={2} />
             {expanded ? t("settings.diagnostics.hide") : t("settings.diagnostics.show")}
@@ -81,7 +81,7 @@ export function DiagnosticsSection() {
         </div>
 
         {expanded && (
-          <div className="mt-3 max-h-72 select-text overflow-auto rounded-lg border border-border bg-text/[.03] p-2 font-mono text-[11px] leading-relaxed">
+          <div className="mt-3 max-h-72 select-text overflow-auto rounded-lg border border-border bg-text/3 p-2 font-mono text-[11px] leading-relaxed">
             {preview.length === 0
               ? <p className="text-muted">{t("settings.diagnostics.empty")}</p>
               : preview.map((entry, index) => (
@@ -148,21 +148,21 @@ function MemoryDiagnostics() {
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             onClick={() => setOpen((value) => !value)}
-            className="rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"
+            className="rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"
           >
             {open ? t("settings.diagnostics.memoryHide") : t("settings.diagnostics.memoryShow")}
           </button>
           {open && (
             <button
               onClick={() => { void hibiki.logs.memory(true).then(() => setRecorded(true)); }}
-              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]"
+              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/6"
             >
               {recorded ? t("settings.diagnostics.memoryRecorded") : t("settings.diagnostics.memoryRecord")}
             </button>
           )}
         </div>
         {open && snapshot && (
-          <div className="mt-3 select-text rounded-lg border border-border bg-text/[.03] p-3 text-xs">
+          <div className="mt-3 select-text rounded-lg border border-border bg-text/3 p-3 text-xs">
             <div className="mb-2 flex justify-between font-semibold text-text">
               <span>{t("settings.diagnostics.memoryTotal")}</span>
               <span>{Math.round(snapshot.totalMb)} MB</span>
@@ -184,7 +184,7 @@ function MemoryDiagnostics() {
               {changed && (
                 <button
                   onClick={() => hibiki.app.relaunch()}
-                  className="mt-2 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"
+                  className="mt-2 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"
                 >
                   {t("settings.diagnostics.saveMemoryRestart")}
                 </button>

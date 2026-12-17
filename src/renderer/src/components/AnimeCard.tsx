@@ -36,7 +36,7 @@ export function PosterGrid({ children, detailed }: { children: React.ReactNode; 
 // a card edge once it slowed, which read as the row jerking to a stop. overscroll-x-contain keeps a
 // sideways swipe at the row's end from turning into the system's back gesture.
 export function PosterRow({ children }: { children: React.ReactNode }) {
-  return <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 [&>*]:w-[30vw] [&>*]:max-w-[150px] [&>*]:shrink-0">{children}</div>;
+  return <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 *:w-[30vw] *:max-w-[150px] *:shrink-0">{children}</div>;
 }
 
 export function PosterGridSkeleton({ count = 12, detailed }: { count?: number; detailed?: boolean }) {
@@ -52,10 +52,10 @@ export function PosterRowSkeleton({ count = 4 }: { count?: number }) {
 // still-loading slots doesn't visibly hitch when a skeleton flips over to the real thing.
 export function SkeletonCard({ detailed }: { detailed?: boolean }) {
   return <div>
-    <div className="skeleton aspect-[2/3] rounded-xl" />
-    <div className="skeleton mt-2.5 h-3.5 w-4/5 rounded" />
-    <div className="skeleton mt-1.5 h-3 w-2/5 rounded" />
-    {detailed && <div className="skeleton mt-1.5 h-3 w-3/5 rounded" />}
+    <div className="skeleton aspect-2/3 rounded-xl" />
+    <div className="skeleton mt-2.5 h-3.5 w-4/5 rounded-sm" />
+    <div className="skeleton mt-1.5 h-3 w-2/5 rounded-sm" />
+    {detailed && <div className="skeleton mt-1.5 h-3 w-3/5 rounded-sm" />}
   </div>;
 }
 
@@ -83,7 +83,7 @@ export function SourceBadge({ source }: { source?: AnimeCardSource }) {
   return (
     <div
       className={cn(
-        "pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 shadow-sm backdrop-blur-sm transition-opacity duration-200",
+        "pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 shadow-xs backdrop-blur-xs transition-opacity duration-200",
         source.missing ? "bg-rose-500/20 opacity-100" : "bg-black/70 opacity-0 group-hover:opacity-100",
       )}
     >
@@ -140,7 +140,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   // The poster downloads once its card nears the screen - see useNearViewport.
   const [frameRef, nearScreen, frameWidth] = useNearViewport<HTMLDivElement>();
   return <>
-    <div ref={frameRef} className={cn("relative aspect-[2/3] overflow-hidden rounded-xl bg-surface ring-1 ring-border",
+    <div ref={frameRef} className={cn("relative aspect-2/3 overflow-hidden rounded-xl bg-surface ring-1 ring-border",
       preview && "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
       {posterUrl ? <SmoothImage
         src={nearScreen ? posterUrl : undefined}
@@ -164,12 +164,12 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
       )}
       {/* What the hover tells. A detailed card has the rest in plain sight: there only a description is worth it. */}
       {preview && (!detailed || description) && <>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
         {!detailed && genres && genres.length > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1">
             {genres.slice(0, 3).map((genre) => (
-              <span key={genre} className="rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-medium text-white shadow-sm">{genre}</span>
+              <span key={genre} className="rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-medium text-white shadow-xs">{genre}</span>
             ))}
           </div>
         )}
@@ -188,7 +188,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
       </>}
       {preview && progress !== undefined && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100"><div className="h-full bg-red-500" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></div>}
     </div>
-    <p className={cn("mt-3 line-clamp-2 select-text text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text", detailed ? "mobile:mt-2.5 mobile:text-[15px] mobile:leading-[1.25]" : "mobile:mt-2 mobile:text-[13px] mobile:leading-[1.25]")}>{title}</p>
+    <p className={cn("mt-3 line-clamp-2 select-text text-base font-semibold leading-snug tracking-[-.01em] text-text/90 transition-colors group-hover:text-text", detailed ? "mobile:mt-2.5 mobile:text-[15px] mobile:leading-tight" : "mobile:mt-2 mobile:text-[13px] mobile:leading-tight")}>{title}</p>
     {detailed ? <>
       {meta && <p className="mt-1 line-clamp-1 text-[13px] font-medium text-text/75">{meta}</p>}
       {genres && genres.length > 0 && <p className="mt-0.5 line-clamp-1 text-[13px] text-muted">{genres.slice(0, GENRES_ON_CARD).join(", ")}</p>}

@@ -64,7 +64,7 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
           <h2 className="text-base font-bold text-text">{t("newEpisodes.blocked.title")}</h2>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">{t("newEpisodes.blocked.hint")}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => closeBlocked(false)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("newEpisodes.blocked.later")}</button>
+            <button type="button" onClick={() => closeBlocked(false)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6">{t("newEpisodes.blocked.later")}</button>
             <button type="button" onClick={() => closeBlocked(true)} className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90">{t("newEpisodes.blocked.open")}</button>
           </div>
         </Modal>

@@ -156,7 +156,7 @@ export function StreakBadge({
       {/* Stays lit for the whole time a top-tier streak holds, unlike everything else here which
           only plays once on the change that caused it - this one's a standing mark of the tier
           itself. */}
-      {tier.ring && <span className="pointer-events-none absolute -inset-[3px] rounded-full" style={{ border: `1.5px solid ${tier.glow}`, opacity: 0.7 }} />}
+      {tier.ring && <span className="pointer-events-none absolute inset-[-3px] rounded-full" style={{ border: `1.5px solid ${tier.glow}`, opacity: 0.7 }} />}
       {/* `initial={false}` (the default, via `playOnMount`) on all four of these AnimatePresence
           groups means only a genuine change (a fresh day, crossing into a new tier) replays
           anything - just loading/revisiting the profile page never does. The watch-toast instance

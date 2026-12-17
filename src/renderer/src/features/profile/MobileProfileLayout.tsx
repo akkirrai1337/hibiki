@@ -60,11 +60,11 @@ export function MobileProfileLayout({
 
   return (
     <div className="min-h-full bg-app-bg pb-4">
-      <div className="relative -mt-[var(--safe-top)]">
+      <div className="relative -mt-(--safe-top)">
         {/* Dissolves into whatever is behind the page - a mask, not a fade to the plain background
             colour, which against a background theme left a hard edge right under the name row. */}
         <div
-          className="relative overflow-hidden bg-gradient-to-br from-accent/25 via-text/[.04] to-transparent"
+          className="relative overflow-hidden bg-linear-to-br from-accent/25 via-text/4 to-transparent"
           style={{
             // Without a banner there is nothing to show up there: only the row of corner buttons.
             height: bannerFilename ? "calc(10rem + var(--safe-top))" : "calc(3.75rem + var(--safe-top))",
@@ -86,9 +86,9 @@ export function MobileProfileLayout({
       </div>
 
       <div className="space-y-3 px-4 pt-4">
-        <div className="mb-1"><LevelBar levelProgress={levelProgress} /></div>
+        <div><LevelBar levelProgress={levelProgress} /></div>
 
-        <div className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-text/[.03] py-3.5 text-center">
+        <div className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-text/3 py-3.5 text-center">
           <MobileStat value={t("profile.hours", { hours: (watchedMs / 3_600_000).toFixed(1) })} label={t("profile.statWatchTime")} />
           <MobileStat value={episodes} label={t("profile.episodesCompleted")} />
           <MobileStat value={titles} label={t("profile.statCompletedTitles")} />
@@ -97,7 +97,7 @@ export function MobileProfileLayout({
           {t("profile.statPace")}: {t("common.episodesShort", { count: weeklyPace })} · {t("profile.statLibrarySize")}: {librarySize}
         </p>
 
-        <section className="rounded-2xl border border-border bg-text/[.03] p-3.5">
+        <section className="rounded-2xl border border-border bg-text/3 p-3.5">
           <MobileActivityBars series={activitySeries} locale={i18n.language} />
         </section>
 
@@ -110,7 +110,7 @@ export function MobileProfileLayout({
           </button>
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
             {badges.map((a) => (
-              <button key={a.id} onClick={() => setSheet("achievements")} className="flex w-[4.25rem] shrink-0 flex-col items-center gap-1.5">
+              <button key={a.id} onClick={() => setSheet("achievements")} className="flex w-17 shrink-0 flex-col items-center gap-1.5">
                 {/* A ring filled as far as the next tier is done - the same progress the full list shows. */}
                 <span className="rounded-full p-[2px]" style={{ background: `conic-gradient(rgb(var(--color-accent)) ${Math.min(1, a.current / Math.max(1, a.target)) * 360}deg, rgb(var(--color-text) / 0.08) 0deg)` }}>
                   <span className={cn("flex h-[52px] w-[52px] items-center justify-center rounded-full bg-app-bg", a.unlocked ? "text-accent-text" : "text-muted/60")}>
@@ -123,7 +123,7 @@ export function MobileProfileLayout({
           </div>
         </section>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-text/[.03]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-text/3">
           <MobileMenuRow icon={Sparkles} label={t("profile.xpHistoryTitle")} detail={xpEvents.length || undefined} onClick={() => setSheet("xp")} />
           <MobileMenuRow icon={Clock} label={t("profile.recentTitle")} detail={recent.length || undefined} onClick={() => setSheet("recent")} />
         </div>
@@ -136,7 +136,7 @@ export function MobileProfileLayout({
         open={sheet === "xp"}
         onClose={() => setSheet(null)}
         title={t("profile.xpHistoryTitle")}
-        footer={xpEvents.length > 0 ? <button onClick={onClearXpHistory} className="w-full rounded-full py-2.5 text-sm font-semibold text-rose-400 active:bg-text/[.06]">{t("profile.xpHistoryClear")}</button> : undefined}
+        footer={xpEvents.length > 0 ? <button onClick={onClearXpHistory} className="w-full rounded-full py-2.5 text-sm font-semibold text-rose-400 active:bg-text/6">{t("profile.xpHistoryClear")}</button> : undefined}
       >
         {xpEvents.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted">{t("profile.xpHistoryEmpty")}</p> : xpEvents.map((event) => <XpHistoryRow key={event.id} event={event} locale={i18n.language} />)}
       </BottomSheet>
@@ -166,6 +166,6 @@ function MobileMenuRow({ icon: Icon, label, detail, badge, to, onClick }: { icon
       <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={2.25} />
     </>
   );
-  const className = "flex min-h-[3.25rem] w-full items-center gap-3.5 border-t border-border px-4 text-left first:border-t-0 active:bg-text/[.06]";
+  const className = "flex min-h-13 w-full items-center gap-3.5 border-t border-border px-4 text-left first:border-t-0 active:bg-text/6";
   return to ? <Link to={to} className={className}>{body}</Link> : <button type="button" onClick={onClick} className={className}>{body}</button>;
 }

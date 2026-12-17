@@ -10,8 +10,8 @@ import { dismissedVersion, dismissVersion, useAppUpdate, useUpdateFlow, type Upd
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 
-const PRIMARY = "flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-full bg-accent-solid text-[15px] font-bold text-accent-solid-fg active:scale-[0.98] disabled:opacity-60";
-const SECONDARY = "flex h-11 w-full items-center justify-center rounded-full text-[14px] font-semibold text-muted active:bg-text/[.06]";
+const PRIMARY = "flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent-solid text-[15px] font-bold text-accent-solid-fg active:scale-[0.98] disabled:opacity-60";
+const SECONDARY = "flex h-11 w-full items-center justify-center rounded-full text-[14px] font-semibold text-muted active:bg-text/6";
 
 /**
  * The phone's update: a sheet that offers a newer release once per launch (until the person says
@@ -117,7 +117,7 @@ function Notice({ icon: Icon, tone, title, text }: { icon: typeof TriangleAlert;
         "mt-4 flex gap-3 rounded-2xl border p-3.5",
         tone === "good" && "border-emerald-400/20 bg-emerald-400/[.07]",
         tone === "bad" && "border-rose-400/20 bg-rose-400/[.07]",
-        tone === "neutral" && "border-border bg-text/[.04]",
+        tone === "neutral" && "border-border bg-text/4",
       )}
     >
       <Icon
@@ -141,7 +141,7 @@ function Footer({ update, phase, onLater }: { update: AppUpdate; phase: UpdatePh
     const percent = phase.total > 0 ? Math.min(100, (phase.received / phase.total) * 100) : 0;
     return (
       <div className="px-1 pb-1 pt-0.5">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-text/[.08]">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-text/8">
           <div className="h-full rounded-full bg-accent-solid transition-[width] duration-200" style={{ width: `${percent}%` }} />
         </div>
         <div className="mt-2.5 flex items-baseline justify-between gap-3 text-[13px] tabular-nums">

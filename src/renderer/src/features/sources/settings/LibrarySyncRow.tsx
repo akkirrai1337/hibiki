@@ -154,7 +154,7 @@ export function LibrarySyncRow({ sourceId, row }: { sourceId: string; row: Sourc
 
           {sides.data && plans && !progress && (
             <>
-              <div className="flex items-center gap-2 rounded-lg bg-text/[.04] px-3 py-2">
+              <div className="flex items-center gap-2 rounded-lg bg-text/4 px-3 py-2">
                 <Library className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                 <p className="text-sm text-text">
                   {t("sources.syncCounts", { here: sides.data.local.length, there: sides.data.remote.length })}
@@ -215,7 +215,7 @@ export function LibrarySyncRow({ sourceId, row }: { sourceId: string; row: Sourc
           {progress && (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-text">{t("sources.syncProgress", { done: progress.done, total: progress.total })}</p>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-text/[.10]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-text/10">
                 <div
                   className="h-full rounded-full bg-accent transition-[width]"
                   style={{ width: `${progress.total === 0 ? 100 : (progress.done / progress.total) * 100}%` }}
@@ -268,10 +268,10 @@ function SyncChoiceDialog({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[90]" onClick={onDismiss}>
+      <div className="fixed inset-0 z-90" onClick={onDismiss}>
         <div className={cn("absolute bg-black/50", PAGE_AREA)} />
       </div>
-      <div className={cn("pointer-events-none fixed z-[91] flex items-center justify-center p-6", PAGE_AREA)}>
+      <div className={cn("pointer-events-none fixed z-91 flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -286,7 +286,7 @@ function SyncChoiceDialog({
               <button
                 onClick={onDismiss}
                 title={t("sources.syncBack")}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
               >
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -316,12 +316,12 @@ function SyncChoice({
   return (
     <button
       onClick={onClick}
-      className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-text/[.06]"
+      className="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-text/6"
     >
       <span
         className={cn(
           "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-          danger ? "bg-rose-400/[.12] text-rose-400" : "bg-text/[.06] text-muted",
+          danger ? "bg-rose-400/12 text-rose-400" : "bg-text/6 text-muted",
         )}
       >
         <Icon className="h-4 w-4" strokeWidth={2} />
@@ -340,7 +340,7 @@ function SyncButton({ label, onClick, danger = false }: { label: string; onClick
       onClick={onClick}
       className={cn(
         "self-start rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors",
-        danger ? "border-rose-400/40 text-rose-400 hover:bg-rose-400/10" : "border-border text-text/80 hover:bg-text/[.06]",
+        danger ? "border-rose-400/40 text-rose-400 hover:bg-rose-400/10" : "border-border text-text/80 hover:bg-text/6",
       )}
     >
       {label}

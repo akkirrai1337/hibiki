@@ -50,7 +50,7 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
               onClick={() => onSelect(episode.id)}
               className={cn(
                 "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] transition-colors",
-                selected ? "text-white" : "text-zinc-200 hover:bg-white/[.06]",
+                selected ? "text-white" : "text-zinc-200 hover:bg-white/6",
               )}
             >
               <span className="truncate">{episode.title || t("detail.episodeFallback", { number: episode.number })}</span>

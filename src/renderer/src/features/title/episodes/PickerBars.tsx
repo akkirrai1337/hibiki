@@ -36,7 +36,7 @@ export function DesktopPickerBar({ picking, orderedEpisodes, sourceId, animeId, 
 
   return createPortal(
     // Centred under the page, not the window: the sidebar's width is left out.
-    <div className="pointer-events-none fixed bottom-6 left-[var(--sidebar-width,0px)] right-0 z-40 flex justify-center">
+    <div className="pointer-events-none fixed bottom-6 left-(--sidebar-width,0px) right-0 z-40 flex justify-center">
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}

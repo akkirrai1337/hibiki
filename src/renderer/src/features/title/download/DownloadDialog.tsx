@@ -73,7 +73,7 @@ export function DownloadDialog({
     <Modal onDismiss={onClose} className="dark max-w-md border-white/10 bg-zinc-900/90 p-6 text-text backdrop-blur-xl">
       {/* Like the header: the poster, the title, and what is about to be saved. */}
       <div className="flex gap-4 pr-6">
-        {posterUrl && <img src={posterUrl} alt="" className="aspect-[2/3] w-16 shrink-0 rounded-lg object-cover shadow-[0_8px_24px_rgba(0,0,0,.5)]" />}
+        {posterUrl && <img src={posterUrl} alt="" className="aspect-2/3 w-16 shrink-0 rounded-lg object-cover shadow-[0_8px_24px_rgba(0,0,0,.5)]" />}
         <div className="flex min-w-0 flex-col justify-center">
           <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-text/55">{t("detail.downloadDialog.eyebrow")}</p>
           <h2 className="mt-1 line-clamp-2 text-lg font-bold leading-snug tracking-[-.01em] text-text">{animeTitle}</h2>
@@ -143,7 +143,7 @@ export function DownloadDialog({
       </div>}
 
       {onMobileData && probe && (
-        <p className="mt-5 rounded-xl bg-white/[.05] px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
+        <p className="mt-5 rounded-xl bg-white/5 px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
       )}
 
       <div className="mt-6 flex justify-end gap-2">

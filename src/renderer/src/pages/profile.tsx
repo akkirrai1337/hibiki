@@ -212,7 +212,7 @@ export function ProfilePage() {
                   onClick={() => setClearHistoryOpen(true)}
                   aria-label={t("profile.xpHistoryClear")}
                   title={t("profile.xpHistoryClear")}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={2} />
                 </button>
@@ -243,10 +243,10 @@ function ProfileSkeleton() {
     <div className="min-h-full animate-pulse bg-app-bg pb-16">
       <div className="border-b border-border px-8 pb-8 pt-10 mobile:px-4">
         <div className="flex items-center gap-5">
-          <div className="h-20 w-20 shrink-0 rounded-full bg-text/[.06]" />
+          <div className="h-20 w-20 shrink-0 rounded-full bg-text/6" />
           <div className="min-w-0 flex-1">
-            <div className="h-7 w-48 rounded bg-text/[.08]" />
-            <div className="mt-3 h-1.5 w-full max-w-xs rounded-full bg-text/[.06]" />
+            <div className="h-7 w-48 rounded-sm bg-text/8" />
+            <div className="mt-3 h-1.5 w-full max-w-xs rounded-full bg-text/6" />
           </div>
         </div>
       </div>
@@ -254,28 +254,28 @@ function ProfileSkeleton() {
         <div className="space-y-8 lg:col-span-2">
           <div className="grid grid-cols-5 gap-4 mobile:grid-cols-3">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="rounded-2xl border border-border bg-text/[.03] p-4">
-                <div className="h-5 w-5 rounded bg-text/[.08]" />
-                <div className="mt-3 h-6 w-10 rounded bg-text/[.08]" />
-                <div className="mt-2 h-3 w-16 rounded bg-text/[.06]" />
+              <div key={i} className="rounded-2xl border border-border bg-text/3 p-4">
+                <div className="h-5 w-5 rounded-sm bg-text/8" />
+                <div className="mt-3 h-6 w-10 rounded-sm bg-text/8" />
+                <div className="mt-2 h-3 w-16 rounded-sm bg-text/6" />
               </div>
             ))}
           </div>
           <div>
-            <div className="mb-4 h-4 w-32 rounded bg-text/[.08]" />
+            <div className="mb-4 h-4 w-32 rounded-sm bg-text/8" />
             <div className="flex h-36 items-end gap-1.5">
               {Array.from({ length: ACTIVITY_DAYS }).map((_, i) => (
-                <div key={i} className="flex-1 rounded-sm bg-text/[.06]" style={{ height: `${8 + ((i * 37) % 80)}%` }} />
+                <div key={i} className="flex-1 rounded-xs bg-text/6" style={{ height: `${8 + ((i * 37) % 80)}%` }} />
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-3 h-4 w-28 rounded bg-text/[.08]" />
+            <div className="mb-3 h-4 w-28 rounded-sm bg-text/8" />
             <div className="flex flex-col gap-1">
               {Array.from({ length: RECENT_LIMIT }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 p-2">
-                  <div className="h-14 w-10 shrink-0 rounded-lg bg-text/[.06]" />
-                  <div className="min-w-0 flex-1"><div className="h-4 w-2/3 rounded bg-text/[.06]" /></div>
+                  <div className="h-14 w-10 shrink-0 rounded-lg bg-text/6" />
+                  <div className="min-w-0 flex-1"><div className="h-4 w-2/3 rounded-sm bg-text/6" /></div>
                 </div>
               ))}
             </div>
@@ -283,20 +283,20 @@ function ProfileSkeleton() {
         </div>
         <div className="grid grid-cols-1 gap-8 lg:col-span-1 2xl:col-span-2 2xl:grid-cols-2">
           <div>
-            <div className="mb-3 h-4 w-32 rounded bg-text/[.08]" />
+            <div className="mb-3 h-4 w-32 rounded-sm bg-text/8" />
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-[70px] rounded-xl border border-border bg-text/[.02]" />
+                <div key={i} className="h-[70px] rounded-xl border border-border bg-text/2" />
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-3 h-4 w-24 rounded bg-text/[.08]" />
+            <div className="mb-3 h-4 w-24 rounded-sm bg-text/8" />
             <div className="flex flex-col gap-1">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 p-2">
-                  <div className="h-9 w-9 shrink-0 rounded-lg bg-text/[.06]" />
-                  <div className="min-w-0 flex-1"><div className="h-4 w-1/2 rounded bg-text/[.06]" /></div>
+                  <div className="h-9 w-9 shrink-0 rounded-lg bg-text/6" />
+                  <div className="min-w-0 flex-1"><div className="h-4 w-1/2 rounded-sm bg-text/6" /></div>
                 </div>
               ))}
             </div>
@@ -335,6 +335,6 @@ function ProfileWatchStyle({ entries, activity }: { entries: LibraryEntry[]; act
     () => pending ? null : computeWatchStats({ library: entries, episodes: statsEpisodesQuery.data ?? [], ratings: ratingsQuery.data ?? [], activity }),
     [pending, entries, statsEpisodesQuery.data, ratingsQuery.data, activity],
   );
-  if (!watchStats) return <div data-watch-style-loading="" className="h-80 rounded-2xl bg-text/[.03] mobile:h-[28rem]" />;
+  if (!watchStats) return <div data-watch-style-loading="" className="h-80 rounded-2xl bg-text/3 mobile:h-112" />;
   return <WatchStyleCard stats={watchStats} compact={isMobile} />;
 }

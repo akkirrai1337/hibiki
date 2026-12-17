@@ -18,7 +18,7 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
         <button
           onClick={() => setOpen(true)}
           aria-label={category ? t("detail.removeFromLibrary") : t("detail.addToLibrary")}
-          className={cn("flex h-[3.25rem] w-[3.25rem] shrink-0 items-center justify-center rounded-full border shadow-[0_10px_30px_rgba(0,0,0,0.5)] active:scale-95", category ? "border-accent/40 bg-[rgb(var(--color-accent)/0.22)] text-accent-text" : "border-border bg-app-popover text-text")}
+          className={cn("flex h-13 w-13 shrink-0 items-center justify-center rounded-full border shadow-[0_10px_30px_rgba(0,0,0,0.5)] active:scale-95", category ? "border-accent/40 bg-[rgb(var(--color-accent)/0.22)] text-accent-text" : "border-border bg-app-popover text-text")}
         >
           {/* Filled only where the shape is made to be filled: an eye, a clock or a check in a circle
               filled solid turned into a blob. */}
@@ -65,7 +65,7 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
                   <button
                     key={option}
                     onClick={() => { onSelect(option); setOpen(false); }}
-                    className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/[.06]"
+                    className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/6"
                   >
                     <OptionIcon className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                     <span className="flex-1">{t(LIBRARY_CATEGORY_LABEL_KEYS[option])}</span>
@@ -76,7 +76,7 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
               {category && (
                 <button
                   onClick={() => { onRemove(); setOpen(false); }}
-                  className="flex w-full items-center gap-3 border-t border-border px-3.5 py-2.5 text-left text-sm text-rose-400 transition-colors hover:bg-text/[.06]"
+                  className="flex w-full items-center gap-3 border-t border-border px-3.5 py-2.5 text-left text-sm text-rose-400 transition-colors hover:bg-text/6"
                 >
                   <X className="h-4 w-4 shrink-0" strokeWidth={2} />
                   {t("detail.removeFromLibrary")}

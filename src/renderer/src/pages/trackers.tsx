@@ -83,7 +83,7 @@ function SignInPanel({ tracker }: { tracker: TrackerId }) {
   return (
     <div className="flex min-h-[calc(100vh-260px)] items-center justify-center mobile:min-h-[45vh]">
       <div className="max-w-sm text-center">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06] text-muted">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6 text-muted">
           <TrackerMark tracker={tracker} className="h-6 w-6" />
         </div>
         <p className="text-sm leading-6 text-muted">{t("trackers.signedOut", { name })}</p>
@@ -152,7 +152,7 @@ function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: nu
   return (
     <>
       <div className="mb-6 flex items-start gap-2 mobile:mb-4">
-        <div className="flex flex-1 flex-wrap gap-2 mobile:[scrollbar-width:none] mobile:-ml-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:pl-4">
+        <div className="flex flex-1 flex-wrap gap-2 mobile:scrollbar-none mobile:-ml-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:pl-4">
           <StatusChip active={filter === "all"} onClick={() => setFilter("all")} label={t("trackers.all")} count={entries.length} />
           {TRACKER_STATUSES.map((status) => (
             <StatusChip
@@ -170,7 +170,7 @@ function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: nu
           disabled={refresh.isPending || list.isFetching}
           title={t("trackers.refresh")}
           aria-label={t("trackers.refresh")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text disabled:opacity-60 mobile:h-9 mobile:w-9 mobile:rounded-full"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text disabled:opacity-60 mobile:h-9 mobile:w-9 mobile:rounded-full"
         >
           <RefreshCw className={cn("h-4 w-4", (refresh.isPending || list.isFetching) && "animate-spin")} strokeWidth={2} />
         </button>
@@ -196,7 +196,7 @@ function StatusChip({ active, onClick, label, count, icon: Icon }: { active: boo
       onClick={onClick}
       className={cn(
         "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors mobile:shrink-0 mobile:rounded-full mobile:px-3.5 mobile:py-2",
-        active ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
+        active ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}
@@ -317,7 +317,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
     <div className="flex gap-5 mobile:block">
       {!isMobile && (
         <div className="w-40 shrink-0">
-          <div className="aspect-[2/3] overflow-hidden rounded-xl bg-text/[.06] ring-1 ring-border">
+          <div className="aspect-2/3 overflow-hidden rounded-xl bg-text/6 ring-1 ring-border">
             {coverUrl && <SmoothImage src={coverUrl} alt={entry.title} className="h-full w-full" />}
           </div>
         </div>
@@ -346,7 +346,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
 
         <div className="mt-3 border-t border-border pt-3">
           {details.isPending ? (
-            <div className="space-y-2"><div className="skeleton h-3 w-full rounded" /><div className="skeleton h-3 w-11/12 rounded" /><div className="skeleton h-3 w-3/5 rounded" /></div>
+            <div className="space-y-2"><div className="skeleton h-3 w-full rounded-sm" /><div className="skeleton h-3 w-11/12 rounded-sm" /><div className="skeleton h-3 w-3/5 rounded-sm" /></div>
           ) : description ? (
             <p className="max-h-48 select-text overflow-y-auto whitespace-pre-line text-[13px] leading-relaxed text-text/80 mobile:max-h-none">{description}</p>
           ) : (

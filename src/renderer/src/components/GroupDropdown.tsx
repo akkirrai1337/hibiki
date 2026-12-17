@@ -59,7 +59,7 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
   if (isMobile) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-text/[.07] px-3 py-1.5 text-[13px] font-semibold text-text/85 active:bg-text/[.12]">
+        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-text/[.07] px-3 py-1.5 text-[13px] font-semibold text-text/85 active:bg-text/12">
           <Mic className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={2} />
           <span className="truncate">{active.title}{active.qualityLabel ? ` · ${active.qualityLabel}` : ""}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
@@ -79,7 +79,7 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
         ref={buttonRef}
         type="button"
         onClick={toggleOpen}
-        className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.1]"
+        className="flex items-center gap-2 rounded-lg bg-text/6 px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/10"
       >
         <Mic className="h-4 w-4 text-muted" strokeWidth={2} />
         {active.title}{active.qualityLabel ? ` · ${active.qualityLabel}` : ""}
@@ -109,7 +109,7 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
                 key={g.id}
                 type="button"
                 onClick={() => { onSelect(g.id); setOpen(false); }}
-                className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/[.06]"
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm text-text transition-colors hover:bg-text/6"
               >
                 <span className="truncate">{g.title}{g.qualityLabel ? ` · ${g.qualityLabel}` : ""}</span>
                 {g.id === active.id && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}

@@ -154,7 +154,7 @@ export function ImageCropper({ src, size = 512, onCancel, onDone }: { src: strin
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-[95] flex select-none flex-col bg-black text-white"
+      className="fixed inset-0 z-95 flex select-none flex-col bg-black text-white"
       style={{ paddingTop: "var(--safe-top)", paddingBottom: "var(--safe-bottom)" }}
     >
       <div className="flex h-14 shrink-0 items-center gap-2 px-2">

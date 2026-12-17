@@ -11,9 +11,9 @@ import { cn } from "@/lib/cn";
  */
 export function EmptyState({ icon: Icon, text, noChips }: { icon: LucideIcon; text: string; noChips?: boolean }) {
   return (
-    <div className={cn("flex min-h-[calc(100vh-220px)] items-center justify-center mobile:min-h-[40vh]", noChips && "mobile:relative mobile:top-[3.25rem]")}>
+    <div className={cn("flex min-h-[calc(100vh-220px)] items-center justify-center mobile:min-h-[40vh]", noChips && "mobile:relative mobile:top-13")}>
       <div className="max-w-sm text-center">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6">
           <Icon className="h-6 w-6 text-muted" strokeWidth={1.75} />
         </div>
         <p className="text-sm leading-6 text-muted">{text}</p>

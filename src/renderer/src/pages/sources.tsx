@@ -311,7 +311,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={t("sources.searchPlaceholder")}
-                    className="select-text h-9 w-full rounded-lg bg-text/[.06] pl-9 pr-3 text-sm text-text placeholder:text-muted outline-none ring-1 ring-transparent focus:ring-accent/50"
+                    className="select-text h-9 w-full rounded-lg bg-text/6 pl-9 pr-3 text-sm text-text placeholder:text-muted outline-hidden ring-1 ring-transparent focus:ring-accent/50"
                   />
                 </div>
                 <div className="relative">
@@ -331,7 +331,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                       onClose={() => setLanguageFilterOpen(false)}
                       title={t("sources.filterLanguages")}
                       footer={selectedLanguages.size > 0 ? (
-                        <button onClick={() => setSelectedLanguages(new Set())} className="w-full rounded-xl bg-text/[.07] py-3 text-sm font-semibold text-text active:bg-text/[.12]">
+                        <button onClick={() => setSelectedLanguages(new Set())} className="w-full rounded-xl bg-text/[.07] py-3 text-sm font-semibold text-text active:bg-text/12">
                           {t("search.filters.reset")}
                         </button>
                       ) : undefined}

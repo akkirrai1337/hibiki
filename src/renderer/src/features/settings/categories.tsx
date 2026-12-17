@@ -118,7 +118,7 @@ function AppearanceSettings() {
               <p className="text-sm font-semibold text-text">{t("settings.appearance.theme")}</p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("settings.appearance.themeHint")}</p>
             </div>
-            <div className="flex shrink-0 rounded-lg bg-text/[.05] p-0.5">
+            <div className="flex shrink-0 rounded-lg bg-text/5 p-0.5">
               <ThemeOption active={theme === "light"} icon={Sun} label={t("settings.appearance.light")} onClick={() => setTheme("light")} />
               <ThemeOption active={theme === "dark"} icon={Moon} label={t("settings.appearance.dark")} onClick={() => setTheme("dark")} />
             </div>

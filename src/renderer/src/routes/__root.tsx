@@ -119,7 +119,7 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   return (
     // The player fills its box itself (own black background, own fullscreen) and must not scroll
     // inside it; every other param route (anime details) scrolls here as before.
-    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:relative mobile:z-[2] mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
+    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "no-scrollbar overflow-y-auto mobile:relative mobile:z-2 mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
       <Outlet />
     </div>
   );
@@ -384,7 +384,7 @@ function RootLayoutContent() {
   // yet at this point anyway) - nothing in the real app is usable without at least one source
   // installed, so this fully replaces the normal chrome instead of layering on top of it.
   if (!onboardingResolved) return <div className="h-screen w-screen bg-app-bg" style={{ backgroundImage: backgroundGradient }} />;
-  if (shouldShowOnboarding) return <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-bg text-text mobile:pb-[var(--safe-bottom)] mobile:pt-[var(--safe-top)]" style={{ backgroundImage: backgroundGradient }}>
+  if (shouldShowOnboarding) return <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-bg text-text mobile:pb-(--safe-bottom) mobile:pt-(--safe-top)" style={{ backgroundImage: backgroundGradient }}>
     {!isMobile && <TitleBar />}
     <div className="min-h-0 flex-1"><Onboarding onComplete={() => setOnboardingCompleted(true)} /></div>
   </div>;
@@ -448,7 +448,7 @@ function RootLayoutContent() {
               // scrolls under both, with nothing drawn behind the clock. A bar stuck to the top brings its
               // own ground up to the screen's edge (the search field, RevealOnScrollUp).
               // Never sideways: one over-wide line (a long link in a comment) must not let the page pan.
-              "mobile:overflow-x-hidden mobile:pb-[var(--tabbar-space)] mobile:pt-[var(--safe-top)]",
+              "mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)",
               // Keep the same box geometry when the title covers Home. Switching flex item to
               // absolute and back made Chromium lay out the full page again on return.
               mobileHome && "absolute inset-0 z-0",

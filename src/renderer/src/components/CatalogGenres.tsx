@@ -49,7 +49,7 @@ export function CatalogGenres({ sourceId, defs, filters, titles, settled, onChan
               "h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors",
               state === "include" && "bg-text text-bg",
               state === "exclude" && "bg-rose-500/15 text-rose-600 line-through dark:text-rose-300",
-              state === "none" && "bg-text/[.06] text-text/80 hover:bg-text/[.11] hover:text-text mobile:active:bg-text/[.12]",
+              state === "none" && "bg-text/6 text-text/80 hover:bg-text/11 hover:text-text active:mobile:bg-text/12",
             )}
           >
             {option.title}

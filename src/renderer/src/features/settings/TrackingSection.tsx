@@ -80,7 +80,7 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
           <button
             onClick={() => signOut.mutate()}
             disabled={signOut.isPending}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/[.06] hover:text-text disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/6 hover:text-text disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
             {t("tracking.anilist.signOut")}
@@ -97,7 +97,7 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
         <button
           onClick={() => signIn.mutate()}
           disabled={signIn.isPending}
-          className="mt-3 flex items-center gap-2 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
+          className="mt-3 flex items-center gap-2 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
         >
           <LogIn className="h-4 w-4" strokeWidth={2} />
           {data.needsSignIn ? t("tracking.anilist.signInAgain") : t("trackers.signIn", { name })}
@@ -107,7 +107,7 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
       {/* A failure is old news once the account works. */}
       {data.signInError && (!user || data.needsSignIn) && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{t("trackers.signInFailed", { error: data.signInError })}</p>}
       {user && !data.needsSignIn && (
-        <div className="mt-3 flex items-center gap-3 rounded-xl bg-text/[.04] px-3 py-2.5">
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-text/4 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-text">{t("tracking.sync.title", { name })}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">{data.sync ? t("tracking.sync.on", { name }) : t("tracking.sync.off", { name })}</p>
@@ -156,7 +156,7 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
       <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("tracking.import.hint")}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <SelectDropdown
-          className="min-w-[12rem] flex-1"
+          className="min-w-48 flex-1"
           value={sourceId}
           onChange={setPicked}
           disabled={run.isPending || !sources.data?.length}
@@ -175,7 +175,7 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
           <>
             {signedIn.length > 1 && (
               <SelectDropdown
-                className="min-w-[10rem]"
+                className="min-w-40"
                 value={tracker}
                 onChange={(id) => setPickedTracker(id as TrackerId)}
                 disabled={run.isPending}
@@ -186,7 +186,7 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
             <button
               onClick={() => run.mutate({ tracker })}
               disabled={run.isPending || !sourceId}
-              className="rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
+              className="rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
             >
               {t("tracking.import.fromTracker", { name: trackerName(tracker) })}
             </button>
@@ -195,7 +195,7 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
         <button
           onClick={() => fileInput.current?.click()}
           disabled={run.isPending || !sourceId}
-          className="flex items-center gap-1.5 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
+          className="flex items-center gap-1.5 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
         >
           <FileUp className="h-4 w-4" strokeWidth={2} />
           {t("tracking.import.fromFile")}

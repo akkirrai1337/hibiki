@@ -13,13 +13,13 @@ export function MobileSettingsList<Id extends string>({ categories, onOpen }: {
 }) {
   return (
     <motion.div initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="px-4 pb-6 pt-1">
-      <div className="overflow-hidden rounded-2xl border border-border bg-text/[.03]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-text/3">
         {categories.filter((category) => category.id !== "about").map(({ id, label, icon: Icon }, index) => (
           <button
             key={id}
             type="button"
             onClick={() => onOpen(id)}
-            className={cn("flex w-full items-center gap-3.5 px-4 py-3.5 text-left active:bg-text/[.06]", index > 0 && "border-t border-border")}
+            className={cn("flex w-full items-center gap-3.5 px-4 py-3.5 text-left active:bg-text/6", index > 0 && "border-t border-border")}
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-text/[.07] text-text"><Icon className="h-[18px] w-[18px]" strokeWidth={2} /></span>
             <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-text">{label}</span>
@@ -39,7 +39,7 @@ function MobileAboutRow({ onOpen }: { onOpen: () => void }) {
   const downloading = useUpdateFlow((s) => s.phase.kind === "downloading");
   const version = useAppVersion();
   return (
-    <button type="button" onClick={onOpen} className="mt-3 flex w-full items-center gap-3.5 rounded-2xl border border-border bg-text/[.03] px-4 py-3.5 text-left active:bg-text/[.06]">
+    <button type="button" onClick={onOpen} className="mt-3 flex w-full items-center gap-3.5 rounded-2xl border border-border bg-text/3 px-4 py-3.5 text-left active:bg-text/6">
       <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", update ? "bg-emerald-500/15 text-emerald-400" : "bg-text/[.07] text-text")}>
         {update ? <ArrowDownToLine className="h-[18px] w-[18px]" strokeWidth={2} /> : <Info className="h-[18px] w-[18px]" strokeWidth={2} />}
       </span>

@@ -157,11 +157,11 @@ function TitleBarSearch() {
   return (
     <button
       onClick={() => useSpotlightStore.getState().toggle()}
-      className="app-no-drag absolute left-1/2 top-1/2 flex h-7 w-[min(360px,36vw)] -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-lg border border-border bg-text/[.05] px-3 text-xs text-muted transition-colors hover:border-text/20 hover:bg-text/[.08] hover:text-text"
+      className="app-no-drag absolute left-1/2 top-1/2 flex h-7 w-[min(360px,36vw)] -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-lg border border-border bg-text/5 px-3 text-xs text-muted transition-colors hover:border-text/20 hover:bg-text/8 hover:text-text"
     >
       <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
       <span className="truncate">{t("catalog.searchPlaceholder")}</span>
-      <kbd className="ml-auto shrink-0 rounded bg-text/[.08] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted">{hibiki.platform === "darwin" ? "⌘K" : "Ctrl K"}</kbd>
+      <kbd className="ml-auto shrink-0 rounded-sm bg-text/8 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted">{hibiki.platform === "darwin" ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );
 }
@@ -201,14 +201,14 @@ function WindowControls() {
       <button
         onClick={() => hibiki.window.minimize()}
         aria-label="Minimize"
-        className="flex w-11 items-center justify-center text-muted transition-colors hover:bg-text/[.08] hover:text-text"
+        className="flex w-11 items-center justify-center text-muted transition-colors hover:bg-text/8 hover:text-text"
       >
         <Minus className="h-4 w-4" strokeWidth={2} />
       </button>
       <button
         onClick={() => hibiki.window.toggleMaximize()}
         aria-label={maximized ? "Restore" : "Maximize"}
-        className="flex w-11 items-center justify-center text-muted transition-colors hover:bg-text/[.08] hover:text-text"
+        className="flex w-11 items-center justify-center text-muted transition-colors hover:bg-text/8 hover:text-text"
       >
         {maximized ? <Copy className="h-[13px] w-[13px] -scale-x-100" strokeWidth={2} /> : <Square className="h-[13px] w-[13px]" strokeWidth={2} />}
       </button>

@@ -75,9 +75,9 @@ export function DeviceSyncSection() {
   // column, everything else lined up under the title - on a phone the list and buttons take the
   // card's whole width instead.
   return (
-    <section className="rounded-2xl border border-border bg-text/[.03] p-4">
+    <section className="rounded-2xl border border-border bg-text/3 p-4">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">
           <Wifi className="h-[18px] w-[18px]" strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
@@ -106,7 +106,7 @@ function DeviceRow({ device }: { device: SyncDevice }) {
   const failed = sync.error instanceof Error ? sync.error.message : null;
 
   return (
-    <div className="rounded-xl bg-text/[.04] px-3 py-2.5">
+    <div className="rounded-xl bg-text/4 px-3 py-2.5">
       <div className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-text">{device.name}</p>
@@ -120,7 +120,7 @@ function DeviceRow({ device }: { device: SyncDevice }) {
             disabled={sync.isPending}
             aria-label={t("deviceSync.syncNow")}
             title={t("deviceSync.syncNow")}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/[.08] hover:text-text disabled:opacity-60"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/8 hover:text-text disabled:opacity-60"
           >
             <RefreshCw className={cn("h-4 w-4", sync.isPending && "animate-spin")} strokeWidth={2} />
           </button>
@@ -130,7 +130,7 @@ function DeviceRow({ device }: { device: SyncDevice }) {
           onClick={() => setConfirming((value) => !value)}
           aria-label={t("deviceSync.forget")}
           title={t("deviceSync.forget")}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/[.08] hover:text-rose-500"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/8 hover:text-rose-500"
         >
           <Trash2 className="h-4 w-4" strokeWidth={2} />
         </button>
@@ -204,8 +204,8 @@ function ShowCode() {
           setOpen(true);
         }}
         className={isMobile
-          ? "flex h-10 w-full items-center justify-center rounded-full text-sm font-semibold text-muted active:bg-text/[.06]"
-          : "rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"}
+          ? "flex h-10 w-full items-center justify-center rounded-full text-sm font-semibold text-muted active:bg-text/6"
+          : "rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]"}
       >
         {t(isMobile ? "deviceSync.showCodePhone" : "deviceSync.connectPhone")}
       </button>
@@ -240,7 +240,7 @@ function ConnectToDevice({ paired }: { paired: boolean }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/6 hover:text-text"
         >
           {t("deviceSync.connectComputer")}
         </button>
@@ -265,7 +265,7 @@ function ConnectToDevice({ paired }: { paired: boolean }) {
         onClick={() => setOpen(true)}
         className={cn(
           "flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold",
-          paired ? "bg-text/[.08] text-text" : "bg-accent-solid text-accent-solid-fg",
+          paired ? "bg-text/8 text-text" : "bg-accent-solid text-accent-solid-fg",
         )}
       >
         <Wifi className="h-4 w-4" strokeWidth={2.25} />
@@ -304,7 +304,7 @@ function PairFlow({ onDone }: { onDone: () => void }) {
               key={candidate.deviceId}
               type="button"
               onClick={() => setTarget(candidate)}
-              className="flex w-full items-center gap-3 rounded-xl bg-text/[.05] px-3.5 py-3 text-left active:bg-text/[.09]"
+              className="flex w-full items-center gap-3 rounded-xl bg-text/5 px-3.5 py-3 text-left active:bg-text/9"
             >
               {candidate.kind === "phone"
                 ? <Smartphone className="h-[18px] w-[18px] shrink-0 text-text" strokeWidth={2} />
@@ -321,7 +321,7 @@ function PairFlow({ onDone }: { onDone: () => void }) {
           type="button"
           onClick={() => void found.refetch()}
           disabled={found.isFetching}
-          className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted active:bg-text/[.06] disabled:opacity-60"
+          className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted active:bg-text/6 disabled:opacity-60"
         >
           {/* The search says how it is going in its own button: looking, nothing found, or (with a
               list above) just the way to look again. */}
@@ -349,7 +349,7 @@ function PairFlow({ onDone }: { onDone: () => void }) {
         maxLength={6}
         value={code}
         onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        className="mt-3 w-full rounded-xl border border-border bg-text/[.04] px-4 py-3 text-center font-mono text-[28px] font-bold tracking-[.4em] text-text outline-none focus:border-text/30"
+        className="mt-3 w-full rounded-xl border border-border bg-text/4 px-4 py-3 text-center font-mono text-[28px] font-bold tracking-[.4em] text-text outline-hidden focus:border-text/30"
         placeholder="••••••"
       />
       {error && <p className="mt-2 text-xs leading-relaxed text-rose-500">{syncErrorText(error, t)}</p>}
@@ -357,7 +357,7 @@ function PairFlow({ onDone }: { onDone: () => void }) {
       <button
         type="submit"
         disabled={code.length !== 6 || pair.isPending}
-        className="mt-4 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-full bg-accent-solid text-[15px] font-bold text-accent-solid-fg disabled:opacity-50"
+        className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent-solid text-[15px] font-bold text-accent-solid-fg disabled:opacity-50"
       >
         {pair.isPending && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}
         {t(mode === "merge" ? "deviceSync.pair" : "deviceSync.pairReplace")}
@@ -392,7 +392,7 @@ function PairModePicker({ mode, onChange, otherName }: { mode: SyncPairMode; onC
               onClick={() => onChange(option.value)}
               className={cn(
                 "flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors",
-                selected ? "border-accent/60 bg-accent/[.06]" : "border-border bg-text/[.03] hover:bg-text/[.06]",
+                selected ? "border-accent/60 bg-accent/6" : "border-border bg-text/3 hover:bg-text/6",
               )}
             >
               <span className={cn("mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2", selected ? "border-accent" : "border-text/30")}>

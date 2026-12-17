@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import electron from "vite-plugin-electron/simple";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { buildSecret } from "./scripts/buildSecret";
@@ -35,6 +36,7 @@ export default defineConfig({
       autoCodeSplitting: true,
     }),
     react(),
+    tailwindcss(),
     electron({
       main: {
         entry: {

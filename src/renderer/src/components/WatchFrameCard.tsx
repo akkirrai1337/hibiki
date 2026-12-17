@@ -45,9 +45,9 @@ export function WatchFrameCard(props: WatchFrameCardProps) {
   if (slot.anime === undefined) {
     return (
       <div aria-busy="true">
-        <div className="aspect-video animate-pulse rounded-xl bg-text/[.06]" />
-        <div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded bg-text/[.06]" />
-        <div className="mt-1.5 h-3 w-2/5 animate-pulse rounded bg-text/[.05]" />
+        <div className="aspect-video animate-pulse rounded-xl bg-text/6" />
+        <div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded-sm bg-text/6" />
+        <div className="mt-1.5 h-3 w-2/5 animate-pulse rounded-sm bg-text/5" />
       </div>
     );
   }
@@ -137,7 +137,7 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
               )}
               <SourceBadge source={cardSource} />
               {showWatchedBadge && progress.watched && (
-                <span className="absolute right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/90 text-white shadow">
+                <span className="absolute right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/90 text-white shadow-sm">
                   <Check className="h-3 w-3" strokeWidth={3} />
                 </span>
               )}
@@ -198,7 +198,7 @@ function RemovalMenu({ episodeOnly, onRemove }: { episodeOnly: boolean; onRemove
       >
         <ContextMenu.Item
           onSelect={onRemove}
-          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
         >
           <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
           {t(episodeOnly ? "history.deleteEntry" : "catalog.removeProgress")}

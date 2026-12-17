@@ -88,7 +88,7 @@ export function SourcesStep() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("sources.searchPlaceholder")}
-            className="h-11 w-full rounded-xl border border-border bg-bg/75 pl-9 pr-10 text-sm text-text outline-none placeholder:text-muted focus:border-accent"
+            className="h-11 w-full rounded-xl border border-border bg-bg/75 pl-9 pr-10 text-sm text-text outline-hidden placeholder:text-muted focus:border-accent"
           />
           {query && (
             <button
@@ -98,7 +98,7 @@ export function SourcesStep() {
                 searchRef.current?.focus();
               }}
               aria-label={t("search.clear")}
-              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
             >
               <X className="h-4 w-4" />
             </button>
@@ -179,7 +179,7 @@ function SourceRow({ extension, installed, installing, error, onInstall }: {
       )}
     >
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-text/[.06]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-text/6">
           {extension.iconUrl ? <img src={extension.iconUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Radio className="h-4 w-4 text-muted" strokeWidth={1.75} />}
         </div>
         <div className="min-w-0 flex-1">
@@ -201,7 +201,7 @@ function SourceRow({ extension, installed, installing, error, onInstall }: {
             onClick={onInstall}
             disabled={installing || needsNewerApp}
             title={needsNewerApp ? t("sources.needsNewerApp") : undefined}
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-text/[.07] px-3 text-xs font-bold text-text transition-colors hover:bg-text/[.13] disabled:opacity-50 mobile:rounded-full"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-text/[.07] px-3 text-xs font-bold text-text transition-colors hover:bg-text/13 disabled:opacity-50 mobile:rounded-full"
           >
             {installing && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}
             {installing ? t("onboarding.sources.installing") : error ? t("onboarding.sources.retry") : t("sources.install")}

@@ -9,7 +9,7 @@ import { useArtSource } from "@/lib/titleLogo";
 export function TitleLogoImage({ url, className, imageClassName }: { url: string | null | undefined; className: string; imageClassName: string }) {
   const { ref, src, onLoad, onError, visible } = useArtSource(url, "logo");
   if (!url) return null;
-  return <div ref={ref} className={cn("pointer-events-none !hidden dark:!flex", className)}>
+  return <div ref={ref} className={cn("pointer-events-none hidden! dark:flex!", className)}>
     {src && <img
       key={src} decoding="async"
       src={src}

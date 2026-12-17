@@ -49,12 +49,12 @@ export function CommentBar({ shown, target, text, pending, error, onChange, onSu
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 18 }}
           transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-          className="pointer-events-none fixed left-[var(--sidebar-width,0px)] right-0 z-40 px-8 mobile:px-3"
+          className="pointer-events-none fixed left-(--sidebar-width,0px) right-0 z-40 px-8 mobile:px-3"
           style={{ bottom: "calc(0.75rem + var(--safe-bottom, 0px))" }}
         >
           {/* The page dims into its own colour around the field, so the text passing behind it does not show
               under it. On the phone that shade is already there, the pinned buttons' own. */}
-          <div className="absolute inset-x-0 -bottom-3 -top-6 -z-10 bg-gradient-to-t from-bg via-bg/85 to-transparent mobile:hidden" />
+          <div className="absolute inset-x-0 -bottom-3 -top-6 -z-10 bg-linear-to-t from-bg via-bg/85 to-transparent mobile:hidden" />
           <Field {...{ target, text, pending, error, onChange, onSubmit, onCancelTarget }} />
         </motion.div>
       )}
@@ -121,7 +121,7 @@ function Field({ target, text, pending, error, onChange, onSubmit, onCancelTarge
               onClick={onCancelTarget}
               aria-label={t("common.cancel")}
               title={t("common.cancel")}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/[.08] hover:text-text mobile:h-10 mobile:w-10"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-text/8 hover:text-text mobile:h-10 mobile:w-10"
             >
               <X className="h-4 w-4" strokeWidth={2.25} />
             </button>
@@ -142,7 +142,7 @@ function Field({ target, text, pending, error, onChange, onSubmit, onCancelTarge
             }}
             rows={1}
             placeholder={t(target?.kind === "reply" ? "detail.comments.replyPlaceholder" : "detail.comments.placeholder")}
-            className="no-scrollbar block max-h-48 w-full resize-none bg-transparent py-[11px] pl-4 pr-14 text-sm leading-5 text-text outline-none placeholder:text-muted mobile:py-[15px] mobile:pl-5 mobile:text-[15px]"
+            className="no-scrollbar block max-h-48 w-full resize-none bg-transparent py-[11px] pl-4 pr-14 text-sm leading-5 text-text outline-hidden placeholder:text-muted mobile:py-[15px] mobile:pl-5 mobile:text-[15px]"
           />
           <button
             type="submit"

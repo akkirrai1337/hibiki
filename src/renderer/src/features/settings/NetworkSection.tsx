@@ -62,7 +62,7 @@ function CacheRow() {
         <button
           onClick={() => clear.mutate()}
           disabled={clear.isPending}
-          className="shrink-0 rounded-lg bg-text/[.05] px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/[.08] disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-text/5 px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/8 disabled:opacity-50"
         >
           {t("settings.network.cacheClear")}
         </button>
@@ -96,7 +96,7 @@ function DownloadsStorageRow() {
         </div>
         <button
           onClick={() => void navigate({ to: "/downloads" })}
-          className="shrink-0 rounded-lg bg-text/[.05] px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/[.08]"
+          className="shrink-0 rounded-lg bg-text/5 px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/8"
         >
           {t("settings.network.downloadsOpen")}
         </button>
@@ -130,7 +130,7 @@ function TrafficRow() {
         </div>
         <button
           onClick={resetTrafficStats}
-          className="shrink-0 rounded-lg bg-text/[.05] px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/[.08]"
+          className="shrink-0 rounded-lg bg-text/5 px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/8"
         >
           {t("settings.network.trafficReset")}
         </button>
@@ -155,7 +155,7 @@ function CloudflareResetRow() {
         <button
           onClick={() => reset.mutate()}
           disabled={reset.isPending}
-          className="shrink-0 rounded-lg bg-text/[.05] px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/[.08] disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-text/5 px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-text/8 disabled:opacity-50"
         >
           {t("settings.network.cloudflareResetButton")}
         </button>
@@ -185,7 +185,7 @@ function ProxyRow() {
         placeholder="http://127.0.0.1:8080"
         spellCheck={false}
         className={cn(
-          "mt-3 w-full rounded-lg border bg-text/[.03] px-3 py-2 text-sm text-text outline-none placeholder:text-muted/60 focus:border-accent",
+          "mt-3 w-full rounded-lg border bg-text/3 px-3 py-2 text-sm text-text outline-hidden placeholder:text-muted/60 focus:border-accent",
           valid ? "border-text/10" : "border-red-500/60",
         )}
       />

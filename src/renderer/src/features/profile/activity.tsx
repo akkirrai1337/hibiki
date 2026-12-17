@@ -65,7 +65,7 @@ export function MobileActivityBars({ series, locale }: { series: DailyActivity[]
 
   return (
     <div>
-      <div className="mb-3 flex min-h-[1.25rem] items-baseline justify-between gap-3">
+      <div className="mb-3 flex min-h-5 items-baseline justify-between gap-3">
         <h2 className="text-sm font-bold text-text">{t("profile.activityTitleShort")}</h2>
         {pickedDay ? (
           <span className="truncate text-xs text-muted">
@@ -99,7 +99,7 @@ export function MobileActivityBars({ series, locale }: { series: DailyActivity[]
                   animate={{ height: d.watchedMs > 0 ? `${Math.max(8, (d.watchedMs / max) * 100)}%` : 4 }}
                   transition={{ duration: 0.35, ease: "easeOut" }}
                   // The same fixed coral as the desktop chart (see ActivityBars).
-                  className={cn("w-full rounded-md", d.watchedMs === 0 && (active ? "bg-text/[.18]" : "bg-text/[.08]"))}
+                  className={cn("w-full rounded-md", d.watchedMs === 0 && (active ? "bg-text/18" : "bg-text/8"))}
                   style={d.watchedMs > 0 ? { backgroundColor: active ? "#FF7A86CC" : "#FF7A86" } : undefined}
                 />
               </div>
@@ -147,7 +147,7 @@ export function ActivityBars({ series, locale }: { series: DailyActivity[]; loca
               // -background contrast problem entirely (a white or black accent color would
               // otherwise blend straight into a light or dark page background) and keeps this
               // reading the same across both apps regardless of whatever accent is picked here.
-              className={cn("flex-1 rounded-sm transition-colors", d.completedCount === 0 && (hovered === i ? "bg-text/[.16]" : "bg-text/[.08]"))}
+              className={cn("flex-1 rounded-xs transition-colors", d.completedCount === 0 && (hovered === i ? "bg-text/16" : "bg-text/8"))}
               style={d.completedCount > 0 ? { backgroundColor: hovered === i ? "#FF7A86CC" : "#FF7A86" } : undefined}
             />
           ))}

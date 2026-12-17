@@ -109,10 +109,10 @@ export function EpisodeChip({
             hoverPreview && !picking && "group",
             picking && "select-none",
             picking && !picking.pickable && "pointer-events-none opacity-35",
-            picking?.selected && "!border-accent !bg-accent/[.14] !opacity-100",
+            picking?.selected && "border-accent! bg-accent/[.14]! opacity-100!",
             picking?.pickable && !picking.selected && "hover:border-text/30",
             view === "tiles" ? "h-[76px] flex-col items-center justify-center px-2 text-center" : "h-[62px] items-center gap-3.5 px-3.5 mobile:h-[50px] mobile:gap-3 mobile:px-2.5",
-            isNext ? "border-accent/70 bg-accent/[.09]" : watched ? "border-border bg-text/[.02] opacity-60 hover:opacity-100" : "border-border bg-text/[.04] hover:border-accent/40 hover:bg-text/[.07]",
+            isNext ? "border-accent/70 bg-accent/9" : watched ? "border-border bg-text/2 opacity-60 hover:opacity-100" : "border-border bg-text/4 hover:border-accent/40 hover:bg-text/[.07]",
           )}
         >
           {view === "list" ? (
@@ -216,7 +216,7 @@ export function EpisodeChip({
                     {!queued && (
                       <ContextMenu.Item
                         onSelect={() => (downloading ? hibiki.downloads.pause(sourceId, animeId, episode.id) : hibiki.downloads.resume(sourceId, animeId, episode.id))}
-                        className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                        className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-hidden transition-colors data-highlighted:bg-text/6"
                       >
                         {downloading ? <Pause className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} /> : <Play className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />}
                         {(downloading ? t("detail.episodeMenu.pauseDownload") : t("detail.episodeMenu.resumeDownload"))} · {downloadPercent}%
@@ -224,7 +224,7 @@ export function EpisodeChip({
                     )}
                     <ContextMenu.Item
                       onSelect={() => hibiki.downloads.cancel(sourceId, animeId, episode.id)}
-                      className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                      className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
                     >
                       <X className="h-4 w-4 shrink-0" strokeWidth={2} />
                       {t("detail.episodeMenu.cancelDownload")}
@@ -233,7 +233,7 @@ export function EpisodeChip({
                 ) : isDownloaded ? (
                   <ContextMenu.Item
                     onSelect={onRemoveDownload}
-                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
                   >
                     <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                     {t("detail.episodeMenu.removeDownload")}
@@ -241,7 +241,7 @@ export function EpisodeChip({
                 ) : downloadMeta && !isMobile ? (
                   // Desktop: the qualities open beside the item and a click on one starts it, no dialog.
                   <ContextMenu.Sub>
-                    <ContextMenu.SubTrigger className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06] data-[state=open]:bg-text/[.06]">
+                    <ContextMenu.SubTrigger className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-hidden transition-colors data-highlighted:bg-text/6 data-[state=open]:bg-text/6">
                       <Download className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                       <span className="flex-1">{t("detail.episodeMenu.download")}</span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
@@ -255,7 +255,7 @@ export function EpisodeChip({
                 ) : (
                   <ContextMenu.Item
                     onSelect={onDownload}
-                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-hidden transition-colors data-highlighted:bg-text/6"
                   >
                     <Download className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                     {t("detail.episodeMenu.download")}
@@ -263,7 +263,7 @@ export function EpisodeChip({
                 )}
                 <ContextMenu.Item
                   onSelect={() => toggleFavorite(favoriteKey)}
-                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-hidden transition-colors data-highlighted:bg-text/6"
                 >
                   <Heart className={cn("h-4 w-4 shrink-0", isFavorite ? "fill-rose-400 text-rose-400" : "text-muted")} strokeWidth={2} />
                   {isFavorite ? t("detail.episodeMenu.favoriteRemove") : t("detail.episodeMenu.favoriteAdd")}
@@ -274,7 +274,7 @@ export function EpisodeChip({
                 {!watched && (
                   <ContextMenu.Item
                     onSelect={onMarkWatched}
-                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-text outline-hidden transition-colors data-highlighted:bg-text/6"
                   >
                     <Eye className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                     {t("detail.episodeMenu.markWatched")}
@@ -283,7 +283,7 @@ export function EpisodeChip({
                 {progress && (
                   <ContextMenu.Item
                     onSelect={onClearProgress}
-                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+                    className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
                   >
                     <Eraser className="h-4 w-4 shrink-0" strokeWidth={2} />
                     {t("detail.episodeMenu.clearProgress")}
@@ -304,7 +304,7 @@ function DownloadQualityItems({ sourceId, animeId, groupId, episode, animeTitle,
 }) {
   const { t } = useTranslation();
   const { linksQuery, variants, preferred, unsupported } = useDownloadOptions({ sourceId, animeId, groupId, probe: episode });
-  const item = "flex cursor-default items-center gap-2.5 px-3.5 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-text/[.06]";
+  const item = "flex cursor-default items-center gap-2.5 px-3.5 py-2 text-sm outline-hidden transition-colors data-highlighted:bg-text/6";
   const start = (variant: DownloadVariant | null, target: Element) =>
     startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: [episode], variant, from: target.getBoundingClientRect(), t });
   if (linksQuery.isLoading) return <p className="flex items-center gap-2 px-3.5 py-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />{t("detail.downloadDialog.loadingQualities")}</p>;

@@ -19,7 +19,7 @@ export function TitleGenres({ genres, sourceId, className }: { genres: string[];
   const rest = genres.length - shown.length;
   return <div className={cn("flex flex-wrap items-center gap-x-3 text-[13px] font-medium leading-5 text-text/70", className)}>
     {shown.map((genre) => <GenreChip key={genre} genre={genre} sourceId={sourceId} className="underline-offset-4 hover:text-text hover:underline mobile:py-1.5" />)}
-    {rest > 0 && <button type="button" onClick={() => setAll(true)} aria-label={t("detail.relatedShowMore", { count: rest })} className="rounded-full bg-text/[.08] px-2 text-xs font-semibold leading-5 text-text/80 transition-colors hover:bg-text/[.14] hover:text-text mobile:leading-6">+{rest}</button>}
+    {rest > 0 && <button type="button" onClick={() => setAll(true)} aria-label={t("detail.relatedShowMore", { count: rest })} className="rounded-full bg-text/8 px-2 text-xs font-semibold leading-5 text-text/80 transition-colors hover:bg-text/[.14] hover:text-text mobile:leading-6">+{rest}</button>}
   </div>;
 }
 
@@ -44,9 +44,9 @@ export function TitleDescription({ text, className }: { text: AnimeTitle["descri
   }, [text, open]);
   if (!text) return null;
   const toggle = () => setOpen((value) => !value);
-  return <div className={cn("max-w-[37rem]", className)}>
+  return <div className={cn("max-w-148", className)}>
     <p ref={ref} onClick={isMobile && cut ? toggle : undefined} className={cn("select-text whitespace-pre-line text-sm leading-6 text-text/75 mobile:text-[13.5px] mobile:leading-[1.55]", !open && "line-clamp-3 mobile:line-clamp-2")}>{text}</p>
-    {cut && <button type="button" data-story="" aria-expanded={open} onClick={toggle} className="-ml-1 mt-0.5 inline-flex items-center gap-1 rounded px-1 py-1 text-[13px] font-semibold text-text/90 transition-colors hover:text-text mobile:min-h-9">
+    {cut && <button type="button" data-story="" aria-expanded={open} onClick={toggle} className="-ml-1 mt-0.5 inline-flex items-center gap-1 rounded-sm px-1 py-1 text-[13px] font-semibold text-text/90 transition-colors hover:text-text mobile:min-h-9">
       {open ? t("detail.relatedShowLess") : t("detail.readMore")}
       <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", open && "rotate-180")} strokeWidth={2.5} />
     </button>}

@@ -148,7 +148,7 @@ function UpdatePanel({
 
         {downloading ? (
           <div className="mt-3">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-text/[.08]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-text/8">
               <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-200" style={{ width: `${percent}%` }} />
             </div>
             <p className="mt-2 text-xs text-muted">
@@ -177,7 +177,7 @@ function UpdatePanel({
               </button>
               <button
                 onClick={onClose}
-                className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-muted transition-colors hover:bg-text/[.06]"
+                className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-muted transition-colors hover:bg-text/6"
               >
                 {t("update.close")}
               </button>

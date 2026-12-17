@@ -83,7 +83,7 @@ export function LanguageRows({ languages, selected, onToggle }: { languages: str
               <div
                 key={lang}
                 onClick={() => onToggle(lang)}
-                className="flex w-full cursor-default items-center justify-between px-3 py-2 text-left transition-colors hover:bg-text/[.06]"
+                className="flex w-full cursor-default items-center justify-between px-3 py-2 text-left transition-colors hover:bg-text/6"
               >
                 <span>
                   <span className="block text-sm font-medium text-text">{label.native}</span>

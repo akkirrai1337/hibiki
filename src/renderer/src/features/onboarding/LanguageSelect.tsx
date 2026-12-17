@@ -29,7 +29,7 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
         id={id}
         aria-label={label}
         className={cn(
-          "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 text-left text-sm font-semibold text-text outline-none transition-colors hover:border-text/25 focus-visible:border-accent data-[state=open]:border-accent/60",
+          "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 text-left text-sm font-semibold text-text outline-hidden transition-colors hover:border-text/25 focus-visible:border-accent data-[state=open]:border-accent/60",
           className,
         )}
       >
@@ -43,7 +43,7 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="z-[100] max-h-[min(19rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-[min(12rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-surface text-text shadow-xl"
+          className="z-100 max-h-[min(19rem,var(--radix-select-content-available-height))] w-(--radix-select-trigger-width) min-w-[min(12rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-surface text-text shadow-xl"
         >
           <Select.ScrollUpButton className="flex justify-center py-1 text-muted"><ChevronUp className="h-4 w-4" /></Select.ScrollUpButton>
           <Select.Viewport className="p-1">
@@ -51,7 +51,7 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
               <Select.Item
                 key={option.value}
                 value={option.value}
-                className="flex cursor-default select-none items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm outline-none data-[highlighted]:bg-text/[.08] data-[state=checked]:font-semibold"
+                className="flex cursor-default select-none items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm outline-hidden data-highlighted:bg-text/8 data-[state=checked]:font-semibold"
               >
                 <Select.ItemText><span lang={option.lang}>{option.label}</span></Select.ItemText>
                 <Select.ItemIndicator><Check className="h-4 w-4 shrink-0 text-accent-text" /></Select.ItemIndicator>

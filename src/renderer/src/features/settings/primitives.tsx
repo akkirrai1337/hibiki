@@ -12,8 +12,8 @@ import { SelectDropdown } from "@/components/SelectDropdown";
 // Desktop: one panel per group of settings - rows that follow each other join into one bordered
 // box divided by hairlines (`.settings-stack`, globals.css), with no icon per row: the window's own
 // header already names the category. Phone: each row its own icon-led card, as it always was.
-const DESKTOP_CARD = "settings-card rounded-xl border border-border bg-text/[.025]";
-const DESKTOP_DIVIDE = "divide-y divide-text/[.06]";
+const DESKTOP_CARD = "settings-card rounded-xl border border-border bg-text/2.5";
+const DESKTOP_DIVIDE = "divide-y divide-text/6";
 
 // One category's worth of rows. A title names a group of them on desktop (the phone's list of
 // sections already says where you are, and keeps its cards bare).
@@ -31,8 +31,8 @@ export function SettingsSection({ title, children }: { title?: string; children:
 export function SettingsRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   if (!isMobile) return <div className={cn(DESKTOP_CARD, "px-5 py-4")}>{children}</div>;
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-border bg-text/[.03] p-4">
-      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted">{icon}</span>
+    <div className="flex items-start gap-3 rounded-2xl border border-border bg-text/3 p-4">
+      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -44,7 +44,7 @@ export function SettingsRow({ icon, children }: { icon: React.ReactNode; childre
 // all that repeated card padding/border adding bulk without adding information density.
 export function SettingsGroup({ children }: { children: React.ReactNode }) {
   if (!isMobile) return <div className={cn(DESKTOP_CARD, DESKTOP_DIVIDE, "overflow-hidden")}>{children}</div>;
-  return <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-text/[.03]">{children}</div>;
+  return <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-text/3">{children}</div>;
 }
 
 // One line inside a SettingsGroup - `indent` drops the icon and pushes the text in instead, for a
@@ -64,7 +64,7 @@ export function SettingsToggleRow({ icon, title, hint, checked, onChange, indent
   }
   return (
     <div className={cn("flex items-center gap-3 px-4 py-3", indent ? "pl-[52px]" : "")}>
-      {!indent && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted">{icon}</span>}
+      {!indent && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-text">{title}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
@@ -95,15 +95,15 @@ export function SettingsCategoryButton({ active, icon: Icon, label, onClick }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-muted transition-colors hover:bg-text/[.05] hover:text-text",
+        "relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-muted transition-colors hover:bg-text/5 hover:text-text",
         // Phone: a chip in a row, not a line in a rail.
-        "mobile:w-auto mobile:shrink-0 mobile:gap-2 mobile:rounded-full mobile:bg-text/[.05] mobile:px-3.5",
+        "mobile:w-auto mobile:shrink-0 mobile:gap-2 mobile:rounded-full mobile:bg-text/5 mobile:px-3.5",
         active && "text-text mobile:text-accent-solid-fg",
       )}
     >
       <span className={cn("absolute -left-3 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity mobile:hidden", active ? "opacity-100" : "opacity-0")} />
       {/* Phone: the picked chip filled with the accent - a faint tint of it was lost on a light page. */}
-      {active && <span className="absolute inset-0 rounded-lg bg-text/[.08] mobile:rounded-full mobile:bg-accent-solid" />}
+      {active && <span className="absolute inset-0 rounded-lg bg-text/8 mobile:rounded-full mobile:bg-accent-solid" />}
       <span className="relative z-10 shrink-0"><Icon className="h-[17px] w-[17px]" strokeWidth={2} /></span>
       <span className="relative z-10 truncate">{label}</span>
     </button>
@@ -115,7 +115,7 @@ export function ChoiceButtons<T extends string>({ value, options, onChange, clas
   // Desktop: a segmented control, the same one the rest of the settings window uses.
   if (!isMobile) {
     return (
-      <div role="radiogroup" className={cn("inline-flex shrink-0 gap-0.5 rounded-lg bg-text/[.06] p-0.5", className ?? "mt-3")}>
+      <div role="radiogroup" className={cn("inline-flex shrink-0 gap-0.5 rounded-lg bg-text/6 p-0.5", className ?? "mt-3")}>
         {options.map((option) => (
           <button
             key={option.id}
@@ -125,7 +125,7 @@ export function ChoiceButtons<T extends string>({ value, options, onChange, clas
             onClick={() => onChange(option.id)}
             className={cn(
               "h-8 rounded-md px-3.5 text-[13px] font-semibold transition-colors",
-              value === option.id ? "bg-text/[.12] text-text shadow-sm" : "text-muted hover:text-text",
+              value === option.id ? "bg-text/12 text-text shadow-xs" : "text-muted hover:text-text",
             )}
           >
             {option.label}
@@ -142,7 +142,7 @@ export function ChoiceButtons<T extends string>({ value, options, onChange, clas
           onClick={() => onChange(option.id)}
           className={cn(
             "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-            value === option.id ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
+            value === option.id ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
           )}
         >
           {option.label}
@@ -155,7 +155,7 @@ export function ChoiceButtons<T extends string>({ value, options, onChange, clas
 /** A card of ChoiceRows. No overflow clipping: a desktop dropdown opens past the card's edge. */
 export function ChoiceGroup({ children }: { children: React.ReactNode }) {
   if (!isMobile) return <div className={cn(DESKTOP_CARD, DESKTOP_DIVIDE)}>{children}</div>;
-  return <div className="divide-y divide-border rounded-2xl border border-border bg-text/[.03]">{children}</div>;
+  return <div className="divide-y divide-border rounded-2xl border border-border bg-text/3">{children}</div>;
 }
 
 /**
@@ -176,7 +176,7 @@ export function ChoiceRow<T extends string>({ icon, title, hint, status, value, 
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.id === value)?.label ?? "";
-  const tile = <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted">{icon}</span>;
+  const tile = <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">{icon}</span>;
   if (!isMobile) {
     return (
       <div className="flex items-center gap-6 px-5 py-3.5">
@@ -191,7 +191,7 @@ export function ChoiceRow<T extends string>({ icon, title, hint, status, value, 
   }
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-2xl last:rounded-b-2xl active:bg-text/[.05]">
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-2xl last:rounded-b-2xl active:bg-text/5">
         {tile}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-text">{title}</span>

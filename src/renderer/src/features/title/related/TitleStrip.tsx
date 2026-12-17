@@ -24,7 +24,7 @@ const RELATED_CARD_WIDTH_CLASSES = "w-[calc((100%-6*0.625rem)/6.2)] mobile:w-[30
 // Only create poster layers and observers for cards approaching the phone viewport.
 function MobileCover({ children }: { children: React.ReactNode }) {
   const [ref, near] = useNearViewport<HTMLDivElement>();
-  return near ? children : <div ref={ref} className="aspect-[2/3] w-full rounded-xl bg-surface" />;
+  return near ? children : <div ref={ref} className="aspect-2/3 w-full rounded-xl bg-surface" />;
 }
 
 export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items: RelatedAnimeTitle[]; sourceId: string; currentAnimeId?: string; heading: React.ReactNode }) {
@@ -48,11 +48,11 @@ export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items
         // The name lives on the poster itself, over a gradient that is always there - not repeated
         // under it, and not something that only shows on hover; the line below it says what kind of
         // title it is, when it came out and how it stands.
-        const cover = <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-surface ring-1 ring-border">
+        const cover = <div className="relative aspect-2/3 w-full overflow-hidden rounded-xl bg-surface ring-1 ring-border">
           {item.posterUrl ? <SmoothImage lazy={!isMobile} src={item.posterUrl} alt={item.title} className={cn("h-full w-full transition-transform duration-500 ease-out", isCurrent ? "opacity-50 grayscale" : "group-hover:scale-[1.05] group-hover:will-change-transform")} /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
-            <p className="line-clamp-3 text-[13px] font-semibold leading-snug text-white drop-shadow">{item.title}</p>
+            <p className="line-clamp-3 text-[13px] font-semibold leading-snug text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.1))_drop-shadow(0_1px_1px_rgb(0_0_0/0.06))]">{item.title}</p>
             {meta && <p className="mt-1 line-clamp-1 text-[11px] font-medium text-white/65">{meta}</p>}
           </div>
           {/* The hover frame is its own layer inside the clip, not a ring on the outside of it: drawn
