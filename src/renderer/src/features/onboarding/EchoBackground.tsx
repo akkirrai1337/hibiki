@@ -2,12 +2,26 @@
 // Drawn in the accent, so picking one on the theme step recolors it at once. It stays mounted across
 // the steps and only glides: bright and centered behind the logo on the welcome, then off to a corner
 // and quieter while there is something to read.
+import { useState } from "react";
 import { motion } from "motion/react";
 
 const RINGS = 4;
 const DURATION_S = 9;
+/** How often a new ring is born; the welcome's logo beats on the same count. */
+export const ECHO_BEAT_MS = (DURATION_S * 1000) / RINGS;
+
+// When the rings started: anything keeping time with them (the logo's beat) offsets its own CSS
+// animation by this, so a step mounted later still lands on the same beat.
+let epoch: number | null = null;
+
+/** A negative animation-delay that puts a beat-long CSS animation in phase with the rings. */
+export function echoBeatDelay(): string {
+  const since = epoch === null ? 0 : performance.now() - epoch;
+  return `${-(since % ECHO_BEAT_MS)}ms`;
+}
 
 export function EchoBackground({ focus, strength }: { focus: { x: string; y: string }; strength: number }) {
+  useState(() => { epoch ??= performance.now(); });
   return (
     <motion.div
       aria-hidden
