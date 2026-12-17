@@ -37,3 +37,21 @@ it("reads a light history and retrieves frames by full episode identity in one q
   await progress.removeEpisode("s", "b", "1");
   expect(await progress.listThumbnails([key, other])).toEqual([{ ...key, thumbnailDataUrl: "replacement" }]);
 });
+
+it("keeps unfinished activity only for titles with a watched episode from the same source", async () => {
+  const db = on(await openDevice());
+  const { progress } = createLibraryApi({
+    list: () => [], getAccount: async () => null, isLibrarySyncEnabled: async () => false,
+    listLibrary: async () => [], syncLibraryEntry: async () => {},
+  });
+  const base = { sourceId: "s", titleId: "a", episodeId: "1", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 };
+  await db.insert(watchProgress).values([
+    { ...base, watched: true },
+    { ...base, episodeId: "2", updatedAt: 2 },
+    { ...base, episodeId: "3", updatedAt: 3, imported: true },
+    { ...base, sourceId: "other", updatedAt: 4 },
+    { ...base, titleId: "b", watched: true, imported: true, updatedAt: 5 },
+    { ...base, titleId: "b", episodeId: "2", updatedAt: 6 },
+  ]).run();
+  expect((await progress.listForStats()).map(row => row.updatedAt).sort()).toEqual([1, 2]);
+});

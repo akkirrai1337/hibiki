@@ -358,9 +358,14 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
           .run();
       },
 
-      // Without thumbnail_data_url, which is most of a row's weight - this reads every row there is.
+      // Watch style counts watched episodes. It also needs the last activity of those
+      // titles (including unfinished episodes) to distinguish a pause from abandonment.
       async listForStats(): Promise<StatsEpisode[]> {
-        return await getDb()
+        const db = getDb();
+        const started = db.select({ sourceId: watchProgress.sourceId, titleId: watchProgress.titleId })
+          .from(watchProgress)
+          .where(and(eq(watchProgress.imported, false), eq(watchProgress.watched, true)));
+        return await db
           .select({
             sourceId: watchProgress.sourceId,
             titleId: watchProgress.titleId,
@@ -371,7 +376,10 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
             translation: watchProgress.translation,
           })
           .from(watchProgress)
-          .where(eq(watchProgress.imported, false))
+          .where(and(
+            eq(watchProgress.imported, false),
+            sql`(${watchProgress.sourceId}, ${watchProgress.titleId}) in ${started}`,
+          ))
           .all();
       },
 
