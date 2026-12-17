@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouterState } from "@tanstack/react-router";
-import { ArrowDownToLine, Search, X } from "lucide-react";
+import { ArrowDownToLine, Search, Settings, X } from "lucide-react";
 import appIcon from "@/assets/app-icon.svg";
 import { useAppUpdate } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
@@ -134,7 +134,10 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
       className="relative flex h-full max-h-[880px] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl outline-hidden"
     >
       <header className="flex shrink-0 items-center justify-between border-b border-border px-7 py-4">
-        <h1 className="text-xl font-bold tracking-tight text-text">{t("nav.settings")}</h1>
+        <h1 className="flex items-center gap-3 text-xl font-bold tracking-tight text-text">
+          <IconTile size="md" tone="bg-text/8 text-text"><Settings className="h-[19px] w-[19px]" strokeWidth={2} /></IconTile>
+          {t("nav.settings")}
+        </h1>
         <button
           type="button"
           onClick={onClose}
@@ -187,7 +190,6 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
         </aside>
         <div ref={contentRef} className="min-w-0 flex-1 overflow-y-auto">
           <div className="max-w-[780px] px-10 pb-10 pt-8">
-            <CategoryHeader category={category} />
             <SettingsCategoryContent id={category.id} />
           </div>
         </div>
@@ -198,17 +200,6 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
 
 // The category last open, so the window comes back where it was left.
 let lastCategory: SettingsCategoryId = "appearance";
-
-/** The open category's name over its settings, beside its icon in the category's colour. */
-function CategoryHeader({ category }: { category: SettingsCategory }) {
-  const Icon = category.icon;
-  return (
-    <div className="mb-7 flex items-center gap-3.5">
-      <IconTile size="lg" tone={categoryTone(category.id)}><Icon className="h-[22px] w-[22px]" strokeWidth={2} /></IconTile>
-      <h2 className="text-xl font-bold tracking-[-.01em] text-text">{category.label}</h2>
-    </div>
-  );
-}
 
 function RailItem({ category, active, onClick }: { category: SettingsCategory; active: boolean; onClick: () => void }) {
   const Icon = category.icon;

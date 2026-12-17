@@ -1,6 +1,7 @@
 // Phone-only parts of the settings page: the category list and the way into "About" under it.
 import { useTranslation } from "react-i18next";
-import { ArrowDownToLine, ChevronRight, Info, type LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import appIcon from "@/assets/app-icon.svg";
 import { cn } from "@/lib/cn";
 import { motion } from "motion/react";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
@@ -42,9 +43,7 @@ function MobileAboutRow({ onOpen }: { onOpen: () => void }) {
   const version = useAppVersion();
   return (
     <button type="button" onClick={onOpen} className="mt-3 flex w-full items-center gap-3.5 rounded-2xl border border-border bg-text/3 px-4 py-3.5 text-left active:bg-text/6">
-      <IconTile size="md" tone={update ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : categoryTone("about")}>
-        {update ? <ArrowDownToLine className="h-[18px] w-[18px]" strokeWidth={2} /> : <Info className="h-[18px] w-[18px]" strokeWidth={2} />}
-      </IconTile>
+      <img src={appIcon} alt="" className="h-9 w-9 shrink-0 rounded-[10px]" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium text-text">{t("settings.about.title")}</span>
         <span className={cn("block truncate text-[12.5px]", update ? "text-emerald-400" : "text-muted")}>
