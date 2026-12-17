@@ -29,7 +29,7 @@ function relativeDate(epochMs: number, t: TFunction, locale: string): string {
 
 export function HistoryPage() {
   const { t, i18n } = useTranslation();
-  const { rows, loading, cachedTitles, ready } = useWatchHistory(HISTORY_FETCH_LIMIT);
+  const { rows, loading, readTitle } = useWatchHistory(HISTORY_FETCH_LIMIT);
   // Same ["sources"] query the home page uses for its own source badges - a cache hit here, and
   // the map shape WatchFrameCard expects.
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
@@ -44,11 +44,9 @@ export function HistoryPage() {
         <VirtualPosterGrid layout="history" items={rows}>
           {({ progress, batch }) => {
             const { sourceId, titleId, episodeId } = progress;
-            const key = `${sourceId}:${titleId}`;
-            return ready(key)
-              ? <HistoryCard key={`${key}:${episodeId}`} progress={progress} batch={batch} cached={cachedTitles?.[key]}
-                  sourceById={sourceById} dateLabel={relativeDate(progress.updatedAt, t, i18n.language)} />
-              : <WatchFrameCard key={`${key}:${episodeId}`} slot={{ progress, anime: undefined }} />;
+            return <HistoryCard key={JSON.stringify([sourceId, titleId, episodeId])}
+              progress={progress} batch={batch} readTitle={readTitle}
+              sourceById={sourceById} dateLabel={relativeDate(progress.updatedAt, t, i18n.language)} />;
           }}
         </VirtualPosterGrid>
       )}
@@ -56,29 +54,48 @@ export function HistoryPage() {
   );
 }
 
-function HistoryCard({ progress, batch, cached, sourceById, dateLabel }: {
+interface CardProps {
   progress: HistoryRow;
-  batch: EpisodeKey[];
-  cached?: CachedAnimeEntry;
   sourceById: Map<string, AnimeCardSource>;
   dateLabel: string;
+}
+
+function HistoryCard({ progress, batch, readTitle, ...props }: CardProps & {
+  batch: EpisodeKey[];
+  readTitle: (row: HistoryRow) => Promise<CachedAnimeEntry | null>;
 }) {
-  const { data: anime } = useQuery(cardTitleQuery(progress, cached));
+  const cached = useQuery({
+    queryKey: ["cached-titles", "history", progress.sourceId, progress.titleId],
+    queryFn: () => readTitle(progress),
+    staleTime: Infinity,
+    retry: false,
+  });
   const frames = useQuery({
     queryKey: ["recent-progress", "frames", batch],
-    queryFn: () => hibiki.progress.listThumbnails(batch),
+    // Let the title batch dispatch first, without waiting for its result.
+    queryFn: () => Promise.resolve().then(() => hibiki.progress.listThumbnails(batch)),
     enabled: progress.hasThumbnail,
     gcTime: 60_000,
     retry: false,
   });
+  // Mount the shared anime query only after the SQLite lookup can supply initialData.
+  if (cached.isPending) return <WatchFrameCard slot={{ progress, anime: undefined }} />;
   const thumbnailDataUrl = frames.data?.find(frame =>
     frame.sourceId === progress.sourceId && frame.titleId === progress.titleId && frame.episodeId === progress.episodeId
   )?.thumbnailDataUrl;
+  return <HistoryEntry {...props} progress={progress} cached={cached.data ?? undefined}
+    thumbnailDataUrl={thumbnailDataUrl} framePending={progress.hasThumbnail && frames.isPending} />;
+}
+
+function HistoryEntry({ progress, cached, thumbnailDataUrl, ...props }: CardProps & {
+  cached?: CachedAnimeEntry;
+  thumbnailDataUrl?: string | null;
+  framePending: boolean;
+}) {
+  const { data: anime } = useQuery(cardTitleQuery(progress, cached));
   return <WatchFrameCard
+    {...props}
     slot={{ progress: { ...progress, thumbnailDataUrl }, anime }}
-    framePending={progress.hasThumbnail && frames.isPending}
-    sourceById={sourceById}
-    dateLabel={dateLabel}
     showWatchedBadge
     showUnresolved
     removeEpisode={() => hibiki.progress.removeEpisode(progress.sourceId, progress.titleId, progress.episodeId)}

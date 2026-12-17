@@ -46,6 +46,9 @@ it("shares cached and live titles across episodes and only fetches mounted rows"
   await view.findAllByText("title-1");
   expect(view.getAllByText("cached")).toHaveLength(2);
   expect(api.sources.cachedTitles).toHaveBeenCalledTimes(1);
+  const initial = api.sources.cachedTitles.mock.calls[0][0];
+  expect(initial.length).toBeLessThan(10);
+  expect(initial).toEqual(Array.from({ length: initial.length }, (_, i) => ({ sourceId: "s", animeId: "title-" + i })));
   expect(api.sources.getById).not.toHaveBeenCalledWith("s", "title-0");
   expect(api.sources.getById.mock.calls.filter(([, id]) => id === "title-1")).toHaveLength(1);
   expect(api.sources.getById.mock.calls.length).toBeLessThan(10);
@@ -55,7 +58,27 @@ it("shares cached and live titles across episodes and only fetches mounted rows"
   box.scrollTop = 100 * 167 - 412;
   fireEvent.scroll(box);
   expect(await view.findAllByText("title-99")).toHaveLength(2);
+  expect(api.sources.cachedTitles).toHaveBeenCalledTimes(2);
+  expect(api.sources.cachedTitles.mock.calls[1][0]).toContainEqual({ sourceId: "s", animeId: "title-99" });
+  box.scrollTop = 0;
+  fireEvent.scroll(box);
+  await view.findAllByText("cached");
+  expect(api.sources.cachedTitles).toHaveBeenCalledTimes(2);
+});
+
+it("starts frames before metadata resolves and waits for cached titles before contacting the source", async () => {
+  let finish!: (entries: object) => void;
+  api.sources.cachedTitles.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  api.progress.listHistory.mockResolvedValue([{ ...rows[0], hasThumbnail: true }]);
+  api.progress.listThumbnails.mockResolvedValue([{ ...rows[0], thumbnailDataUrl: "saved-frame" }]);
+  const view = mount();
+  await waitFor(() => expect(api.progress.listThumbnails).toHaveBeenCalledTimes(1));
   expect(api.sources.cachedTitles).toHaveBeenCalledTimes(1);
+  expect(api.sources.getById).not.toHaveBeenCalled();
+  finish({ "s:title-0": { title: { id: "from-cache" }, cachedAt: Date.now() } });
+  await view.findByText("from-cache");
+  expect(view.container.querySelector("img")?.getAttribute("src")).toBe("saved-frame");
+  expect(api.sources.getById).not.toHaveBeenCalled();
 });
 
 it("translates the delete action on demand and removes only the selected episode", async () => {
