@@ -10,6 +10,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { splitMentions } from "@/lib/commentText";
 import { useSignInPrompt } from "@/components/SignInPrompt";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/dateFormat";
 
 /**
  * A title's comments, from the source itself.
@@ -279,7 +280,7 @@ function Comment({ comment, isReply = false, ...shared }: ThreadProps & { commen
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-semibold text-text">{comment.authorName}</span>
           <span className="shrink-0 text-xs text-muted">
-            {new Date(comment.createdAt).toLocaleDateString(i18n.language, { day: "numeric", month: "short", year: "numeric" })}
+            {formatDate(comment.createdAt, i18n.language, { day: "numeric", month: "short", year: "numeric" })}
           </span>
         </div>
         <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">

@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { dayKey, type TrafficDay, type TrafficHistory } from "@/lib/trafficStats";
+import { formatDate } from "@/lib/dateFormat";
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(0, Math.round(bytes / 1024))} KB`;
@@ -71,7 +72,7 @@ export function TrafficChart({ history, range, onRangeChange }: { history: Traff
   const slot = plotWidth / days.length;
   const barWidth = Math.max(3, Math.min(28, slot * 0.7));
   const y = (bytes: number) => PAD_TOP + HEIGHT - (bytes / max) * HEIGHT;
-  const dateLabel = (date: Date) => date.toLocaleDateString(i18n.language, { day: "numeric", month: "short" });
+  const dateLabel = (date: Date) => formatDate(date, i18n.language, { day: "numeric", month: "short" });
   const hovered = hover === null ? null : days[hover];
 
   return (

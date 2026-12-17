@@ -9,13 +9,14 @@ import { cn } from "@/lib/cn";
 import { LIBRARY_CATEGORY_ICONS, LIBRARY_CATEGORY_LABEL_KEYS } from "@/lib/libraryCategories";
 import { ACHIEVEMENT_TIER_BY_ID } from "@/lib/achievements";
 import type { LibraryEntry, XpEvent } from "@shared/types";
+import { formatDate } from "@/lib/dateFormat";
 
 function relativeDate(epochMs: number, t: TFunction, locale: string): string {
   const days = Math.floor((Date.now() - epochMs) / 86_400_000);
   if (days <= 0) return t("profile.today");
   if (days === 1) return t("profile.yesterday");
   if (days < 7) return t("profile.daysAgo", { count: days });
-  return new Date(epochMs).toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return formatDate(epochMs, locale, { day: "numeric", month: "short" });
 }
 
 export function StatCard({ icon: Icon, label, value, sub }: { icon: typeof Film; label: string; value: string | number; sub?: string }) {

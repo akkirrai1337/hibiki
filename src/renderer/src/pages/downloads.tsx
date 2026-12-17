@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { Modal } from "@/components/Modal";
 import { PosterImage } from "@/components/PosterImage";
 import type { DownloadedEpisode, WatchProgress } from "@shared/types";
+import { formatDate } from "@/lib/dateFormat";
 
 // Rendered persistently from __root.tsx instead - see index.tsx for why.
 function formatBytes(bytes: number): string {
@@ -188,7 +189,7 @@ function EpisodeRow({ episode, progress, locale, onRemove }: { episode: Download
           <span className="mt-0.5 flex items-center gap-2.5 text-[12px] tabular-nums text-muted">
             {minutes !== null && <span className="flex items-center gap-1"><Clock className="h-3 w-3" strokeWidth={2.2} />{t("downloads.minutes", { count: minutes })}</span>}
             <span>{formatBytes(episode.fileSizeBytes)}</span>
-            <span className="truncate">{new Date(episode.downloadedAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</span>
+            <span className="truncate">{formatDate(episode.downloadedAt, locale, { day: "numeric", month: "short" })}</span>
           </span>
           {/* Laid over the row's bottom padding, so a row with progress is as tall as one without. */}
           {percent > 0 && (

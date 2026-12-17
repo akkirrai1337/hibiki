@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
 import { useOpenNotification, useSiteNotifications } from "@/lib/siteNotifications";
+import { formatDate } from "@/lib/dateFormat";
 
 const KIND_ICONS: Record<SourceNotification["kind"], typeof Bell> = { episode: Clapperboard, comment: MessageSquare, review: Star };
 
@@ -131,6 +132,6 @@ function NotificationRow({ item, onOpen }: { item: SourceNotification; onOpen: (
 function formatWhen(at: number, language: string): string {
   const date = new Date(at);
   const now = new Date();
-  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
-  return date.toLocaleDateString(language, { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  if (date.toDateString() === now.toDateString()) return formatDate(date, language, { hour: "2-digit", minute: "2-digit" });
+  return formatDate(date, language, { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
