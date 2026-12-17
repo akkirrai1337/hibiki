@@ -109,7 +109,10 @@ export function ProfilePage() {
   // one of these - rendering the real layout before they've resolved just showed a page full of
   // zeroes and empty sections that then visibly jumped to their real values a moment later, which
   // read as broken on the first visit.
-  const isLoading = libraryQuery.isLoading || activityQuery.isLoading || lifetimeActivityQuery.isLoading || xpEventsQuery.isLoading;
+  // The watch style card's own read is waited for here too, so the page appears whole, but only its
+  // loading flag is watched: its data and updates render the card alone (ProfileWatchStyle).
+  const statsEpisodesLoading = useQuery({ queryKey: ["statsEpisodes"], queryFn: () => hibiki.progress.listForStats(), staleTime: 0, notifyOnChangeProps: ["isLoading"] }).isLoading;
+  const isLoading = libraryQuery.isLoading || activityQuery.isLoading || lifetimeActivityQuery.isLoading || xpEventsQuery.isLoading || statsEpisodesLoading;
   if (isLoading) return <ProfileSkeleton />;
 
   if (isMobile) {
@@ -236,11 +239,6 @@ export function ProfilePage() {
 // flipping over to the real content doesn't visibly reflow - same reasoning as AnimeCard's own
 // SkeletonCard.
 function ProfileSkeleton() {
-  if (isMobile) return <div className="min-h-full bg-app-bg px-4 pt-16" aria-busy="true">
-    <div className="mb-5 h-20 rounded-2xl bg-text/[.06]" />
-    <div className="mb-4 h-24 rounded-2xl bg-text/[.04]" />
-    <div className="h-48 rounded-2xl bg-text/[.04]" />
-  </div>;
   return (
     <div className="min-h-full animate-pulse bg-app-bg pb-16">
       <div className="border-b border-border px-8 pb-8 pt-10 mobile:px-4">
@@ -328,9 +326,11 @@ function DesktopContinueWatching() {
 function ProfileWatchStyle({ entries, activity }: { entries: LibraryEntry[]; activity: DailyActivity[] }) {
   // Read fresh on every visit: both change from the player and the title page, which don't tell
   // these queries so.
-  const statsEpisodesQuery = useQuery({ queryKey: ["statsEpisodes"], queryFn: () => hibiki.progress.listForStats(), staleTime: 0 });
+  // The page has just read it (ProfilePage waits for it): no second read as the card mounts.
+  const statsEpisodesQuery = useQuery({ queryKey: ["statsEpisodes"], queryFn: () => hibiki.progress.listForStats(), staleTime: 0, refetchOnMount: false });
   const ratingsQuery = useQuery({ queryKey: ["ratings", "all"], queryFn: () => hibiki.ratings.list(), staleTime: 0 });
-  const pending = statsEpisodesQuery.isLoading || ratingsQuery.isLoading;
+  // Ratings fill in when they come, as before; the page itself waited for the episodes.
+  const pending = statsEpisodesQuery.isLoading;
   const watchStats = useMemo(
     () => pending ? null : computeWatchStats({ library: entries, episodes: statsEpisodesQuery.data ?? [], ratings: ratingsQuery.data ?? [], activity }),
     [pending, entries, statsEpisodesQuery.data, ratingsQuery.data, activity],

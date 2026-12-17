@@ -19,11 +19,6 @@
   background-size: 200% 100%;
   animation: hibiki-shimmer 1.6s ease-in-out infinite;
 }
-/* Avoid repainting dozens of moving gradients during a WebView tab transition. */
-.mobile .skeleton {
-  animation: none;
-  background: rgb(var(--color-text) / .065);
-}
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }

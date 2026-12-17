@@ -43,13 +43,11 @@ export interface WatchFrameCardProps {
 export function WatchFrameCard(props: WatchFrameCardProps) {
   const { slot, showUnresolved } = props;
   if (slot.anime === undefined) {
-    // A screen of short-lived opacity animations stalls the Android WebView
-    // during the tab slide. Keep the placeholder geometry without animating it.
     return (
-      <div className={isMobile ? undefined : "motion-safe:animate-pulse"} aria-busy="true">
-        <div className="aspect-video rounded-xl bg-text/[.06]" />
-        <div className="mt-2.5 h-3.5 w-4/5 rounded bg-text/[.06]" />
-        <div className="mt-1.5 h-3 w-2/5 rounded bg-text/[.05]" />
+      <div aria-busy="true">
+        <div className="aspect-video animate-pulse rounded-xl bg-text/[.06]" />
+        <div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded bg-text/[.06]" />
+        <div className="mt-1.5 h-3 w-2/5 animate-pulse rounded bg-text/[.05]" />
       </div>
     );
   }
@@ -135,11 +133,7 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
                   </div>
                 </>
               ) : framePending || anime?.posterUrl ? null : (
-                <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-muted">
-                  {isMobile
-                    ? <span className="ml-1 border-y-[12px] border-l-[20px] border-y-transparent border-l-current" />
-                    : <Play className="h-8 w-8" />}
-                </div>
+                <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-muted"><Play className="h-8 w-8" /></div>
               )}
               <SourceBadge source={cardSource} />
               {showWatchedBadge && progress.watched && (
