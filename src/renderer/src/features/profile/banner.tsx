@@ -1,16 +1,32 @@
 // The profile banner: the picture or video itself, and its change/remove actions.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePageVisible } from "@/lib/mobile";
 import { useTranslation } from "react-i18next";
 import { Pencil, ImageUp, Trash2, X } from "lucide-react";
 import { hibiki, profileBannerUrl } from "@/lib/hibiki";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 
-export const MOBILE_CORNER_BUTTON = "flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/10 backdrop-blur-md active:bg-black/70";
+export function mobileCornerButton(banner: string | null) {
+  const base = "flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/10 active:bg-black/70";
+  return banner ? base + " backdrop-blur-md" : base;
+}
 
 // Kept in sync with EXTENSION_BY_MIME in main/ipc/profileBanner.ts, which is what actually
 // enforces this - this is just what keeps the OS picker (and the guard right below it) from
 // offering something the main process would only reject anyway.
 const ACCEPTED_BANNER_TYPES = new Set(["image/gif", "image/png", "image/jpeg", "image/webp", "video/mp4"]);
+
+function BannerVideo({ filename }: { filename: string }) {
+  const visible = usePageVisible();
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !visible) return;
+    void video.play().catch(() => {});
+    return () => video.pause();
+  }, [visible]);
+  return <video ref={ref} src={profileBannerUrl(filename)} className="h-full w-full object-cover" preload="none" loop muted playsInline />;
+}
 
 // A still image, a GIF, or a short muted/looping video behind the whole header - name, level bar
 // and all - the way a streaming profile's cover art sits behind everything rather than as its own
@@ -21,7 +37,7 @@ export function BannerMedia({ filename }: { filename: string | null }) {
   return (
     <div className="absolute inset-0">
       {isVideo ? (
-        <video key={filename} src={profileBannerUrl(filename)} className="h-full w-full object-cover" autoPlay loop muted playsInline />
+        <BannerVideo key={filename} filename={filename} />
       ) : (
         <img key={filename} src={profileBannerUrl(filename)} alt="" className="h-full w-full object-cover" />
       )}
@@ -74,7 +90,7 @@ export function BannerActions({ filename, onChange, inline }: { filename: string
           onClick={() => (filename ? setSheetOpen(true) : inputRef.current?.click())}
           disabled={busy}
           aria-label={t("profile.editBanner")}
-          className={MOBILE_CORNER_BUTTON}
+          className={mobileCornerButton(filename)}
         >
           <ImageUp className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>

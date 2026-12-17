@@ -1,3 +1,4 @@
+import { usePageVisible } from "@/lib/mobile";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio, Star } from "lucide-react";
@@ -25,6 +26,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const [touching, setTouching] = useState(false);
+  const visible = usePageVisible();
   const slideKey = slides.map((slide) => slide.key).join(",");
   // Artwork only for the slide on screen and the ones a swipe reaches next. Every slide's picture
   // used to download on open, most of them for slides nobody swiped to. Once shown, a slide keeps
@@ -44,10 +46,10 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
   useEffect(() => setIndex(0), [slideKey]);
 
   useEffect(() => {
-    if (touching || slides.length <= 1) return;
+    if (!visible || touching || slides.length <= 1) return;
     const id = setTimeout(() => setIndex((i) => (i + 1) % slides.length), INTERVAL_MS);
     return () => clearTimeout(id);
-  }, [touching, index, slides.length, slideKey]);
+  }, [visible, touching, index, slides.length, slideKey]);
 
   // The track follows the finger directly (no React render per move); letting go snaps it to a slide
   // through the CSS transition on `transform`.
@@ -165,7 +167,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
           {slides.length > 1 && (
             <div className="flex min-w-0 items-end justify-end gap-1 overflow-hidden">
               {slides.map((slide, i) => (
-                <MobileHeroThumb key={slide.key} slide={slide} active={i === index} index={index} running={!touching} onClick={() => setIndex(i)} label={`${i + 1}`} />
+                <MobileHeroThumb key={slide.key} slide={slide} active={i === index} index={index} running={visible && !touching} onClick={() => setIndex(i)} label={`${i + 1}`} />
               ))}
             </div>
           )}

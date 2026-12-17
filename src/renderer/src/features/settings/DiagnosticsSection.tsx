@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MemoryStick, FileText, FolderOpen, ScrollText } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { isMobile } from "@/lib/mobile";
+import { isMobile, usePageVisible } from "@/lib/mobile";
 import { Switch } from "@/components/Switch";
 import { hibiki, type LogEntry } from "@/lib/hibiki";
 import type { MemorySnapshot } from "@shared/types";
@@ -17,6 +17,7 @@ import { type BackupStatus } from "./BackupSection";
 // file worth attaching to a bug report.
 export function DiagnosticsSection() {
   const { t } = useTranslation();
+  const visible = usePageVisible();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [preview, setPreview] = useState<LogEntry[]>([]);
@@ -25,7 +26,7 @@ export function DiagnosticsSection() {
   // Only while the preview is actually open - a settings page left on screen shouldn't keep
   // pulling the whole log across IPC every two seconds for nobody to look at.
   useEffect(() => {
-    if (!expanded) return;
+    if (!visible || !expanded) return;
     let cancelled = false;
     const load = () => {
       hibiki.logs.recent(200).then((entries) => { if (!cancelled) setPreview(entries); }).catch(() => {});
@@ -33,7 +34,7 @@ export function DiagnosticsSection() {
     load();
     const timer = setInterval(load, 2000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [expanded]);
+  }, [visible, expanded]);
 
   const handleExport = async () => {
     setBusy(true);
@@ -114,6 +115,7 @@ export function DiagnosticsSection() {
 // while open, like the log preview above.
 function MemoryDiagnostics() {
   const { t } = useTranslation();
+  const visible = usePageVisible();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<MemorySnapshot | null>(null);
   const [recorded, setRecorded] = useState(false);
@@ -123,13 +125,13 @@ function MemoryDiagnostics() {
   useEffect(() => { hibiki.app.getHardwareAcceleration().then(setAcceleration).catch(() => {}); }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!visible || !open) return;
     let cancelled = false;
     const load = () => { hibiki.logs.memory().then((next) => { if (!cancelled) setSnapshot(next); }).catch(() => {}); };
     load();
     const timer = setInterval(load, 2000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [open]);
+  }, [visible, open]);
 
   const processLabel = (process: MemorySnapshot["processes"][number]) => {
     if (process.type === "Browser") return t("settings.diagnostics.memoryMain");
