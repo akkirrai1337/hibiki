@@ -53,7 +53,7 @@ export default defineConfig({
           },
           build: {
             outDir: path.join(root, "dist-electron/main"),
-            rollupOptions: {
+            rolldownOptions: {
               external: (id) =>
                 id === "electron" ||
                 id === "better-sqlite3" ||
