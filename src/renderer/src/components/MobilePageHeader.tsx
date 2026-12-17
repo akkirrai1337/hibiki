@@ -86,12 +86,12 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const bounds = pill.current.getBoundingClientRect();
     if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
-    // On Android a transformed highlight promotes the overlapping labels as well.
-    // Move only this absolutely positioned box, without shifting the grid's links.
-    const slide = pill.current.animate(
-      [{ marginLeft: `${(from - index) * bounds.width}px` }, { marginLeft: "0px" }],
-      { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-    );
+    // Keep the slide off the layout path while history swaps placeholders for frames.
+    // Other lists (especially trackers) measured worse with the extra compositor layers.
+    const frames = active === "/history"
+      ? [{ transform: `translateX(${(from - index) * 100}%)` }, { transform: "translateX(0%)" }]
+      : [{ marginLeft: `${(from - index) * bounds.width}px` }, { marginLeft: "0px" }];
+    const slide = pill.current.animate(frames, { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     return () => slide.cancel();
   }, [pathname, active, index]);
   return (

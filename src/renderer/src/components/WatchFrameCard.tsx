@@ -11,6 +11,7 @@ import { PosterImage } from "@/components/PosterImage";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
 import type { ContinueWatchingSlot } from "@/lib/continueWatching";
+import { isMobile } from "@/lib/mobile";
 import { hibiki } from "@/lib/hibiki";
 import type { WatchProgress } from "@shared/types";
 
@@ -38,7 +39,26 @@ export interface WatchFrameCardProps {
   removeEpisode?: () => Promise<void>;
 }
 
-export function WatchFrameCard({ slot, framePending, sourceById, dateLabel, showWatchedBadge, showUnresolved, removeEpisode }: WatchFrameCardProps) {
+export function WatchFrameCard(props: WatchFrameCardProps) {
+  const { slot, showUnresolved } = props;
+  if (slot.anime === undefined) {
+    // A screen of short-lived opacity animations stalls the Android WebView
+    // during the tab slide. Keep the placeholder geometry without animating it.
+    return (
+      <div className={isMobile ? undefined : "motion-safe:animate-pulse"} aria-busy="true">
+        <div className="aspect-video rounded-xl bg-text/[.06]" />
+        <div className="mt-2.5 h-3.5 w-4/5 rounded bg-text/[.06]" />
+        <div className="mt-1.5 h-3 w-2/5 rounded bg-text/[.05]" />
+      </div>
+    );
+  }
+  if (slot.anime === null && !showUnresolved) return null;
+  return <ResolvedFrameCard {...props} anime={slot.anime} />;
+}
+
+function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, showWatchedBadge, removeEpisode }: WatchFrameCardProps & {
+  anime: Exclude<ContinueWatchingSlot["anime"], undefined>;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const knownSources = useKnownSourcesStore((s) => s.byId);
@@ -46,14 +66,8 @@ export function WatchFrameCard({ slot, framePending, sourceById, dateLabel, show
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (slot.anime === undefined) {
-    return <div><div className="aspect-video animate-pulse rounded-xl bg-text/[.06]" /><div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded bg-text/[.06]" /><div className="mt-1.5 h-3 w-2/5 animate-pulse rounded bg-text/[.05]" /></div>;
-  }
-  if (slot.anime === null && !showUnresolved) return null;
-
   const { progress } = slot;
   // Null only when `showUnresolved` let it through - every field read off it below is optional.
-  const anime = slot.anime;
   const { sourceId, titleId, episodeId, groupId } = progress;
   const title = anime ? animeTitle(anime) : titleId;
   const isMovie = anime?.type?.toLowerCase() === "movie";
@@ -118,7 +132,7 @@ export function WatchFrameCard({ slot, framePending, sourceById, dateLabel, show
                     <PosterImage src={anime.posterUrl} alt="" className="h-full max-w-full rounded-md object-contain shadow-xl" />
                   </div>
                 </>
-              ) : (
+              ) : framePending ? null : (
                 <div className="absolute inset-0 flex items-center justify-center text-muted"><Play className="h-8 w-8" /></div>
               )}
               <SourceBadge source={cardSource} />

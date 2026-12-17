@@ -75,10 +75,26 @@ it("starts frames before metadata resolves and waits for cached titles before co
   await waitFor(() => expect(api.progress.listThumbnails).toHaveBeenCalledTimes(1));
   expect(api.sources.cachedTitles).toHaveBeenCalledTimes(1);
   expect(api.sources.getById).not.toHaveBeenCalled();
+  const placeholder = view.container.querySelector('[aria-busy="true"]')!;
+  expect(placeholder.querySelector(".aspect-video")).toBeTruthy();
+  expect(placeholder.outerHTML).not.toContain("animate-pulse");
   finish({ "s:title-0": { title: { id: "from-cache" }, cachedAt: Date.now() } });
   await view.findByText("from-cache");
+  expect(placeholder.isConnected).toBe(false);
   expect(view.container.querySelector("img")?.getAttribute("src")).toBe("saved-frame");
   expect(api.sources.getById).not.toHaveBeenCalled();
+});
+
+it("skips the temporary play icon while reading a frame but restores it on failure", async () => {
+  let fail!: (error: Error) => void;
+  api.progress.listHistory.mockResolvedValue([{ ...rows[0], hasThumbnail: true }]);
+  api.progress.listThumbnails.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  const view = mount();
+  await view.findByText("cached");
+  const icon = () => view.container.querySelector(".aspect-video .text-muted svg");
+  expect(icon()).toBeNull();
+  fail(new Error("frame unavailable"));
+  await waitFor(() => expect(icon()).toBeTruthy());
 });
 
 it("translates the delete action on demand and removes only the selected episode", async () => {

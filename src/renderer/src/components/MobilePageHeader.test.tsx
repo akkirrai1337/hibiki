@@ -31,6 +31,10 @@ it("skips the highlight outside the viewport and moves from the last selection w
   route.path = "/downloads";
   view.rerender(<LibrarySegments active="/downloads" />);
   expect(animate).toHaveBeenCalledWith([{ marginLeft: "90px" }, { marginLeft: "0px" }], expect.anything());
-  view.unmount();
+  route.path = "/history";
+  view.rerender(<LibrarySegments active="/history" />);
   expect(cancel).toHaveBeenCalledOnce();
+  expect(animate).toHaveBeenLastCalledWith([{ transform: "translateX(100%)" }, { transform: "translateX(0%)" }], expect.anything());
+  view.unmount();
+  expect(cancel).toHaveBeenCalledTimes(2);
 });
