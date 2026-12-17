@@ -1,9 +1,8 @@
-// The sources page's Repositories tab and its add/remove dialogs.
+// The sources page's repositories window and its add/remove dialogs.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, Globe, Copy, Package, Trash2, ChevronRight } from "lucide-react";
+import { Check, Globe, Copy, ExternalLink, Package, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/Modal";
 import { DialogObjectCard, DialogTitle } from "@/components/dialogParts";
@@ -20,26 +19,45 @@ export function repositoryTitle(t: TFunction, url: string): string {
   return url === BUILT_IN_REPOSITORY ? t("sources.builtInRepository") : repositoryDisplayName(url);
 }
 
-export function RepositoriesTab({
-  urls,
-  resultByUrl,
-  onOpen,
-  onRemove,
-}: {
+/**
+ * The repositories the sources come from, in a window: the built-in one, then those added, each with
+ * how many sources it lists. Their sources are all in the list on the screen itself; this is only
+ * where repositories are added and removed.
+ */
+export function RepositoriesDialog({ urls, resultByUrl, onAdd, onRemove, onClose }: {
   urls: string[];
   resultByUrl: Map<string, RepositoryFetchResult>;
-  onOpen: (url: string) => void;
+  onAdd: () => void;
   onRemove: (url: string) => void;
+  onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="flex max-w-2xl flex-col gap-2">
-      <BuiltInRepositoryCard onOpen={() => onOpen(BUILT_IN_REPOSITORY)} />
-      <AnimatePresence initial={false}>
-        {urls.map((url) => (
-          <RepositoryCard key={url} url={url} result={resultByUrl.get(url)} onOpen={() => onOpen(url)} onRemove={() => onRemove(url)} />
-        ))}
-      </AnimatePresence>
-    </div>
+    <Modal onDismiss={onClose} wide>
+      <h2 className="text-base font-bold text-text">{t("sources.repositoriesTitle")}</h2>
+      <div className="mt-4 divide-y divide-text/6 overflow-hidden rounded-xl border border-border bg-text/2.5">
+        <RepositoryRow icon={Package} title={repositoryTitle(t, BUILT_IN_REPOSITORY)} status={repositoryStatusText(t, builtInRepository)} />
+        {urls.map((url) => {
+          const result = resultByUrl.get(url);
+          return (
+            <RepositoryRow
+              key={url}
+              icon={Globe}
+              title={repositoryDisplayName(url)}
+              status={repositoryStatusText(t, result)}
+              failed={!!result && !result.ok}
+              actions={<RepositoryActions url={url} onRemove={() => onRemove(url)} />}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-5 flex justify-end">
+        <button onClick={onAdd} className="flex items-center gap-1.5 rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90">
+          <Plus className="h-4 w-4" strokeWidth={2.25} />
+          {t("sources.repositoriesAdd")}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -52,60 +70,42 @@ function repositoryStatusText(t: TFunction, result: RepositoryFetchResult | unde
       : result.error;
 }
 
-/** The sources that come with the app: opened like any repository, with no address to copy and nothing to remove. */
-function BuiltInRepositoryCard({ onOpen }: { onOpen: () => void }) {
-  const { t } = useTranslation();
+function RepositoryRow({ icon: Icon, title, status, failed, actions }: { icon: typeof Globe; title: string; status: string; failed?: boolean; actions?: React.ReactNode }) {
   return (
-    <button onClick={onOpen} className="flex items-start gap-3 rounded-2xl border border-border bg-text/3 p-4 text-left transition-colors hover:border-accent/40 hover:bg-text/5">
-      <Package className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold text-text">{repositoryTitle(t, BUILT_IN_REPOSITORY)}</p>
-        <p className="mt-0.5 text-xs text-muted">{repositoryStatusText(t, builtInRepository)}</p>
+    <div className="flex items-center gap-3 px-4 py-3 mobile:px-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6">
+        <Icon className="h-4 w-4 text-muted" strokeWidth={1.75} />
       </div>
-      <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
-    </button>
+      <div className="min-w-0 flex-1">
+        <p className="select-text truncate text-sm font-bold text-text">{title}</p>
+        <p title={status} className={cn("mt-0.5 truncate text-xs", failed ? "text-rose-400" : "text-muted")}>{status}</p>
+      </div>
+      {actions}
+    </div>
   );
 }
 
-function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result: RepositoryFetchResult | undefined; onOpen: () => void; onRemove: () => void }) {
+function RepositoryActions({ url, onRemove }: { url: string; onRemove: () => void }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
-  const statusText = repositoryStatusText(t, result);
-
+  const button = "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text";
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, height: 0, scale: 0.98 }}
-      animate={{ opacity: 1, height: "auto", scale: 1 }}
-      exit={{ opacity: 0, height: 0, scale: 0.98 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-      onClick={onOpen}
-      className="cursor-pointer overflow-hidden rounded-2xl border border-border bg-text/3 p-4 transition-colors hover:border-accent/40 hover:bg-text/5"
-    >
-      <div className="flex items-start gap-3">
-        <Globe className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-text">{repositoryDisplayName(url)}</p>
-          <p className={cn("mt-0.5 text-xs", result && !result.ok ? "text-rose-400" : "text-muted")}>{statusText}</p>
-        </div>
-        <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
-      </div>
-      <div onClick={(e) => e.stopPropagation()} className="mt-3 flex items-center justify-end gap-1">
-        <a href={url} target="_blank" rel="noreferrer" title={t("sources.openInBrowser")} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
-          <Globe className="h-4 w-4" strokeWidth={2} />
-        </a>
-        <button
-          onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-          title={t("sources.copyUrl")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
-        >
-          {copied ? <Check className="h-4 w-4 text-accent-text" strokeWidth={2} /> : <Copy className="h-4 w-4" strokeWidth={2} />}
-        </button>
-        <button onClick={onRemove} title={t("sources.repositoriesRemove")} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-400/10 hover:text-rose-400">
-          <Trash2 className="h-4 w-4" strokeWidth={2} />
-        </button>
-      </div>
-    </motion.div>
+    <div className="flex shrink-0 items-center">
+      <a href={url} target="_blank" rel="noreferrer" title={t("sources.openInBrowser")} aria-label={t("sources.openInBrowser")} className={button}>
+        <ExternalLink className="h-4 w-4" strokeWidth={2} />
+      </a>
+      <button
+        onClick={() => { void navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+        title={t("sources.copyUrl")}
+        aria-label={t("sources.copyUrl")}
+        className={button}
+      >
+        {copied ? <Check className="h-4 w-4 text-accent-text" strokeWidth={2} /> : <Copy className="h-4 w-4" strokeWidth={2} />}
+      </button>
+      <button onClick={onRemove} title={t("sources.repositoriesRemove")} aria-label={t("sources.repositoriesRemove")} className={cn(button, "hover:bg-rose-400/10 hover:text-rose-400")}>
+        <Trash2 className="h-4 w-4" strokeWidth={2} />
+      </button>
+    </div>
   );
 }
 

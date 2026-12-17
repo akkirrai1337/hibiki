@@ -1,6 +1,7 @@
-// The sources page's language filter: the popover, its rows, and how a language is named.
-import { motion } from "motion/react";
-import { Switch } from "@/components/Switch";
+// How a source's language is named, and the one-language choice the sources lists are narrowed by.
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 /**
  * A language tag as people read it: its own name and the English one. The platform knows the names of
@@ -30,77 +31,58 @@ function resolveLanguage(lang: string): { native: string; english: string } {
   return { native: lang.toUpperCase(), english: lang.toUpperCase() };
 }
 
-export function LanguageFilterPopover({
-  languages,
-  selected,
-  onToggle,
-  onClose,
-}: {
-  languages: string[];
-  selected: Set<string>;
-  onToggle: (lang: string) => void;
-  onClose: () => void;
-}) {
-  return (
-    <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-      {/* No `scale` - see LibraryButton in anime.$sourceId.$animeId.tsx for why. */}
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ type: "spring", stiffness: 500, damping: 45 }}
-        // No `py-1` here (unlike an earlier version) - it left a gap between the panel's own
-        // rounded top/bottom edges and the first/last row's own hover highlight, which then
-        // visibly stopped short of the border instead of reaching it. `overflow-hidden` + this
-        // same `rounded-2xl` already clips each row's own corners correctly on their own, the same
-        // pattern GroupDropdown's panel uses with no extra padding.
-        className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
-      >
-        <LanguageRows languages={languages} selected={selected} onToggle={onToggle} />
-      </motion.div>
-    </>
-  );
-}
-
-/** The language switches, in the desktop dropdown and the phone's sheet alike. */
-export function LanguageRows({ languages, selected, onToggle }: { languages: string[]; selected: Set<string>; onToggle: (lang: string) => void }) {
-  return (
-    <>
-        {languages.length === 0 ? (
-          <p className="px-3 py-2 text-sm text-muted">—</p>
-        ) : (
-          languages.map((lang) => {
-            const label = languageLabel(lang);
-            const checked = selected.has(lang);
-            return (
-              // A `<div>`, not a `<button>` - it wraps the shared Switch, which is its own real
-              // `<button>`; nesting one inside the other is invalid HTML. The whole row still
-              // toggles on click (onClick here), with the switch's own click stopped from also
-              // bubbling up to this same handler - without that, clicking directly on the switch
-              // would fire onToggle twice (once from the switch's own onChange, once more from
-              // this row catching the bubbled event) and net out to no visible change at all.
-              <div
-                key={lang}
-                onClick={() => onToggle(lang)}
-                className="flex w-full cursor-default items-center justify-between px-3 py-2 text-left transition-colors hover:bg-text/6"
-              >
-                <span>
-                  <span className="block text-sm font-medium text-text">{label.native}</span>
-                  <span className="block text-xs text-muted">{label.english}</span>
-                </span>
-                <span onClick={(e) => e.stopPropagation()}>
-                  <Switch checked={checked} onChange={() => onToggle(lang)} />
-                </span>
-              </div>
-            );
-          })
-        )}
-    </>
-  );
-}
-
 /** The short code shown next to a version: the tag in capitals, with Ukrainian as UA (the country people know it by). */
 export function languageBadge(lang: string): string {
   return lang.toLowerCase() === "uk" ? "UA" : lang.toUpperCase();
+}
+
+/** The choice that shows every language at once. */
+export const ALL_LANGUAGES = "all-languages";
+// Sources in many languages at once ("all" in Aniyomi's terms) share an option of their own.
+const MULTI = new Set(["all", "multi", "mul"]);
+const MULTI_KEY = "all";
+
+/** The option a source falls under: its language, or the shared one for sources in many. */
+export function languageKey(lang: string | null | undefined): string {
+  const key = (lang ?? "").toLowerCase();
+  return MULTI.has(key) ? MULTI_KEY : key;
+}
+
+/** A source's language as a row shows it: the short code, or "many languages". */
+export function sourceLanguageText(t: TFunction, lang: string | null | undefined): string {
+  if (!lang) return "";
+  return MULTI.has(lang.toLowerCase()) ? t("onboarding.sources.multiLanguage") : languageBadge(lang);
+}
+
+/**
+ * One language to narrow a list of sources to, picked from the languages the list actually has. It
+ * starts on the interface's language when there are sources in it, else on all of them; a pick of
+ * one's own is kept until the interface's language changes.
+ */
+export function useLanguageChoice(extensions: readonly { lang?: string | null }[]) {
+  const { t, i18n } = useTranslation();
+  const languages = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const extension of extensions) {
+      const key = languageKey(extension.lang);
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    // The interface's language leads, sources in many languages come last, the rest by how many there are.
+    const rank = (lang: string) => (lang === i18n.language ? -1 : lang === MULTI_KEY ? 1 : 0);
+    return [...counts.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).map(([lang]) => lang);
+  }, [extensions, i18n.language]);
+
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [i18n.language]);
+  const language = picked ?? (languages.includes(i18n.language) ? i18n.language : ALL_LANGUAGES);
+  const options = [
+    { value: ALL_LANGUAGES, label: t("onboarding.sources.allLanguages") },
+    ...languages.map((lang) => ({
+      value: lang,
+      label: lang === MULTI_KEY ? t("onboarding.sources.multiLanguage") : languageLabel(lang).native,
+      lang: lang === MULTI_KEY ? undefined : lang,
+    })),
+  ];
+  const matches = (extension: { lang?: string | null }) => language === ALL_LANGUAGES || languageKey(extension.lang) === language;
+  return { language, setLanguage: setPicked, options, hasLanguages: languages.length > 0, matches };
 }
