@@ -468,7 +468,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
       ref={containerRef}
       // The cursor goes with the controls (they only ever hide while playing), including over children
       // that set their own, like the draggable subtitle box.
-      className={cn("group/player relative h-full w-full select-none overflow-hidden bg-black", !controlsVisible && "[&_*]:!cursor-none cursor-none")}
+      className={cn("group/player relative h-full w-full select-none overflow-hidden bg-black", !controlsVisible && "**:cursor-none! cursor-none")}
       data-pip={pipActive ? "" : undefined}
       // Not on the phone: a tap sends a compatibility mousemove first, which would show the controls
       // just before the tap itself toggles them off again.

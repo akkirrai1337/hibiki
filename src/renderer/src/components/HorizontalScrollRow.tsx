@@ -15,7 +15,7 @@ export function HorizontalScrollRow<T>({
   getKey,
   renderItem,
   cardWidthClassName,
-  arrowAspectClassName = "aspect-[2/3]",
+  arrowAspectClassName = "aspect-2/3",
 }: {
   items: T[];
   getKey: (item: T) => string;
@@ -106,7 +106,7 @@ export function HorizontalScrollRow<T>({
         style={{ maskImage, WebkitMaskImage: maskImage }}
         className={cn(
           "flex gap-4 overflow-x-auto scroll-smooth px-1 pb-1 mobile:gap-3",
-          "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
+          "scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
         {items.map((item) => (

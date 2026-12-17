@@ -29,7 +29,7 @@ export function UpscaleRow() {
           {available && <ChoiceButtons className="" value={upscale} onChange={setUpscale} options={options} />}
         </div>
         {gpu.data?.nvidiaRtx && (
-          <div className="mt-3 flex gap-2.5 rounded-lg bg-text/[.04] px-3 py-2.5 text-xs leading-relaxed text-muted">
+          <div className="mt-3 flex gap-2.5 rounded-lg bg-text/4 px-3 py-2.5 text-xs leading-relaxed text-muted">
             <Cpu className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             <span>{t("settings.player.rtxHint")}</span>
           </div>

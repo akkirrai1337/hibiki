@@ -141,7 +141,7 @@ function MobileSearchPage() {
       <PullToRefresh onRefresh={refresh} disabled={!(longEnough || hasFilters) || !source} offset={68} />
       {/* Stays at the top while the results scroll. They run under the status bar, so the bar reaches up
           behind the clock too - sticking starts below the scroll box's padding, hence the negative top. */}
-      <div className="mobile-sticky-backdrop sticky -top-[var(--safe-top)] z-20 -mx-4 -mt-[var(--safe-top)] bg-app-bg px-4 pb-3 pt-[calc(0.75rem+var(--safe-top))]">
+      <div className="mobile-sticky-backdrop sticky -top-(--safe-top) z-20 -mx-4 -mt-(--safe-top) bg-app-bg px-4 pb-3 pt-[calc(0.75rem+var(--safe-top))]">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" strokeWidth={2} />
@@ -158,16 +158,16 @@ function MobileSearchPage() {
               enterKeyHint="search"
               placeholder={t("catalog.searchPlaceholder")}
               aria-label={t("catalog.searchPlaceholder")}
-              className="h-11 w-full rounded-full border border-border bg-app-popover pl-11 pr-10 text-[15px] text-text outline-none placeholder:text-muted focus:border-accent/50"
+              className="h-11 w-full rounded-full border border-border bg-app-popover pl-11 pr-10 text-[15px] text-text outline-hidden placeholder:text-muted focus:border-accent/50"
             />
             {value && (
-              <button onClick={() => { setValue(""); inputRef.current?.focus(); }} aria-label={t("search.clear")} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
+              <button onClick={() => { setValue(""); inputRef.current?.focus(); }} aria-label={t("search.clear")} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted active:bg-text/8">
                 <X className="h-4 w-4" strokeWidth={2.25} />
               </button>
             )}
           </div>
           {filterDefs.length > 0 && (
-            <button onClick={() => setFiltersOpen(true)} aria-label={t("search.filters.button")} className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-app-popover text-text active:bg-text/[.08]">
+            <button onClick={() => setFiltersOpen(true)} aria-label={t("search.filters.button")} className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-app-popover text-text active:bg-text/8">
               <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
               {count > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg">{count}</span>}
             </button>
@@ -183,11 +183,11 @@ function MobileSearchPage() {
           </div>
           {recent.map((q) => (
             <div key={q} className="flex items-center">
-              <button onClick={() => setValue(q)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-3 text-left text-[15px] text-text active:bg-text/[.06]">
+              <button onClick={() => setValue(q)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-3 text-left text-[15px] text-text active:bg-text/6">
                 <Clock className="h-[18px] w-[18px] shrink-0 text-muted" strokeWidth={2} />
                 <span className="truncate">{q}</span>
               </button>
-              <button onClick={() => removeRecent(q)} aria-label={t("search.removeRecent")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
+              <button onClick={() => removeRecent(q)} aria-label={t("search.removeRecent")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted active:bg-text/8">
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>

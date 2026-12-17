@@ -122,12 +122,12 @@ export function ExtensionCard({
       style={isMobile ? MOBILE_CARD_STYLE : undefined}
       className={cn(
         "flex flex-col gap-1.5 rounded-xl border p-2.5 transition-colors",
-        selected ? "border-accent/40 bg-accent/[.06]" : "border-border bg-text/[.03]",
+        selected ? "border-accent/40 bg-accent/6" : "border-border bg-text/3",
       )}
     >
       <div className="flex items-center gap-2.5">
         <div onClick={clickable ? onSelect : undefined} className={cn("flex min-w-0 flex-1 items-center gap-2.5", clickable && "cursor-pointer")}>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/[.06]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/6">
             {extension.iconUrl ? <img src={extension.iconUrl} alt="" className="h-full w-full object-cover" /> : <Radio className="h-4 w-4 text-muted" strokeWidth={1.75} />}
           </div>
           <div className="min-w-0 flex-1">
@@ -154,7 +154,7 @@ export function ExtensionCard({
                 {extension.isNsfw && <span className="ml-1 font-bold text-rose-400">· {t("sources.nsfwBadge")}</span>}
               </p>
               {/* An Aniyomi extension (Android): runs natively, installed as one package with its sibling sources. */}
-              {extension.apkPackage && <span title={extension.apkPackage} className="shrink-0 rounded bg-text/[.08] px-1 py-px text-[9.5px] font-bold tracking-wide text-muted">APK</span>}
+              {extension.apkPackage && <span title={extension.apkPackage} className="shrink-0 rounded-sm bg-text/8 px-1 py-px text-[9.5px] font-bold tracking-wide text-muted">APK</span>}
               {extension.capabilities.length > 0 && (
                 <div className="flex shrink-0 items-center gap-1">
                   {shownCapabilities.map((capability) => {
@@ -194,7 +194,7 @@ export function ExtensionCard({
           <button
             onClick={onManage}
             disabled={installing}
-            className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/[.06] disabled:opacity-50"
+            className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/6 disabled:opacity-50"
           >
             {t("sources.manage")}
           </button>

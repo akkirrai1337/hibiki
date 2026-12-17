@@ -118,7 +118,7 @@ function WatchPage() {
         // included), which takes its place once a link arrives - otherwise the back button and the
         // title visibly jumped sideways and up at that moment.
         <div
-          className="absolute inset-x-0 top-0 z-10 flex items-center gap-4 bg-gradient-to-b from-black/80 to-transparent px-6 pb-10 pt-5 mobile:pt-3"
+          className="absolute inset-x-0 top-0 z-10 flex items-center gap-4 bg-linear-to-b from-black/80 to-transparent px-6 pb-10 pt-5 mobile:pt-3"
           style={isMobile ? { paddingLeft: "max(1.25rem, var(--safe-left))", paddingRight: "max(1.25rem, var(--safe-right))" } : undefined}
         >
           <button onClick={goBack} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20">

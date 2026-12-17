@@ -8,7 +8,7 @@ export function ToolbarButton({ onClick, label, children }: { onClick: () => voi
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+      className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
     >
       {children}
     </button>
@@ -23,7 +23,7 @@ export function CenteredMessage({ text, detail, onRetry }: { text: string; detai
       <p className="max-w-sm select-text text-sm text-muted">{text}</p>
       {detail && <p className="max-w-sm select-text text-xs text-muted/70">{detail}</p>}
       {onRetry && (
-        <button onClick={onRetry} className="mt-1 rounded-lg border border-border px-3.5 py-1.5 text-xs font-semibold text-text/80 transition-colors hover:bg-text/[.06]">
+        <button onClick={onRetry} className="mt-1 rounded-lg border border-border px-3.5 py-1.5 text-xs font-semibold text-text/80 transition-colors hover:bg-text/6">
           {t("sources.repositoryRetry")}
         </button>
       )}

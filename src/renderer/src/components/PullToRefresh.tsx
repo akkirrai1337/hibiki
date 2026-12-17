@@ -120,7 +120,7 @@ export function PullToRefresh({ onRefresh, disabled = false, offset = 0 }: {
     <div ref={anchor} aria-hidden>
       <div
         ref={indicator}
-        className="pointer-events-none fixed left-1/2 z-[35] -ml-5 flex h-10 w-10 items-center justify-center rounded-full bg-app-popover text-text shadow-[0_4px_16px_rgba(0,0,0,0.35)] ring-1 ring-border"
+        className="pointer-events-none fixed left-1/2 z-35 -ml-5 flex h-10 w-10 items-center justify-center rounded-full bg-app-popover text-text shadow-[0_4px_16px_rgba(0,0,0,0.35)] ring-1 ring-border"
         style={{ top: `calc(var(--safe-top) + ${offset}px)`, transform: `translateY(${-SIZE}px)`, opacity: 0 }}
       >
         <RefreshCw ref={icon} className={cn("h-5 w-5", spinning && "animate-spin")} strokeWidth={2.25} />

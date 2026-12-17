@@ -7,6 +7,7 @@ import { fileURLToPath, URL } from "node:url";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { buildSecret } from "./scripts/buildSecret";
 
@@ -34,7 +35,7 @@ const androidEntry: Plugin = {
         ['<script type="module" src="/src/main.tsx"></script>', '<script type="module" src="/android-entry.ts"></script>'],
         // The page runs edge to edge and pads itself by env(safe-area-inset-*) (globals.css).
         ['<meta name="viewport" content="width=device-width, initial-scale=1.0" />', '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />'],
-        // `mobile:` utilities (tailwind.config.js) and the mobile layout key off this class, present
+        // `mobile:` utilities (the variant in styles/globals.css) and the mobile layout key off this class, present
         // from the first paint so nothing lays out the desktop way first.
         ['<html lang="ru">', '<html lang="ru" class="mobile">'],
       ];
@@ -66,6 +67,7 @@ export default defineConfig({
       autoCodeSplitting: true,
     }),
     react(),
+    tailwindcss(),
     androidEntry,
     {
       name: "hibiki-preload-renderer",

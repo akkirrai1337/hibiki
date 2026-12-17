@@ -23,7 +23,7 @@ export function NameEditor({ name, onChange, streak, playStreakOnMount }: { name
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setDraft(name); setEditing(false); } }}
           onBlur={commit}
-          className="h-10 w-full max-w-xs rounded-lg bg-text/[.06] px-3 text-xl font-bold text-text outline-none ring-1 ring-accent/50"
+          className="h-10 w-full max-w-xs rounded-lg bg-text/6 px-3 text-xl font-bold text-text outline-hidden ring-1 ring-accent/50"
         />
         <button onClick={commit} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg"><Check className="h-4 w-4" strokeWidth={2.5} /></button>
       </div>

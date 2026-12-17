@@ -89,7 +89,7 @@ export function EpisodesSection({
             <div className="flex min-w-0 flex-1">
               {groups.length > 1 && <GroupDropdown groups={groups} activeGroupId={activeGroup?.id} onSelect={setActiveGroupId} />}
               {groups.length === 1 && !isGenericDubTitle(groups[0].title) && (
-                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-text/[.06] px-3 py-1.5 text-[13px] font-semibold text-muted">
+                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-text/6 px-3 py-1.5 text-[13px] font-semibold text-muted">
                   <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                   <span className="truncate">{groups[0].title}{groups[0].qualityLabel ? ` · ${groups[0].qualityLabel}` : ""}</span>
                 </span>
@@ -98,7 +98,7 @@ export function EpisodesSection({
             {activeGroup && activeGroup.episodes.length > 0 && (
               <div className="flex shrink-0 items-center">
                 {activeGroup.episodes.length > 1 && <EpisodeOptions view={episodesView} setView={setEpisodesView} newestFirst={episodesNewestFirst} setNewestFirst={setEpisodesNewestFirst} />}
-                <button onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-label={t("detail.downloadDialog.pick")} aria-pressed={selecting} className={cn("flex h-10 w-10 items-center justify-center rounded-full", selecting ? "bg-accent text-accent-fg" : "text-muted active:bg-text/[.08]")}>
+                <button onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-label={t("detail.downloadDialog.pick")} aria-pressed={selecting} className={cn("flex h-10 w-10 items-center justify-center rounded-full", selecting ? "bg-accent text-accent-fg" : "text-muted active:bg-text/8")}>
                   <Download className="h-[18px] w-[18px]" strokeWidth={2} />
                 </button>
               </div>
@@ -114,20 +114,20 @@ export function EpisodesSection({
           {groups.length > 1 && <GroupDropdown groups={groups} activeGroupId={activeGroup?.id} onSelect={setActiveGroupId} align="left" />}
           {/* One dub is not a choice: named, but not something to press. */}
           {groups.length === 1 && !isGenericDubTitle(groups[0].title) && (
-            <span className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-muted">
+            <span className="flex items-center gap-2 rounded-lg bg-text/6 px-3.5 py-2 text-sm font-semibold text-muted">
               <Mic className="h-4 w-4" strokeWidth={2} />
               {groups[0].title}{groups[0].qualityLabel ? ` · ${groups[0].qualityLabel}` : ""}
             </span>
           )}
           {activeGroup && activeGroup.episodes.length > 1 && (
-            <div className="flex rounded-lg bg-text/[.06] p-0.5">
+            <div className="flex rounded-lg bg-text/6 p-0.5">
               {([["tiles", LayoutGrid], ["list", List]] as const).map(([view, Icon]) => (
                 <button
                   key={view}
                   onClick={() => setEpisodesView(view)}
                   aria-label={t(`detail.episodesView.${view}`)}
                   title={t(`detail.episodesView.${view}`)}
-                  className={cn("flex h-8 w-9 items-center justify-center rounded-md transition-colors", episodesView === view ? "bg-text/[.12] text-text" : "text-muted hover:text-text")}
+                  className={cn("flex h-8 w-9 items-center justify-center rounded-md transition-colors", episodesView === view ? "bg-text/12 text-text" : "text-muted hover:text-text")}
                 >
                   <Icon className="h-4 w-4" strokeWidth={2} />
                 </button>
@@ -137,7 +137,7 @@ export function EpisodesSection({
           {activeGroup && activeGroup.episodes.length > 1 && (
             <button
               onClick={() => setEpisodesNewestFirst(!episodesNewestFirst)}
-              className="flex items-center gap-2 rounded-lg bg-text/[.06] px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.1] hover:text-text"
+              className="flex items-center gap-2 rounded-lg bg-text/6 px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/10 hover:text-text"
             >
               <ArrowUpDown className="h-4 w-4" strokeWidth={2} />
               {episodesNewestFirst ? t("detail.episodesNewestFirst") : t("detail.episodesOldestFirst")}
@@ -149,7 +149,7 @@ export function EpisodesSection({
               aria-label={t("detail.downloadDialog.pick")}
               title={t("detail.downloadDialog.pick")}
               aria-pressed={selecting}
-              className={cn("flex h-9 w-9 items-center justify-center rounded-lg transition-colors", selecting ? "bg-accent text-accent-fg" : "bg-text/[.06] text-muted hover:bg-text/[.1] hover:text-text")}
+              className={cn("flex h-9 w-9 items-center justify-center rounded-lg transition-colors", selecting ? "bg-accent text-accent-fg" : "bg-text/6 text-muted hover:bg-text/10 hover:text-text")}
             >
               <Download className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -206,14 +206,14 @@ export function EpisodesSection({
             }}
           />
         )) : episodes.slice(0, FOLDED_COUNT).map((episode) => (
-          <div key={episode.id} aria-hidden className={cn("rounded-xl border border-border bg-text/[.04]", episodesView === "tiles" ? "h-[76px]" : "h-[50px]")} />
+          <div key={episode.id} aria-hidden className={cn("rounded-xl border border-border bg-text/4", episodesView === "tiles" ? "h-[76px]" : "h-[50px]")} />
         ))}
       </div>}
         {selecting && activeGroup && !isMobile && <DesktopPickerBar picking={picking} orderedEpisodes={orderedEpisodes} sourceId={sourceId} animeId={animeId} groupId={activeGroup.id} animeTitle={animeTitle} posterUrl={posterUrl} />}
       {isMobile && activeGroup && activeGroup.episodes.length > FOLDED_COUNT && (
         <button
           onClick={() => setEpisodesExpanded((open) => !open)}
-          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-text/15 bg-text/[.06] py-2.5 text-[13px] font-semibold text-text/85 active:bg-text/[.1]"
+          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-text/15 bg-text/6 py-2.5 text-[13px] font-semibold text-text/85 active:bg-text/10"
         >
           {episodesExpanded ? t("detail.relatedShowLess") : t("detail.relatedShowMore", { count: activeGroup.episodes.length - FOLDED_COUNT })}
           <ChevronDown className={cn("h-4 w-4 transition-transform", episodesExpanded && "rotate-180")} strokeWidth={2.25} />
@@ -230,7 +230,7 @@ function EpisodeOptions({ view, setView, newestFirst, setNewestFirst }: { view: 
   const icon = "h-5 w-5";
   const heading = "px-3.5 pb-1 pt-3 text-xs font-semibold text-muted";
   return <>
-    <button type="button" data-episode-options="" onClick={() => setOpen(true)} aria-label={t("detail.episodesOptions")} className="flex h-10 w-10 items-center justify-center rounded-full text-muted active:bg-text/[.08]">
+    <button type="button" data-episode-options="" onClick={() => setOpen(true)} aria-label={t("detail.episodesOptions")} className="flex h-10 w-10 items-center justify-center rounded-full text-muted active:bg-text/8">
       <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
     </button>
     <BottomSheet open={open} onClose={() => setOpen(false)} title={t("detail.episodesOptions")}>

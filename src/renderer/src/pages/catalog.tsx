@@ -131,7 +131,7 @@ export function CatalogBrowsePage() {
 
   return (
     <div ref={page} className="relative isolate min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
-      {source && <div className="absolute inset-0 -z-10 overflow-hidden mobile:-top-[var(--safe-top)]"><PosterBackdrop posterUrl={items[0]?.posterUrl ?? null} /></div>}
+      {source && <div className="absolute inset-0 -z-10 overflow-hidden mobile:-top-(--safe-top)"><PosterBackdrop posterUrl={items[0]?.posterUrl ?? null} /></div>}
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
       {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
       {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
@@ -174,7 +174,7 @@ export function CatalogBrowsePage() {
                     <button
                       onClick={() => fetchNextPage()}
                       disabled={isFetchingNextPage}
-                      className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/[.06] disabled:opacity-50"
+                      className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/6 disabled:opacity-50"
                     >
                       {t("catalogPage.loadMore")}
                     </button>
@@ -195,4 +195,4 @@ function SortMenu({ mode, modes, onChange }: { mode: string | undefined; modes: 
 }
 
 function EmptyState({ text }: { text: string }) { return <div className="py-16 text-center text-sm text-muted">{text}</div>; }
-function EmptySources() { const { t } = useTranslation(); return <div className="flex min-h-[calc(100vh-76px)] items-center justify-center"><div className="max-w-sm text-center"><div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]"><Radio className="h-6 w-6 text-muted" strokeWidth={1.75} /></div><h1 className="text-xl font-bold text-text">{t("catalog.emptySourcesTitle")}</h1><p className="mt-3 text-sm leading-6 text-muted">{t("catalog.emptySourcesText")}</p><Link to="/sources" className="mt-6 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg">{t("catalog.openSources")}</Link></div></div>; }
+function EmptySources() { const { t } = useTranslation(); return <div className="flex min-h-[calc(100vh-76px)] items-center justify-center"><div className="max-w-sm text-center"><div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6"><Radio className="h-6 w-6 text-muted" strokeWidth={1.75} /></div><h1 className="text-xl font-bold text-text">{t("catalog.emptySourcesTitle")}</h1><p className="mt-3 text-sm leading-6 text-muted">{t("catalog.emptySourcesText")}</p><Link to="/sources" className="mt-6 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg">{t("catalog.openSources")}</Link></div></div>; }

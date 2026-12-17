@@ -321,7 +321,7 @@ function PillButton({ onClick, danger = false, icon: Icon, filled = false, child
       onClick={onClick}
       className={cn(
         "flex shrink-0 items-center gap-1.5 rounded-full py-1 pl-2.5 pr-3 text-[12px] font-semibold transition-colors",
-        danger ? "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25" : "bg-text/[.06] text-text/80 hover:bg-text/[.1] hover:text-text active:bg-text/[.12]",
+        danger ? "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25" : "bg-text/6 text-text/80 hover:bg-text/10 hover:text-text active:bg-text/12",
       )}
     >
       {filled ? <Icon className="h-3 w-3 fill-current" strokeWidth={0} /> : <Icon className="h-3.5 w-3.5" strokeWidth={2.4} />}
@@ -348,7 +348,7 @@ function TitleSection({ group, posterUrl, onNavigate }: { group: TitleGroup; pos
         }}
         className="group flex w-full items-center gap-3 text-left"
       >
-        <span className="relative h-14 w-10 shrink-0 overflow-hidden rounded-md bg-text/[.06]">
+        <span className="relative h-14 w-10 shrink-0 overflow-hidden rounded-md bg-text/6">
           {posterUrl && <PosterImage src={posterUrl} alt="" className="h-full w-full object-cover" />}
         </span>
         <span className="min-w-0 flex-1">
@@ -399,7 +399,7 @@ function EpisodeRow({ item }: { item: ActiveDownload }) {
               {statusText}
             </span>
           </div>
-          <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-text/[.08]">
+          <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-text/8">
             <div
               className={cn("h-full rounded-full transition-[width] duration-300", downloading ? "bg-accent" : "bg-text/30")}
               style={{ width: `${item.status === "queued" ? 0 : Math.max(2, item.percent)}%` }}
@@ -432,7 +432,7 @@ function RowButton({ label, onClick, children }: { label: string; onClick: () =>
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-text/[.06] text-text/80 transition-colors hover:bg-text/[.12] hover:text-text active:bg-text/[.14]"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-text/6 text-text/80 transition-colors hover:bg-text/12 hover:text-text active:bg-text/[.14]"
     >
       {children}
     </button>

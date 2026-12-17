@@ -192,13 +192,13 @@ export function WatchStyleCard({ stats, compact }: { stats: WatchStats; compact?
   ];
 
   return (
-    <section className={cn("rounded-2xl border border-border bg-text/[.03]", compact ? "p-3.5" : "p-5")}>
+    <section className={cn("rounded-2xl border border-border bg-text/3", compact ? "p-3.5" : "p-5")}>
       {/* Wraps on a narrow phone, so the switch drops under the title instead of squeezing it. */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h2 className={cn("font-bold text-text", compact ? "text-[15px]" : "text-sm")}>{t("profile.style.title")}</h2>
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted/70">{t("profile.style.allTime")}</span>
         {canShowGenres && (
-          <div className="ml-1 flex self-center rounded-lg bg-text/[.05] p-0.5" role="tablist">
+          <div className="ml-1 flex self-center rounded-lg bg-text/5 p-0.5" role="tablist">
             {(["style", "genres"] as const).map((m) => (
               <button
                 key={m}
@@ -206,7 +206,7 @@ export function WatchStyleCard({ stats, compact }: { stats: WatchStats; compact?
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={cn("rounded-md px-2.5 py-1 text-xs font-semibold transition-colors", mode === m ? "bg-text/[.1] text-text" : "text-muted hover:text-text")}
+                className={cn("rounded-md px-2.5 py-1 text-xs font-semibold transition-colors", mode === m ? "bg-text/10 text-text" : "text-muted hover:text-text")}
               >
                 {t(m === "style" ? "profile.style.modeStyle" : "profile.style.modeGenres")}
               </button>
@@ -236,7 +236,7 @@ export function WatchStyleCard({ stats, compact }: { stats: WatchStats; compact?
           // tiles two to a row instead, an odd last one across both.
           <div className="grid grid-cols-2 gap-2">
             {[...pace, ...records].map((s, i, all) => (
-              <div key={s.label} className={cn("rounded-xl bg-text/[.04] px-3 py-2.5", all.length % 2 === 1 && i === all.length - 1 && "col-span-2")}>
+              <div key={s.label} className={cn("rounded-xl bg-text/4 px-3 py-2.5", all.length % 2 === 1 && i === all.length - 1 && "col-span-2")}>
                 <p className="text-lg font-semibold tabular-nums leading-tight text-accent-text">{s.value}</p>
                 <p className="mt-0.5 text-[11px] leading-tight text-muted">{s.label}</p>
               </div>

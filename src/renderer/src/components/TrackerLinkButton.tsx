@@ -81,7 +81,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           "mobile:h-9 mobile:gap-1.5 mobile:px-3 mobile:text-[13px]",
           withLink[0]?.link.entry
-            ? "border-text/20 bg-text/[.08] text-text"
+            ? "border-text/20 bg-text/8 text-text"
             : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text",
         )}
       >
@@ -185,7 +185,7 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
                 <button onClick={() => remove.mutate()} disabled={remove.isPending} className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2">
                   {t("tracking.link.removeAction")}
                 </button>
-                <button onClick={() => setConfirmingRemove(false)} disabled={remove.isPending} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/[.06] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2">
+                <button onClick={() => setConfirmingRemove(false)} disabled={remove.isPending} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/6 disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2">
                   {t("common.cancel")}
                 </button>
               </div>
@@ -250,14 +250,14 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
   );
 }
 
-const SECONDARY_BUTTON = "inline-flex items-center gap-1.5 rounded-lg bg-text/[.07] px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-text/[.12] disabled:opacity-50 mobile:rounded-full mobile:px-3.5 mobile:py-2";
+const SECONDARY_BUTTON = "inline-flex items-center gap-1.5 rounded-lg bg-text/[.07] px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-text/12 disabled:opacity-50 mobile:rounded-full mobile:px-3.5 mobile:py-2";
 
 function MediaCard({ media, caption }: { media: TrackerMedia; caption?: string }) {
   const { t } = useTranslation();
   const facts = [media.year, media.format?.replace("_", " "), media.episodes ? t("tracking.link.episodes", { count: media.episodes }) : null].filter(Boolean);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <div className="aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-md bg-text/10">
+      <div className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-md bg-text/10">
         {media.coverUrl && <img src={media.coverUrl} alt="" className="h-full w-full object-cover" />}
       </div>
       <div className="min-w-0">
@@ -292,17 +292,17 @@ function MediaSearch({ tracker, initialQuery, currentId, busy, onPick }: { track
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder={t("tracking.link.search", { name: trackerName(tracker) })}
-          className="select-text h-9 w-full rounded-lg bg-text/[.06] pl-9 pr-9 text-sm text-text outline-none ring-1 ring-transparent placeholder:text-muted focus:ring-accent/50 mobile:h-10 mobile:rounded-xl"
+          className="select-text h-9 w-full rounded-lg bg-text/6 pl-9 pr-9 text-sm text-text outline-hidden ring-1 ring-transparent placeholder:text-muted focus:ring-accent/50 mobile:h-10 mobile:rounded-xl"
         />
         {(results.isFetching || busy) && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted" strokeWidth={2} />}
       </div>
-      <div className="mt-2 max-h-[22rem] space-y-0.5 overflow-y-auto mobile:max-h-none">
+      <div className="mt-2 max-h-88 space-y-0.5 overflow-y-auto mobile:max-h-none">
         {results.data?.map((media) => (
           <button
             key={media.id}
             onClick={() => onPick(media)}
             disabled={busy}
-            className={cn("w-full rounded-lg p-2 text-left transition-colors hover:bg-text/[.06] active:bg-text/[.08] disabled:opacity-50", media.id === currentId && "bg-text/[.06]")}
+            className={cn("w-full rounded-lg p-2 text-left transition-colors hover:bg-text/6 active:bg-text/8 disabled:opacity-50", media.id === currentId && "bg-text/6")}
           >
             <MediaCard media={media} />
           </button>

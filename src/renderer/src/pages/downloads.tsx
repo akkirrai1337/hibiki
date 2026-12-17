@@ -103,7 +103,7 @@ export function DownloadsPage() {
                   })}
             </p>
             <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setPendingRemoval(null)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("common.cancel")}</button>
+              <button onClick={() => setPendingRemoval(null)} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6">{t("common.cancel")}</button>
               <button onClick={() => void confirmRemoval(pendingRemoval)} className="rounded-lg bg-rose-500 px-3.5 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90">{t("downloads.remove")}</button>
             </div>
           </Modal>
@@ -129,10 +129,10 @@ function TitleCard({ group, locale, onRemoveEpisode, onRemoveTitle }: {
   const progressByEpisode = useMemo(() => new Map((progressQuery.data ?? []).map((p) => [p.episodeId, p])), [progressQuery.data]);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-text/[.03]">
+    <section className="overflow-hidden rounded-2xl border border-border bg-text/3">
       <div className="flex items-center gap-3.5 p-3.5 pb-3">
         <Link to="/anime/$sourceId/$animeId" params={{ sourceId: group.sourceId, animeId: group.animeId }} className="group flex min-w-0 flex-1 items-center gap-3.5">
-          <span className="h-[72px] w-[50px] shrink-0 overflow-hidden rounded-lg bg-text/[.06] ring-1 ring-border">
+          <span className="h-[72px] w-[50px] shrink-0 overflow-hidden rounded-lg bg-text/6 ring-1 ring-border">
             {group.animePosterUrl && <PosterImage lazy src={group.animePosterUrl} alt="" className="h-full w-full object-cover" />}
           </span>
           <span className="min-w-0 flex-1">
@@ -174,7 +174,7 @@ function EpisodeRow({ episode, progress, locale, onRemove }: { episode: Download
         <span
           className={cn(
             "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[14px] font-bold tabular-nums transition-colors",
-            watched ? "bg-text/[.04] text-muted" : "bg-text/[.07] text-text group-hover:bg-accent/20 group-hover:text-accent-text",
+            watched ? "bg-text/4 text-muted" : "bg-text/[.07] text-text group-hover:bg-accent/20 group-hover:text-accent-text",
           )}
         >
           {episode.episodeNumber}
@@ -193,12 +193,12 @@ function EpisodeRow({ episode, progress, locale, onRemove }: { episode: Download
           </span>
           {/* Laid over the row's bottom padding, so a row with progress is as tall as one without. */}
           {percent > 0 && (
-            <span className="absolute inset-x-0 -bottom-[7px] block h-[3px] overflow-hidden rounded-full bg-text/[.08]">
+            <span className="absolute inset-x-0 bottom-[-7px] block h-[3px] overflow-hidden rounded-full bg-text/8">
               <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
             </span>
           )}
         </span>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/[.06] text-text transition-colors group-hover:bg-accent-solid group-hover:text-accent-solid-fg">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/6 text-text transition-colors group-hover:bg-accent-solid group-hover:text-accent-solid-fg">
           <Play className="ml-px h-3.5 w-3.5 fill-current" strokeWidth={0} />
         </span>
       </Link>
@@ -218,7 +218,7 @@ function IconButton({ label, onClick, danger = false, children }: { label: strin
       title={label}
       className={cn(
         "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors",
-        danger ? "hover:bg-rose-400/15 hover:text-rose-500 active:bg-rose-400/20 dark:hover:text-rose-300" : "hover:bg-text/[.08] hover:text-text",
+        danger ? "hover:bg-rose-400/15 hover:text-rose-500 active:bg-rose-400/20 dark:hover:text-rose-300" : "hover:bg-text/8 hover:text-text",
       )}
     >
       {children}

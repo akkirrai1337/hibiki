@@ -49,7 +49,7 @@ function RecentPoster({ slot }: { slot: ContinueWatchingSlot }) {
       <Link
         {...(resume as any)}
         aria-label={title}
-        className="app-no-drag relative block h-[58px] w-[42px] overflow-hidden rounded-lg bg-text/[.06] ring-1 ring-white/10 transition-[transform,box-shadow] duration-200 hover:scale-105 hover:ring-2 hover:ring-accent"
+        className="app-no-drag relative block h-[58px] w-[42px] overflow-hidden rounded-lg bg-text/6 ring-1 ring-white/10 transition-[transform,box-shadow] duration-200 hover:scale-105 hover:ring-2 hover:ring-accent"
       >
         {anime.posterUrl && <PosterImage src={anime.posterUrl} alt="" className="h-full w-full object-cover" />}
         <span className="absolute inset-x-1 bottom-1 h-[3px] overflow-hidden rounded-full bg-black/55">
@@ -62,12 +62,12 @@ function RecentPoster({ slot }: { slot: ContinueWatchingSlot }) {
         {progress.thumbnailDataUrl ? (
           <div className="relative aspect-video overflow-hidden">
             <img src={progress.thumbnailDataUrl} alt="" className="h-full w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[rgb(var(--color-surface))] to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-[rgb(var(--color-surface))] to-transparent" />
           </div>
         ) : (
           <div className="relative h-28 overflow-hidden">
             {anime.posterUrl && <PosterImage src={anime.posterUrl} alt="" className="h-full w-full scale-110 object-cover object-[center_30%] blur-[1px]" />}
-            <div className="absolute inset-0 bg-gradient-to-t from-[rgb(var(--color-surface))] to-transparent" />
+            <div className="absolute inset-0 bg-linear-to-t from-[rgb(var(--color-surface))] to-transparent" />
           </div>
         )}
         <div className="px-4 pb-4">

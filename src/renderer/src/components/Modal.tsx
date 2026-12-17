@@ -20,7 +20,7 @@ export function Modal({ onDismiss, children, wide }: { onDismiss: () => void; ch
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className={cn("fixed inset-0 z-50 mobile:z-[90]", !present && "pointer-events-none")}
+      className={cn("fixed inset-0 z-50 mobile:z-90", !present && "pointer-events-none")}
       onClick={onDismiss}
     >
       <div className={cn("absolute bg-black/60", PAGE_AREA)} />
@@ -34,7 +34,7 @@ export function Modal({ onDismiss, children, wide }: { onDismiss: () => void; ch
           onClick={(e) => e.stopPropagation()}
           className={cn("max-h-full w-full overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-2xl", wide ? "max-w-2xl" : "max-w-sm")}
         >
-          <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+          <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
           {children}

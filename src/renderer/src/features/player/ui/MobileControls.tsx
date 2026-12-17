@@ -91,7 +91,7 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
   return (
     <>
     {/* Gone while an error is up: the error's own message and retry take the middle of the screen. */}
-    <div className={cn("pointer-events-none absolute inset-0 z-[5] flex items-center justify-center gap-12 transition-opacity duration-300", controlsVisible ? "opacity-100" : "opacity-0", (playbackError || unplayable) && "hidden")}>
+    <div className={cn("pointer-events-none absolute inset-0 z-5 flex items-center justify-center gap-12 transition-opacity duration-300", controlsVisible ? "opacity-100" : "opacity-0", (playbackError || unplayable) && "hidden")}>
       <button
         onClick={(e) => { stop(e); onPrevEpisode?.(); }}
         disabled={!onPrevEpisode}
@@ -118,7 +118,7 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
     </div>
     <div
       ref={bottomBarRef}
-      className={cn("absolute inset-x-0 bottom-0 z-[6] bg-gradient-to-t from-black/80 to-transparent pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
+      className={cn("absolute inset-x-0 bottom-0 z-6 bg-linear-to-t from-black/80 to-transparent pt-10 transition-opacity duration-300", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
       style={{ paddingLeft: "max(1.25rem, var(--safe-left))", paddingRight: "max(1.25rem, var(--safe-right))", paddingBottom: "max(0.375rem, var(--safe-bottom))" }}
       onClick={stopOnControl}
     >

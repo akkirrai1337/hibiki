@@ -159,7 +159,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
 
   return (
     // Never so short that the field's line (see `reached`) could not be scrolled to.
-    <section ref={sectionRef} className="min-h-[18rem] px-8 pb-16 pt-10 mobile:px-4 mobile:pb-14 mobile:pt-8">
+    <section ref={sectionRef} className="min-h-72 px-8 pb-16 pt-10 mobile:px-4 mobile:pb-14 mobile:pt-8">
       <div className="mb-5 flex items-center gap-3.5">
         <h2 className="flex items-center gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
           <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />
@@ -192,7 +192,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
         <button
           onClick={() => thread.fetchNextPage()}
           disabled={thread.isFetchingNextPage || thread.isPlaceholderData}
-          className="mt-6 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/[.06] hover:text-text disabled:opacity-60"
+          className="mt-6 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/6 hover:text-text disabled:opacity-60"
         >
           {thread.isFetchingNextPage ? t("detail.comments.loading") : t("detail.comments.loadMore")}
         </button>
@@ -283,7 +283,7 @@ function Comment({ comment, isReply = false, ...shared }: ThreadProps & { commen
             {formatDate(comment.createdAt, i18n.language, { day: "numeric", month: "short", year: "numeric" })}
           </span>
         </div>
-        <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] text-text/90">
+        <div className="mt-1 select-text whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere text-text/90">
           <CommentText text={comment.text} />
         </div>
 
@@ -447,7 +447,7 @@ function VoteButton({
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold transition-colors",
         active ? activeClassName : "text-muted",
-        disabled ? "cursor-default" : "hover:bg-text/[.06] hover:text-text",
+        disabled ? "cursor-default" : "hover:bg-text/6 hover:text-text",
       )}
     >
       <Icon className={cn("h-3.5 w-3.5", active && "fill-current")} strokeWidth={2.25} />
@@ -464,10 +464,10 @@ function CommentText({ text }: { text: string }) {
           <span key={index} className="font-semibold text-accent-text">@{part.name}</span>
         ) : part.type === "spoiler" ? (
           <details key={index} className="inline">
-            <summary className="inline cursor-pointer rounded bg-text/[.12] px-1.5 py-0.5 text-xs font-semibold text-text/80 marker:content-none hover:bg-text/[.18]">
+            <summary className="inline cursor-pointer rounded-sm bg-text/12 px-1.5 py-0.5 text-xs font-semibold text-text/80 marker:content-none hover:bg-text/18">
               {part.label}
             </summary>
-            <span className="rounded bg-text/[.08] px-1 py-0.5">{part.value}</span>
+            <span className="rounded-sm bg-text/8 px-1 py-0.5">{part.value}</span>
           </details>
         ) : (
           part.value
@@ -496,11 +496,11 @@ function CommentsSkeleton() {
     <div className="flex flex-col gap-5">
       {Array.from({ length: 3 }).map((_, index) => (
         <div key={index} className="flex animate-pulse gap-3">
-          <div className="h-9 w-9 shrink-0 rounded-full bg-text/[.06]" />
+          <div className="h-9 w-9 shrink-0 rounded-full bg-text/6" />
           <div className="flex-1">
-            <div className="h-3.5 w-32 rounded bg-text/[.07]" />
-            <div className="mt-2.5 h-3 w-full rounded bg-text/[.05]" />
-            <div className="mt-1.5 h-3 w-3/5 rounded bg-text/[.05]" />
+            <div className="h-3.5 w-32 rounded-sm bg-text/[.07]" />
+            <div className="mt-2.5 h-3 w-full rounded-sm bg-text/5" />
+            <div className="mt-1.5 h-3 w-3/5 rounded-sm bg-text/5" />
           </div>
         </div>
       ))}

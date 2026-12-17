@@ -107,7 +107,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
               onFocus={() => setHovered(value)}
               onClick={() => save.mutate(value)}
               aria-label={String(value)}
-              className="group/star flex h-9 w-7 mobile:h-12 mobile:w-auto mobile:flex-1 mobile:items-center mobile:pb-0 items-end justify-center rounded-md pb-1 transition-colors hover:bg-text/[.06]"
+              className="group/star flex h-9 w-7 mobile:h-12 mobile:w-auto mobile:flex-1 mobile:items-center mobile:pb-0 items-end justify-center rounded-md pb-1 transition-colors hover:bg-text/6"
             >
               <ScoreStar filled={filled} tone={shown != null ? toneText(shown) : ""} />
             </button>
@@ -122,7 +122,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
         {current != null && sync && !sync.synced && sync.reason === "signed-out" ? (
           <button
             onClick={() => promptSignIn(source)}
-            className="rounded-lg px-1 py-0.5 text-left text-[11px] font-semibold text-accent-text transition-colors hover:bg-text/[.06]"
+            className="rounded-lg px-1 py-0.5 text-left text-[11px] font-semibold text-accent-text transition-colors hover:bg-text/6"
           >
             {t("detail.rating.localOnly.signed-out")}
           </button>

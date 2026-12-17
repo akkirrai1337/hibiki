@@ -22,7 +22,7 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (che
         // or the white thumb sitting on top of it, leaving no visible edge to tell the switch is
         // even there, let alone which state it's in.
         "inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-border p-0.5 transition-colors",
-        checked ? "bg-accent" : "bg-text/[.12]",
+        checked ? "bg-accent" : "bg-text/12",
       )}
     >
       {/* bg-accent-fg (not a fixed bg-white) once checked - --color-accent-fg is exactly this
@@ -34,7 +34,7 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (che
       {/* Sized to the track's actual content box - h-6 minus its 1px border and 2px padding on
           each side leaves exactly 18px, so a 20px thumb overflowed by a pixel top and bottom and,
           once translated, by two on the right: the "sits low and hangs off the edge" look. */}
-      <span className={cn("h-[18px] w-[18px] rounded-full shadow ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
+      <span className={cn("h-[18px] w-[18px] rounded-full shadow-sm ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
     </button>
   );
 }

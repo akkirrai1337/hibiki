@@ -73,7 +73,7 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   // and over its faded bottom the name, the facts, the scores with one's own beside them, the genres and the
   // description. The name is always text: it is known at once, while the logo has to be looked up and
   // downloaded. Watching and the library are the pinned buttons at the bottom of the page.
-  if (isMobile) return <section className="px-4 pb-1 pt-[11.5rem]">
+  if (isMobile) return <section className="px-4 pb-1 pt-46">
     <h1 className="select-text text-balance text-[28px] font-extrabold leading-[1.08] tracking-[-.03em] text-text">{title}</h1>
     {factsLine}
     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold text-text/70 empty:hidden">
@@ -95,8 +95,8 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   return <section className="relative isolate">
     <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? null} label={title} onClick={onPosterClick} />
     {/* The title's logo sits on the art, low on its right, as a caption to the picture. */}
-    <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[calc(clamp(30rem,34vw,40rem)-15rem)] flex h-28 w-[22rem] items-end justify-end" imageClassName="max-h-28 max-w-[22rem] object-contain object-right-bottom drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
-    <div className="relative max-w-[42rem] px-8 pt-24">
+    <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[calc(clamp(30rem,34vw,40rem)-15rem)] flex h-28 w-88 items-end justify-end" imageClassName="max-h-28 max-w-88 object-contain object-bottom-right drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
+    <div className="relative max-w-2xl px-8 pt-24">
       <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
       {factsLine}
       {story}
@@ -136,7 +136,7 @@ function DesktopArt({ posterUrl, backdropUrl, label, onClick }: { posterUrl: str
       {art.src && <img key={art.src} decoding="async" src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
     </span>}
     {/* As wide as the text whatever the window is, so on a narrow one the words that reach the art still read. */}
-    <span className="absolute inset-y-0 left-0 w-[58rem] max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" />
+    <span className="absolute inset-y-0 left-0 w-232 max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" />
   </button>;
 }
 

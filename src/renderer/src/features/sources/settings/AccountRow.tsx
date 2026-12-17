@@ -34,7 +34,7 @@ export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSet
           <p key="loading" className="text-sm text-muted">…</p>
         ) : signedIn ? (
           <motion.div key="in" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/[.06]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/6">
               {signedIn.avatarUrl ? (
                 <img src={signedIn.avatarUrl} alt="" className="h-full w-full object-cover" />
               ) : (
@@ -52,7 +52,7 @@ export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSet
             <button
               onClick={() => signOut.mutate()}
               disabled={busy}
-              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/[.06] disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-bold text-text/80 transition-colors hover:bg-text/6 disabled:opacity-50"
             >
               <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
               {t("sources.accountSignOut")}
@@ -85,7 +85,7 @@ export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSet
               onChange={(event) => setLogin(event.target.value)}
               placeholder={fieldLabels.login}
               autoComplete="username"
-              className="w-full rounded-lg border border-border bg-text/[.04] px-3 py-2 text-sm text-text outline-none focus:border-accent"
+              className="w-full rounded-lg border border-border bg-text/4 px-3 py-2 text-sm text-text outline-hidden focus:border-accent"
             />
             <input
               value={password}
@@ -93,7 +93,7 @@ export function AccountRow({ sourceId, row }: { sourceId: string; row: SourceSet
               placeholder={fieldLabels.password}
               type="password"
               autoComplete="current-password"
-              className="w-full rounded-lg border border-border bg-text/[.04] px-3 py-2 text-sm text-text outline-none focus:border-accent"
+              className="w-full rounded-lg border border-border bg-text/4 px-3 py-2 text-sm text-text outline-hidden focus:border-accent"
             />
             <button
               type="submit"

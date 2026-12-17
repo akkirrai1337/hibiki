@@ -209,8 +209,8 @@ function SpotlightPanel() {
     // Desktop: the scrim starts below the title bar (h-10) and right of the sidebar rail, so the app
     // chrome stays sharp. The container still spans the window, so a click on that chrome closes the
     // panel the same way a click on the scrim does.
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-6 pt-[14vh] mobile:px-3 mobile:pb-3 mobile:pt-[calc(0.625rem+var(--safe-top))]" onKeyDown={onKeyDown} onClick={isMobile ? undefined : (e) => { if (e.target === e.currentTarget) close(); }}>
-      <motion.div className="absolute bottom-0 left-[var(--sidebar-width,0px)] right-0 top-10 bg-black/45 backdrop-blur-[3px] mobile:inset-0 mobile:bg-[rgb(var(--color-bg))] mobile:backdrop-blur-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={isMobile ? undefined : close} />
+    <div className="fixed inset-0 z-70 flex items-start justify-center px-6 pt-[14vh] mobile:px-3 mobile:pb-3 mobile:pt-[calc(0.625rem+var(--safe-top))]" onKeyDown={onKeyDown} onClick={isMobile ? undefined : (e) => { if (e.target === e.currentTarget) close(); }}>
+      <motion.div className="absolute bottom-0 left-(--sidebar-width,0px) right-0 top-10 bg-black/45 backdrop-blur-[3px] mobile:inset-0 mobile:bg-[rgb(var(--color-bg))] mobile:backdrop-blur-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={isMobile ? undefined : close} />
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -228,14 +228,14 @@ function SpotlightPanel() {
             aria-label={t("catalog.searchPlaceholder")}
             enterKeyHint="search"
             className={cn(
-              "h-14 w-full rounded-2xl bg-app-popover pl-14 text-base text-text shadow-2xl outline-none placeholder:text-muted mobile:h-12 mobile:border mobile:border-border mobile:pl-12 mobile:text-[15px] mobile:shadow-none",
-              filterDefs.length ? "pr-56 mobile:pr-[9.5rem]" : "pr-24 mobile:pr-12",
+              "h-14 w-full rounded-2xl bg-app-popover pl-14 text-base text-text shadow-2xl outline-hidden placeholder:text-muted mobile:h-12 mobile:border mobile:border-border mobile:pl-12 mobile:text-[15px] mobile:shadow-none",
+              filterDefs.length ? "pr-56 mobile:pr-38" : "pr-24 mobile:pr-12",
             )}
             style={popoverTheme}
           />
           <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
             {value && (
-              <button onClick={() => { setValue(""); inputRef.current?.focus(); }} aria-label={t("search.clear")} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.08] hover:text-text">
+              <button onClick={() => { setValue(""); inputRef.current?.focus(); }} aria-label={t("search.clear")} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/8 hover:text-text">
                 <X className="h-4 w-4" strokeWidth={2.25} />
               </button>
             )}
@@ -264,7 +264,7 @@ function SpotlightPanel() {
                   <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{t("search.filters.button")}</p>
                   <div className="flex items-center gap-1">
                     <button onClick={() => setFilters({})} disabled={count === 0} className="rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:text-text disabled:opacity-40">{t("search.filters.reset")}</button>
-                    <button onClick={() => setFiltersOpen(false)} aria-label={t("search.filters.done")} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.08] hover:text-text">
+                    <button onClick={() => setFiltersOpen(false)} aria-label={t("search.filters.done")} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/8 hover:text-text">
                       <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
                     </button>
                   </div>
@@ -311,7 +311,7 @@ function SpotlightPanel() {
                     onClick={() => { setValue(query); inputRef.current?.focus(); }}
                     onContextMenu={(e) => { e.preventDefault(); removeRecent(query); }}
                     title={t("search.removeRecent")}
-                    className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-text transition-colors", selected === index && "bg-text/[.08]")}
+                    className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-text transition-colors", selected === index && "bg-text/8")}
                   >
                     <Clock className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                     <span className="min-w-0 flex-1 truncate">{query}</span>
@@ -326,7 +326,7 @@ function SpotlightPanel() {
             {items.map((anime, index) => {
               const meta = [anime.type ? anime.type.toUpperCase() : null, anime.year || null].filter(Boolean).join(" · ");
               return (
-                <button key={`${anime.sourceId}:${anime.id}`} data-row={index} onMouseMove={() => pointAt(index)} onClick={() => openTitle(anime)} className={cn("flex w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left transition-colors", effectiveSelected === index && "bg-text/[.08]")}>
+                <button key={`${anime.sourceId}:${anime.id}`} data-row={index} onMouseMove={() => pointAt(index)} onClick={() => openTitle(anime)} className={cn("flex w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left transition-colors", effectiveSelected === index && "bg-text/8")}>
                   <div className="h-[54px] w-9 shrink-0 overflow-hidden rounded-md bg-surface ring-1 ring-border">
                     {anime.posterUrl && <SmoothImage lazy src={anime.posterUrl} srcSet={posterSrcSet(anime.posterVariants)} alt="" className="h-full w-full object-cover" />}
                   </div>
@@ -339,7 +339,7 @@ function SpotlightPanel() {
               );
             })}
             {hasAll && (
-              <button data-row={items.length} onMouseMove={() => pointAt(items.length)} onClick={openAll} className={cn("mt-1 flex w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left transition-colors", effectiveSelected === items.length && "bg-text/[.08]")}>
+              <button data-row={items.length} onMouseMove={() => pointAt(items.length)} onClick={openAll} className={cn("mt-1 flex w-full items-center gap-3.5 rounded-xl px-2.5 py-2 text-left transition-colors", effectiveSelected === items.length && "bg-text/8")}>
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
                   <LayoutGrid className="h-[18px] w-[18px]" strokeWidth={2} />
                 </div>

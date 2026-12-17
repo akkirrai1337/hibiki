@@ -32,7 +32,7 @@ export function SubtitleOverlay({ activeSubtitleLines, draggingSubtitle, subtitl
           data-subtitles
           // Above the bars (z-[6]) so the box can always be taken hold of; it stays clear of their
           // buttons by rising over them (subtitleBottom) rather than by sitting underneath.
-          className={cn("pointer-events-none absolute inset-x-0 z-[7] flex justify-center px-6", !draggingSubtitle && "transition-[bottom] duration-300")}
+          className={cn("pointer-events-none absolute inset-x-0 z-7 flex justify-center px-6", !draggingSubtitle && "transition-[bottom] duration-300")}
           style={{ bottom: subtitleBottom }}
         >
           <div

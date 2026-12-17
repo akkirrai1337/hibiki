@@ -65,10 +65,10 @@ function DesktopDialog({ source, actions, onClose }: { source: SourceInfo; actio
 
   return createPortal(
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-      <div className="fixed inset-0 z-[60]" onClick={onClose}>
+      <div className="fixed inset-0 z-60" onClick={onClose}>
         <div className={cn("absolute bg-black/50", PAGE_AREA)} />
       </div>
-      <div className={cn("pointer-events-none fixed z-[61] flex items-center justify-center p-6", PAGE_AREA)}>
+      <div className={cn("pointer-events-none fixed z-61 flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div
           role="dialog"
           aria-modal="true"
@@ -83,7 +83,7 @@ function DesktopDialog({ source, actions, onClose }: { source: SourceInfo; actio
             <button
               onClick={onClose}
               aria-label={t("common.close")}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
             >
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -101,7 +101,7 @@ function SourceHeading({ source, actions }: { source: SourceInfo; actions?: Sour
   const { t } = useTranslation();
   const facts = [source.lang ? languageBadge(source.lang) : null, source.version, actions?.isApk ? "APK" : null].filter(Boolean).join(" · ");
   return <div className="flex min-w-0 flex-1 items-center gap-3">
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/[.06]">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/6">
       {source.iconUrl ? <img src={source.iconUrl} alt="" className="h-full w-full object-cover" /> : <Radio className="h-4 w-4 text-muted" strokeWidth={1.75} />}
     </div>
     <div className="min-w-0 flex-1">
@@ -144,7 +144,7 @@ function UninstallButton({ actions }: { actions: SourceActions }) {
   return <button
     onClick={actions.onUninstall}
     disabled={actions.updating}
-    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-rose-500 transition-colors hover:bg-rose-500/10 disabled:opacity-50 dark:text-rose-400 mobile:min-h-12 mobile:w-full mobile:justify-center mobile:bg-rose-500/10 mobile:active:bg-rose-500/20 -ml-3 mobile:ml-0"
+    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-rose-500 transition-colors hover:bg-rose-500/10 disabled:opacity-50 dark:text-rose-400 mobile:min-h-12 mobile:w-full mobile:justify-center mobile:bg-rose-500/10 active:mobile:bg-rose-500/20 -ml-3 mobile:ml-0"
   >
     <Trash2 className="h-4 w-4" strokeWidth={2} />
     {t("sources.uninstall")}
@@ -213,7 +213,7 @@ export function ValueRow({ sourceId, row }: { sourceId: string; row: SourceSetti
               onClick={() => pick(option.id)}
               className={cn(
                 "rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
-                chosen.includes(option.id) ? "border-accent bg-accent text-accent-fg" : "border-border text-text/80 hover:bg-text/[.06]",
+                chosen.includes(option.id) ? "border-accent bg-accent text-accent-fg" : "border-border text-text/80 hover:bg-text/6",
               )}
             >
               {option.title}
@@ -242,7 +242,7 @@ function TextRow({ row, value, onSave }: { row: SourceSetting; value: string; on
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className="w-full rounded-lg border border-border bg-text/[.04] px-3 py-2 text-sm text-text outline-none focus:border-accent"
+        className="w-full rounded-lg border border-border bg-text/4 px-3 py-2 text-sm text-text outline-hidden focus:border-accent"
       />
     </div>
   );

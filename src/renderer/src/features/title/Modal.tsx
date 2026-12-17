@@ -35,7 +35,7 @@ export function Modal({ onDismiss, children, className }: { onDismiss: () => voi
           onClick={(e) => e.stopPropagation()}
           className={cn("w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl", className)}
         >
-          <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+          <button onClick={onDismiss} className="float-right -mr-1 -mt-1 flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
           {children}

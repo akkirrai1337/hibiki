@@ -20,7 +20,7 @@ export function LanguageSection() {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setLocale(code)}
-                className={cn("flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-text/[.04] active:bg-text/[.06]", active && "bg-text/[.04]")}
+                className={cn("flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-text/4 active:bg-text/6", active && "bg-text/4")}
               >
                 <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[12px] font-bold uppercase tracking-wide", active ? "bg-accent text-accent-fg" : "bg-text/[.07] text-muted")}>{code}</span>
                 <span className="min-w-0 flex-1">

@@ -25,7 +25,7 @@ export function StatCard({ icon: Icon, label, value, sub }: { icon: typeof Film;
   // five narrower columns (since the pace card joined the row) made this a lot more likely to bite.
   const isLong = String(value).length > 6;
   return (
-    <div className="rounded-2xl border border-border bg-text/[.03] p-4">
+    <div className="rounded-2xl border border-border bg-text/3 p-4">
       <Icon className="h-5 w-5 text-accent-text" strokeWidth={2} />
       <p className={cn("mt-3 truncate font-bold text-text", isLong ? "text-lg" : "text-2xl")}>{value}</p>
       <p className="mt-0.5 text-xs text-muted">{label}</p>
@@ -39,7 +39,7 @@ export function RecentRow({ entry, locale }: { entry: LibraryEntry; locale: stri
   const title = animeTitle(entry.anime);
   const Icon = LIBRARY_CATEGORY_ICONS[entry.category];
   return (
-    <Link to="/anime/$sourceId/$animeId" params={{ sourceId: entry.sourceId, animeId: entry.animeId }} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-text/[.05]">
+    <Link to="/anime/$sourceId/$animeId" params={{ sourceId: entry.sourceId, animeId: entry.animeId }} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-text/5">
       <div className="h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-surface ring-1 ring-border">
         {entry.anime.posterUrl && <PosterImage lazy src={entry.anime.posterUrl} alt="" className="h-full w-full object-cover" />}
       </div>
@@ -61,7 +61,7 @@ export function XpHistoryRow({ event, locale }: { event: XpEvent; locale: string
   const Icon = tier?.icon ?? Sparkles;
   return (
     <div className="flex items-center gap-3 rounded-xl p-2">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted">
         <Icon className="h-4 w-4" strokeWidth={2} />
       </span>
       <div className="min-w-0 flex-1">

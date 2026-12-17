@@ -114,7 +114,7 @@ function NotificationRow({ item, onOpen }: { item: SourceNotification; onOpen: (
   const { t, i18n } = useTranslation();
   const Icon = KIND_ICONS[item.kind];
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-text/[.06] active:bg-text/[.08] mobile:px-3 mobile:py-3">
+    <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-text/6 active:bg-text/8 mobile:px-3 mobile:py-3">
       <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/[.07]", item.read ? "text-muted" : "text-text")}>
         <Icon className="h-4 w-4" strokeWidth={2} />
       </span>

@@ -79,7 +79,7 @@ export function BackupSection() {
         <button
           onClick={handleCreate}
           disabled={busy}
-          className="mt-3 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
+          className="mt-3 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
         >
           {t("settings.data.backupAction")}
         </button>
@@ -98,7 +98,7 @@ export function BackupSection() {
               <button onClick={handleRestore} disabled={busy} className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50">
                 {t("settings.data.restoreConfirmAction")}
               </button>
-              <button onClick={() => setConfirmingRestore(false)} disabled={busy} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/[.06] disabled:opacity-50">
+              <button onClick={() => setConfirmingRestore(false)} disabled={busy} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/6 disabled:opacity-50">
                 {t("common.cancel")}
               </button>
             </div>
@@ -107,7 +107,7 @@ export function BackupSection() {
           <button
             onClick={() => setConfirmingRestore(true)}
             disabled={busy}
-            className="mt-3 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
+            className="mt-3 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
           >
             {t("settings.data.restoreAction")}
           </button>

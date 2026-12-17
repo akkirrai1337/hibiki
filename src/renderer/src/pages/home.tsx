@@ -325,7 +325,7 @@ function HomeTitles({ layout = "row", children }: { layout?: "row" | "grid"; chi
  */
 function HeroSkeleton() {
   if (isMobile) {
-    return <div aria-hidden className="relative -mt-[var(--safe-top)] overflow-hidden" style={{ height: "calc(min(46vh, 420px) + var(--safe-top))", minHeight: 340 }}>
+    return <div aria-hidden className="relative -mt-(--safe-top) overflow-hidden" style={{ height: "calc(min(46vh, 420px) + var(--safe-top))", minHeight: 340 }}>
       <div className="skeleton absolute inset-0 opacity-60" />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, transparent 30%, rgb(var(--color-bg) / 0.85) 80%, rgb(var(--color-bg)))" }} />
       <div className="absolute inset-x-0 bottom-0 px-4 pb-4">
@@ -340,11 +340,11 @@ function HeroSkeleton() {
       </div>
     </div>;
   }
-  return <div aria-hidden className="relative min-h-[520px] overflow-hidden border-b border-white/[.04] px-8 py-20">
+  return <div aria-hidden className="relative min-h-[520px] overflow-hidden border-b border-white/4 px-8 py-20">
     <div className="skeleton absolute inset-0 opacity-40" />
     <div className="relative flex min-h-[360px] max-w-2xl flex-col justify-end">
       <div className="skeleton h-3 w-40 rounded-full" />
-      <div className="skeleton mt-5 h-12 w-[28rem] max-w-full rounded-xl" />
+      <div className="skeleton mt-5 h-12 w-md max-w-full rounded-xl" />
       <div className="skeleton mt-5 h-3 w-full max-w-lg rounded-full" />
       <div className="skeleton mt-2 h-3 w-4/5 max-w-lg rounded-full" />
       <div className="skeleton mt-8 h-11 w-40 rounded-xl" />
@@ -357,12 +357,12 @@ function SourceUnavailable({ name, error, retrying, onRetry }: { name: string; e
   const cloudflare = useCloudflareText(error);
   return <div className="flex min-h-[340px] items-center justify-center px-8 py-16 mobile:min-h-[300px] mobile:px-6 mobile:pb-6 mobile:pt-[calc(4rem+var(--safe-top))]">
     <div className="max-w-sm text-center">
-      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]">{cloudflare ? <ShieldAlert className="h-6 w-6 text-muted" strokeWidth={1.75} /> : <WifiOff className="h-6 w-6 text-muted" strokeWidth={1.75} />}</div>
+      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6">{cloudflare ? <ShieldAlert className="h-6 w-6 text-muted" strokeWidth={1.75} /> : <WifiOff className="h-6 w-6 text-muted" strokeWidth={1.75} />}</div>
       <h1 className="text-xl font-bold text-text">{t("catalog.sourceUnavailableTitle", { source: name })}</h1>
       <p className="mt-3 text-sm leading-6 text-muted">{cloudflare ?? (offline ? t("common.offlineHint") : t("catalog.sourceUnavailableText"))}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <CloudflareCheckButton error={error} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-[filter] hover:brightness-110 mobile:rounded-full mobile:px-5" />
-        <button onClick={onRetry} disabled={retrying} className="inline-flex items-center gap-2 rounded-xl bg-text/[.08] px-4 py-2.5 text-sm font-bold text-text transition-colors hover:bg-text/[.14] disabled:opacity-60 mobile:rounded-full mobile:px-5">
+        <button onClick={onRetry} disabled={retrying} className="inline-flex items-center gap-2 rounded-xl bg-text/8 px-4 py-2.5 text-sm font-bold text-text transition-colors hover:bg-text/[.14] disabled:opacity-60 mobile:rounded-full mobile:px-5">
           <RefreshCw className={cn("h-4 w-4", retrying && "animate-spin")} strokeWidth={2} />{t("common.retry")}
         </button>
         {offline && <Link to="/downloads" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-text mobile:rounded-full">{t("common.openDownloads")}</Link>}
@@ -370,4 +370,4 @@ function SourceUnavailable({ name, error, retrying, onRetry }: { name: string; e
     </div>
   </div>;
 }
-function EmptySources() { const { t } = useTranslation(); return <div className="flex min-h-[calc(100vh-76px)] items-center justify-center p-8"><div className="max-w-sm text-center"><div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/[.06]"><Radio className="h-6 w-6 text-muted" strokeWidth={1.75} /></div><h1 className="text-xl font-bold text-text">{t("catalog.emptySourcesTitle")}</h1><p className="mt-3 text-sm leading-6 text-muted">{t("catalog.emptySourcesText")}</p><Link to="/sources" className="mt-6 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg">{t("catalog.openSources")}</Link></div></div>; }
+function EmptySources() { const { t } = useTranslation(); return <div className="flex min-h-[calc(100vh-76px)] items-center justify-center p-8"><div className="max-w-sm text-center"><div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6"><Radio className="h-6 w-6 text-muted" strokeWidth={1.75} /></div><h1 className="text-xl font-bold text-text">{t("catalog.emptySourcesTitle")}</h1><p className="mt-3 text-sm leading-6 text-muted">{t("catalog.emptySourcesText")}</p><Link to="/sources" className="mt-6 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg">{t("catalog.openSources")}</Link></div></div>; }

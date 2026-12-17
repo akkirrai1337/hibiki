@@ -50,7 +50,7 @@ export function SettingsModal() {
       {open && (
         // Below the title bar and beside the sidebar: both stay as they are and usable (the gear
         // closes it again, any other entry leaves for its page).
-        <div className="fixed bottom-0 left-[var(--sidebar-width,0px)] right-0 top-10 z-50 flex items-center justify-center p-6">
+        <div className="fixed bottom-0 left-(--sidebar-width,0px) right-0 top-10 z-50 flex items-center justify-center p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -130,7 +130,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
       exit={{ opacity: 0, scale: 0.98, y: 4 }}
       transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
       style={popoverTheme}
-      className="relative flex h-full max-h-[880px] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl outline-none"
+      className="relative flex h-full max-h-[880px] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl outline-hidden"
     >
       <header className="flex shrink-0 items-center justify-between border-b border-border px-7 py-4">
         <h1 className="text-xl font-bold tracking-tight text-text">{t("nav.settings")}</h1>
@@ -139,7 +139,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
           onClick={onClose}
           aria-label={t("common.close")}
           title={`${t("common.close")} (Esc)`}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted transition-colors hover:bg-text/6 hover:text-text"
         >
           <X className="h-4 w-4" strokeWidth={2.25} />
         </button>
@@ -147,7 +147,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[260px] shrink-0 flex-col border-r border-border">
           <div className="px-3 pt-4">
-            <label className="flex h-9 items-center gap-2.5 rounded-lg border border-border bg-text/[.03] px-3 text-muted focus-within:border-text/30">
+            <label className="flex h-9 items-center gap-2.5 rounded-lg border border-border bg-text/3 px-3 text-muted focus-within:border-text/30">
               <Search className="h-4 w-4 shrink-0" strokeWidth={2} />
               <input
                 value={query}
@@ -159,7 +159,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
                   }
                 }}
                 placeholder={t("settings.search.placeholder")}
-                className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-hidden placeholder:text-muted"
               />
               {query && (
                 <button type="button" onClick={() => setQuery("")} aria-label={t("common.close")} className="text-muted hover:text-text">
@@ -206,7 +206,7 @@ function RailItem({ category, active, onClick }: { category: SettingsCategory; a
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium transition-colors",
-        active ? "bg-text/[.08] text-text" : "text-muted hover:bg-text/[.05] hover:text-text",
+        active ? "bg-text/8 text-text" : "text-muted hover:bg-text/5 hover:text-text",
       )}
     >
       <Icon className={cn("h-[17px] w-[17px] shrink-0", active && "text-accent-text")} strokeWidth={2} />
@@ -241,7 +241,7 @@ function SearchResults({ query, categories, onPick }: { query: string; categorie
             key={`${category.id}:${title ?? ""}`}
             type="button"
             onClick={() => onPick(category.id, title)}
-            className="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-text/[.05]"
+            className="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-text/5"
           >
             <Icon className="mt-0.5 h-[17px] w-[17px] shrink-0 text-muted" strokeWidth={2} />
             <span className="min-w-0">
@@ -266,7 +266,7 @@ function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void
       <button
         type="button"
         onClick={onOpen}
-        className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors", active ? "bg-text/[.06]" : "hover:bg-text/[.05]")}
+        className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors", active ? "bg-text/6" : "hover:bg-text/5")}
       >
         <img src={appIcon} alt="" className="h-9 w-9 shrink-0 rounded-[10px]" />
         <span className="min-w-0 flex-1">

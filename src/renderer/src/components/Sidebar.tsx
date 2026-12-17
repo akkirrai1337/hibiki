@@ -16,7 +16,7 @@ import { clearSectionTitle, getSectionTitle, isRememberedTitlePath, type BrowseS
 // An icon-only rail: labels live in hover tooltips, and the room under the icons holds the last
 // watched titles (see SidebarRecent).
 const RAIL_WIDTH = 72;
-const RAIL_ITEM_CLASS = "app-no-drag group relative flex h-11 w-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-text/[.06] hover:text-text";
+const RAIL_ITEM_CLASS = "app-no-drag group relative flex h-11 w-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-text/6 hover:text-text";
 
 const navigation = [
   { to: "/", labelKey: "nav.home", icon: Home },
@@ -75,9 +75,9 @@ function SettingsNavButton({ label, icon: Icon }: { label: string; icon: typeof 
   const openSettings = useSettingsModalStore((s) => s.openSettings);
   const close = useSettingsModalStore((s) => s.close);
   return (
-    <button type="button" aria-label={label} aria-pressed={open} onClick={() => (open ? close() : openSettings())} className={cn(RAIL_ITEM_CLASS, open && "!text-text")}>
-      <span className={cn("absolute -left-[14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", open ? "opacity-100" : "opacity-0")} />
-      {open && <span className="absolute inset-0 rounded-xl bg-text/[.09]" />}
+    <button type="button" aria-label={label} aria-pressed={open} onClick={() => (open ? close() : openSettings())} className={cn(RAIL_ITEM_CLASS, open && "text-text!")}>
+      <span className={cn("absolute left-[-14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", open ? "opacity-100" : "opacity-0")} />
+      {open && <span className="absolute inset-0 rounded-xl bg-text/9" />}
       <span className="relative z-10 shrink-0"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
       <RailTooltip label={label} />
     </button>
@@ -120,10 +120,10 @@ function NavLink({
     }
     event.preventDefault();
     void navigate({ to: "/anime/$sourceId/$animeId", params: remembered });
-  }} className={RAIL_ITEM_CLASS} activeProps={{ className: "!text-text" }}>
+  }} className={RAIL_ITEM_CLASS} activeProps={{ className: "text-text!" }}>
     {({ isActive }: { isActive: boolean }) => <>
-      <span className={cn("absolute -left-[14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
-      {isActive && <span className="absolute inset-0 rounded-xl bg-text/[.09]" />}
+      <span className={cn("absolute left-[-14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
+      {isActive && <span className="absolute inset-0 rounded-xl bg-text/9" />}
       <span className="relative z-10 shrink-0">
         {to === "/profile" ? (
           <AvatarNavIcon active={isActive} className="h-[22px] w-[22px]" fallback={<Icon className="h-[19px] w-[19px]" strokeWidth={2} />} />
@@ -200,7 +200,7 @@ function NavMenu({ at, onClose }: { at: { x: number; y: number }; onClose: () =>
             key={item.to}
             disabled={locked}
             onClick={() => setNavHidden(item.to, shown)}
-            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-text transition-colors hover:bg-text/[.06] disabled:opacity-50 disabled:hover:bg-transparent"
+            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-text transition-colors hover:bg-text/6 disabled:opacity-50 disabled:hover:bg-transparent"
           >
             <item.icon className="h-4 w-4 text-muted" strokeWidth={2} />
             <span className="flex-1 truncate">{t(item.labelKey)}</span>

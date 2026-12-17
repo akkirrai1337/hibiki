@@ -108,7 +108,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
               onClick={() => value !== status && send({ status: value })}
               className={cn(
                 "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors mobile:rounded-full mobile:px-3 mobile:py-2",
-                value === status ? "bg-accent text-accent-fg" : "bg-text/[.05] text-muted hover:bg-text/[.08] hover:text-text",
+                value === status ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
               )}
             >
               <Icon className="h-3.5 w-3.5" strokeWidth={2} />
@@ -124,7 +124,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.episodesLabel")}</p>
             <div className="flex items-center gap-1">
               <StepButton label={t("trackers.episodeLess")} disabled={progress <= 0} onClick={() => changeProgress(-1)}><Minus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
-              <span className="min-w-[4.5rem] text-center text-base font-bold tabular-nums text-text">
+              <span className="min-w-18 text-center text-base font-bold tabular-nums text-text">
                 {progress}<span className="font-medium text-muted"> / {episodes ?? "?"}</span>
               </span>
               <StepButton label={t("trackers.episodeMore")} disabled={episodes != null && progress >= episodes} onClick={() => changeProgress(1)}><Plus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
@@ -155,7 +155,7 @@ function StepButton({ label, disabled, onClick, children }: { label: string; dis
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="flex h-8 w-8 items-center justify-center rounded-lg bg-text/[.06] text-text transition-colors hover:bg-text/[.1] disabled:opacity-40 mobile:h-10 mobile:w-10 mobile:rounded-full"
+      className="flex h-8 w-8 items-center justify-center rounded-lg bg-text/6 text-text transition-colors hover:bg-text/10 disabled:opacity-40 mobile:h-10 mobile:w-10 mobile:rounded-full"
     >
       {children}
     </button>
@@ -180,7 +180,7 @@ function ScorePicker({ score, onPick }: { score: number | null; onPick: (value: 
             onMouseEnter={() => setHovered(value)}
             onClick={() => onPick(value)}
             aria-label={String(value)}
-            className="group/star flex h-8 w-7 items-center justify-center rounded-md transition-colors hover:bg-text/[.06] mobile:h-11 mobile:w-auto mobile:flex-1"
+            className="group/star flex h-8 w-7 items-center justify-center rounded-md transition-colors hover:bg-text/6 mobile:h-11 mobile:w-auto mobile:flex-1"
           >
             <ScoreStar filled={shown != null && value <= shown} tone={shown != null ? scoreTone(shown) : ""} />
           </button>

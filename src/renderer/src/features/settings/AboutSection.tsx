@@ -41,7 +41,7 @@ function VersionCard() {
   const update = useAppUpdate();
   const openSheet = useUpdateFlow((s) => s.openSheet);
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border bg-text/[.03] p-4">
+    <div className="flex items-center gap-4 rounded-2xl border border-border bg-text/3 p-4">
       <img src={appIcon} alt="" className="h-16 w-16 shrink-0 rounded-2xl" />
       <div className="min-w-0 flex-1">
         <p className="text-lg font-bold leading-tight tracking-[-.02em] text-text">hibiki</p>
@@ -74,27 +74,27 @@ function WhatsNew() {
 
   if (query.isSuccess && !release) return null;
   return (
-    <div className="rounded-2xl border border-border bg-text/[.03] p-4">
+    <div className="rounded-2xl border border-border bg-text/3 p-4">
       <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/[.06] text-muted"><Sparkles className="h-[18px] w-[18px]" strokeWidth={2} /></span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-text/6 text-muted"><Sparkles className="h-[18px] w-[18px]" strokeWidth={2} /></span>
         <p className="min-w-0 flex-1 text-sm font-semibold text-text">{release ? t("settings.about.whatsNew", { version: release.version }) : t("update.whatsNew")}</p>
         {release && (
-          <button type="button" onClick={() => void hibiki.updates.openRelease(release.releaseUrl)} title={t("update.releaseNotes")} aria-label={t("update.releaseNotes")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+          <button type="button" onClick={() => void hibiki.updates.openRelease(release.releaseUrl)} title={t("update.releaseNotes")} aria-label={t("update.releaseNotes")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
             <ExternalLink className="h-4 w-4" strokeWidth={2} />
           </button>
         )}
       </div>
-      {query.isFetching && !release && <div className="mt-3 h-24 animate-pulse rounded-xl bg-text/[.05]" />}
+      {query.isFetching && !release && <div className="mt-3 h-24 animate-pulse rounded-xl bg-text/5" />}
       {query.isError && !query.isFetching && (
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="text-xs leading-relaxed text-muted">{t("settings.about.notesFailed")}</p>
-          <button type="button" onClick={() => void query.refetch()} className="shrink-0 rounded-lg bg-text/[.08] px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]">{t("update.retry")}</button>
+          <button type="button" onClick={() => void query.refetch()} className="shrink-0 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14]">{t("update.retry")}</button>
         </div>
       )}
       {release && <>
         <div
           ref={body}
-          className={cn("mt-1 overflow-hidden", !expanded && "max-h-56", !expanded && long && "[mask-image:linear-gradient(to_bottom,black_65%,transparent)]")}
+          className={cn("mt-1 overflow-hidden", !expanded && "max-h-56", !expanded && long && "mask-[linear-gradient(to_bottom,black_65%,transparent)]")}
         >
           {/* The release opens with its own title, which the card already has. */}
           <ReleaseNotes text={release.notes.replace(/^\s*#{1,2}\s.*(\r?\n)*/, "")} fallback={t("update.noNotes")} />
@@ -111,7 +111,7 @@ function WhatsNew() {
 
 function LinkRow({ icon: Icon, label, url }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; url: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-text/[.04] active:bg-text/[.06]">
+    <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-text/4 active:bg-text/6">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-text/[.07] text-text"><Icon className="h-[18px] w-[18px]" strokeWidth={2} /></span>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{label}</span>
       <ExternalLink className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />

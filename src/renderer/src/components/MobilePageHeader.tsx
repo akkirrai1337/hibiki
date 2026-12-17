@@ -34,7 +34,7 @@ export function MobilePageHeader({ title, parent, onBack, actions }: {
           if (index > 0) router.history.back();
           else if (parent) void navigate({ to: parent });
         }}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text active:bg-text/[.08]"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text active:bg-text/8"
       >
         <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.25} />
       </button>}
@@ -96,7 +96,7 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
   }, [pathname, active, index]);
   return (
     <div className="mb-4">
-      <div className="relative grid grid-cols-4 rounded-full bg-text/[.06] p-1">
+      <div className="relative grid grid-cols-4 rounded-full bg-text/6 p-1">
         <span
           ref={pill}
           aria-hidden

@@ -19,7 +19,7 @@ const HERO_BOTTOM_FADE: React.CSSProperties = {
   WebkitMaskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
 };
 // A hero genre chip's own look - see GenreChip for the shared open-the-catalog logic.
-const HERO_GENRE_CHIP_CLASS = "rounded-full border border-accent/30 bg-accent/[.08] px-2.5 py-1 text-accent-text hover:border-accent/60 hover:bg-accent/[.16]";
+const HERO_GENRE_CHIP_CLASS = "rounded-full border border-accent/30 bg-accent/8 px-2.5 py-1 text-accent-text hover:border-accent/60 hover:bg-accent/16";
 
 /**
  * One slide, as the carousel needs it: display fields plus where the slide leads.
@@ -226,7 +226,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
           two-line one, same as a short description costs less than a long one, and that's fine:
           HeroCarousel's own wrapper (see its `sectionHeight`) is what smooths the resulting height
           difference into a transition instead of a jump, not this. */}
-      <h1 className="line-clamp-2 max-w-xl select-text text-4xl font-bold leading-[1.05] tracking-[-.04em] text-white md:text-6xl">{title}</h1>
+      <h1 className="line-clamp-2 max-w-xl select-text text-4xl font-bold leading-[1.05] tracking-[-.04em] text-white md:text-6xl md:leading-none">{title}</h1>
       <p className={cn("mt-5 max-w-lg select-text text-sm leading-6 text-zinc-200", !descriptionOpen && "line-clamp-3")}>{description}</p>
       {slide.description && <button onClick={() => setDescriptionOpen((value) => !value)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 transition hover:text-white">{descriptionOpen ? t("common.hideDescription") : t("common.readDescription")}<ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ${descriptionOpen ? "rotate-180" : ""}`} strokeWidth={2.5} /></button>}
       <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-200">

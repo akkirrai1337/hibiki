@@ -26,7 +26,7 @@ const SWATCH_ACTIVE = "ring-2 ring-text/80 ring-offset-2 ring-offset-[rgb(var(--
 
 /** Between the presets and the "your own" swatch at the end of a row. */
 export function SwatchDivider() {
-  return <span aria-hidden className="mx-0.5 h-5 w-px bg-text/[.12]" />;
+  return <span aria-hidden className="mx-0.5 h-5 w-px bg-text/12" />;
 }
 
 export function AccentSwatch({ color, label, active, onClick }: { color: string; label?: string; active: boolean; onClick: () => void }) {
@@ -40,7 +40,7 @@ export function AccentSwatch({ color, label, active, onClick }: { color: string;
       style={{ backgroundColor: color }}
       className={cn(SWATCH, "shadow-[inset_0_0_0_1px_rgb(var(--color-text)/0.14)]", active && SWATCH_ACTIVE)}
     >
-      {active && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} style={{ color: accentForegroundColor(color) }} />}
+      {active && <Check className="h-3.5 w-3.5 text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.1))_drop-shadow(0_1px_1px_rgb(0_0_0/0.06))]" strokeWidth={3} style={{ color: accentForegroundColor(color) }} />}
     </button>
   );
 }
@@ -73,7 +73,7 @@ export function BackgroundThemeSwatch({ gradient, active, onClick, label, icon: 
       )}
     >
       {!gradient && <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />}
-      {active && gradient && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} />}
+      {active && gradient && <Check className="h-3.5 w-3.5 text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.1))_drop-shadow(0_1px_1px_rgb(0_0_0/0.06))]" strokeWidth={3} />}
     </button>
   );
 }
@@ -108,11 +108,11 @@ export function ThemeCard({ mode, active, icon: Icon, label, backgroundGradient,
       <div aria-hidden className={cn("relative overflow-hidden", expanded ? "h-28 sm:h-44" : "h-[92px]")} style={{ backgroundColor: dark ? "#0c0c0f" : "#fafafb" }}>
         {backgroundGradient && <div className="absolute inset-0 opacity-30" style={{ backgroundImage: backgroundGradient }} />}
         <div className={cn("absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-1.5 pt-3", expanded && "sm:inset-y-4 sm:left-4 sm:w-9 sm:gap-2 sm:pt-4")} style={{ borderRight: `1px solid rgb(${ink} / .08)` }}>
-          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: "rgb(var(--color-accent) / .3)" }} />
-          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
-          <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
+          <span className="h-3.5 w-3.5 rounded-sm" style={{ backgroundColor: "rgb(var(--color-accent) / .3)" }} />
+          <span className="h-3.5 w-3.5 rounded-sm" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
+          <span className="h-3.5 w-3.5 rounded-sm" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
         </div>
-        <div className={cn("absolute inset-y-0 left-7 right-0 px-3 pt-3", expanded && "sm:inset-y-4 sm:left-[3.25rem] sm:right-4 sm:rounded-xl sm:bg-[rgb(var(--preview-ink)/.04)] sm:px-5 sm:pt-4")} style={{ ["--preview-ink" as string]: ink }}>
+        <div className={cn("absolute inset-y-0 left-7 right-0 px-3 pt-3", expanded && "sm:inset-y-4 sm:left-13 sm:right-4 sm:rounded-xl sm:bg-[rgb(var(--preview-ink)/.04)] sm:px-5 sm:pt-4")} style={{ ["--preview-ink" as string]: ink }}>
           <span className="block h-2 w-3/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .8)` }} />
           <span className="mt-1.5 block h-1.5 w-4/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .22)` }} />
           <div className={cn("mt-3 flex gap-1.5", expanded && "sm:mt-4 sm:gap-2")}>

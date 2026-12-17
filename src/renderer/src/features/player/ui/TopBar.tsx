@@ -18,7 +18,7 @@ export function TopBar({ controlsVisible, stopOnControl, onBack, title, episodeL
     <>
       {/* Top bar: back + title */}
       <div
-        className={cn("absolute inset-x-0 top-0 z-[6] flex items-center gap-4 bg-gradient-to-b from-black/80 to-transparent px-6 pb-10 pt-5 transition-opacity duration-300 mobile:pt-3", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
+        className={cn("absolute inset-x-0 top-0 z-6 flex items-center gap-4 bg-linear-to-b from-black/80 to-transparent px-6 pb-10 pt-5 transition-opacity duration-300 mobile:pt-3", controlsVisible ? "opacity-100" : "pointer-events-none opacity-0")}
         style={isMobile ? { paddingLeft: "max(1.25rem, var(--safe-left))", paddingRight: "max(1.25rem, var(--safe-right))" } : undefined}
         onClick={isMobile ? stopOnControl : stop}
       >

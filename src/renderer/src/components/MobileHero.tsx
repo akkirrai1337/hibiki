@@ -82,7 +82,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
   return (
     <div
       ref={viewport}
-      className="relative -mt-[var(--safe-top)] overflow-hidden"
+      className="relative -mt-(--safe-top) overflow-hidden"
       // pan-y: the page still scrolls vertically under a finger; sideways movement comes here.
       style={{ height: "calc(min(60vh, 540px) + var(--safe-top))", minHeight: 420, touchAction: "pan-y" }}
       onPointerDown={(event) => {
@@ -158,7 +158,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
       </div>
       {/* Status-bar legibility at the top; under the text, a wash of the page colour that is gone
           again by the bottom edge, so that edge meets the page with no seam. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/60 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/60 to-transparent" />
       <div className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(to bottom, transparent 30%, rgb(var(--color-bg) / 0.6) 68%, rgb(var(--color-bg) / 0.35) 88%, transparent)" }} />
 
       <div className="absolute inset-x-0 bottom-0 px-4 pb-4">

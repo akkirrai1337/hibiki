@@ -70,7 +70,7 @@ export function ExtensionsTab({
         <>
           <SectionHeader
             title={t("sources.updatesSection")}
-            action={<button onClick={onUpdateAll} disabled={updateAllInProgress} className={cn("flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text/80 transition-colors", updateAllInProgress ? "cursor-wait opacity-60" : "hover:bg-text/[.06]")}><RefreshCw className={cn("h-3.5 w-3.5", updateAllInProgress && "animate-spin")} strokeWidth={2} />{t("sources.updateAll")}</button>}
+            action={<button onClick={onUpdateAll} disabled={updateAllInProgress} className={cn("flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text/80 transition-colors", updateAllInProgress ? "cursor-wait opacity-60" : "hover:bg-text/6")}><RefreshCw className={cn("h-3.5 w-3.5", updateAllInProgress && "animate-spin")} strokeWidth={2} />{t("sources.updateAll")}</button>}
           />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
             <AnimatePresence initial={false}>

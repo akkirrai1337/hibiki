@@ -166,7 +166,7 @@ export function PlayerFeedback({ zoomNotice, subtitleDelayNotice, fastForwardAct
                 something line-height/leading fixes. The exact offset shifts slightly with the
                 window's device pixel ratio (font hinting snaps to the device grid, SVG doesn't),
                 so this errs a little past the 1x measurement rather than under-correcting again. */}
-            <span className="[transform:translateY(-4px)] text-2xl leading-none font-bold tabular-nums text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.7)]">
+            <span className="transform-[translateY(-4px)] text-2xl leading-none font-bold tabular-nums text-white [text-shadow:2px_2px_10px_rgba(0,0,0,0.7)]">
               {seekFlash.direction === "back" ? "−" : "+"}
               {seekFlash.totalSeconds}
             </span>

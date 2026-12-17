@@ -56,7 +56,7 @@ function repositoryStatusText(t: TFunction, result: RepositoryFetchResult | unde
 function BuiltInRepositoryCard({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   return (
-    <button onClick={onOpen} className="flex items-start gap-3 rounded-2xl border border-border bg-text/[.03] p-4 text-left transition-colors hover:border-accent/40 hover:bg-text/[.05]">
+    <button onClick={onOpen} className="flex items-start gap-3 rounded-2xl border border-border bg-text/3 p-4 text-left transition-colors hover:border-accent/40 hover:bg-text/5">
       <Package className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-text">{repositoryTitle(t, BUILT_IN_REPOSITORY)}</p>
@@ -80,7 +80,7 @@ function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result
       exit={{ opacity: 0, height: 0, scale: 0.98 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       onClick={onOpen}
-      className="cursor-pointer overflow-hidden rounded-2xl border border-border bg-text/[.03] p-4 transition-colors hover:border-accent/40 hover:bg-text/[.05]"
+      className="cursor-pointer overflow-hidden rounded-2xl border border-border bg-text/3 p-4 transition-colors hover:border-accent/40 hover:bg-text/5"
     >
       <div className="flex items-start gap-3">
         <Globe className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
@@ -91,13 +91,13 @@ function RepositoryCard({ url, result, onOpen, onRemove }: { url: string; result
         <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-muted" strokeWidth={1.75} />
       </div>
       <div onClick={(e) => e.stopPropagation()} className="mt-3 flex items-center justify-end gap-1">
-        <a href={url} target="_blank" rel="noreferrer" title={t("sources.openInBrowser")} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+        <a href={url} target="_blank" rel="noreferrer" title={t("sources.openInBrowser")} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text">
           <Globe className="h-4 w-4" strokeWidth={2} />
         </a>
         <button
           onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
           title={t("sources.copyUrl")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
         >
           {copied ? <Check className="h-4 w-4 text-accent-text" strokeWidth={2} /> : <Copy className="h-4 w-4" strokeWidth={2} />}
         </button>
@@ -142,7 +142,7 @@ export function AddRepositoryDialog({ onAdd, onClose }: { onAdd: (url: string) =
         <p className="mt-2 select-text break-all text-sm font-semibold text-text/80">{repositoryDisplayName(url.trim())}</p>
         <p className="mt-2 text-sm leading-relaxed text-muted">{t("sources.repositoriesTrustMessage")}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={() => setConfirming(false)} disabled={validating} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] disabled:opacity-50">{t("common.cancel")}</button>
+          <button onClick={() => setConfirming(false)} disabled={validating} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6 disabled:opacity-50">{t("common.cancel")}</button>
           <button onClick={submit} disabled={validating} className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50">{t("sources.repositoriesTrustConfirm")}</button>
         </div>
       </Modal>
@@ -159,11 +159,11 @@ export function AddRepositoryDialog({ onAdd, onClose }: { onAdd: (url: string) =
         placeholder={t("sources.repositoriesAddHint")}
         disabled={validating}
         onKeyDown={(e) => e.key === "Enter" && submit()}
-        className="mt-4 h-10 w-full rounded-lg bg-text/[.06] px-3 text-sm text-text placeholder:text-muted outline-none ring-1 ring-transparent focus:ring-accent/50 disabled:opacity-50"
+        className="mt-4 h-10 w-full rounded-lg bg-text/6 px-3 text-sm text-text placeholder:text-muted outline-hidden ring-1 ring-transparent focus:ring-accent/50 disabled:opacity-50"
       />
       {error && <p className="mt-2 select-text text-xs text-rose-400">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onClose} disabled={validating} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] disabled:opacity-50">{t("common.cancel")}</button>
+        <button onClick={onClose} disabled={validating} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6 disabled:opacity-50">{t("common.cancel")}</button>
         <button onClick={submit} disabled={validating || !url.trim()} className="rounded-lg bg-text px-3.5 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50">{t("common.save")}</button>
       </div>
     </Modal>
@@ -178,7 +178,7 @@ export function RemoveRepositoryDialog({ url, result, onConfirm, onDismiss }: { 
       <DialogObjectCard icon={Globe} title={repositoryDisplayName(url)} subtitle={repositoryStatusText(t, result)} className="mt-4" />
       <p className="mt-3 select-text text-sm leading-relaxed text-muted">{t("sources.repositoriesRemoveConfirmNote")}</p>
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onDismiss} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06]">{t("common.cancel")}</button>
+        <button onClick={onDismiss} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6">{t("common.cancel")}</button>
         <button onClick={onConfirm} className="rounded-lg bg-rose-500 px-3.5 py-2 text-sm font-bold text-text transition-opacity hover:opacity-90">{t("sources.repositoriesRemove")}</button>
       </div>
     </Modal>

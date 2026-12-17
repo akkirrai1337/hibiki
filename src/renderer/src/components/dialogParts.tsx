@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const BADGE_TONE = {
-  danger: "bg-rose-500/[.12] text-rose-500",
+  danger: "bg-rose-500/12 text-rose-500",
   accent: "bg-accent/[.14] text-accent",
-  neutral: "bg-text/[.06] text-muted",
+  neutral: "bg-text/6 text-muted",
 } as const;
 
 export function DialogTitle({ icon: Icon, tone = "neutral", children }: { icon: LucideIcon; tone?: keyof typeof BADGE_TONE; children: ReactNode }) {
@@ -24,8 +24,8 @@ export function DialogTitle({ icon: Icon, tone = "neutral", children }: { icon: 
 /** What the dialog acts on: an icon or a picture, a name, and one line about it. */
 export function DialogObjectCard({ icon: Icon, imageUrl, title, subtitle, className }: { icon: LucideIcon; imageUrl?: string | null; title: string; subtitle?: string | null; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-3 rounded-xl bg-text/[.04] px-3 py-2.5", className)}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-text/[.06]">
+    <div className={cn("flex items-center gap-3 rounded-xl bg-text/4 px-3 py-2.5", className)}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-text/6">
         {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-cover" /> : <Icon className="h-4 w-4 text-muted" strokeWidth={2} />}
       </span>
       <div className="min-w-0">

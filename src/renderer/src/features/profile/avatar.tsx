@@ -109,7 +109,7 @@ export function AvatarPicker({ avatarDataUrl, onChange }: { avatarDataUrl: strin
       <AnimatePresence>
         {cropping && <ImageCropper src={cropping} onCancel={closeCropper} onDone={(dataUrl) => { onChange(dataUrl); closeCropper(); }} />}
       </AnimatePresence>
-      <button onClick={() => inputRef.current?.click()} aria-label={t("profile.editAvatar")} className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-text/[.06] ring-2 ring-border">
+      <button onClick={() => inputRef.current?.click()} aria-label={t("profile.editAvatar")} className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-text/6 ring-2 ring-border">
         {avatarDataUrl ? <ResampledAvatar src={avatarDataUrl} /> : <div className="flex h-full w-full items-center justify-center"><User className="h-8 w-8 text-muted" strokeWidth={1.5} /></div>}
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
           <Pencil className="h-5 w-5 text-text" strokeWidth={2} />

@@ -38,7 +38,7 @@ export function SkipPrompt({ link, sourceSwitching, switchingSource, buffering, 
               {t("watch.player.watch")}
             </button>
           )}
-          <button onClick={skipSegmentNow} className="rounded-full bg-white/[.92] px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-lg transition-colors hover:bg-white">
+          <button onClick={skipSegmentNow} className="rounded-full bg-white/92 px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-lg transition-colors hover:bg-white">
             {t("watch.player.skip")} ({skipCountdown})
           </button>
         </div>

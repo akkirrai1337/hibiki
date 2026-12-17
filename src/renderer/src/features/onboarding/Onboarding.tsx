@@ -71,14 +71,14 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                   type="button"
                   aria-label={t("onboarding.back")}
                   onClick={back}
-                  className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-text active:bg-text/[.08]"
+                  className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-text active:bg-text/8"
                 >
                   <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.25} />
                 </button>
                 <Progress index={index - 1} total={STEPS.length - 1} />
               </div>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges] mobile:[scrollbar-gutter:auto]">
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both mobile:scrollbar-gutter-auto">
               <div className={cn(
                 "mx-auto w-full px-4 py-8 sm:px-8",
                 step === "sources" ? "max-w-5xl sm:pt-10" : "flex min-h-full max-w-4xl flex-col justify-center mobile:pb-8 mobile:pt-4",
@@ -94,12 +94,12 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               </div>
             ) : (
               <div className="grid min-h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-border bg-surface/70 px-4 py-3 backdrop-blur-md sm:px-8">
-                <button type="button" onClick={back} className="flex items-center gap-2 justify-self-start rounded-lg px-3 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+                <button type="button" onClick={back} className="flex items-center gap-2 justify-self-start rounded-lg px-3 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/6 hover:text-text">
                   <ArrowLeft aria-hidden className="h-4 w-4" />
                   {t("onboarding.back")}
                 </button>
                 <Progress index={index - 1} total={STEPS.length - 1} />
-                <PrimaryButton quiet={primary.quiet} onClick={primary.onClick} className="justify-self-end sm:min-w-[8.5rem]">{primary.label}</PrimaryButton>
+                <PrimaryButton quiet={primary.quiet} onClick={primary.onClick} className="justify-self-end sm:min-w-34">{primary.label}</PrimaryButton>
               </div>
             )}
           </div>
@@ -117,7 +117,7 @@ function Progress({ index, total }: { index: number; total: number }) {
       <span className="text-xs font-semibold tabular-nums text-muted">{t("onboarding.step", { current: index + 1, total })}</span>
       <div className="flex items-center gap-1.5" aria-hidden>
         {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-accent" : i < index ? "w-1.5 bg-accent/50" : "w-1.5 bg-text/[.15]")} />
+          <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-accent" : i < index ? "w-1.5 bg-accent/50" : "w-1.5 bg-text/15")} />
         ))}
       </div>
     </div>

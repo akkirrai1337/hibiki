@@ -83,7 +83,7 @@ export function FilterControl({ def, value, onChange, unfolded = false }: {
         type="text"
         value={typeof value === "string" ? value : ""}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-full rounded-lg border border-border bg-text/[.04] px-2.5 text-xs text-text outline-none focus:border-accent/70 mobile:h-12 mobile:rounded-xl mobile:border-transparent mobile:bg-text/[.06] mobile:px-4 mobile:text-base"
+        className="h-8 w-full rounded-lg border border-border bg-text/4 px-2.5 text-xs text-text outline-hidden focus:border-accent/70 mobile:h-12 mobile:rounded-xl mobile:border-transparent mobile:bg-text/6 mobile:px-4 mobile:text-base"
       />
     );
   }
@@ -196,7 +196,7 @@ export function FilterControl({ def, value, onChange, unfolded = false }: {
         <button
           onClick={() => setExpanded((v) => !v)}
           aria-label={expanded ? t("search.filters.genresCollapse") : t("search.filters.genresExpand")}
-          className="flex items-center justify-center rounded-lg py-1 text-muted transition-colors hover:bg-text/[.06] hover:text-text"
+          className="flex items-center justify-center rounded-lg py-1 text-muted transition-colors hover:bg-text/6 hover:text-text"
         >
           <ChevronDown className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} strokeWidth={2.25} />
         </button>
@@ -251,7 +251,7 @@ type ChipMark = "plus" | "minus" | "up" | "down" | null;
 // Same look as the Android chip: no border, a tint of the state's colour behind text in that colour,
 // the colour easing between states and the leading mark cross-fading in and out.
 const CHIP_TONE: Record<"none" | "include" | "exclude", string> = {
-  none: "bg-text/[.06] text-muted hover:bg-text/10 mobile:text-text/80",
+  none: "bg-text/6 text-muted hover:bg-text/10 mobile:text-text/80",
   include: "bg-[#80DF87]/20 text-emerald-700 dark:text-[#80DF87]",
   exclude: "bg-[#FF9999]/20 text-rose-700 dark:text-[#FF9999]",
 };
@@ -310,7 +310,7 @@ function ConnectedToggle({ options, pressed, label, onPress }: { options: Search
             style={{ borderRadius: `${round(first)} ${round(last)} ${round(last)} ${round(first)}` }}
             className={cn(
               "flex min-w-0 flex-col items-center justify-center gap-1 px-4 py-3 transition-[border-radius,background-color,color] duration-200",
-              on ? "bg-accent text-accent-fg" : "bg-text/[.06] text-muted hover:bg-text/10",
+              on ? "bg-accent text-accent-fg" : "bg-text/6 text-muted hover:bg-text/10",
             )}
           >
             <Icon className={cn("h-3.5 w-3.5", on ? "opacity-90" : "opacity-60")} strokeWidth={2} />
@@ -478,24 +478,24 @@ function RangeNumberInput({ label, min, max, value, base, onChange }: { label: s
         setText(null);
       }}
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      className="min-w-0 flex-1 bg-transparent pl-1.5 text-center text-xs tabular-nums text-text outline-none placeholder:text-muted mobile:pl-0 mobile:text-left mobile:text-base mobile:font-semibold"
+      className="min-w-0 flex-1 bg-transparent pl-1.5 text-center text-xs tabular-nums text-text outline-hidden placeholder:text-muted mobile:pl-0 mobile:text-left mobile:text-base mobile:font-semibold"
     />
   );
   if (isMobile) return (
-    <label className="flex h-12 items-center gap-2 rounded-xl border border-transparent bg-text/[.06] px-4 focus-within:border-accent/70">
+    <label className="flex h-12 items-center gap-2 rounded-xl border border-transparent bg-text/6 px-4 focus-within:border-accent/70">
       <span className="text-sm text-muted">{label}</span>
       {field}
     </label>
   );
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, (value ?? base) + delta)));
   return (
-    <div className="flex h-8 w-16 shrink-0 items-stretch overflow-hidden rounded-lg border border-border bg-text/[.04] focus-within:border-accent/70">
+    <div className="flex h-8 w-16 shrink-0 items-stretch overflow-hidden rounded-lg border border-border bg-text/4 focus-within:border-accent/70">
       {field}
       <div className="flex w-4 shrink-0 flex-col border-l border-border">
-        <button type="button" onClick={() => step(1)} aria-label="+1" className="flex flex-1 items-center justify-center text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+        <button type="button" onClick={() => step(1)} aria-label="+1" className="flex flex-1 items-center justify-center text-muted transition-colors hover:bg-text/6 hover:text-text">
           <ChevronUp className="h-2.5 w-2.5" strokeWidth={3} />
         </button>
-        <button type="button" onClick={() => step(-1)} aria-label="-1" className="flex flex-1 items-center justify-center border-t border-border text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+        <button type="button" onClick={() => step(-1)} aria-label="-1" className="flex flex-1 items-center justify-center border-t border-border text-muted transition-colors hover:bg-text/6 hover:text-text">
           <ChevronDown className="h-2.5 w-2.5" strokeWidth={3} />
         </button>
       </div>
@@ -518,7 +518,7 @@ export function LongList({ def, value, onChange }: { def: SearchFilterDef; value
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("search.filters.findOption")}
-          className="h-8 w-full rounded-lg border border-border bg-text/[.04] pl-8 pr-2.5 text-xs text-text outline-none focus:border-accent/70"
+          className="h-8 w-full rounded-lg border border-border bg-text/4 pl-8 pr-2.5 text-xs text-text outline-hidden focus:border-accent/70"
         />
       </div>
       <div className="no-scrollbar max-h-[40vh] overflow-y-auto">

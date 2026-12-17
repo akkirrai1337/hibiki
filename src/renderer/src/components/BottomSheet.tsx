@@ -79,7 +79,7 @@ export function BottomSheet({
           if (info.offset.y > CLOSE_DISTANCE || info.velocity.y > CLOSE_VELOCITY) onClose();
         }}
         style={{ ...popoverTheme, y, paddingBottom: "var(--safe-bottom)" }}
-        className={cn("flex max-h-[85vh] flex-col rounded-t-[1.5rem] border-t border-border bg-app-popover", className)}
+        className={cn("flex max-h-[85vh] flex-col rounded-t-3xl border-t border-border bg-app-popover", className)}
       >
         <div className="shrink-0 touch-none select-none pb-1 pt-2.5" onPointerDown={(event) => drag.start(event)}>
           <div className="mx-auto h-1 w-10 rounded-full bg-text/20" />
@@ -98,7 +98,7 @@ export function BottomSheet({
   if (prewarm) {
     if (!built) return null;
     return createPortal(
-      <div inert={!open} className={cn("fixed inset-0 z-[80]", !open && "pointer-events-none", !open && hidden && "invisible")}>
+      <div inert={!open} className={cn("fixed inset-0 z-80", !open && "pointer-events-none", !open && hidden && "invisible")}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: open ? 1 : 0 }}
@@ -170,7 +170,7 @@ const LEAVE = { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
 /** The full-screen layer; lets touches through once the sheet is leaving, so the page under it scrolls at once. */
 function SheetLayer({ children }: { children: React.ReactNode }) {
   const present = useIsPresent();
-  return <div className={cn("fixed inset-0 z-[80]", !present && "pointer-events-none")}>{children}</div>;
+  return <div className={cn("fixed inset-0 z-80", !present && "pointer-events-none")}>{children}</div>;
 }
 
 const CLOSE_DISTANCE = 90;
@@ -251,9 +251,9 @@ export function SheetOption({ icon, label, detail, selected, danger, onClick }: 
       type="button"
       onClick={onClick}
       className={cn(
-        "flex min-h-[3rem] w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] transition-colors active:bg-text/[.08]",
+        "flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] transition-colors active:bg-text/8",
         danger ? "text-rose-400" : "text-text",
-        selected && "bg-text/[.06] font-semibold",
+        selected && "bg-text/6 font-semibold",
       )}
     >
       {icon && <span className={cn("flex shrink-0", danger ? "text-rose-400" : "text-muted")}>{icon}</span>}

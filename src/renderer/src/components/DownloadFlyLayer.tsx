@@ -21,7 +21,7 @@ export function DownloadFlyLayer() {
     });
   }), []);
   return createPortal(
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-[60]">
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-60">
       {flights.map((flight) => {
         const dx = flight.to.x - flight.from.x;
         const dy = flight.to.y - flight.from.y;

@@ -67,7 +67,7 @@ function AchievementCard({ achievement, onOpen }: { achievement: Achievement; on
       onClick={onOpen}
       className={cn(
         "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors",
-        achievement.unlocked ? "border-accent/30 bg-accent/[.08] hover:bg-accent/[.12]" : "border-border bg-text/[.05] hover:bg-text/[.08]",
+        achievement.unlocked ? "border-accent/30 bg-accent/8 hover:bg-accent/12" : "border-border bg-text/5 hover:bg-text/8",
       )}
     >
       <ProgressRing fraction={fraction} size={44} stroke={3}>
@@ -121,7 +121,7 @@ function AchievementDetail({ achievement, onClose }: { achievement: Achievement;
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 mobile:z-[90]" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 mobile:z-90" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className={cn("absolute flex items-center justify-center p-6", PAGE_AREA)}>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} className="absolute inset-0 bg-black/55" />
         <motion.div
@@ -134,7 +134,7 @@ function AchievementDetail({ achievement, onClose }: { achievement: Achievement;
           style={popoverTheme}
           className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-app-popover shadow-2xl"
         >
-          <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/[.08] hover:text-text">
+          <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/8 hover:text-text">
             <X className="h-4 w-4" strokeWidth={2.25} />
           </button>
           <div className="no-scrollbar overflow-y-auto p-6">

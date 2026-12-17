@@ -40,12 +40,12 @@ export function DeepLinkHandler() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60]"
+            className="fixed inset-0 z-60"
             onClick={() => setMissingSourceId(null)}
           >
             <div className={cn("absolute bg-black/50", PAGE_AREA)} />
           </motion.div>
-          <div className={cn("pointer-events-none fixed z-[61] flex items-center justify-center p-6", PAGE_AREA)}>
+          <div className={cn("pointer-events-none fixed z-61 flex items-center justify-center p-6", PAGE_AREA)}>
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -54,7 +54,7 @@ export function DeepLinkHandler() {
               className="pointer-events-auto w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-2xl"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-text/[.06]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-text/6">
                   <Download className="h-5 w-5 text-muted" strokeWidth={1.75} />
                 </div>
                 <div className="min-w-0">
@@ -71,7 +71,7 @@ export function DeepLinkHandler() {
               <div className="mt-5 flex justify-end gap-2">
                 <button
                   onClick={() => setMissingSourceId(null)}
-                  className="rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-text/80 transition-colors hover:bg-text/[.06]"
+                  className="rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-text/80 transition-colors hover:bg-text/6"
                 >
                   {t("common.cancel")}
                 </button>
