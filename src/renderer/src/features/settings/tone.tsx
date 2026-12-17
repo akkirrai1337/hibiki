@@ -1,6 +1,7 @@
-// Each settings category has a colour of its own: its icon in the rail and the phone's list, its
-// header and every row's icon inside it are drawn in that colour, so a page reads as one place.
-import { createContext, useContext } from "react";
+// Each settings category has a colour of its own, used where you choose a category (the desktop
+// rail, the phone's list, search results) so a section is found by its colour at a glance. Inside a
+// category the rows' icon tiles stay neutral: there colour belongs to the accent, which marks what
+// can be changed and what is picked.
 import { cn } from "@/lib/cn";
 import type { SettingsCategoryId } from "./categories";
 
@@ -25,21 +26,13 @@ export function categoryTone(id: SettingsCategoryId): string {
   return TONES[id];
 }
 
-const ToneContext = createContext<string>(NEUTRAL);
-
-/** Gives the rows inside it their category's colour. */
-export function SettingsToneProvider({ category, children }: { category: SettingsCategoryId; children: React.ReactNode }) {
-  return <ToneContext.Provider value={TONES[category]}>{children}</ToneContext.Provider>;
-}
-
 const SIZES = {
   sm: "h-8 w-8 rounded-lg",
   md: "h-9 w-9 rounded-[10px]",
   lg: "h-11 w-11 rounded-xl",
 } as const;
 
-/** An icon on a rounded tile in the current category's colour (or the one given). */
-export function IconTile({ children, size = "sm", tone, className }: { children: React.ReactNode; size?: keyof typeof SIZES; tone?: string; className?: string }) {
-  const current = useContext(ToneContext);
-  return <span className={cn("flex shrink-0 items-center justify-center", SIZES[size], tone ?? current, className)}>{children}</span>;
+/** An icon on a rounded tile: neutral, or in the colour given (a category's, see categoryTone). */
+export function IconTile({ children, size = "sm", tone = NEUTRAL, className }: { children: React.ReactNode; size?: keyof typeof SIZES; tone?: string; className?: string }) {
+  return <span className={cn("flex shrink-0 items-center justify-center", SIZES[size], tone, className)}>{children}</span>;
 }
