@@ -69,16 +69,7 @@ export function LibraryPage() {
 // and history cards already have (see WatchFrameCard) - previously the only way out of the library
 // was to open the title's own page and toggle it off there.
 function LibraryCard({ entry, source }: { entry: LibraryEntry; source?: AnimeCardSource }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const popoverTheme = usePopoverTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  const onRemove = async () => {
-    await hibiki.library.remove(entry.sourceId, entry.animeId);
-    queryClient.invalidateQueries({ queryKey: ["library"] });
-  };
-
   return (
     <ContextMenu.Root onOpenChange={setMenuOpen}>
       <ContextMenu.Trigger asChild>
@@ -86,31 +77,40 @@ function LibraryCard({ entry, source }: { entry: LibraryEntry; source?: AnimeCar
           <AnimeCard anime={entry.anime} source={source} />
         </div>
       </ContextMenu.Trigger>
-      <ContextMenu.Portal forceMount>
-        <AnimatePresence>
-          {menuOpen && (
-            <ContextMenu.Content asChild forceMount>
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ type: "spring", stiffness: 500, damping: 45 }}
-                style={popoverTheme}
-                className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
-              >
-                <ContextMenu.Item
-                  onSelect={onRemove}
-                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
-                >
-                  <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
-                  {t("detail.removeFromLibrary")}
-                </ContextMenu.Item>
-              </motion.div>
-            </ContextMenu.Content>
-          )}
-        </AnimatePresence>
-      </ContextMenu.Portal>
+      <AnimatePresence>
+        {menuOpen && <ContextMenu.Portal key="remove" forceMount><LibraryRemoveMenu entry={entry} /></ContextMenu.Portal>}
+      </AnimatePresence>
     </ContextMenu.Root>
+  );
+}
+
+function LibraryRemoveMenu({ entry }: { entry: LibraryEntry }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const popoverTheme = usePopoverTheme();
+  const onRemove = async () => {
+    await hibiki.library.remove(entry.sourceId, entry.animeId);
+    queryClient.invalidateQueries({ queryKey: ["library"] });
+  };
+  return (
+    <ContextMenu.Content asChild forceMount>
+      <motion.div
+        initial={{ opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -4 }}
+        transition={{ type: "spring", stiffness: 500, damping: 45 }}
+        style={popoverTheme}
+        className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
+      >
+        <ContextMenu.Item
+          onSelect={onRemove}
+          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+        >
+          <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
+          {t("detail.removeFromLibrary")}
+        </ContextMenu.Item>
+      </motion.div>
+    </ContextMenu.Content>
   );
 }
 
