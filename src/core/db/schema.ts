@@ -1,3 +1,4 @@
+import { desc } from "drizzle-orm";
 import { sqliteTable, text, integer, real, primaryKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const library = sqliteTable(
@@ -49,7 +50,11 @@ export const watchProgress = sqliteTable(
     imported: integer("imported", { mode: "boolean" }).notNull().default(false),
     changeSeq: integer("change_seq").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.sourceId, t.titleId, t.episodeId] }), index("watch_progress_change_seq").on(t.changeSeq)],
+  (t) => [
+    primaryKey({ columns: [t.sourceId, t.titleId, t.episodeId] }),
+    index("watch_progress_change_seq").on(t.changeSeq),
+    index("watch_progress_updated_at").on(desc(t.updatedAt)),
+  ],
 );
 
 export const dailyActivity = sqliteTable(

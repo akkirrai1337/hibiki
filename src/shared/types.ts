@@ -664,6 +664,10 @@ export interface LibraryEntry {
   anime: AnimeTitle;
 }
 
+export type EpisodeKey = Pick<WatchProgress, "sourceId" | "titleId" | "episodeId">;
+export type HistoryRow = Omit<WatchProgress, "thumbnailDataUrl"> & { hasThumbnail: boolean };
+export type HistoryFrame = EpisodeKey & { thumbnailDataUrl: string | null };
+
 export interface WatchProgress {
   sourceId: string;
   titleId: string;

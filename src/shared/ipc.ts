@@ -75,6 +75,8 @@ export const IPC = {
 
   progressGet: "progress:get",
   progressUpsert: "progress:upsert",
+  progressListHistory: "progress:listHistory",
+  progressListThumbnails: "progress:listThumbnails",
   progressListRecent: "progress:listRecent",
   progressListForAnime: "progress:listForAnime",
   progressListDailyActivity: "progress:listDailyActivity",

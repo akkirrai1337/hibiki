@@ -10,7 +10,7 @@ import { hibiki } from "@/lib/hibiki";
 import { cardTitleQuery, useWatchHistory } from "@/lib/continueWatching";
 import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
 import type { AnimeCardSource } from "@/components/AnimeCard";
-import type { CachedAnimeEntry, WatchProgress } from "@shared/types";
+import type { CachedAnimeEntry, EpisodeKey, HistoryRow } from "@shared/types";
 import { WatchFrameCard } from "@/components/WatchFrameCard";
 import { formatDate } from "@/lib/dateFormat";
 
@@ -42,11 +42,11 @@ export function HistoryPage() {
         <EmptyState icon={HistoryIcon} text={t("history.empty")} noChips />
       ) : (
         <VirtualPosterGrid layout="history" items={rows}>
-          {progress => {
+          {({ progress, batch }) => {
             const { sourceId, titleId, episodeId } = progress;
             const key = `${sourceId}:${titleId}`;
             return ready(key)
-              ? <HistoryCard key={`${key}:${episodeId}`} progress={progress} cached={cachedTitles?.[key]}
+              ? <HistoryCard key={`${key}:${episodeId}`} progress={progress} batch={batch} cached={cachedTitles?.[key]}
                   sourceById={sourceById} dateLabel={relativeDate(progress.updatedAt, t, i18n.language)} />
               : <WatchFrameCard key={`${key}:${episodeId}`} slot={{ progress, anime: undefined }} />;
           }}
@@ -56,15 +56,27 @@ export function HistoryPage() {
   );
 }
 
-function HistoryCard({ progress, cached, sourceById, dateLabel }: {
-  progress: WatchProgress;
+function HistoryCard({ progress, batch, cached, sourceById, dateLabel }: {
+  progress: HistoryRow;
+  batch: EpisodeKey[];
   cached?: CachedAnimeEntry;
   sourceById: Map<string, AnimeCardSource>;
   dateLabel: string;
 }) {
   const { data: anime } = useQuery(cardTitleQuery(progress, cached));
+  const frames = useQuery({
+    queryKey: ["recent-progress", "frames", batch],
+    queryFn: () => hibiki.progress.listThumbnails(batch),
+    enabled: progress.hasThumbnail,
+    gcTime: 60_000,
+    retry: false,
+  });
+  const thumbnailDataUrl = frames.data?.find(frame =>
+    frame.sourceId === progress.sourceId && frame.titleId === progress.titleId && frame.episodeId === progress.episodeId
+  )?.thumbnailDataUrl;
   return <WatchFrameCard
-    slot={{ progress, anime }}
+    slot={{ progress: { ...progress, thumbnailDataUrl }, anime }}
+    framePending={progress.hasThumbnail && frames.isPending}
     sourceById={sourceById}
     dateLabel={dateLabel}
     showWatchedBadge
