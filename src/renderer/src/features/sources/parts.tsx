@@ -1,6 +1,22 @@
-// Small pieces the sources page shares: its toolbar button and the centered empty/error message.
-import { useTranslation } from "react-i18next";
-import { TriangleAlert } from "lucide-react";
+// Small pieces the sources page shares: its toolbar button, a source's icon and a section's title.
+import { Radio } from "lucide-react";
+
+export function SourceIcon({ url }: { url?: string | null }) {
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-text/6">
+      {url ? <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Radio className="h-4 w-4 text-muted" strokeWidth={1.75} />}
+    </div>
+  );
+}
+
+export function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
+  return (
+    <div className="mb-2.5 flex min-h-8 items-center justify-between gap-3">
+      <h2 className="text-sm font-bold text-text">{title}</h2>
+      {action}
+    </div>
+  );
+}
 
 export function ToolbarButton({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
   return (
@@ -12,21 +28,5 @@ export function ToolbarButton({ onClick, label, children }: { onClick: () => voi
     >
       {children}
     </button>
-  );
-}
-
-export function CenteredMessage({ text, detail, onRetry }: { text: string; detail?: string; onRetry?: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 text-center">
-      {onRetry && <TriangleAlert className="h-6 w-6 text-muted/70" strokeWidth={1.5} />}
-      <p className="max-w-sm select-text text-sm text-muted">{text}</p>
-      {detail && <p className="max-w-sm select-text text-xs text-muted/70">{detail}</p>}
-      {onRetry && (
-        <button onClick={onRetry} className="mt-1 rounded-lg border border-border px-3.5 py-1.5 text-xs font-semibold text-text/80 transition-colors hover:bg-text/6">
-          {t("sources.repositoryRetry")}
-        </button>
-      )}
-    </div>
   );
 }

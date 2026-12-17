@@ -1,7 +1,7 @@
 // Sources, made plain: every source on offer in one list, already narrowed to the interface's language,
 // each with its own Install button. No tabs and no repositories to open first; adding a repository of
 // one's own is a link at the end. Everything else about sources stays on the Sources screen.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,56 +12,27 @@ import { BUILT_IN_SOURCES } from "@shared/builtInSources";
 import { repositoryErrorKey } from "@shared/repositoryErrors";
 import type { MarketplaceExtension } from "@shared/types";
 import { AddRepositoryDialog } from "@/features/sources/repositories";
-import { languageBadge, languageLabel } from "@/features/sources/language";
+import { sourceLanguageText, useLanguageChoice } from "@/features/sources/language";
 import { LanguageSelect } from "./LanguageSelect";
 import { useSourceCatalog } from "./useSourceCatalog";
 import { StepHeading } from "./parts";
 
-const ALL = "all-languages";
-// Sources in many languages at once ("all" in Aniyomi's terms) get an option of their own.
-const MULTI = new Set(["all", "multi", "mul"]);
-const MULTI_KEY = "all";
 const BUILT_IN_IDS = new Set(BUILT_IN_SOURCES.map((source) => source.id));
 const CARD_STYLE: React.CSSProperties = { contentVisibility: "auto", containIntrinsicSize: "auto 62px" };
 
 export function SourcesStep() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const catalog = useSourceCatalog();
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [addRepositoryOpen, setAddRepositoryOpen] = useState(false);
 
-  const languages = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const extension of catalog.extensions) {
-      const lang = (extension.lang ?? "").toLowerCase();
-      if (lang) counts.set(MULTI.has(lang) ? MULTI_KEY : lang, (counts.get(MULTI.has(lang) ? MULTI_KEY : lang) ?? 0) + 1);
-    }
-    // The interface's language leads, sources in many languages come last, and the rest are ordered by count.
-    const rank = (lang: string) => (lang === i18n.language ? -1 : lang === MULTI_KEY ? 1 : 0);
-    return [...counts.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).map(([lang]) => lang);
-  }, [catalog.extensions, i18n.language]);
-
-  // Starts on the interface's language once the list knows it has any; a pick of one's own is kept.
-  const [picked, setPicked] = useState<string | null>(null);
-  const language = picked ?? (languages.includes(i18n.language) ? i18n.language : ALL);
-  useEffect(() => setPicked(null), [i18n.language]);
-  const languageOptions = [
-    { value: ALL, label: t("onboarding.sources.allLanguages") },
-    ...languages.map((lang) => ({
-      value: lang,
-      label: lang === MULTI_KEY ? t("onboarding.sources.multiLanguage") : languageLabel(lang).native,
-      lang: lang === MULTI_KEY ? undefined : lang,
-    })),
-  ];
+  const choice = useLanguageChoice(catalog.extensions);
 
   const trimmed = query.trim().toLowerCase();
-  const visible = catalog.extensions.filter((extension) => {
-    const lang = (extension.lang ?? "").toLowerCase();
-    if (language !== ALL && (MULTI.has(lang) ? MULTI_KEY : lang) !== language) return false;
-    return !trimmed || extension.name.toLowerCase().includes(trimmed) || extension.id.toLowerCase().includes(trimmed);
-  });
+  const visible = catalog.extensions.filter((extension) =>
+    choice.matches(extension) && (!trimmed || extension.name.toLowerCase().includes(trimmed) || extension.id.toLowerCase().includes(trimmed)));
 
   async function addRepository(url: string): Promise<string | null> {
     try {
@@ -104,12 +75,12 @@ export function SourcesStep() {
             </button>
           )}
         </div>
-        {languages.length > 0 && (
+        {choice.hasLanguages && (
           <LanguageSelect
             label={t("onboarding.welcome.language")}
-            options={languageOptions}
-            value={language}
-            onChange={setPicked}
+            options={choice.options}
+            value={choice.language}
+            onChange={choice.setLanguage}
             className="w-full sm:w-52 sm:flex-none"
           />
         )}
@@ -184,7 +155,7 @@ function SourceRow({ extension, installed, installing, error, onInstall }: {
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-bold leading-tight text-text">{extension.name}</h2>
           <p className="mt-0.5 truncate text-xs text-muted">
-            {extension.lang ? (MULTI.has(extension.lang.toLowerCase()) ? t("onboarding.sources.multiLanguage") : languageBadge(extension.lang)) : ""}
+            {sourceLanguageText(t, extension.lang)}
             {BUILT_IN_IDS.has(extension.id) && ` · ${t("onboarding.sources.builtIn")}`}
             {extension.isNsfw && <span className="font-bold text-rose-400"> · {t("sources.nsfwBadge")}</span>}
           </p>

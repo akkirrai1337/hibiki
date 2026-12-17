@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isMobile, useBackHandler } from "@/lib/mobile";
+import { isMobile } from "@/lib/mobile";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, motion } from "motion/react";
-import { Search, RefreshCw, Filter, Plus, ChevronLeft } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { Boxes, RefreshCw, Search, X } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { cn } from "@/lib/cn";
-import { BUILT_IN_REPOSITORY, builtInRepository } from "@shared/builtInSources";
+import { BUILT_IN_REPOSITORY, BUILT_IN_VIDEO_PACKAGES, builtInRepository } from "@shared/builtInSources";
 import { SourceSettingsDialog } from "@/features/sources/settings/SourceSettingsDialog";
 import { isExtensionUpdateAvailable } from "@/lib/version";
-import { TabButton } from "@/components/TabButton";
-import { BottomSheet } from "@/components/BottomSheet";
 import type { MarketplaceExtension } from "@shared/types";
 import { repositoryErrorKey } from "@shared/repositoryErrors";
-import { repositoryTitle, RepositoriesTab, AddRepositoryDialog, RemoveRepositoryDialog } from "@/features/sources/repositories";
+import { RepositoriesDialog, AddRepositoryDialog, RemoveRepositoryDialog } from "@/features/sources/repositories";
 import { ToolbarButton } from "@/features/sources/parts";
-import { LanguageFilterPopover, LanguageRows } from "@/features/sources/language";
-import { ExtensionsTab } from "@/features/sources/ExtensionsTab";
+import { useLanguageChoice } from "@/features/sources/language";
+import { LanguageSelect } from "@/features/onboarding/LanguageSelect";
+import { InstalledSources } from "@/features/sources/InstalledSources";
+import { AvailableSources } from "@/features/sources/AvailableSources";
 
-type Tab = "extensions" | "repositories";
+/** Which window over the screen is open: the repositories, adding one, or removing the one named. */
+type RepositoryDialog = null | "list" | "add" | { remove: string };
 
 const UPDATE_ALL_CONCURRENCY = 3;
 
@@ -32,14 +33,9 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [settingsSourceId, setSettingsSourceId] = useState<string | null>(null);
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<Tab>("extensions");
   const [query, setQuery] = useState("");
-  const [selectedLanguages, setSelectedLanguages] = useState<Set<string>>(new Set());
-  const [languageFilterOpen, setLanguageFilterOpen] = useState(false);
-  const [addRepositoryOpen, setAddRepositoryOpen] = useState(false);
-  const [repositoryPendingRemoval, setRepositoryPendingRemoval] = useState<string | null>(null);
-  // The repository whose sources are listed on the Repositories tab; null shows the repositories.
-  const [openRepository, setOpenRepository] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [repositoryDialog, setRepositoryDialog] = useState<RepositoryDialog>(null);
   const [installingIds, setInstallingIds] = useState<Set<string>>(new Set());
   const installingIdsRef = useRef(new Set<string>());
   const [installErrors, setInstallErrors] = useState<Record<string, string>>({});
@@ -121,16 +117,6 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     [installed.data, installedSources.data],
   );
 
-  // The Extensions tab lists only what is installed; everything a repository offers is under that
-  // repository, so many repositories don't pile into one list.
-  const openRepositoryResult = openRepository ? resultByUrl.get(openRepository) : undefined;
-  const pool = useMemo(
-    () => openRepository
-      ? (openRepositoryResult?.ok ? openRepositoryResult.extensions.filter((e) => e.type === "source") : [])
-      : sourceExtensions.filter((e) => installedVersions.has(e.id)),
-    [openRepository, openRepositoryResult, sourceExtensions, installedVersions],
-  );
-  const languages = useMemo(() => [...new Set(pool.map((e) => e.lang ?? "").filter(Boolean))].sort(), [pool]);
   // One snapshot of everything installed, sources and resolvers together. They used to be two
   // queries, and that is what let them drift: the resolver half was read once at app start and
   // nothing refreshed it, so a source that had genuinely just updated stayed under "updates
@@ -147,47 +133,36 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   }), [queryClient]);
 
   const trimmedQuery = query.trim().toLowerCase();
-  const matchesFilters = (extension: { id: string; name: string; lang?: string | null }) => {
-    const matchesQuery =
-      !trimmedQuery ||
-      extension.name.toLowerCase().includes(trimmedQuery) ||
-      extension.id.toLowerCase().includes(trimmedQuery);
-    const matchesLanguage = selectedLanguages.size === 0 || selectedLanguages.has(extension.lang ?? "");
-    return matchesQuery && matchesLanguage;
-  };
-  const visibleExtensions = pool.filter(matchesFilters);
-  const installedExtensions = visibleExtensions.filter((e) => installedVersions.has(e.id));
-  const updateAvailableExtensions = installedExtensions.filter((e) =>
-    isExtensionUpdateAvailable(e, installedVersions),
+  const matchesQuery = (extension: { id: string; name: string }) =>
+    !trimmedQuery || extension.name.toLowerCase().includes(trimmedQuery) || extension.id.toLowerCase().includes(trimmedQuery);
+
+  // Installed: every one, the search aside - there are a few, and they are the point of the screen.
+  const builtInIds = useMemo(
+    () => new Set((installedSources.data ?? []).filter((source) => source.builtIn).map((source) => source.id)),
+    [installedSources.data],
   );
+  const installedExtensions = sourceExtensions.filter((e) => installedVersions.has(e.id));
+  const updateAvailableExtensions = installedExtensions.filter((e) => isExtensionUpdateAvailable(e, installedVersions));
+  const updateIds = new Set(updateAvailableExtensions.map((e) => e.id));
+  const shownInstalled = [
+    ...updateAvailableExtensions,
+    ...installedExtensions.filter((e) => !updateIds.has(e.id)),
+  ].filter(matchesQuery);
   const settingsUpdate = updateAvailableExtensions.find((extension) => extension.id === settingsSourceId);
-  const upToDateExtensions = installedExtensions.filter((e) => !updateAvailableExtensions.includes(e));
-  const availableExtensions = visibleExtensions.filter((e) => !installedVersions.has(e.id));
 
-  // Installed sources need no index to be listed; an open repository waits for its own.
-  const listState: "loading" | "error" | "loaded" = !openRepository
-    ? (installedSources.isPending || installed.isPending ? "loading" : "loaded")
-    : !openRepositoryResult ? "loading" : openRepositoryResult.ok ? "loaded" : "error";
-
-  const showRepository = (url: string | null) => {
-    setOpenRepository(url);
-    setQuery("");
-    setSelectedLanguages(new Set());
-  };
-  const switchTab = (next: Tab) => {
-    setTab(next);
-    showRepository(null);
-  };
-  const searching = tab === "extensions" || openRepository !== null;
-  // The phone screen has a header of its own; add and refresh sit at its right end, not in the toolbar.
-  const headerActions = isMobile && !embedded;
-  const refreshButton = (
-    <ToolbarButton onClick={() => setRefreshSignal((v) => v + 1)} label={t("sources.refresh")}>
-      <RefreshCw className={headerActions ? "h-5 w-5" : "h-4 w-4"} strokeWidth={2} />
-    </ToolbarButton>
+  // Available: everything the repositories offer that is not installed, in the one language picked.
+  // A built-in source's own video extension is the app's business, not a choice to offer.
+  const availablePool = useMemo(
+    () => sourceExtensions.filter((e) => !installedVersions.has(e.id) && !(e.apkPackage && BUILT_IN_VIDEO_PACKAGES.has(e.apkPackage))),
+    [sourceExtensions, installedVersions],
   );
-  // The phone's Back leaves an open repository the way the header arrow does.
-  useBackHandler(openRepository !== null, () => showRepository(null));
+  const language = useLanguageChoice(availablePool);
+  const shownAvailable = availablePool.filter((e) => language.matches(e) && matchesQuery(e));
+  const failedRepositories = repoResults.filter((result) => !result.ok).length;
+
+  // The phone screen has a header of its own; the repositories and refresh sit at its right end.
+  const headerActions = isMobile && !embedded;
+  const refresh = () => setRefreshSignal((v) => v + 1);
 
   const installExtension = useCallback(async (extension: MarketplaceExtension) => {
     // State updates do not become visible until React renders again, so `installingIds` alone
@@ -199,9 +174,8 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
     setInstallErrors((prev) => { const next = { ...prev }; delete next[extension.id]; return next; });
     const hadNoSources = (installedSources.data?.length ?? 0) === 0;
     try {
-      // From the repository it was picked in, else the first one to list it.
-      const origin = openRepository && openRepositoryResult?.ok && openRepositoryResult.extensions.some((e) => e.id === extension.id) ? openRepository : originByExtensionId.get(extension.id) ?? "";
-      const updated = await hibiki.sources.install(extension, origin);
+      // From the first repository to list it.
+      const updated = await hibiki.sources.install(extension, originByExtensionId.get(extension.id) ?? "");
       queryClient.setQueryData(["sources"], updated);
       if (hadNoSources) setActiveSourceId(extension.id);
     } catch (error) {
@@ -210,15 +184,17 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       installingIdsRef.current.delete(extension.id);
       setInstallingIds((prev) => { const next = new Set(prev); next.delete(extension.id); return next; });
     }
-  }, [installedSources.data, originByExtensionId, openRepository, openRepositoryResult, queryClient, setActiveSourceId]);
+  }, [installedSources.data, originByExtensionId, queryClient, setActiveSourceId]);
 
+  const updateAvailableRef = useRef(updateAvailableExtensions);
+  updateAvailableRef.current = updateAvailableExtensions;
   const updateAll = useCallback(async () => {
     if (updateAllInProgressRef.current) return;
     updateAllInProgressRef.current = true;
     setUpdateAllInProgress(true);
     // Keep a fixed snapshot: each successful install refreshes the marketplace state, but that
     // must not append new work into an update operation already in progress.
-    const pending = [...updateAvailableExtensions];
+    const pending = [...updateAvailableRef.current];
     let nextIndex = 0;
     const worker = async () => {
       for (;;) {
@@ -233,7 +209,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       updateAllInProgressRef.current = false;
       setUpdateAllInProgress(false);
     }
-  }, [installExtension, updateAvailableExtensions]);
+  }, [installExtension]);
 
   async function uninstallExtension(id: string) {
     const updated = await hibiki.sources.uninstall(id);
@@ -256,191 +232,128 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   async function removeRepository(url: string) {
     const updated = await hibiki.sources.repositories.remove(url);
     queryClient.setQueryData(["repositories"], updated);
-    if (openRepository === url) showRepository(null);
   }
+
+  const repositoriesLabel = t("sources.repositoriesTitle");
 
   return (
     <div className={cn("flex min-h-full flex-col bg-app-bg", embedded && "mobile:min-h-0 mobile:bg-transparent")}>
-      <div className={cn("px-8 pt-8 mobile:px-4 mobile:pt-2", embedded && "mobile:pt-0")}>
-        {/* An open repository is one level deeper: the header names it and its arrow goes back to the list. */}
-        {headerActions && (
+      {headerActions && (
+        <div className="px-4 pt-2">
           <MobilePageHeader
-            title={openRepository ? repositoryTitle(t, openRepository) : t("nav.sources")}
-            onBack={openRepository ? () => showRepository(null) : undefined}
+            title={t("nav.sources")}
             actions={<>
-              {!searching && (
-                <ToolbarButton onClick={() => setAddRepositoryOpen(true)} label={t("sources.repositoriesAdd")}>
-                  <Plus className="h-5 w-5" strokeWidth={2} />
-                </ToolbarButton>
-              )}
-              {refreshButton}
+              <ToolbarButton onClick={() => setRepositoryDialog("list")} label={repositoriesLabel}>
+                <Boxes className="h-5 w-5" strokeWidth={2} />
+              </ToolbarButton>
+              <ToolbarButton onClick={refresh} label={t("sources.refresh")}>
+                <RefreshCw className="h-5 w-5" strokeWidth={2} />
+              </ToolbarButton>
             </>}
           />
-        )}
-        {/* Inside a repository the tabs are left behind: it is a level below them. On the phone the
-            header names it and its arrow leads back; elsewhere this row does, where the tabs were. */}
-        {openRepository ? (
-          !headerActions && (
-            <button onClick={() => showRepository(null)} className="-ml-1 flex h-[46px] max-w-full items-center gap-1 rounded-lg pr-2 text-base font-bold text-text transition-colors hover:text-accent-text">
-              <ChevronLeft className="h-5 w-5 shrink-0" strokeWidth={2} />
-              <span className="truncate">{repositoryTitle(t, openRepository)}</span>
-            </button>
-          )
-        ) : (
-          <div className="flex gap-1 border-b border-border mobile:gap-0">
-            <TabButton layoutId="sourcesTabIndicator" active={tab === "extensions"} onClick={() => switchTab("extensions")}>{t("sources.tabs.extensions")}</TabButton>
-            <TabButton layoutId="sourcesTabIndicator" active={tab === "repositories"} onClick={() => switchTab("repositories")}>{t("sources.tabs.repositories")}</TabButton>
-          </div>
-        )}
-        {/* On the phone the repositories list has nothing left here: its buttons are in the header. */}
-        {(searching || !headerActions) && (
-        <div className={cn("flex items-center gap-2", (!openRepository || !headerActions) && "mt-5")}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            {searching ? (
-              <motion.div
-                key="extensions-toolbar"
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -6 }}
-                transition={{ duration: 0.15 }}
-                className="flex flex-1 items-center gap-2"
-              >
-                <div className="relative flex-1 max-w-sm mobile:max-w-none">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={2} />
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("sources.searchPlaceholder")}
-                    className="select-text h-9 w-full rounded-lg bg-text/6 pl-9 pr-3 text-sm text-text placeholder:text-muted outline-hidden ring-1 ring-transparent focus:ring-accent/50"
-                  />
-                </div>
-                <div className="relative">
-                  <ToolbarButton onClick={() => setLanguageFilterOpen((v) => !v)} label={t("sources.filterLanguages")}>
-                    <Filter className="h-4 w-4" strokeWidth={2} />
-                    {selectedLanguages.size > 0 && (
-                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg">
-                        {selectedLanguages.size}
-                      </span>
-                    )}
-                  </ToolbarButton>
-                  {/* Phone: a sheet over the screen - a list of dozens of languages doesn't fit a dropdown. */}
-                  {isMobile && (
-                    <BottomSheet
-                      open={languageFilterOpen}
-                      prewarm
-                      onClose={() => setLanguageFilterOpen(false)}
-                      title={t("sources.filterLanguages")}
-                      footer={selectedLanguages.size > 0 ? (
-                        <button onClick={() => setSelectedLanguages(new Set())} className="w-full rounded-xl bg-text/[.07] py-3 text-sm font-semibold text-text active:bg-text/12">
-                          {t("search.filters.reset")}
-                        </button>
-                      ) : undefined}
-                    >
-                      <LanguageRows
-                        languages={languages}
-                        selected={selectedLanguages}
-                        onToggle={(lang) => setSelectedLanguages((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(lang)) next.delete(lang); else next.add(lang);
-                          return next;
-                        })}
-                      />
-                    </BottomSheet>
-                  )}
-                  <AnimatePresence>
-                    {languageFilterOpen && !isMobile && (
-                      <LanguageFilterPopover
-                        languages={languages}
-                        selected={selectedLanguages}
-                        onToggle={(lang) => setSelectedLanguages((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(lang)) next.delete(lang); else next.add(lang);
-                          return next;
-                        })}
-                        onClose={() => setLanguageFilterOpen(false)}
-                      />
-                    )}
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="repositories-toolbar"
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -6 }}
-                transition={{ duration: 0.15 }}
-              >
-                <ToolbarButton onClick={() => setAddRepositoryOpen(true)} label={t("sources.repositoriesAdd")}>
-                  <Plus className="h-4 w-4" strokeWidth={2} />
-                </ToolbarButton>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {!headerActions && refreshButton}
         </div>
-        )}
-      </div>
+      )}
 
-      <div className="flex-1 px-8 pb-12 pt-6 mobile:px-4 mobile:pb-6 mobile:pt-4">
-        <AnimatePresence mode="wait" initial={false}>
-          {searching ? (
-            <motion.div
-              key={openRepository ?? "extensions-tab"}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-            >
-              <ExtensionsTab
-                state={listState}
-                errorMessage={openRepositoryResult && !openRepositoryResult.ok ? openRepositoryResult.error : ""}
-                onRetry={() => setRefreshSignal((v) => v + 1)}
-                updateAvailable={updateAvailableExtensions}
-                upToDate={upToDateExtensions}
-                available={availableExtensions}
-                isEmpty={visibleExtensions.length === 0}
-                emptyText={!openRepository && pool.length === 0 ? t("sources.noInstalled") : undefined}
-                installedVersions={installedVersions}
-                installingIds={installingIds}
-                installErrors={installErrors}
-                activeSourceId={activeSourceId ?? installedSources.data?.[0]?.id ?? null}
-                onManage={setSettingsSourceId}
-                onInstall={installExtension}
-                onUpdateAll={() => void updateAll()}
-                updateAllInProgress={updateAllInProgress}
-                onSelect={setActiveSourceId}
+      <div className={cn("flex-1 px-8 pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-3", embedded && "mobile:pt-0")}>
+        <div className="flex max-w-[1100px] flex-col gap-8 mobile:gap-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={2} />
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label={t("sources.searchPlaceholder")}
+                placeholder={t("sources.searchPlaceholder")}
+                className="select-text h-10 w-full rounded-xl border border-border bg-surface pl-9 pr-10 text-sm text-text outline-hidden transition-colors placeholder:text-muted hover:border-text/25 focus:border-accent"
               />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="repositories-tab"
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-            >
-              <RepositoriesTab
-                urls={repositoryUrls}
-                resultByUrl={resultByUrl}
-                onOpen={showRepository}
-                onRemove={setRepositoryPendingRemoval}
+              {query && (
+                <button
+                  onClick={() => { setQuery(""); searchRef.current?.focus(); }}
+                  aria-label={t("search.clear")}
+                  className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            {language.hasLanguages && (
+              <LanguageSelect
+                label={t("onboarding.welcome.language")}
+                options={language.options}
+                value={language.language}
+                onChange={language.setLanguage}
+                className="h-10 w-48 flex-none mobile:w-40"
               />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+            {!headerActions && (
+              <div className="ml-auto flex items-center gap-1">
+                <button
+                  onClick={refresh}
+                  aria-label={t("sources.refresh")}
+                  title={t("sources.refresh")}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition-colors hover:bg-text/6 hover:text-text"
+                >
+                  <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                </button>
+                <button
+                  onClick={() => setRepositoryDialog("list")}
+                  className="flex h-10 items-center gap-2 rounded-xl border border-border px-3.5 text-sm font-semibold text-text/85 transition-colors hover:border-text/25 hover:text-text"
+                >
+                  <Boxes className="h-4 w-4 text-muted" strokeWidth={2} />
+                  {repositoriesLabel}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <InstalledSources
+            sources={shownInstalled}
+            updateIds={updateIds}
+            installedVersions={installedVersions}
+            builtInIds={builtInIds}
+            installingIds={installingIds}
+            installErrors={installErrors}
+            activeSourceId={activeSourceId ?? installedSources.data?.[0]?.id ?? null}
+            emptyText={installedExtensions.length === 0 ? t("sources.noInstalled") : t("sources.noResults")}
+            onSelect={setActiveSourceId}
+            onManage={setSettingsSourceId}
+            onUpdate={(extension) => void installExtension(extension)}
+            onUpdateAll={() => void updateAll()}
+            updateAllInProgress={updateAllInProgress}
+          />
+
+          <AvailableSources
+            sources={shownAvailable}
+            loading={repositories.isPending || marketplace.isPending}
+            failedRepositories={failedRepositories}
+            installingIds={installingIds}
+            installErrors={installErrors}
+            onInstall={(extension) => void installExtension(extension)}
+            onRetry={refresh}
+          />
+        </div>
       </div>
 
       <AnimatePresence>
-        {addRepositoryOpen && (
-          <AddRepositoryDialog onAdd={addRepository} onClose={() => setAddRepositoryOpen(false)} />
+        {repositoryDialog === "list" && (
+          <RepositoriesDialog
+            urls={repositoryUrls}
+            resultByUrl={resultByUrl}
+            onAdd={() => setRepositoryDialog("add")}
+            onRemove={(url) => setRepositoryDialog({ remove: url })}
+            onClose={() => setRepositoryDialog(null)}
+          />
         )}
-        {repositoryPendingRemoval && (
+        {repositoryDialog === "add" && (
+          <AddRepositoryDialog onAdd={addRepository} onClose={() => setRepositoryDialog("list")} />
+        )}
+        {repositoryDialog !== null && typeof repositoryDialog === "object" && (
           <RemoveRepositoryDialog
-            url={repositoryPendingRemoval}
-            result={resultByUrl.get(repositoryPendingRemoval)}
-            onConfirm={() => { removeRepository(repositoryPendingRemoval); setRepositoryPendingRemoval(null); }}
-            onDismiss={() => setRepositoryPendingRemoval(null)}
+            url={repositoryDialog.remove}
+            result={resultByUrl.get(repositoryDialog.remove)}
+            onConfirm={() => { void removeRepository(repositoryDialog.remove); setRepositoryDialog("list"); }}
+            onDismiss={() => setRepositoryDialog("list")}
           />
         )}
       </AnimatePresence>
