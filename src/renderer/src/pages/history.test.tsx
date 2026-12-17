@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
 }));
 const translate = vi.hoisted(() => vi.fn((key: string) => key));
 vi.mock("@/lib/hibiki", () => ({ hibiki: api }));
+const hover = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/lib/useHoverPreview", () => ({ useHoverPreview: () => hover.enabled }));
 vi.mock("@/lib/mobile", () => ({ isMobile: true }));
 vi.mock("@/components/MobilePageHeader", () => ({ LibrarySegments: () => null }));
 vi.mock("@/components/AnimeCard", () => ({ animeTitle: (a: { id: string }) => a.id, SourceBadge: () => null }));
@@ -31,6 +33,7 @@ const rows = Array.from({ length: 200 }, (_, i) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  hover.enabled = false;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(155);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -91,10 +94,21 @@ it("skips the temporary play icon while reading a frame but restores it on failu
   api.progress.listThumbnails.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
   const view = mount();
   await view.findByText("cached");
-  const icon = () => view.container.querySelector(".aspect-video .text-muted svg");
+  const icon = () => view.container.querySelector(".aspect-video .text-muted > span");
   expect(icon()).toBeNull();
   fail(new Error("frame unavailable"));
   await waitFor(() => expect(icon()).toBeTruthy());
+});
+
+it("mounts the play overlay only for a hovering input", async () => {
+  const touch = mount();
+  await touch.findAllByText("cached");
+  expect(touch.container.querySelector(".aspect-video .lucide-play")).toBeNull();
+  touch.unmount();
+  hover.enabled = true;
+  const mouse = mount();
+  await mouse.findAllByText("cached");
+  expect(mouse.container.querySelector(".aspect-video .lucide-play")).toBeTruthy();
 });
 
 it("translates the delete action on demand and removes only the selected episode", async () => {

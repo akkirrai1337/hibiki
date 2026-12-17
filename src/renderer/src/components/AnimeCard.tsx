@@ -1,5 +1,5 @@
-import { isMobile } from "@/lib/mobile";
-import { memo, useSyncExternalStore } from "react";
+import { useHoverPreview } from "@/lib/useHoverPreview";
+import { memo } from "react";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
@@ -124,19 +124,10 @@ interface PosterCardProps {
 
 const GENRES_ON_CARD = 2;
 
-// Keep the desktop preview when a mouse is connected to a tablet. Touch-only
-// grids otherwise mount a second copy of the metadata and a gradient per tile.
-const hover = isMobile && typeof window.matchMedia === "function" ? window.matchMedia("(any-hover: hover)") : null;
-function listenHover(changed: () => void) {
-  hover?.addEventListener("change", changed);
-  return () => hover?.removeEventListener("change", changed);
-}
-const hasHover = () => hover?.matches ?? true;
-
 /** Shared visual body for source titles and provider entries; navigation stays with each caller. */
 export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episodeCount, rating, genres, description, progress, source, compact, detailed, meta: metaLine }: PosterCardProps) {
   const { t } = useTranslation();
-  const preview = useSyncExternalStore(listenHover, hasHover);
+  const preview = useHoverPreview();
   const meta = metaLine ?? (detailed ? [
     type && prettifyTypeLabel(type, type.toUpperCase(), t),
     year,

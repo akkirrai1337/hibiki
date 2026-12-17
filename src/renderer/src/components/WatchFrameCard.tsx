@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useHoverPreview } from "@/lib/useHoverPreview";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -64,6 +65,7 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
   const knownSources = useKnownSourcesStore((s) => s.byId);
   // The poster stand-in downloads once the card nears the screen; a captured frame is local anyway.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
+  const hover = useHoverPreview();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const { progress } = slot;
@@ -132,8 +134,12 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
                     <PosterImage src={anime.posterUrl} alt="" className="h-full max-w-full rounded-md object-contain shadow-xl" />
                   </div>
                 </>
-              ) : framePending ? null : (
-                <div className="absolute inset-0 flex items-center justify-center text-muted"><Play className="h-8 w-8" /></div>
+              ) : framePending || anime?.posterUrl ? null : (
+                <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-muted">
+                  {isMobile
+                    ? <span className="ml-1 border-y-[12px] border-l-[20px] border-y-transparent border-l-current" />
+                    : <Play className="h-8 w-8" />}
+                </div>
               )}
               <SourceBadge source={cardSource} />
               {showWatchedBadge && progress.watched && (
@@ -141,11 +147,13 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
                   <Check className="h-3 w-3" strokeWidth={3} />
                 </span>
               )}
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-zinc-900 shadow-lg">
-                  <Play className="ml-0.5 h-5 w-5 fill-current" strokeWidth={0} />
-                </span>
-              </div>
+              {hover && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-zinc-900 shadow-lg">
+                    <Play className="ml-0.5 h-5 w-5 fill-current" strokeWidth={0} />
+                  </span>
+                </div>
+              )}
               {/* Hover-only: the row is a wall of frames, and a red bar burned across the bottom of
                   every one made the shelf read as busier than it is. The remaining-time label under
                   the card still carries the same information at rest. */}
@@ -163,11 +171,11 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
             <p className="min-h-4 min-w-0 line-clamp-1 text-xs text-muted">{playbackLabel}</p>
             {dateLabel && <p className="shrink-0 text-xs text-muted">{dateLabel}</p>}
           </div>
-          <div className="mt-1.5 flex min-h-4 items-center gap-1.5 text-xs text-muted mobile:hidden">
+          {!isMobile && <div className="mt-1.5 flex min-h-4 items-center gap-1.5 text-xs text-muted">
             {anime?.type && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold uppercase">{anime.type}</span>}
             {anime?.year ? <span>{anime.year}</span> : null}
             {rating != null && Number.isFinite(rating) && <span>{anime?.type || anime?.year ? "· " : ""}★ {Number.isInteger(rating) ? rating : rating.toFixed(2)}</span>}
-          </div>
+          </div>}
         </div>
       </ContextMenu.Trigger>
       <AnimatePresence>
