@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlaybackGroup } from "@shared/types";
 import { fetchSkipTimes } from "@/lib/skipTimes";
-import { usePlaybackGroups } from "@/lib/playbackGroups";
+import { usePendingGroup, usePlaybackGroups } from "@/lib/playbackGroups";
 import { hibiki } from "@/lib/hibiki";
 
 export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, groupsRequested }: {
@@ -46,7 +46,7 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   // the picker stays lazy, so title/episode text and prev/next paint without another source call.
   const cachedGroups = queryClient.getQueryData<PlaybackGroup[]>(["playbackGroups", sourceId, animeId]);
   const playerGroups = groupsQuery.data ?? cachedGroups;
-  const group = playerGroups?.find((g) => g.id === groupId);
+  const group = usePendingGroup(sourceId, animeId, playerGroups?.find((g) => g.id === groupId), Infinity).group;
   const episodeIndex = group?.episodes.findIndex((e) => e.id === episodeId) ?? -1;
   const episode = episodeIndex >= 0 ? group!.episodes[episodeIndex] : undefined;
   const prevEpisode = episodeIndex > 0 ? group!.episodes[episodeIndex - 1] : undefined;

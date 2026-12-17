@@ -134,7 +134,8 @@ class HibikiApkPlugin : Plugin() {
         val url = call.getString("url") ?: throw IllegalArgumentException("url is required")
         require(url.startsWith("https://")) { "Extensions are only downloaded over https" }
         val expected = call.getString("packageName")
-        val downloaded = File(context.cacheDir, "apk-download-${System.nanoTime()}.apk")
+        // Made by the file system, so two installs at once never share it.
+        val downloaded = File.createTempFile("apk-download-", ".apk", context.cacheDir)
         try {
             NetworkHelper.instance().client.newCall(Request.Builder().url(url).build()).await().use { response ->
                 check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
@@ -218,7 +219,14 @@ class HibikiApkPlugin : Plugin() {
     @PluginMethod
     fun playbackGroups(call: PluginCall) = run(call) {
         val titleId = call.getString("titleId") ?: throw IllegalArgumentException("titleId is required")
-        items(NetworkFailureLog.explaining { adapter(call).playbackGroups(titleId) })
+        items(NetworkFailureLog.explaining { adapter(call).playbackGroups(titleId, call.getBoolean("lazy", false) == true) })
+    }
+
+    @PluginMethod
+    fun groupEpisodes(call: PluginCall) = run(call) {
+        val titleId = call.getString("titleId") ?: throw IllegalArgumentException("titleId is required")
+        val groupId = call.getString("groupId") ?: throw IllegalArgumentException("groupId is required")
+        items(NetworkFailureLog.explaining { adapter(call).groupEpisodes(titleId, groupId) })
     }
 
     @PluginMethod

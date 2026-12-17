@@ -7,6 +7,7 @@
 // siteCheck.ts.
 import type {
   AnimeTitle,
+  Episode,
   PlaybackGroup,
   PlayerLink,
   PlayerLinkPreference,
@@ -530,12 +531,26 @@ export class ExtensionRuntime {
     return this.shareRead("getTitleExtras", sourceId, [id], () => this.run<TitleExtras | null>("getTitleExtras", sourceId, [id]));
   }
 
-  getPlaybackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
-    return this.shareRead("getPlaybackGroups", sourceId, [titleId], async () => chronologicalGroups(await this.playbackGroupsThroughSnapshot(sourceId, titleId)));
+  /**
+   * The title's episodes in groups. `lazy` lets a source that can (an APK source with seasons) list
+   * the groups alone, each `pending` until getGroupEpisodes asks for it: what the title page wants.
+   * Everything that needs every episode (downloads, new-episode checks) asks without it.
+   */
+  getPlaybackGroups(sourceId: string, titleId: string, options: { lazy?: boolean } = {}): Promise<PlaybackGroup[]> {
+    const lazy = options.lazy === true && isApkSource(sourceId);
+    return this.shareRead(lazy ? "getPlaybackGroups:lazy" : "getPlaybackGroups", sourceId, [titleId], async () =>
+      chronologicalGroups(await this.playbackGroupsThroughSnapshot(sourceId, titleId, lazy)));
   }
 
-  private async playbackGroupsThroughSnapshot(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
-    if (isApkSource(sourceId)) return this.run<PlaybackGroup[]>("getPlaybackGroups", sourceId, [titleId]);
+  /** One group's episodes, oldest first: for a group listed `pending`. */
+  async getGroupEpisodes(sourceId: string, titleId: string, groupId: string): Promise<Episode[]> {
+    if (!isApkSource(sourceId)) return (await this.getPlaybackGroups(sourceId, titleId)).find((group) => group.id === groupId)?.episodes ?? [];
+    const episodes = await this.shareRead("getGroupEpisodes", sourceId, [titleId, groupId], () => this.run<Episode[]>("getGroupEpisodes", sourceId, [titleId, groupId]));
+    return chronologicalGroups([{ id: groupId, title: "", episodes }])[0].episodes;
+  }
+
+  private async playbackGroupsThroughSnapshot(sourceId: string, titleId: string, lazy: boolean): Promise<PlaybackGroup[]> {
+    if (isApkSource(sourceId)) return this.run<PlaybackGroup[]>("getPlaybackGroups", sourceId, [titleId, { lazy }]);
     return playbackGroupsThroughSnapshot(this.snapshotHost, sourceId, titleId);
   }
 

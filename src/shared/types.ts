@@ -55,6 +55,10 @@ export interface AnimeTitle {
    * smallest that is still sharp at their size (srcset); posterUrl stays the largest, for the
    * title page and the hero. */
   posterVariants?: PosterVariant[] | null;
+  /** A wide picture of the title from its source, for the page's header. */
+  backdropUrl?: string | null;
+  /** Who made it (studios), as the source names them. */
+  studios?: string[];
   /** Stills from the title as a whole - not from any one episode. Only some sources have them. */
   screenshots?: string[];
   /** This title's own page on the source's website, when the source supplies one. Only it can: an
@@ -86,6 +90,14 @@ export interface Episode {
   id: string;
   number: number;
   title?: string | null;
+  /** When it came out, in ms since the epoch, as the source dates it. */
+  airedAt?: number | null;
+  /** Marked by the source as filler, outside the story. */
+  filler?: boolean;
+  /** Who released this episode: a dub or fansub team. */
+  team?: string | null;
+  summary?: string | null;
+  previewUrl?: string | null;
 }
 
 export interface PlaybackGroup {
@@ -93,6 +105,9 @@ export interface PlaybackGroup {
   title: string;
   episodes: Episode[];
   qualityLabel?: string | null;
+  /** Listed without its episodes yet (an APK source's season): they come from sources.groupEpisodes.
+   * Any episodes it holds meanwhile are an earlier copy, standing in until those arrive. */
+  pending?: boolean;
 }
 
 // "DIRECT_DASH" has no Android equivalent in PlayerType (source extensions never return it

@@ -53,6 +53,8 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   const facts = [
     anime.type && <span key="type" className="uppercase">{anime.type}</span>,
     anime.year && <span key="year">{anime.year}</span>,
+    // Who made it, as the source names them; two at most, the line is one of facts.
+    (anime.studios?.length ?? 0) > 0 ? <span key="studios" className="max-w-[22ch] truncate">{anime.studios!.slice(0, 2).join(", ")}</span> : null,
     episodesLabel && <span key="episodes">{episodesLabel}</span>,
     statusLabel && <span key="status" className={cn("flex items-center gap-1.5", ongoing && "text-accent-text")}>{ongoing && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}{statusLabel}</span>,
   ].filter(Boolean);
@@ -93,7 +95,7 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   // full poster.
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-text/15 bg-text/[.07] text-sm font-semibold text-text/85 backdrop-blur-md transition-colors hover:bg-text/[.14] hover:text-text";
   return <section className="relative isolate">
-    <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? null} label={title} onClick={onPosterClick} />
+    <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? anime.backdropUrl ?? null} label={title} onClick={onPosterClick} />
     {/* The title's logo sits on the art, low on its right, as a caption to the picture. */}
     <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[calc(clamp(30rem,34vw,40rem)-15rem)] flex h-28 w-88 items-end justify-end" imageClassName="max-h-28 max-w-88 object-contain object-bottom-right drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
     <div className="relative max-w-2xl px-8 pt-24">

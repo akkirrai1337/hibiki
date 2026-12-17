@@ -86,7 +86,9 @@ class ApkHost(val dataDir: File) {
     /** Downloads an extension APK (https only) and installs it. */
     suspend fun install(url: String, expectedPackage: String?): InstalledApkExtension {
         require(url.startsWith("https://")) { "Extensions are only downloaded over https" }
-        val downloaded = File(application.cacheDir, "apk-download-${System.nanoTime()}.apk")
+        // Made by the file system, so two installs at once never share it (a name from the clock could:
+        // on Windows it ticks too coarsely to tell apart two requests that come in together).
+        val downloaded = File.createTempFile("apk-download-", ".apk", application.cacheDir.apply { mkdirs() })
         try {
             NetworkHelper.instance().client.newCall(Request.Builder().url(url).build()).await().use { response ->
                 check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }

@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { Check, ChevronRight, Clock, Download, Loader2, Eraser, Eye, Heart, Pause, Play, Trash2, TriangleAlert, X } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/dateFormat";
 import { isMobile } from "@/lib/mobile";
 import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFavoritesStore";
 import type { DownloadProgress, Episode, WatchProgress } from "@shared/types";
@@ -58,7 +60,7 @@ export function EpisodeChip({
   /** Desktop: picking by dragging over episodes (with Shift, or anyhow while picking). */
   dragPick?: { start: () => void; extend: () => void };
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const watched = progress?.watched ?? false;
   const percent = !watched && progress && progress.durationMs > 0 ? Math.min(100, (progress.positionMs / progress.durationMs) * 100) : 0;
 
@@ -73,6 +75,17 @@ export function EpisodeChip({
   const [menuOpen, setMenuOpen] = useState(false);
   // The big number already says "episode N", so a title that only repeats it is not worth a line.
   const subtitle = episode.title && !GENERIC_EPISODE_TITLE.test(episode.title.trim()) ? episode.title : null;
+  // What the source tells about the episode itself, shown in the list: when it came out and whose it is.
+  const aired = episode.airedAt ? formatDate(episode.airedAt, i18n.language, { day: "numeric", month: "short", year: "numeric" }) : null;
+  const status = watched ? t("detail.episodeStatus.watched")
+    : percent > 0 ? t("detail.episodeStatus.progress", { percent: Math.round(percent) })
+    : isNext ? t("detail.episodeStatus.next")
+    : (isDownloaded || download?.status === "done") ? t("detail.episodeStatus.downloaded")
+    : null;
+  const details = [status, aired, episode.team?.trim() || null].filter(Boolean).join(" · ");
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const preview = episode.previewUrl && !previewFailed ? episode.previewUrl : null;
+  const summary = episode.summary?.trim() || null;
 
   // Both the pause button (below) and the context menu's "cancel" item are nested inside the
   // whole-card <Link> - without stopping the click here it'd also fire the Link's own navigation
@@ -86,6 +99,7 @@ export function EpisodeChip({
 
   return (
     <ContextMenu.Root onOpenChange={setMenuOpen}>
+      <SummaryTooltip summary={view === "list" && !isMobile && !picking ? summary : null}>
       <ContextMenu.Trigger asChild disabled={!!picking}>
         <Link
           to="/watch/$sourceId/$animeId/$groupId/$episodeId"
@@ -115,7 +129,13 @@ export function EpisodeChip({
             isNext ? "border-accent/70 bg-accent/9" : watched ? "border-border bg-text/2 opacity-60 hover:opacity-100" : "border-border bg-text/4 hover:border-accent/40 hover:bg-text/[.07]",
           )}
         >
-          {view === "list" ? (
+          {view === "list" && preview ? (
+            // The episode's own frame, when the source has one, with its number on it.
+            <span className="relative h-10 w-[71px] shrink-0 overflow-hidden rounded-lg bg-text/[.07] mobile:h-8 mobile:w-[57px]">
+              <img src={preview} alt="" loading="lazy" draggable={false} onError={() => setPreviewFailed(true)} className={cn("h-full w-full object-cover", watched && "grayscale-[.6]")} />
+              <span className={cn("absolute bottom-0.5 left-0.5 rounded-md px-1 text-[10px] font-bold leading-[14px] tabular-nums", isNext || percent > 0 ? "bg-accent text-accent-fg" : "bg-black/70 text-white")}>{episode.number}</span>
+            </span>
+          ) : view === "list" ? (
             <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-bold tabular-nums mobile:h-8 mobile:w-8 mobile:rounded-lg mobile:text-sm transition-colors", isNext || percent > 0 ? "bg-accent/20 text-accent-text" : "bg-text/[.07] text-text/80 group-hover:bg-accent/15 group-hover:text-accent-text")}>{episode.number}</span>
           ) : (
             // The number gives way to a play button under the pointer, in the same spot.
@@ -128,13 +148,12 @@ export function EpisodeChip({
           )}
           {view === "list" && (
             <span className="flex min-w-0 flex-1 flex-col text-left">
-              <span className="line-clamp-1 select-text text-sm font-semibold text-text/90">{subtitle ?? t("detail.episodeFallback", { number: episode.number })}</span>
-              {/* What became of it, in words: the row has room for one short line and this is the one worth having. */}
-              {(watched || percent > 0 || isNext || isDownloaded || download?.status === "done") && (
-                <span className="mt-0.5 line-clamp-1 text-[11px] text-muted mobile:mt-0 mobile:leading-tight">
-                  {watched ? t("detail.episodeStatus.watched") : percent > 0 ? t("detail.episodeStatus.progress", { percent: Math.round(percent) }) : isNext ? t("detail.episodeStatus.next") : t("detail.episodeStatus.downloaded")}
-                </span>
-              )}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="line-clamp-1 min-w-0 select-text text-sm font-semibold text-text/90">{subtitle ?? t("detail.episodeFallback", { number: episode.number })}</span>
+                {episode.filler && <span className="shrink-0 rounded-md bg-text/[.08] px-1.5 text-[10px] font-semibold leading-4 text-text/60">{t("detail.filler")}</span>}
+              </span>
+              {/* What became of it, then when it came out and whose it is: one short line. */}
+              {details && <span className="mt-0.5 line-clamp-1 text-[11px] text-muted mobile:mt-0 mobile:leading-tight">{details}</span>}
             </span>
           )}
           {/* In tiles, its own corner badge; in list, folded into the icon group below instead of
@@ -150,6 +169,7 @@ export function EpisodeChip({
               {picking.selected && <Check className="h-3 w-3" strokeWidth={3} />}
             </span>
           )}
+          {episode.filler && view === "tiles" && <span title={t("detail.filler")} className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-text/45" />}
           {isFavorite && view === "tiles" && !picking && <Heart className="absolute left-1.5 top-1.5 h-3 w-3 shrink-0 fill-rose-400 text-rose-400" strokeWidth={0} />}
           <span
             className={cn(
@@ -196,6 +216,7 @@ export function EpisodeChip({
           ) : null}
         </Link>
       </ContextMenu.Trigger>
+      </SummaryTooltip>
       <AnimatePresence>
         {/* `forceMount` on both Portal and Content hands the actual mount/unmount timing to our
             own AnimatePresence instead of Radix's default (instant show/hide) - same "no `scale`"
@@ -211,6 +232,8 @@ export function EpisodeChip({
                 transition={{ type: "spring", stiffness: 500, damping: 45 }}
                 className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
               >
+                {/* The phone has no hover: a long press shows the episode's story above what can be done with it. */}
+                {isMobile && summary && <p className="max-h-40 overflow-y-auto border-b border-border px-3.5 py-2.5 text-xs leading-relaxed text-text/75">{summary}</p>}
                 {(downloading || paused || queued) ? (
                   <>
                     {!queued && (
@@ -323,4 +346,21 @@ function DownloadQualityItems({ sourceId, animeId, groupId, episode, animeTitle,
       </ContextMenu.Item>
     ))}
   </>;
+}
+
+/** The episode's story beside its row, on hover; the row as it is when there is none. */
+function SummaryTooltip({ summary, children }: { summary: string | null; children: React.ReactElement }) {
+  if (!summary) return children;
+  return (
+    <Tooltip.Provider delayDuration={450} skipDelayDuration={150}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="top" align="start" sideOffset={6} collisionPadding={12} className="z-50 max-w-sm rounded-xl border border-border bg-app-popover px-3.5 py-2.5 text-xs leading-relaxed text-text/85 shadow-2xl">
+            <span className="line-clamp-8">{summary}</span>
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
+  );
 }

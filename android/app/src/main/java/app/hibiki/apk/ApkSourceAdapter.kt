@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -66,6 +67,8 @@ class ApkSourceAdapter(
     private val titles = ApkTitleMemory.of(id)
     /** The episodes listed so far, likewise: the page asks for links by episode id alone. */
     private val episodes = ConcurrentHashMap<String, SEpisode>()
+    /** A title's seasons by group id, kept from listing them so one season's episodes can be asked for alone. */
+    private val seasonsByTitle = ConcurrentHashMap<String, Map<String, SAnime>>()
 
     fun info(settings: JSONArray = JSONArray()): JSONObject = JSONObject().apply {
         put("id", id)
@@ -197,7 +200,14 @@ class ApkSourceAdapter(
     private suspend fun episodeList(anime: SAnime): List<SEpisode> =
         source.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true).episodes
 
-    suspend fun playbackGroups(titleId: String): JSONArray {
+    /**
+     * The title's episodes in groups: one group when the title lists episodes, else one per season,
+     * seasons within seasons flattened into one list named by their path ("Season 2 · Part 1"). Ids
+     * follow the position: "season-2", "season-2-1" - what progress and downloads are kept under.
+     * `lazy` lists the seasons without their episodes (`pending`), for the page to ask for one season
+     * at a time (groupEpisodes); a title that lists episodes directly always comes with them.
+     */
+    suspend fun playbackGroups(titleId: String, lazy: Boolean = false): JSONArray {
         // The details tell whether the title lists seasons or episodes directly.
         val fetchType = fetchTypes[titleId] ?: guarded("details") { details(titles.get(titleId)) }.let { details ->
             titles.remember(titleId, details, opened = true)
@@ -205,14 +215,19 @@ class ApkSourceAdapter(
         }
         val anime = titles.get(titleId)
         if (fetchType == FetchType.Seasons) {
-            val seasons = guarded("season list") { source.getAnimeSeasonUpdate(anime, emptyList(), fetchDetails = false, fetchSeasons = true).seasons }
+            val seasons = guarded("season list") { seasonsOf(anime, "season", null, 0) }
+            seasonsByTitle[titleId] = seasons.associate { it.id to it.season }
+            if (lazy) {
+                return JSONArray(seasons.map { season ->
+                    JSONObject().put("id", season.id).put("title", season.title).put("episodes", JSONArray()).put("pending", true)
+                })
+            }
             val groups = coroutineScope {
-                seasons.mapIndexed { index, season ->
+                seasons.map { season ->
                     async {
-                        val episodes = toEpisodes(guarded("episode list") { episodeList(season) })
+                        val episodes = toEpisodes(guarded("episode list") { episodeList(season.season) })
                         if (episodes.length() == 0) return@async null
-                        val title = runCatching { season.title }.getOrNull()?.takeIf(String::isNotBlank) ?: "Season ${index + 1}"
-                        JSONObject().put("id", "season-${index + 1}").put("title", title).put("episodes", episodes)
+                        JSONObject().put("id", season.id).put("title", season.title).put("episodes", episodes)
                     }
                 }.awaitAll().filterNotNull()
             }
@@ -220,7 +235,30 @@ class ApkSourceAdapter(
         }
         val episodes = toEpisodes(guarded("episode list") { episodeList(anime) })
         if (episodes.length() == 0) return JSONArray()
-        return JSONArray().put(JSONObject().put("id", "episodes").put("title", source.name).put("episodes", episodes))
+        return JSONArray().put(JSONObject().put("id", EPISODES_GROUP).put("title", source.name).put("episodes", episodes))
+    }
+
+    /** One group's episodes, for a page that listed the groups lazily. */
+    suspend fun groupEpisodes(titleId: String, groupId: String): JSONArray {
+        if (groupId == EPISODES_GROUP) return toEpisodes(guarded("episode list") { episodeList(titles.get(titleId)) })
+        val season = seasonsByTitle[titleId]?.get(groupId)
+            ?: run { playbackGroups(titleId, lazy = true); seasonsByTitle[titleId]?.get(groupId) }
+            ?: throw ApkSourceException("${source.name} lists no $groupId for this title")
+        return toEpisodes(guarded("episode list") { episodeList(season) })
+    }
+
+    private data class Season(val id: String, val title: String, val season: SAnime)
+
+    /** The seasons under `anime`, and under any of them that lists seasons again, in order. */
+    private suspend fun seasonsOf(anime: SAnime, idPrefix: String, titlePrefix: String?, depth: Int): List<Season> {
+        val seasons = source.getAnimeSeasonUpdate(anime, emptyList(), fetchDetails = false, fetchSeasons = true).seasons
+        return seasons.flatMapIndexed { index, season ->
+            val id = "$idPrefix-${index + 1}"
+            val own = runCatching { season.title }.getOrNull()?.takeIf(String::isNotBlank) ?: "Season ${index + 1}"
+            val title = titlePrefix?.let { "$it · $own" } ?: own
+            val nested = depth < MAX_SEASON_DEPTH && runCatching { season.fetch_type }.getOrNull() == FetchType.Seasons
+            if (nested) seasonsOf(season, id, title, depth + 1) else listOf(Season(id, title, season))
+        }
     }
 
     suspend fun playerLinks(titleId: String?, episodeId: String): JSONArray {
@@ -272,6 +310,9 @@ class ApkSourceAdapter(
 
     private suspend fun playable(videos: List<HostedVideo>, startedAt: Long): JSONArray {
         val links = coroutineScope { videos.map { hosted -> async { toPlayerLinks(hosted) } }.awaitAll() }.flatten()
+        if (links.isEmpty() && videos.isNotEmpty() && videos.all { isTorrent(it.video.videoUrl.ifBlank { it.video.url }) }) {
+            throw ApkSourceException("${source.name} offers only torrents, which the app cannot play")
+        }
         if (links.isEmpty()) {
             // Extensions swallow their own network errors and return nothing; the client kept them.
             val cause = NetworkFailureLog.summary(startedAt)
@@ -311,8 +352,19 @@ class ApkSourceAdapter(
                 put("ratings", JSONArray().put(JSONObject().put("source", SCORE_LINE_SOURCE).put("value", score)))
             }
             put("genres", JSONArray(anime.getGenres().orEmpty()))
+            val background = runCatching { anime.background_url }.getOrNull()?.takeIf(String::isNotBlank)
+            put("backdropUrl", ApkImageProxy.wrap(id, background) ?: JSONObject.NULL)
+            put("studios", JSONArray(studiosOf(anime)))
         }
     }
+
+    /** Who made it, as the source names them: the author and the artist fields, which anime sources fill with studios. */
+    private fun studiosOf(anime: SAnime): List<String> =
+        listOfNotNull(runCatching { anime.author }.getOrNull(), runCatching { anime.artist }.getOrNull())
+            .flatMap { it.split(',') }
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinctBy(String::lowercase)
 
     /**
      * The score some extensions put into the description as text: five stars, filled to the score
@@ -335,13 +387,20 @@ class ApkSourceAdapter(
         val out = JSONArray()
         list.forEachIndexed { index, episode ->
             val url = runCatching { episode.url }.getOrNull()?.takeIf(String::isNotBlank) ?: return@forEachIndexed
-            val number = episode.episode_number.toDouble().takeIf { it.isFinite() && it >= 0.0 } ?: (index + 1).toDouble()
+            // Aniyomi sources list the newest first, and say -1 for a number they do not know: counted
+            // from the end, so a new episode takes the next number instead of renumbering all the others.
+            val number = episode.episode_number.toDouble().takeIf { it.isFinite() && it >= 0.0 } ?: (list.size - index).toDouble()
             val name = runCatching { episode.name }.getOrNull()?.takeIf(String::isNotBlank)
             episodes[url] = episode.remembered(number, name)
             out.put(JSONObject().apply {
                 put("id", url)
                 put("number", number)
                 put("title", name ?: JSONObject.NULL)
+                episode.date_upload.takeIf { it > 0L }?.let { put("airedAt", it) }
+                if (runCatching { episode.fillermark }.getOrDefault(false)) put("filler", true)
+                runCatching { episode.scanlator }.getOrNull()?.trim()?.takeIf(String::isNotEmpty)?.let { put("team", it) }
+                runCatching { episode.summary }.getOrNull()?.trim()?.takeIf(String::isNotEmpty)?.let { put("summary", it) }
+                ApkImageProxy.wrap(id, runCatching { episode.preview_url }.getOrNull()?.takeIf(String::isNotBlank))?.let { put("previewUrl", it) }
             })
         }
         return out
@@ -354,8 +413,9 @@ class ApkSourceAdapter(
         val video = hosted.video
         val directUrl = video.videoUrl.takeIf(String::isNotBlank)
         val url = directUrl ?: video.url
-        if (url.isBlank()) return emptyList()
-        val headers = video.headers?.toMultimap()?.mapValues { (_, values) -> values.joinToString(", ") }.orEmpty()
+        if (url.isBlank() || isTorrent(url)) return emptyList()
+        // A header value must be ASCII on the wire; sources put raw page addresses (Arabic, Cyrillic) in Referer.
+        val headers = video.headers?.toMultimap()?.mapValues { (_, values) -> asciiHeaderValue(values.joinToString(", ")) }.orEmpty()
         val link = JSONObject().apply {
             put("url", url)
             // Aniyomi video URLs are streams, not embed pages; only a page URL the source never resolved is an embed.
@@ -389,6 +449,22 @@ class ApkSourceAdapter(
         }
     }
 
+    private fun isTorrent(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return lower.startsWith("magnet:") || lower.substringBefore('?').substringBefore('#').endsWith(".torrent")
+    }
+
+    /** Non-ASCII characters percent-encoded as UTF-8, which is what a browser sends for such an address. */
+    private fun asciiHeaderValue(value: String): String {
+        if (value.all { it in ' '..'~' || it == '\t' }) return value
+        return buildString {
+            value.forEach { char ->
+                if (char in ' '..'~' || char == '\t') append(char)
+                else char.toString().toByteArray(Charsets.UTF_8).forEach { append('%').append("%02X".format(it.toInt() and 0xFF)) }
+            }
+        }
+    }
+
     /** Track names as the source gives them, numbered where two share one. */
     private fun audioTrackNames(tracks: List<Track>): List<String> {
         val seen = mutableMapOf<String, Int>()
@@ -413,7 +489,10 @@ class ApkSourceAdapter(
     }
 
     private suspend fun sniffType(url: String, headers: Map<String, String>): String {
-        val request = Request.Builder().url(url).header("Range", "bytes=0-255").apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+        // A URL or header OkHttp refuses is no reason to lose the video: it is played as a plain stream.
+        val request = runCatching {
+            Request.Builder().url(url).header("Range", "bytes=0-255").apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+        }.getOrElse { return "DIRECT_MP4" }
         return withTimeoutOrNull(SNIFF_TIMEOUT_MS) {
             runCatching {
                 NetworkHelper.instance().client.newCall(request).await().use { response ->
@@ -536,6 +615,12 @@ class ApkSourceAdapter(
             throw ApkSourceException("${source.name} needs something the app does not provide: ${error.message ?: error.javaClass.simpleName}", error)
         } catch (error: StackOverflowError) {
             throw ApkSourceException("${source.name} overflowed the stack during $operation", error)
+        } catch (error: Exception) {
+            // "Open the source in WebView" is Aniyomi's way to send the person to the site; here that is the
+            // site window, which the application offers for an error that names the page.
+            val site = baseUrl
+            if (site == null || error.message?.contains("WebView", ignoreCase = true) != true) throw error
+            throw ApkSourceException(NetworkFailureLog.withPage(error.message!!, NetworkFailureLog.Page(0, site, 200, null)), error)
         } finally {
             work.cancel()
         }
@@ -562,8 +647,20 @@ class ApkSourceAdapter(
         private const val SCORE_LINE_SOURCE = "MAL"
         private val SCORE_LINE = Regex("[\u2605\u2606]{5}\\s+(\\d+(?:\\.\\d+)?)")
         private const val MAX_RELATED = 24
+        /** The group of a title that lists its episodes directly. */
+        const val EPISODES_GROUP = "episodes"
+        /** How deep seasons within seasons are followed; a source that nests further is cut off there. */
+        private const val SOURCE_THREAD_STACK_BYTES = 16L * 1024 * 1024
+        private const val MAX_SEASON_DEPTH = 3
         private val MEDIA_EXTENSIONS = listOf(".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ts", ".flv")
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        /**
+         * Source calls run on threads with a deep stack: extensions parse whole pages recursively (jsoup,
+         * kotlinx.serialization), which overflows the JVM's default 512 KB-1 MB on big catalog pages.
+         */
+        private val sourceThreads = java.util.concurrent.Executors.newCachedThreadPool { runnable ->
+            Thread(null, runnable, "apk-source", SOURCE_THREAD_STACK_BYTES).apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        private val scope = CoroutineScope(SupervisorJob() + sourceThreads)
 
         private fun formatNumber(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 

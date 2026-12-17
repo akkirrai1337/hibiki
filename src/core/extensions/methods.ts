@@ -5,6 +5,8 @@ export type ExtensionMethod =
   | "getById"
   | "getTitleExtras"
   | "getPlaybackGroups"
+  // One group's episodes, for a source that lists its groups lazily (an APK source's seasons).
+  | "getGroupEpisodes"
   | "getPlayerLinks"
   | "getSettings"
   // One player of an episode opened on its own, asked of an APK source only: how a built-in

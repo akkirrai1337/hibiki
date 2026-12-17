@@ -89,6 +89,8 @@ describe("apkSourcesPort", () => {
     await port.call("apk:5", "latest", [10]);
     await port.call("apk:5", "getById", ["/title/1"]);
     await port.call("apk:5", "getPlaybackGroups", ["/title/1"]);
+    await port.call("apk:5", "getPlaybackGroups", ["/title/1", { lazy: true }]);
+    await port.call("apk:5", "getGroupEpisodes", ["/title/1", "season-2-1"]);
     await port.call("apk:5", "getPlayerLinks", ["/title/1", "episodes", "/ep/3"]);
     await port.call("apk:5", "getSettings", []);
     await port.call("apk:5", "readSettings", []);
@@ -98,7 +100,9 @@ describe("apkSourcesPort", () => {
       ["/source/apk%3A5/search", { request: { query: "naruto" } }],
       ["/source/apk%3A5/latest", { limit: 10 }],
       ["/source/apk%3A5/getById", { id: "/title/1" }],
-      ["/source/apk%3A5/playbackGroups", { titleId: "/title/1" }],
+      ["/source/apk%3A5/playbackGroups", { titleId: "/title/1", lazy: false }],
+      ["/source/apk%3A5/playbackGroups", { titleId: "/title/1", lazy: true }],
+      ["/source/apk%3A5/groupEpisodes", { titleId: "/title/1", groupId: "season-2-1" }],
       ["/source/apk%3A5/playerLinks", { titleId: "/title/1", episodeId: "/ep/3" }],
       ["/source/apk%3A5/filterCatalog", {}],
       ["/source/apk%3A5/readSettings", {}],

@@ -101,6 +101,7 @@ internal object NetworkFailureLog {
             throw cancelled
         } catch (error: Throwable) {
             challengeIn(error)?.let { throw it }
+            if (error.message?.contains(PAGE_MARKER) == true) throw error
             val page = lastPage(startedAt) ?: throw error
             throw ApkSourceException(withPage(error.message ?: error.javaClass.simpleName, page), error)
         }

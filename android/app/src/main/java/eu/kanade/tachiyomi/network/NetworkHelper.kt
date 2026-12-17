@@ -27,7 +27,21 @@ class NetworkHelper(context: Context) {
     /** Shared with the WebView, so a solved Cloudflare challenge also serves OkHttp. Falls back to memory. */
     val cookieJar: CookieJar by lazy { runCatching { AndroidCookieJar() }.getOrElse { MemoryCookieJar() } }
 
+    /**
+     * Calls made with enqueue (the Rx and coroutine helpers extensions use) parse their response on
+     * OkHttp's own threads, so those get the deep stack source calls have: a catalog page through a
+     * recursive regex or jsoup walk overflows the JVM's default stack.
+     */
+    private val dispatcher by lazy {
+        okhttp3.Dispatcher(
+            java.util.concurrent.ThreadPoolExecutor(0, Int.MAX_VALUE, 60, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue()) { runnable ->
+                Thread(null, runnable, "okhttp-source", DEEP_STACK_BYTES).apply { isDaemon = true }
+            },
+        )
+    }
+
     private fun clientBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
+        .dispatcher(dispatcher)
         .cookieJar(cookieJar)
         .dns(FallbackDns())
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -73,6 +87,8 @@ class NetworkHelper(context: Context) {
     }.getOrDefault(FALLBACK_USER_AGENT)
 
     companion object {
+        private const val DEEP_STACK_BYTES = 16L * 1024 * 1024
+
         @Volatile
         private var sharedInstance: NetworkHelper? = null
 

@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
  *   POST /trust        {packageName, fingerprint}
  *   POST /uninstall    {packageName}
  *   POST /clearance    {url, userAgent, cookies}   what a passed Cloudflare check earned
- *   POST /source/<id>/<method>  {…}        search, latest, getById, playbackGroups, playerLinks, hosterLinks,
+ *   POST /source/<id>/<method>  {…}        search, latest, getById, playbackGroups, groupEpisodes, playerLinks, hosterLinks,
  *                                          filterCatalog, readSettings, writeSetting
  *   GET  /image?s=<source>&u=<url>        a picture fetched the way the source fetches
  *   GET  /icon?p=<package>                an extension's icon
@@ -104,6 +104,11 @@ class Server(private val host: ApkHost, private val token: String, private val p
         } catch (error: Throwable) {
             var cause: Throwable = error
             if (error is java.lang.reflect.InvocationTargetException && error.cause != null) cause = error.cause!!
+            // Where a failing call broke, for the application's log: the message alone rarely names the culprit.
+            // Rx wraps the real error and hangs the value it was emitting last in the chain.
+            val origin = generateSequence(cause) { it.cause }.lastOrNull { !it.javaClass.name.startsWith("rx.exceptions.") } ?: cause
+            System.err.println("call failed: ${origin.javaClass.name}: ${origin.message}\n" +
+                origin.stackTrace.take(TRACE_FRAMES).joinToString("\n") { "  at $it" })
             reply(exchange, if (error is IllegalArgumentException || error is org.json.JSONException) 400 else 500,
                 JSONObject().put("error", cause.message ?: cause.javaClass.simpleName))
         }
@@ -117,7 +122,8 @@ class Server(private val host: ApkHost, private val token: String, private val p
             "search" -> items(NetworkFailureLog.explaining { adapter.search(body.optJSONObject("request") ?: JSONObject()) })
             "latest" -> items(NetworkFailureLog.explaining { adapter.latest(body.optInt("limit", 24)) })
             "getById" -> NetworkFailureLog.explaining { adapter.getById(body.getString("id")) }
-            "playbackGroups" -> items(NetworkFailureLog.explaining { adapter.playbackGroups(body.getString("titleId")) })
+            "playbackGroups" -> items(NetworkFailureLog.explaining { adapter.playbackGroups(body.getString("titleId"), body.optBoolean("lazy", false)) })
+            "groupEpisodes" -> items(NetworkFailureLog.explaining { adapter.groupEpisodes(body.getString("titleId"), body.getString("groupId")) })
             "playerLinks" -> items(NetworkFailureLog.explaining { adapter.playerLinks(body.optString("titleId").ifEmpty { null }, body.getString("episodeId")) })
             "hosterLinks" -> items(NetworkFailureLog.explaining {
                 adapter.hosterLinks(body.getString("url"), body.getString("name"), if (body.isNull("episodeId")) null else body.getString("episodeId"))
@@ -212,5 +218,6 @@ class Server(private val host: ApkHost, private val token: String, private val p
 
     companion object {
         const val TOKEN_HEADER = "X-Hibiki-Token"
+        private const val TRACE_FRAMES = 12
     }
 }

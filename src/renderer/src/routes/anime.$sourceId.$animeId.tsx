@@ -7,7 +7,7 @@ import { AnimatePresence } from "motion/react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { hibiki } from "@/lib/hibiki";
 import { withKnownPoster } from "@/lib/listedTitles";
-import { usePlaybackGroups } from "@/lib/playbackGroups";
+import { usePendingGroup, usePlaybackGroups } from "@/lib/playbackGroups";
 import { EPISODES_FRESH_MS, titleQueryOptions } from "@/lib/titleQuery";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { useTitleExtras } from "@/lib/titleExtras";
@@ -108,7 +108,8 @@ function AnimeDetailPage() {
   // out as muddy blotches under the episodes.
   const tint = usePosterTint(isMobile || backgroundTheme ? null : anime?.posterUrl);
   const groups = groupsQuery.data ?? [];
-  const activeGroup = groups.find((g) => g.id === requestedGroupId) ?? groups[0];
+  const openGroup = usePendingGroup(sourceId, animeId, groups.find((g) => g.id === requestedGroupId) ?? groups[0], EPISODES_FRESH_MS);
+  const activeGroup = openGroup.group;
   const setActiveGroupId = (id: string) => navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, search: { group: id }, replace: true });
   const continueTarget = resolveContinue(activeGroup, progressByEpisode, t);
   const episodesNewestFirst = useUiStore((s) => s.episodesNewestFirst);
@@ -200,7 +201,7 @@ function AnimeDetailPage() {
       posterUrl={anime?.posterUrl}
       posterVariants={anime?.posterVariants}
       themedBackground={!!backgroundTheme}
-      backdropUrl={titleArt.logo?.background ?? null}
+      backdropUrl={titleArt.logo?.background ?? anime?.backdropUrl ?? null}
       logoUrl={titleArt.logo?.url ?? null}
       siteUrl={anime ? anime.pageUrl || source?.website : undefined}
       bell={bell}
@@ -230,6 +231,8 @@ function AnimeDetailPage() {
         groups={groups}
         activeGroup={activeGroup}
         groupsQuery={groupsQuery}
+        groupLoading={openGroup.loading}
+        groupError={openGroup.error}
         setActiveGroupId={setActiveGroupId}
         continueTarget={continueTarget}
         progressByEpisode={progressByEpisode}
