@@ -117,7 +117,10 @@ if (!app.requestSingleInstanceLock()) {
 // uses, so this must be a writable, per-user location rather than the read-only app bundle.
 const EXTENSIONS_DIR = path.join(app.getPath("userData"), "extensions");
 
-const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+// vite-plugin-electron always reports a loopback dev server as "localhost", which Chromium on
+// Windows can resolve to IPv4 while the server sits on IPv6 (or vice versa) - pin the address the
+// dev server actually binds (see server.host in vite.config.ts) instead.
+const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL?.replace("localhost", "127.0.0.1");
 
 let mainWindow: BrowserWindow | null = null;
 // Set only when a deep link arrives before the renderer is ready to receive it (a cold start, or
