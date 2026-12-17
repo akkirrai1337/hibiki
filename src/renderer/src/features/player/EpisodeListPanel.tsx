@@ -1,73 +1,137 @@
 // The in-player episode picker (panel + loading skeleton).
 import type { TFunction } from "i18next";
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
 import { Check } from "lucide-react";
-import type { Episode } from "@shared/types";
+import type { Episode, WatchProgress } from "@shared/types";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/dateFormat";
+import { GENERIC_EPISODE_TITLE } from "@/features/title/episodes/EpisodeChip";
 
 // The episode picker's own panel - a plain scrollable list rather than the settings menu's
-// drill-down, since there's only ever this one page of it. Numbered rows (not just titles) so a
-// title-less episode ("Episode 7" everywhere) is still distinguishable at a glance.
-export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, t }: {
+// drill-down, since there's only ever this one page of it. Each row: the number large, the title
+// (or "Episode N" without one), and a line of what is known about it - where you are in it, when
+// it came out, filler. Watched ones step back, a started one shows how far, the one playing is
+// lit. Rows are all one height: the list is windowed (useEpisodeWindow) by one measured row.
+export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, progress, t }: {
   episodes: Episode[];
   currentEpisodeId: string | undefined;
   onSelect: (episodeId: string) => void;
   title: string;
+  /** Saved progress by episode id; empty while it loads. */
+  progress: ReadonlyMap<string, WatchProgress>;
   t: TFunction;
 }) {
   const range = useEpisodeWindow(episodes.length, "player", episodes.findIndex(ep => ep.id === currentEpisodeId));
   const listRef = useRef<HTMLDivElement>(null);
+  // A picture column only when the source gives pictures at all; then every row keeps the slot.
+  const withPreviews = episodes.some((episode) => episode.previewUrl);
   // Opens already scrolled to wherever you actually are, not the top of a list that can run into
-  // the hundreds - this mounts fresh every time the panel opens (see episodeListOpen below), so
-  // there's no stale scroll position to worry about carrying over from a previous open.
-  // useLayoutEffect, not useEffect, so this happens before the panel's first paint instead of as a
-  // visible jump right after it.
+  // the hundreds - this mounts fresh every time the panel opens, so there's no stale scroll
+  // position to carry over. useLayoutEffect, so it happens before the first paint, not as a jump.
   // Only the list's own vertical scroller moves: scrollIntoView would also scroll every ancestor,
-  // and on the phone the panel mounts still slid off to the right, so it scrolled the whole
-  // (overflow-hidden) player sideways for a moment - the jerk when the episode list opened.
+  // the (overflow-hidden) player included.
   useLayoutEffect(() => {
     if (range.enabled) return;
     const item = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
     let box = item?.parentElement ?? null;
     // The first box that actually scrolls: on the phone the list has no height cap of its own and
-    // the whole side panel scrolls instead.
+    // the whole window scrolls instead.
     while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
     if (!item || !box) return;
     const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
     box.scrollTop += offset - (box.clientHeight - item.offsetHeight) / 2;
   }, []);
-  return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <div className="px-2.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
-    <div ref={listRef} className="max-h-72 overflow-y-auto mobile:max-h-none">
+  return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
+    <div className="flex items-baseline gap-2 px-2.5 py-1.5 mobile:py-2.5">
+      <span className="text-sm font-semibold text-white mobile:text-base">{title}</span>
+      <span className="text-xs font-medium tabular-nums text-white/40 mobile:text-sm">{episodes.length}</span>
+    </div>
+    <div ref={listRef} className="max-h-96 overflow-y-auto mobile:max-h-none">
       <div ref={range.ref} style={range.style}>
-        {episodes.slice(range.start, range.end).map((episode) => {
-          const selected = episode.id === currentEpisodeId;
-          return (
-            <button
-              key={episode.id}
-              data-selected={selected}
-              onClick={() => onSelect(episode.id)}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] transition-colors",
-                selected ? "text-white" : "text-zinc-200 hover:bg-white/6",
-              )}
-            >
-              <span className="truncate">{episode.title || t("detail.episodeFallback", { number: episode.number })}</span>
-              {selected && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
-            </button>
-          );
-        })}
+        {episodes.slice(range.start, range.end).map((episode) => (
+          <EpisodeRow
+            key={episode.id}
+            episode={episode}
+            current={episode.id === currentEpisodeId}
+            progress={progress.get(episode.id)}
+            withPreview={withPreviews}
+            onSelect={onSelect}
+            t={t}
+          />
+        ))}
       </div>
     </div>
   </div>;
 });
 
+function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
+  episode: Episode;
+  current: boolean;
+  progress: WatchProgress | undefined;
+  withPreview: boolean;
+  onSelect: (episodeId: string) => void;
+  t: TFunction;
+}) {
+  const { i18n } = useTranslation();
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const watched = !current && (progress?.watched ?? false);
+  const percent = !progress?.watched && progress && progress.durationMs > 0 ? Math.min(100, (progress.positionMs / progress.durationMs) * 100) : 0;
+  const name = episode.title && !GENERIC_EPISODE_TITLE.test(episode.title.trim()) ? episode.title : t("detail.episodeFallback", { number: episode.number });
+  const aired = episode.airedAt ? formatDate(episode.airedAt, i18n.language, { day: "numeric", month: "short", year: "numeric" }) : null;
+  const status = current ? t("watch.player.nowPlaying")
+    : watched ? t("detail.episodeStatus.watched")
+    : percent >= 1 ? t("detail.episodeStatus.progress", { percent: Math.round(percent) })
+    : null;
+  const preview = episode.previewUrl && !previewFailed ? episode.previewUrl : null;
+  return (
+    <button
+      data-selected={current}
+      onClick={() => onSelect(episode.id)}
+      className={cn(
+        "relative flex h-14 w-full items-center gap-3 rounded-xl px-2.5 text-left transition-colors mobile:h-16",
+        current ? "bg-white/9" : "hover:bg-white/6 active:bg-white/8",
+      )}
+    >
+      {current && <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-accent" />}
+      <span className={cn(
+        "w-8 shrink-0 text-right text-lg font-semibold tabular-nums mobile:text-xl",
+        current ? "text-accent-text" : watched ? "text-white/30" : "text-white/75",
+      )}>
+        {episode.number}
+      </span>
+      {withPreview && (
+        <span className="relative h-11 w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-white/6 mobile:h-12 mobile:w-[5.25rem]">
+          {preview && <img src={preview} alt="" loading="lazy" onError={() => setPreviewFailed(true)} className={cn("h-full w-full object-cover", watched && "opacity-45")} />}
+          {percent >= 1 && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black/50"><span className="block h-full bg-accent" style={{ width: `${percent}%` }} /></span>}
+        </span>
+      )}
+      <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={cn("truncate text-sm font-medium mobile:text-[15px]", current ? "text-white" : watched ? "text-white/45" : "text-zinc-100")}>{name}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/45 mobile:text-[13px]">
+          {watched && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />}
+          {status && <span className={cn("shrink-0", current && "font-semibold text-accent-text")}>{status}</span>}
+          {status && aired && <span aria-hidden="true">·</span>}
+          {aired && <span className="truncate">{aired}</span>}
+          {episode.filler && <span className="shrink-0 rounded px-1.5 py-px text-[11px] font-semibold text-amber-300/90 ring-1 ring-inset ring-amber-300/30">{t("detail.filler")}</span>}
+        </span>
+        {/* Started and not finished: how far, under the text when there is no picture to carry it. */}
+        {!withPreview && percent >= 1 && (
+          <span className="absolute -bottom-1.5 left-0 h-[3px] w-24 overflow-hidden rounded-full bg-white/12">
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 export function EpisodeListSkeleton({ title }: { title: string }) {
-  return <div className="w-72 p-1.5 mobile:w-full mobile:p-2">
-    <div className="px-2.5 py-1.5 text-sm font-semibold text-white">{title}</div>
+  return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
+    <div className="px-2.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
     <div className="space-y-1.5 p-1">
-      {Array.from({ length: 7 }, (_, index) => <div key={index} className="h-8 animate-shimmer rounded-lg" />)}
+      {Array.from({ length: 7 }, (_, index) => <div key={index} className="h-12 animate-shimmer rounded-xl" />)}
     </div>
   </div>;
 }

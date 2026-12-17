@@ -284,7 +284,8 @@
       "upscaleSteppedLight": "Too heavy for this device: enhancement switched to Light",
       "upscaleSteppedOff": "Too heavy for this device: enhancement turned off",
       "upscaleFailed": "Picture enhancement didn't start on this device",
-      "fillToggle": "Fill"
+      "fillToggle": "Fill",
+      "nowPlaying": "Now playing"
     },
     "settings": {
       "speed": "Speed",

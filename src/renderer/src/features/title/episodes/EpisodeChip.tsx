@@ -13,7 +13,7 @@ import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFa
 import type { DownloadProgress, Episode, WatchProgress } from "@shared/types";
 import { startDownloads, useDownloadOptions, type DownloadVariant } from "../download/useDownloadOptions";
 
-const GENERIC_EPISODE_TITLE = /^(эпизод|серия|серія|episode|ep\.?)\s*\d+$/i;
+export const GENERIC_EPISODE_TITLE = /^(эпизод|серия|серія|episode|ep\.?)\s*\d+$/i;
 
 export function EpisodeChip({
   sourceId,

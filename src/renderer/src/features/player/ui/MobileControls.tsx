@@ -53,9 +53,10 @@ export function MobileQuickActions({ openEpisodes, dub, subtitlesOn, toggleSubti
   return (
     <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
       {openEpisodes && <QuickPill icon={ListVideo} label={t("detail.episodes")} onClick={openEpisodes} iconOnly />}
-      {dub && <QuickPill icon={Mic} label={dub.title} onClick={dub.open} />}
       {toggleSubtitles && <QuickPill icon={Captions} label={t("watch.settings.subtitles")} onClick={toggleSubtitles} active={subtitlesOn} iconOnly />}
       <QuickPill icon={videoFill ? Shrink : Expand} label={t("watch.player.fillToggle")} onClick={toggleFill} active={videoFill} iconOnly />
+      {/* Last: the one with words closes the row after the round icons. */}
+      {dub && <QuickPill icon={Mic} label={dub.title} onClick={dub.open} />}
     </div>
   );
 }

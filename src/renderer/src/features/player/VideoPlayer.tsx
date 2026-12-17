@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
-import type { Episode, PlayerLink, VideoSegment } from "@shared/types";
+import type { Episode, PlayerLink, VideoSegment, WatchProgress } from "@shared/types";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -108,6 +108,8 @@ interface VideoPlayerProps {
   episodes?: Episode[];
   currentEpisodeId?: string;
   onSelectEpisode?: (episodeId: string) => void;
+  /** Saved progress by episode id, for the episode list: watched, how far, which is playing. */
+  episodeProgress?: ReadonlyMap<string, WatchProgress>;
   // Set for a few seconds right when the streak count just went up mid-episode - see StreakToast.
   streakToast?: { current: number; best: number } | null;
   // Set for a few seconds right after handlePlaybackFailure silently swaps to a fallback link - see
@@ -117,7 +119,9 @@ interface VideoPlayerProps {
 }
 
 
-export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, streakToast, playerSwitchToast }: VideoPlayerProps) {
+const NO_PROGRESS: ReadonlyMap<string, WatchProgress> = new Map();
+
+export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, episodeProgress, streakToast, playerSwitchToast }: VideoPlayerProps) {
   const { t } = useTranslation();
   // Held in a ref, deliberately not read as a prop from inside the effects below. Both the source
   // setup and the media-element wiring would otherwise have to list it as a dependency, and the
@@ -399,6 +403,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         episodes={episodes}
         currentEpisodeId={currentEpisodeId}
         onSelect={selectEpisode}
+        progress={episodeProgress ?? NO_PROGRESS}
         title={t("detail.episodes")}
         t={t}
       />;

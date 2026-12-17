@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
 import { isMobile } from "@/lib/mobile";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { isGenericDubTitle } from "@/lib/dubTitle";
@@ -54,6 +54,10 @@ function WatchRoute() {
 function WatchPage() {
   const { t } = useTranslation();
   const { sourceId, animeId, groupId, episodeId } = Route.useParams();
+  // Every episode's saved progress, for the player's episode list - the same query the title page
+  // keeps, refreshed by the invalidation below as this episode's progress is saved.
+  const allProgressQuery = useQuery({ queryKey: ["progress-all", sourceId, animeId], queryFn: () => hibiki.progress.listForAnime(sourceId, animeId) });
+  const episodeProgress = useMemo(() => new Map((allProgressQuery.data ?? []).map((p) => [p.episodeId, p])), [allProgressQuery.data]);
   useEffect(() => {
     // Connections to last time's stream and player hosts open while this episode's links are
     // still being found, rather than after (lib/preconnect.ts).
@@ -194,6 +198,7 @@ function WatchPage() {
           episodes={group?.episodes}
           currentEpisodeId={episodeId}
           onSelectEpisode={goToEpisode}
+          episodeProgress={episodeProgress}
           streakToast={streakToast}
           playerSwitchToast={playerSwitchToast}
         />
