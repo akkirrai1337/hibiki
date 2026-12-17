@@ -34,6 +34,11 @@ export function normalizeTitleForMatch(value: string): string {
 // Tags a source appends for its own catalog - a dub/uncensored marker, a disambiguating format -
 // which no tracker has ever heard of and which stop its search from finding the show at all.
 const SOURCE_TAGS = /\s*[([][^)\]]*[)\]]\s*$/;
+
+/** A source's name without the tag it appends for its own catalog ("Jujutsu Kaisen (TV)"). */
+export function withoutSourceTag(name: string): string {
+  return name.replace(SOURCE_TAGS, "").trim() || name;
+}
 const TRAILING_SEASON = /\s+(?:season\s+\d+|\d+(?:st|nd|rd|th)\s+season|part\s+\d+)$/i;
 
 /** The names a source title is known by on a tracker. Not russianName: no tracker holds Russian

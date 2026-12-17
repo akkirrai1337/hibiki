@@ -105,7 +105,9 @@ function MigrationDialog({ sources, onClose }: { sources: LegacySource[]; onClos
     try {
       setReport(await hibiki.sources.migration.apply(source.id, targetId, pairs));
       setStep("done");
-      await queryClient.invalidateQueries();
+      // Everything showing these titles, but not the list of old sources: emptied, it would close this
+      // window before the report is read. "Done" refreshes it.
+      await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== LEGACY_KEY[0] });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -246,6 +248,7 @@ function MatchRow({ row, targetId, onChange }: { row: Row; targetId: string; onC
                   onChange={(id) => onChange({ target: picks.find((anime) => anime.id === id) ?? null })}
                   placeholder={t("migration.dontMove")}
                   className="w-full"
+                  floating
                 />
               )}
               {!row.target && (

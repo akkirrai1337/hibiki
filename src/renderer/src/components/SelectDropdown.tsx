@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -31,16 +32,19 @@ function OptionContent({ option }: { option: SelectDropdownOption }) {
  * follow the app's own theme at all: on a dark theme with a light OS popup style, its default text
  * color reads as near-invisible against the (also default, uncontrollable) light popup background.
  */
-export function SelectDropdown({ options, value, onChange, placeholder, disabled, className }: {
+export function SelectDropdown({ options, value, onChange, placeholder, disabled, className, floating }: {
   options: SelectDropdownOption[];
   value: string;
   onChange: (id: string) => void;
   placeholder: string;
   disabled?: boolean;
   className?: string;
+  /** Drawn over the whole window rather than inside its parent: for a dropdown in a scrolling list,
+   * which would otherwise cut the open list off at its edge. Closes when the page scrolls. */
+  floating?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [placement, setPlacement] = useState<{ direction: "down" | "up"; maxHeight: number }>({ direction: "down", maxHeight: DROPDOWN_MAX_HEIGHT });
+  const [placement, setPlacement] = useState<{ direction: "down" | "up"; maxHeight: number; rect?: DOMRect }>({ direction: "down", maxHeight: DROPDOWN_MAX_HEIGHT });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const active = options.find((o) => o.id === value);
@@ -51,9 +55,18 @@ export function SelectDropdown({ options, value, onChange, placeholder, disabled
       if (e.target instanceof Node && (buttonRef.current?.contains(e.target) || panelRef.current?.contains(e.target))) return;
       setOpen(false);
     };
+    // A floating list stays where the button was: once that moves, it closes instead.
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
-    return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
-  }, [open]);
+    if (floating) window.addEventListener("scroll", onScroll, { capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      window.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, [open, floating]);
 
   const toggleOpen = () => {
     if (disabled) return;
@@ -64,7 +77,7 @@ export function SelectDropdown({ options, value, onChange, placeholder, disabled
         const spaceAbove = rect.top - DROPDOWN_VIEWPORT_MARGIN;
         const direction = spaceBelow >= 160 || spaceBelow >= spaceAbove ? "down" : "up";
         const available = direction === "down" ? spaceBelow : spaceAbove;
-        setPlacement({ direction, maxHeight: Math.max(120, Math.min(DROPDOWN_MAX_HEIGHT, available)) });
+        setPlacement({ direction, maxHeight: Math.max(120, Math.min(DROPDOWN_MAX_HEIGHT, available)), rect });
       }
     }
     setOpen((v) => !v);
@@ -82,7 +95,8 @@ export function SelectDropdown({ options, value, onChange, placeholder, disabled
         {active ? <OptionContent option={active} /> : <span className="truncate">{placeholder}</span>}
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} strokeWidth={2} />
       </button>
-      <AnimatePresence>
+      {(() => {
+        const list = <AnimatePresence>
         {open && (
           <motion.div
             ref={panelRef}
@@ -90,10 +104,19 @@ export function SelectDropdown({ options, value, onChange, placeholder, disabled
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: placement.direction === "down" ? -4 : 4 }}
             transition={{ type: "spring", stiffness: 500, damping: 45 }}
-            style={{ maxHeight: placement.maxHeight }}
+            style={floating && placement.rect
+              ? {
+                  maxHeight: placement.maxHeight,
+                  left: placement.rect.left,
+                  width: placement.rect.width,
+                  ...(placement.direction === "down" ? { top: placement.rect.bottom + 4 } : { bottom: window.innerHeight - placement.rect.top + 4 }),
+                }
+              : { maxHeight: placement.maxHeight }}
             className={cn(
-              "absolute left-0 right-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl border border-border bg-surface shadow-2xl",
-              placement.direction === "down" ? "top-[calc(100%+4px)]" : "bottom-[calc(100%+4px)]",
+              "overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl border border-border bg-surface shadow-2xl",
+              floating
+                ? "fixed z-100"
+                : cn("absolute left-0 right-0 z-50", placement.direction === "down" ? "top-[calc(100%+4px)]" : "bottom-[calc(100%+4px)]"),
             )}
           >
             {options.map((option) => (
@@ -109,7 +132,9 @@ export function SelectDropdown({ options, value, onChange, placeholder, disabled
             ))}
           </motion.div>
         )}
-      </AnimatePresence>
+        </AnimatePresence>;
+        return floating ? createPortal(list, document.body) : list;
+      })()}
     </div>
   );
 }

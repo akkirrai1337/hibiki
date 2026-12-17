@@ -14,7 +14,7 @@ import { isApkSource, type ExtensionRuntime } from "../extensions/runtime";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { requestSync } from "../sync/client";
-import { allNamesOf, pickConfident, scoreMatch, searchQueriesFor, type Comparable } from "../tracking/matching";
+import { allNamesOf, pickConfident, scoreMatch, searchQueriesFor, withoutSourceTag, type Comparable } from "../tracking/matching";
 import { createRepositoriesApi } from "./repositories";
 
 const getDb = () => getPlatform().db.get();
@@ -172,7 +172,8 @@ export function createSourceMigrationApi(runtime: ExtensionRuntime) {
           logger.warn("migration", `search on ${targetId} for "${query}" failed: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      const comparable = (title: AnimeTitle): Comparable => ({ names: allNamesOf(title), year: title.year ?? null, type: title.type ?? null });
+      // A result's names also without the source's own tag: "Jujutsu Kaisen (TV)" is "Jujutsu Kaisen".
+      const comparable = (title: AnimeTitle): Comparable => ({ names: [...new Set(allNamesOf(title).flatMap((name) => [name, withoutSourceTag(name)]))], year: title.year ?? null, type: title.type ?? null });
       for (const title of [...results.values()].filter((t) => t.year == null && scoreMatch({ names }, { names: allNamesOf(t) }) >= 0.7).slice(0, DETAIL_LOOKUPS)) {
         try {
           results.set(title.id, { ...title, ...(await runtime.getById(targetId, title.id)) });
