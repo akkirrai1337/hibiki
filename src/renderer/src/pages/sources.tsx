@@ -255,7 +255,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       )}
 
       <div className={cn("flex-1 px-8 pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-3", embedded && "mobile:pt-0")}>
-        <div className="flex max-w-[1100px] flex-col gap-8 mobile:gap-6">
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-8 mobile:gap-6">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={2} />
