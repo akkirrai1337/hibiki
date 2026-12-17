@@ -175,6 +175,7 @@ function createWindow(): void {
       nodeIntegration: false,
       sandbox: true,
       ...(snapshotPlan ? { backgroundThrottling: false } : {}),
+      ...(snapshotPlan?.offscreen ? { offscreen: true } : {}),
     },
   });
   if (snapshotPlan) runSnapshotPlan(mainWindow, snapshotPlan);
