@@ -1205,7 +1205,12 @@
     "channel": "{{source}} notifications",
     "summary_one": "{{count}} new notification",
     "summary_other": "{{count}} new notifications",
-    "emptyEpisodes": "New episodes of the ongoing titles in Watching, and of titles with their bell on, will show up here."
+    "emptyEpisodes": "New episodes of the ongoing titles in Watching, and of titles with their bell on, will show up here.",
+    "sections": {
+      "today": "Today",
+      "week": "This week",
+      "earlier": "Earlier"
+    }
   },
   "trackers": {
     "title": "Trackers",

@@ -73,9 +73,14 @@ function NotificationList({ feed }: { feed: Feed }) {
       {!feed.loading && !feed.failed && feed.entries.length === 0 && (
         <p className="px-3 py-8 text-center text-sm leading-relaxed text-muted">{t(feed.hasAccount ? "notifications.empty" : "notifications.emptyEpisodes")}</p>
       )}
-      {feed.entries.map((entry) => entry.kind === "site"
-        ? <NotificationRow key={`site-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />
-        : <EpisodeNoticeRow key={`episode-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />)}
+      {sectionsOf(feed.entries).map((section) => (
+        <section key={section.key}>
+          <h3 className="px-2.5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted first:pt-1 mobile:px-3">{t(`notifications.sections.${section.key}`)}</h3>
+          {section.entries.map((entry) => entry.kind === "site"
+            ? <NotificationRow key={`site-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />
+            : <EpisodeNoticeRow key={`episode-${entry.item.id}`} item={entry.item} onOpen={() => feed.open(entry)} />)}
+        </section>
+      ))}
     </>
   );
 }
@@ -171,10 +176,10 @@ function NotificationRow({ item, onOpen }: { item: SourceNotification; onOpen: (
   const Icon = KIND_ICONS[item.kind];
   return (
     <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-text/6 active:bg-text/8 mobile:px-3 mobile:py-3">
-      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/[.07]", item.read ? "text-muted" : "text-text")}>
+      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-text/[.07]", item.read ? "text-muted opacity-60" : "text-text")}>
         <Icon className="h-4 w-4" strokeWidth={2} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className={cn("min-w-0 flex-1", item.read && "opacity-60")}>
         {item.title && <span className={cn("line-clamp-2 text-sm text-text", item.read ? "font-medium" : "font-semibold")}>{item.title}</span>}
         {item.text && <span className="mt-0.5 line-clamp-3 whitespace-pre-line text-[13px] leading-snug text-muted">{item.text}</span>}
         <span className="mt-1 block text-xs text-muted">{formatWhen(item.createdAt, i18n.language)}</span>
@@ -192,10 +197,10 @@ function EpisodeNoticeRow({ item, onOpen }: { item: StoredEpisodeNotice; onOpen:
     <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-text/6 active:bg-text/8 mobile:px-3 mobile:py-3">
       <span className="mt-0.5 flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-text/[.07] text-muted">
         {item.posterUrl && !posterFailed
-          ? <img src={item.posterUrl} alt="" loading="lazy" onError={() => setPosterFailed(true)} className={cn("h-full w-full object-cover", item.read && "opacity-60")} />
+          ? <img src={item.posterUrl} alt="" loading="lazy" onError={() => setPosterFailed(true)} className={cn("h-full w-full object-cover", item.read && "opacity-40 grayscale-[.6]")} />
           : <Clapperboard className="h-4 w-4" strokeWidth={2} />}
       </span>
-      <span className="min-w-0 flex-1">
+      <span className={cn("min-w-0 flex-1", item.read && "opacity-60")}>
         <span className={cn("line-clamp-2 text-sm text-text", item.read ? "font-medium" : "font-semibold")}>{item.title}</span>
         <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">{noticeText(item)}</span>
         <span className="mt-1 block text-xs text-muted">{formatWhen(item.createdAt, i18n.language)}</span>
@@ -205,10 +210,26 @@ function EpisodeNoticeRow({ item, onOpen }: { item: StoredEpisodeNotice; onOpen:
   );
 }
 
-/** The time for today's, the date for the rest. */
+/** Today, the last seven days, and the rest - the list's sections, in that order, empty ones left out. */
+function sectionsOf(entries: Entry[], now = new Date()): Array<{ key: "today" | "week" | "earlier"; entries: Entry[] }> {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekAgo = startOfToday - 6 * 24 * 60 * 60 * 1000;
+  const sections = [
+    { key: "today" as const, entries: entries.filter((entry) => entry.at >= startOfToday) },
+    { key: "week" as const, entries: entries.filter((entry) => entry.at < startOfToday && entry.at >= weekAgo) },
+    { key: "earlier" as const, entries: entries.filter((entry) => entry.at < weekAgo) },
+  ];
+  return sections.filter((section) => section.entries.length > 0);
+}
+
+/** Today's as how long ago ("40 min ago"), the date for the rest. */
 function formatWhen(at: number, language: string): string {
   const date = new Date(at);
   const now = new Date();
-  if (date.toDateString() === now.toDateString()) return formatDate(date, language, { hour: "2-digit", minute: "2-digit" });
+  if (date.toDateString() === now.toDateString()) {
+    const minutes = Math.max(0, Math.round((now.getTime() - at) / 60000));
+    const relative = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
+    return minutes < 1 ? relative.format(0, "second") : minutes < 60 ? relative.format(-minutes, "minute") : relative.format(-Math.floor(minutes / 60), "hour");
+  }
   return formatDate(date, language, { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
