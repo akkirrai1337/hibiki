@@ -1,7 +1,7 @@
 import { usePageVisible } from "@/lib/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Radio, Star } from "lucide-react";
 import { GenreChip } from "@/components/GenreChip";
 import { useResizeProxyFallback } from "@/components/PosterImage";
@@ -52,8 +52,9 @@ export interface HeroSlide {
 export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { slides: HeroSlide[]; label: string; sourceName: string; onSlideChange?: (slide: HeroSlide) => void }) {
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
+  const [inViewport, setInViewport] = useState(true);
   const visible = usePageVisible();
-  const paused = hovered || !visible;
+  const paused = hovered || !visible || !inViewport;
   const slideKey = slides.map((slide) => slide.key).join(",");
   // The one source of truth for "when does the current slide end" - a wall-clock timestamp,
   // instead of a countdown that has to be manually decremented on every pause/resume/skip. The
@@ -68,7 +69,7 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
   const pausedAtRef = useRef<number | null>(null);
   useEffect(() => { setIndex(0); deadlineRef.current = Date.now() + HERO_INTERVAL_MS; }, [slideKey]);
   // A hidden page may never receive the matching mouse-leave.
-  useEffect(() => { if (!visible) setHovered(false); }, [visible]);
+  useEffect(() => { if (!visible || !inViewport) setHovered(false); }, [visible, inViewport]);
   useEffect(() => {
     if (paused) {
       pausedAtRef.current = Date.now();
@@ -106,9 +107,10 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
   const pendingHeightRef = useRef<number | null>(null);
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => {
       isVisibleRef.current = entry.isIntersecting;
+      setInViewport(entry.isIntersecting);
       if (entry.isIntersecting && pendingHeightRef.current !== null) {
         setSectionHeight(pendingHeightRef.current);
         pendingHeightRef.current = null;
@@ -185,23 +187,6 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
     observer.observe(el);
     return () => observer.disconnect();
   }, [onHeightChange]);
-  // The background poster's slow zoom used to be a plain Motion `animate` prop, which - unlike
-  // the timer above and the progress pill below - had no way to actually pause: it just kept
-  // running the whole time the carousel itself sat paused on hover, so the image visibly kept
-  // creeping in while everything else on the slide looked frozen. Driving it through an imperative
-  // `animate()` call gives back a real AnimationPlaybackControls with .pause()/.play(), which
-  // freezes and resumes the zoom in place exactly like the CSS progress pill already does.
-  const zoom = useMotionValue(1);
-  const zoomControlsRef = useRef<ReturnType<typeof animate> | null>(null);
-  useEffect(() => {
-    zoomControlsRef.current = animate(zoom, 1.1, { duration: HERO_INTERVAL_MS / 1000 + 1, ease: "easeOut" });
-    return () => zoomControlsRef.current?.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one animation per Hero instance; this remounts per slide (see the `key` on its parent motion.div)
-  }, []);
-  useEffect(() => {
-    if (paused) zoomControlsRef.current?.pause();
-    else zoomControlsRef.current?.play();
-  }, [paused]);
   const title = slide.title;
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const description = slide.description || t("catalog.heroFallbackDescription");
@@ -212,14 +197,15 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
         flat colour left a hard band where that colour met the tint. */}
     <div className="absolute inset-0 -z-10 overflow-hidden opacity-75" style={HERO_BOTTOM_FADE}>
       {posterSrc && (
-        <motion.img
+        <img
           src={posterSrc}
           onError={onPosterError}
           // The first thing on screen: ahead of the posters in the rows below it.
           fetchPriority="high"
           alt=""
-          style={{ scale: zoom }}
-          className="h-full w-full object-cover object-[center_25%]"
+          decoding="async"
+          style={{ animationDuration: `${HERO_INTERVAL_MS + 1000}ms`, animationPlayState: paused ? "paused" : "running" }}
+          className="h-full w-full animate-[hero-zoom_ease-out_forwards] object-cover object-[center_25%] motion-reduce:animate-none"
         />
       )}
       <div className="absolute inset-0" style={{ backgroundImage: [

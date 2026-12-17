@@ -81,9 +81,9 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       className={cn(
-        "flex items-center justify-center rounded-full backdrop-blur-md disabled:opacity-70",
-        variant === "floating" && "pointer-events-auto h-10 w-10 bg-black/60 text-white ring-1 ring-white/10 active:bg-black/80",
-        variant === "glass" && "h-12 w-12 border transition-colors",
+        "flex items-center justify-center rounded-full disabled:opacity-70",
+        variant === "floating" && "pointer-events-auto h-10 w-10 bg-black/70 text-white ring-1 ring-white/10 active:bg-black/85",
+        variant === "glass" && "h-12 w-12 border backdrop-blur-md transition-colors",
         variant === "glass" && (on ? "border-accent/40 bg-accent/20 text-accent-text" : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text"),
       )}
     >

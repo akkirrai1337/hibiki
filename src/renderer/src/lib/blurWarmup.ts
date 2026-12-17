@@ -16,10 +16,10 @@ const FRAMES = 6;
 // is still over the page, and strips drawn under it measurably did nothing.
 const NOT_BEFORE_MS = 4000;
 
-export async function warmUpBackdropBlur(): Promise<void> {
+export async function warmUpBackdropBlur(canDraw = () => true): Promise<void> {
   const wait = NOT_BEFORE_MS - performance.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  if (document.hidden) return;
+  if (document.hidden || !canDraw()) return;
   const strips = STRENGTHS.map((strength) => {
     const strip = document.createElement("div");
     strip.setAttribute("aria-hidden", "true");

@@ -28,7 +28,7 @@ function tabFor(pathname: string): TabPath | null {
 }
 
 /** Floating bar at the bottom of every screen except the player and a title page (it pins its watch button there). */
-export function MobileTabBar() {
+export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
@@ -41,7 +41,9 @@ export function MobileTabBar() {
 
   return (
     <nav
-      className="mobile-tabbar fixed inset-x-3 z-40 flex h-14 items-stretch rounded-[1.75rem] border border-border bg-app-popover shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+      inert={hidden}
+      aria-hidden={hidden || undefined}
+      className={cn("mobile-tabbar fixed inset-x-3 z-40 flex h-14 items-stretch rounded-[1.75rem] border border-border bg-app-popover shadow-[0_8px_28px_rgba(0,0,0,0.45)]", hidden && "invisible")}
       style={{ bottom: "calc(0.625rem + var(--safe-bottom))" }}
     >
       {tabs.map((tab) => {

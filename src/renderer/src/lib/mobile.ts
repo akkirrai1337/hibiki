@@ -113,13 +113,25 @@ export function usePageTransition(pathname: string): void {
     const box = tabBox ?? document.querySelector<HTMLElement>('[data-scroll-restoration-id="app-main"]');
     if (!box) return;
 
-    const start: Keyframe = tab ? { opacity: 0.94, transform: "translateY(8px)" } : { opacity: 0.5, transform: `translateX(${index < from.index ? -32 : 32}px)` };
+    // Fading an artwork-heavy scroll surface groups its layers into a large intermediate texture.
+    // The cover supplies the same fade while the page itself only slides.
+    const artworkPage = pathname === "/" || pathname.startsWith("/anime/");
+    const cover = artworkPage && !tab ? document.createElement("div") : null;
+    if (cover) {
+      cover.className = "page-transition-fade";
+      cover.setAttribute("aria-hidden", "true");
+      box.parentElement?.append(cover);
+    }
+    const start: Keyframe = tab
+      ? { opacity: 0.94, transform: "translateY(8px)" }
+      : { ...(cover ? {} : { opacity: 0.5 }), transform: `translateX(${index < from.index ? -32 : 32}px)` };
+    const end: Keyframe = cover ? { transform: "none" } : { opacity: 1, transform: "none" };
     const options: KeyframeAnimationOptions = { duration: tab ? 180 : 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 
     // A page shown for the first time can take longer to lay out and draw than the whole animation,
     // which then ran out before anything was on screen - no transition at all. So the page is first
     // drawn as the animation's first frame, and the animation starts once that frame is up.
-    box.style.opacity = String(start.opacity);
+    if (start.opacity !== undefined) box.style.opacity = String(start.opacity);
     box.style.transform = String(start.transform);
     const reset = () => {
       box.style.opacity = "";
@@ -127,11 +139,16 @@ export function usePageTransition(pathname: string): void {
     };
     let frame = 0;
     let animation: Animation | undefined;
+    let fade: Animation | undefined;
     const begin = () => {
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
           reset();
-          animation = box.animate([start, { opacity: 1, transform: "none" }], options);
+          animation = box.animate([start, end], options);
+          if (cover) {
+            fade = cover.animate([{ opacity: 0.5 }, { opacity: 0 }], options);
+            fade.onfinish = () => cover.remove();
+          }
         });
       });
     };
@@ -148,6 +165,8 @@ export function usePageTransition(pathname: string): void {
       observer.disconnect();
       cancelAnimationFrame(frame);
       animation?.cancel();
+      fade?.cancel();
+      cover?.remove();
       reset();
     };
   }, [pathname]);

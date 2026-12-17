@@ -9,6 +9,7 @@ import { isMobile } from "@/lib/mobile";
 import { useSubtitles } from "./hooks/useSubtitles";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useControlsVisibility } from "./hooks/useControlsVisibility";
+import { usePlaybackClock } from "./hooks/usePlaybackClock";
 import { useSkipSegments } from "./hooks/useSkipSegments";
 import { useThumbnailCapture } from "./hooks/useThumbnailCapture";
 import { useStreamSource } from "./hooks/useStreamSource";
@@ -197,7 +198,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // position it started from changes underneath it.
   const startPositionMsRef = useRef(startPositionMs);
   startPositionMsRef.current = startPositionMs;
-  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   // Setting a new source on the same <video> element resets its own currentTime/duration to 0/NaN
   // the instant it happens, well before the replacement stream's metadata (and the seek back to
@@ -210,12 +210,12 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   const { armPlaybackTimeout, reportPlaybackFailure, playbackTimeoutRef, loadActivityRef } = usePlaybackRecovery({
     videoRef, link, t, playbackFailureRef, playbackTraceRef, pendingSourceSwitchRef, frozenDisplayRef, setPlaybackError, setBuffering, setSwitchingSource,
   });
-  const [buffered, setBuffered] = useState(0);
   // Seeded from the persisted preference rather than the element's own 1.0 default, so the very
   // first controls render already shows the volume this episode is about to play at.
   const [volume, setVolume] = useState(storedVolume);
   const [muted, setMuted] = useState(storedMuted);
   const { controlsVisible, setControlsVisible, hideTimerRef, wake } = useControlsVisibility({ playing, settingsOpen, episodeListOpen });
+  const { currentTime, buffered, updateTime, updateBuffered } = usePlaybackClock(controlsVisible);
   const { bottomBarRef, bottomBarHeight } = useBottomBarHeight();
   const [volumeHover, setVolumeHover] = useState(false);
   const { isFullscreen, isPip } = useFullscreenAndPip({ videoRef });
@@ -260,7 +260,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   useVideoEvents({
     videoRef, link, startPositionMs, playbackSpeed, autoPlayNextEpisode,
     onProgress, onPlayStateChange, onNextEpisode, reportPlaybackFailure, armPlaybackTimeout, checkActiveSegment, setStoredVolume,
-    setDuration, setCurrentTime, setBuffered, setPlaying, setBuffering, setPlaybackError, setSwitchingSource, setVolume, setMuted,
+    setDuration, setCurrentTime: updateTime, setBuffered: updateBuffered, setPlaying, setBuffering, setPlaybackError, setSwitchingSource, setVolume, setMuted,
     playbackStartedAtRef, firstFrameLoggedRef, playbackTraceRef, playbackTimeoutRef, pendingSourceSwitchRef, retryPositionMsRef,
     frozenDisplayRef, loadActivityRef, elementOwnsSourceRef,
   });
@@ -329,7 +329,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
   });
 
-  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime });
+  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime: updateTime });
 
   const toggleFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -386,16 +386,16 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   const timeLabelChars = Math.max(5, formatTime(displayDuration).length);
 
   // The two menus the controls open - one copy each, shown from the desktop bar or the phone's.
+  const selectEpisode = useCallback((episodeId: string) => {
+    setEpisodeListOpen(false);
+    if (episodeId !== currentEpisodeId) onSelectEpisode?.(episodeId);
+  }, [currentEpisodeId, onSelectEpisode]);
   const episodeListPanel = episodesLoading || !episodes
     ? <EpisodeListSkeleton title={t("detail.episodes")} />
     : <EpisodeListPanel
         episodes={episodes}
         currentEpisodeId={currentEpisodeId}
-        onSelect={(episodeId) => {
-          setEpisodeListOpen(false);
-          if (episodeId === currentEpisodeId) return;
-          onSelectEpisode?.(episodeId);
-        }}
+        onSelect={selectEpisode}
         title={t("detail.episodes")}
         t={t}
       />;

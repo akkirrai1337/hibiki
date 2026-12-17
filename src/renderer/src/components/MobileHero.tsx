@@ -1,5 +1,5 @@
 import { usePageVisible } from "@/lib/mobile";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio, Star } from "lucide-react";
 import type { HeroSlide } from "@/components/Hero";
@@ -12,7 +12,7 @@ const SWIPE_THRESHOLD = 0.18;
 /** Sideways travel (px) under which a gesture still counts as a tap. */
 const TAP_SLOP = 16;
 
-const HERO_SLIDE_MASK: React.CSSProperties = {
+const HERO_ART_MASK: React.CSSProperties = {
   maskImage: "linear-gradient(to bottom, #000 35%, rgba(0,0,0,0.35) 72%, transparent)",
   WebkitMaskImage: "linear-gradient(to bottom, #000 35%, rgba(0,0,0,0.35) 72%, transparent)",
 };
@@ -26,7 +26,16 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const [touching, setTouching] = useState(false);
-  const visible = usePageVisible();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    if (!viewport.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(viewport.current);
+    return () => observer.disconnect();
+  }, []);
+  const pageVisible = usePageVisible();
+  const visible = pageVisible && inView;
   const slideKey = slides.map((slide) => slide.key).join(",");
   // Artwork only for the slide on screen and the ones a swipe reaches next. Every slide's picture
   // used to download on open, most of them for slides nobody swiped to. Once shown, a slide keeps
@@ -59,7 +68,11 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
     el.style.transition = animated ? "transform 380ms cubic-bezier(.2,.8,.2,1)" : "none";
     el.style.transform = `translate3d(calc(${-index * 100}% + ${dx}px), 0, 0)`;
   };
-  useEffect(() => place(0, true));
+  useLayoutEffect(() => {
+    if (!drag.current) place(0, true);
+  // Reposition only when the selected slide changes. A data update must not snap an active drag.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   const current = slides[Math.min(index, slides.length - 1)];
   // Lets the page tint itself after the slide on screen (the home page's backdrop), as on desktop.
@@ -68,6 +81,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
 
   return (
     <div
+      ref={viewport}
       className="relative -mt-[var(--safe-top)] overflow-hidden"
       // pan-y: the page still scrolls vertically under a finger; sideways movement comes here.
       style={{ height: "calc(min(60vh, 540px) + var(--safe-top))", minHeight: 420, touchAction: "pan-y" }}
@@ -130,15 +144,17 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
         event.stopPropagation();
       }}
     >
-      <div ref={track} className="flex h-full will-change-transform">
-        {slides.map((slide, i) => (
-          // Each slide's artwork dissolves (a mask) into whatever is behind the page - a fade to the
-          // plain page colour cut off hard against a background theme. Per slide, not on the track:
-          // a mask clips to its box, and the track's other slides lie outside it.
-          <div key={slide.key} className="relative h-full w-full shrink-0" aria-hidden={i !== index} style={HERO_SLIDE_MASK}>
-            {slide.posterUrl && (nearCurrent(i) || shownKeys.has(slide.key)) && <PosterImage src={slide.posterUrl} alt="" draggable={false} fetchPriority={i === index ? "high" : "low"} className="absolute inset-0 h-full w-full object-cover object-[center_18%]" />}
-          </div>
-        ))}
+      {/* The fade stays in the viewport while the art moves behind it. All slides share one mask. */}
+      <div aria-hidden className="absolute inset-0 overflow-hidden" style={HERO_ART_MASK}>
+        {/* A title can cover Home without removing it. Keep the visible track's layer in that
+            case so Back doesn't allocate it again in the middle of the page transition. */}
+        <div ref={track} className={cn("flex h-full", inView && "will-change-transform")}>
+          {slides.map((slide, i) => (
+            <div key={slide.key} className="relative h-full w-full shrink-0">
+              {slide.posterUrl && (nearCurrent(i) || shownKeys.has(slide.key)) && <PosterImage src={slide.posterUrl} alt="" draggable={false} fetchPriority={i === index ? "high" : "low"} className="absolute inset-0 h-full w-full object-cover object-[center_18%]" />}
+            </div>
+          ))}
+        </div>
       </div>
       {/* Status-bar legibility at the top; under the text, a wash of the page colour that is gone
           again by the bottom edge, so that edge meets the page with no seam. */}
@@ -184,18 +200,20 @@ function MobileHeroThumb({ slide, active, index, running, onClick, label }: { sl
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={cn(
-        "relative shrink-0 overflow-hidden rounded-lg bg-white/10 transition-all duration-300",
-        active ? "h-[54px] w-[38px] opacity-100" : "h-[44px] w-[30px] opacity-55",
-      )}
+      aria-pressed={active}
+      className="relative h-[54px] w-[clamp(1.875rem,9.75vw,2.375rem)] shrink-0 rounded-lg"
     >
-      {src && <img src={src} onError={onError} alt="" draggable={false} className="h-full w-full object-cover" />}
-      {/* The outline drawn inside the thumb, over the picture: an outer ring was cut off by the row's own
-          clipping and by the rounded corners' anti-aliasing, and came out uneven. */}
-      <span className={cn("pointer-events-none absolute inset-0 rounded-lg ring-inset", active ? "ring-2 ring-white" : "ring-1 ring-white/15")} />
-      <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
-        {/* Restarts with the timer: a touch holds the slide, letting go gives it a full interval again. */}
-        {active && running && <span key={index} style={{ animationDuration: `${INTERVAL_MS}ms` }} className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] bg-white" />}
+      {/* Keep the tap targets in place when the active thumbnail changes size. */}
+      <span className={cn(
+        "absolute inset-0 origin-bottom overflow-hidden rounded-lg bg-white/10 transition-[transform,opacity] duration-300 motion-reduce:transition-none",
+        active ? "opacity-100" : "scale-[0.81] opacity-55",
+      )}>
+        {src && <img src={src} onError={onError} decoding="async" alt="" draggable={false} className="h-full w-full object-cover" />}
+        <span className={cn("pointer-events-none absolute inset-0 rounded-lg ring-inset", active ? "ring-2 ring-white" : "ring-1 ring-white/15")} />
+        <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
+          {/* Restarts with the timer: a touch holds the slide, letting go gives it a full interval again. */}
+          {active && running && <span key={index} style={{ animationDuration: `${INTERVAL_MS}ms` }} className="block h-full w-full origin-left animate-[hero-progress_linear_forwards] bg-white" />}
+        </span>
       </span>
     </button>
   );

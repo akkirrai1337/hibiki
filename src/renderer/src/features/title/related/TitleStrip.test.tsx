@@ -21,7 +21,7 @@ it("reserves every link but mounts artwork only for approaching cards", () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class {
     constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
-      reveal = target => callback([{ target, isIntersecting: true }]);
+      reveal = target => callback([{ target, isIntersecting: true, boundingClientRect: new DOMRect(0, 0, 120, 180) }]);
     }
     observe(target: Element) { targets.add(target); }
     unobserve(target: Element) { targets.delete(target); }

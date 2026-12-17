@@ -105,6 +105,41 @@ body,
 .mobile.bg-theme-active .app-main-area {
   background-color: rgb(var(--color-bg) / 0.8);
 }
+
+.mobile .app-main-area {
+  isolation: isolate;
+}
+
+.mobile [data-page-scroll="/"] {
+  contain: paint;
+  will-change: transform, opacity;
+}
+
+/* Keep the root backdrop stationary between Home and the title's moving scroll surface. */
+.mobile [data-home-behind-title]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgb(var(--color-bg));
+  pointer-events: none;
+}
+
+.mobile.bg-theme-active [data-home-behind-title]::before {
+  background:
+    linear-gradient(rgb(var(--color-bg) / 0.8), rgb(var(--color-bg) / 0.8)),
+    var(--app-backdrop, none) 0 0 / 100vw 100vh no-repeat,
+    rgb(var(--color-bg));
+}
+
+.page-transition-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.5;
+  background: var(--app-backdrop, none) center / 100vw 100vh fixed, rgb(var(--color-bg));
+}
 .mobile.bg-theme-active [data-page-scroll] > .bg-app-bg,
 .mobile.bg-theme-active [data-scroll-restoration-id="app-main"] > .bg-app-bg {
   background-color: transparent;
@@ -325,6 +360,11 @@ textarea {
   to {
     transform: scaleX(1);
   }
+}
+
+@keyframes hero-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.1); }
 }
 
 /* Settings window (features/settings/primitives.tsx): rows that follow each other in a section join

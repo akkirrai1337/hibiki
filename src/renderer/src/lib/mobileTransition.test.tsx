@@ -37,6 +37,38 @@ it("waits for the first tab's content and cancels its animation on navigation", 
   expect(box.style.transform).toBe("");
 });
 
+it("fades the cover independently of Home and removes it on interrupted navigation", async () => {
+  document.documentElement.classList.add("mobile");
+  const { usePageTransition } = await import("./mobile");
+  vi.useFakeTimers();
+  vi.stubGlobal("CSS", { escape: (s: string) => s });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  const viewport = document.createElement("main");
+  const home = document.createElement("div");
+  home.dataset.pageScroll = "/";
+  viewport.append(home);
+  document.body.append(viewport);
+  const cancelPage = vi.fn();
+  const animatePage = vi.fn(() => ({ cancel: cancelPage }));
+  Object.assign(home, { animate: animatePage });
+
+  const hook = renderHook((path: string) => usePageTransition(path), { initialProps: "/anime/s/id" });
+  hook.rerender("/");
+  const cover = viewport.querySelector(".page-transition-fade");
+  expect(cover).not.toBeNull();
+  const cancelFade = vi.fn();
+  Object.assign(cover!, { animate: vi.fn(() => ({ cancel: cancelFade })) });
+  vi.advanceTimersByTime(80);
+  expect(animatePage.mock.calls).toEqual([[[
+    { transform: "translateX(32px)" }, { transform: "none" },
+  ], expect.objectContaining({ duration: 240 })]]);
+
+  hook.rerender("/watch/s/id/dub/1");
+  expect(cancelPage).toHaveBeenCalledOnce();
+  expect(cancelFade).toHaveBeenCalledOnce();
+  expect(viewport.querySelector(".page-transition-fade")).toBeNull();
+});
+
 it("does not start another preload while busy or after unmount", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("requestIdleCallback", undefined);

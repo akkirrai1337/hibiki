@@ -9,8 +9,8 @@ import { SmoothImage } from "@/components/SmoothImage";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { STATUS_ID_ALIASES } from "@/lib/searchFilters";
-import { useArtSource, useTitleLogo } from "@/lib/titleLogo";
-import type { AnimeTitle, LibraryCategory, RelatedAnimeTitle, SourceInfo } from "@shared/types";
+import { useArtSource } from "@/lib/titleLogo";
+import type { AnimeTitle, LibraryCategory, RelatedAnimeTitle, SourceInfo, TitleLogo } from "@shared/types";
 import { formatNextEpisode, isUpcomingDay } from "../continue";
 import { FranchiseStrip } from "./FranchiseStrip";
 import { LibraryButton } from "./LibraryButton";
@@ -28,10 +28,9 @@ const ART_MASK: React.CSSProperties = {
   WebkitMaskComposite: "source-in",
 };
 
-export function Overview({ anime, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell }: { anime: AnimeTitle; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode }) {
+export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell }: { anime: AnimeTitle; logo: TitleLogo | null; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const title = animeTitle(anime);
-  const { logo } = useTitleLogo(sourceId, animeId, true);
   // "announcement" and "announced" both show up across sources for the same status - see
   // searchFilters.ts's own STATUS_ID_ALIASES, which this reuses so both pages agree.
   const normalizedStatus = anime.status ? (STATUS_ID_ALIASES[anime.status] ?? anime.status) : null;

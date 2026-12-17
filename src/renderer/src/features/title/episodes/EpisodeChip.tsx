@@ -18,6 +18,7 @@ export function EpisodeChip({
   animeId,
   groupId,
   episode,
+  hoverPreview,
   isNext,
   view,
   progress,
@@ -35,6 +36,7 @@ export function EpisodeChip({
   animeId: string;
   groupId: string;
   episode: Episode;
+  hoverPreview: boolean;
   // Set while the grid picks episodes to download: a click then picks instead of playing.
   picking?: { selected: boolean; pickable: boolean; onToggle: (range: boolean) => void };
   // The episode "continue" leads to: where the viewer left off.
@@ -104,7 +106,7 @@ export function EpisodeChip({
           className={cn(
             "relative flex overflow-hidden rounded-xl border transition-colors",
             // Without "group" the play button and the sliding icons stay put: a click picks here.
-            !picking && "group",
+            hoverPreview && !picking && "group",
             picking && "select-none",
             picking && !picking.pickable && "pointer-events-none opacity-35",
             picking?.selected && "!border-accent !bg-accent/[.14] !opacity-100",
@@ -119,9 +121,9 @@ export function EpisodeChip({
             // The number gives way to a play button under the pointer, in the same spot.
             <span className="relative flex h-9 w-full items-center justify-center">
               <span className={cn("text-xl font-bold leading-none tabular-nums transition-[opacity,transform] duration-200 group-hover:scale-75 group-hover:opacity-0", isNext || percent > 0 ? "text-accent-text" : watched ? "text-muted" : "text-text")}>{episode.number}</span>
-              <span className="absolute flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-accent text-accent-fg opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:scale-100 group-hover:opacity-100">
+              {hoverPreview && !picking && <span className="absolute flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-accent text-accent-fg opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:scale-100 group-hover:opacity-100">
                 <Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={0} />
-              </span>
+              </span>}
             </span>
           )}
           {view === "list" && (
@@ -182,7 +184,7 @@ export function EpisodeChip({
           </span>
           {/* The list's own affordance: takes the spot the icons above just made room for by
               sliding left, rather than covering them or a spot of its own further out. */}
-          {view === "list" && !downloading && !paused && (
+          {hoverPreview && !picking && view === "list" && !downloading && !paused && (
             <span className="absolute right-3.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-accent-fg opacity-0 transition-opacity duration-200 group-hover:opacity-100">
               <Play className="h-3 w-3 fill-current" strokeWidth={0} />
             </span>
