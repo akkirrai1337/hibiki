@@ -10,6 +10,7 @@ import { createProfileApi } from "./profile";
 import { createRepositoriesApi } from "./repositories";
 import { findMissingSources, sourcesInData } from "./sourceAutoInstall";
 import { createSourcesApi } from "./sources";
+import { createSourceMigrationApi } from "./sourceMigration";
 import { createTrackingApi, type TrackingApi } from "./tracking";
 import { createXpApi } from "./xp";
 import { checkDue, getBell, setBell } from "../newEpisodes/checker";
@@ -31,6 +32,7 @@ export function createCoreApi(runtime: ExtensionRuntime): CoreApi {
       ...createExtensionsApi(runtime),
       // Offered, not installed: any configured repository may be the one, the person picks.
       missingSources: async () => findMissingSources(runtime, await sourcesInData(), { apkFromDefaultOnly: false }),
+      migration: createSourceMigrationApi(runtime),
     },
     ...createLibraryApi(runtime),
     xp: createXpApi(),

@@ -11,7 +11,7 @@ import { syncWatchHistory } from "../watchHistory";
 import { forCache, mergeKnownExtras, withExtras } from "../titleParts";
 
 /** Everything `window.hibiki.sources` asks of an installed source: catalog, playback, account. */
-export type SourcesApi = Omit<HibikiApi["sources"], "repositories" | "marketplace" | "install" | "uninstall" | "installedVersions" | "missingSources" | "onChanged">;
+export type SourcesApi = Omit<HibikiApi["sources"], "repositories" | "marketplace" | "install" | "uninstall" | "installedVersions" | "missingSources" | "migration" | "onChanged">;
 
 export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
   return {

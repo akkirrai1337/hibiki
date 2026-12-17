@@ -3,6 +3,11 @@ import { IPC } from "@shared/ipc";
 import type { HibikiApi, LogEntry } from "@shared/hibikiApi";
 import type {
   AnimeTitle,
+  LegacySource,
+  MigrationFind,
+  MigrationPair,
+  MigrationReport,
+  MigrationTitle,
   NetworkConfig,
   TrafficSnapshot,
   AppUpdate,
@@ -167,6 +172,12 @@ const api: HibikiApi = {
     solveChallenge: (url: string): Promise<boolean> => ipcRenderer.invoke(IPC.sourceChallengeSolve, url),
     openSite: (url: string): Promise<boolean> => ipcRenderer.invoke(IPC.sourceSiteOpen, url),
     missingSources: (): Promise<MissingSources> => ipcRenderer.invoke(IPC.sourcesMissing),
+    migration: {
+      legacySources: (): Promise<LegacySource[]> => ipcRenderer.invoke(IPC.migrationLegacySources),
+      legacyTitles: (sourceId: string): Promise<MigrationTitle[]> => ipcRenderer.invoke(IPC.migrationLegacyTitles, sourceId),
+      find: (targetId: string, anime: AnimeTitle): Promise<MigrationFind> => ipcRenderer.invoke(IPC.migrationFind, targetId, anime),
+      apply: (fromId: string, toId: string, pairs: MigrationPair[]): Promise<MigrationReport> => ipcRenderer.invoke(IPC.migrationApply, fromId, toId, pairs),
+    },
   },
   sync: {
     devices: (): Promise<SyncDevice[]> => ipcRenderer.invoke(IPC.syncDevices),
