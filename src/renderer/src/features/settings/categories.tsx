@@ -21,7 +21,6 @@ import { UpscaleRow } from "./UpscaleRow";
 import { LanguageSection } from "./LanguageSection";
 import { AboutSection } from "./AboutSection";
 import { NetworkSection } from "./NetworkSection";
-import { SettingsToneProvider } from "./tone";
 
 export type SettingsCategoryId = "appearance" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
 export type SettingsGroupId = "interface" | "watching" | "accounts" | "system";
@@ -77,12 +76,8 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
   about: { keys: ["update.releaseNotes", "settings.about.github", "settings.about.license", "settings.about.report"] },
 };
 
-/** One category's settings, every row's icon in the category's colour. */
+/** One category's settings. */
 export function SettingsCategoryContent({ id }: { id: SettingsCategoryId }) {
-  return <SettingsToneProvider category={id}><CategoryBody id={id} /></SettingsToneProvider>;
-}
-
-function CategoryBody({ id }: { id: SettingsCategoryId }) {
   switch (id) {
     case "appearance": return <AppearanceSettings />;
     case "general": return <GeneralSettings />;
