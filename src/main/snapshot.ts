@@ -32,6 +32,10 @@ export interface SnapshotPlan {
    * browser to reach it (a tracker's sign-in) - the OS hands it to the instance holding the real
    * folder's lock. Writes to the real database: keep such plans to what may land there. */
   realProfile?: boolean;
+  /** Renders off screen: shots still come when the display is off or locked, which makes the ordinary
+   * capture fail ("display surface not available", UnknownVizError). Software-drawn, so blur and GPU
+   * effects can differ slightly from the real window. */
+  offscreen?: boolean;
   steps: SnapshotStep[];
 }
 
