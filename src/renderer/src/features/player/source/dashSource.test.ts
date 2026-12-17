@@ -62,7 +62,7 @@ beforeEach(() => {
   FakeDash.instances = [];
   hibikiMock.player.streamUrl = undefined;
   codecs.fill.mockReset().mockResolvedValue(null);
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, text: async () => "<MPD/>", arrayBuffer: async () => new ArrayBuffer(4) })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(url.endsWith(".mp4") ? new Uint8Array(4) : "<MPD/>")));
   vi.mocked(log.error).mockClear();
 });
 afterEach(() => {
@@ -87,18 +87,60 @@ describe("starting", () => {
 
   it("a stream abandoned during the manifest pre-check is not initialised", async () => {
     let finish!: (value: string) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { finish = () => resolve({ ok: true, text: async () => "<MPD/>" }); })));
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { finish = () => resolve(new Response("<MPD/>")); })));
     const { ctx, cancel } = setup();
     const started = startDashSource(ctx);
-    await vi.waitFor(() => expect(FakeDash.instances).toHaveLength(1));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     cancel();
     finish("");
     await started;
-    expect(FakeDash.instances[0].initialize).not.toHaveBeenCalled();
+    expect(FakeDash.instances).toHaveLength(0);
   });
 });
 
 describe("the manifest pre-check", () => {
+  it("aborts a 200 HTML response across chunk boundaries before waiting for EOF or retrying via dash.js", async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("  <ht"));
+        controller.enqueue(new TextEncoder().encode("ml><html>".repeat(100)));
+      },
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { headers: { "Content-Length": "148" } }));
+    const { ctx } = await start();
+    expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(codecs.fill).not.toHaveBeenCalled();
+    expect(FakeDash.instances).toHaveLength(0);
+    expect(ctx.reportPlaybackFailure).toHaveBeenCalledOnce();
+    expect(ctx.setPlaybackError).toHaveBeenCalledWith("playback failed");
+  });
+
+  it("limits decoded bytes even with a tiny declared length and leaves recovery to the next source", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 17; i++) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { headers: { "Content-Length": "148" } }));
+    const { ctx } = await start({ reportPlaybackFailure: vi.fn(() => true) });
+    expect(ctx.reportPlaybackFailure).toHaveBeenCalledOnce();
+    expect(ctx.setPlaybackError).not.toHaveBeenCalled();
+    expect(FakeDash.instances).toHaveLength(0);
+  });
+
+  it("does not reopen a rejected init segment when the codec reader tolerates the failure", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("<MPD/>")).mockResolvedValueOnce(new Response("<!DOCTYPE html>"));
+    codecs.fill.mockImplementation(async (_text, _url, read) => {
+      await read("https://cdn.example/init.mp4").catch(() => null);
+      return null;
+    });
+    const { ctx } = await start();
+    expect(ctx.reportPlaybackFailure).toHaveBeenCalledOnce();
+    expect(FakeDash.instances).toHaveLength(0);
+  });
+
   it("fetches the manifest and the init segments the codec reader asks for", async () => {
     codecs.fill.mockImplementation(async (text: string, url: string, read: (u: string) => Promise<Uint8Array>) => {
       expect(text).toBe("<MPD/>");
@@ -107,8 +149,8 @@ describe("the manifest pre-check", () => {
       return null;
     });
     await start();
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith(link.url);
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith("https://cdn.example/init.mp4");
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(link.url, { signal: expect.anything() });
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith("https://cdn.example/init.mp4", { signal: expect.anything() });
   });
 
   it("a manifest that names no codecs is replaced by the completed one", async () => {
@@ -137,7 +179,7 @@ describe("the manifest pre-check", () => {
   it("requests go through the stream proxy where there is one", async () => {
     hibikiMock.player.streamUrl = (session, url) => `proxy://${session}/${url}`;
     await start();
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith(`proxy://sess/${link.url}`);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(`proxy://sess/${link.url}`, { signal: expect.anything() });
   });
 });
 
