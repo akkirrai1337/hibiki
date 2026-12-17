@@ -29,7 +29,10 @@ export class AndroidExtensionHost implements ExtensionHostPort {
   constructor(private readonly files: FilesPort) {}
 
   warm(scriptPaths: string[] = []): void {
-    for (let i = this.idle.length; i < WARM_WORKERS; i++) this.release(spawn());
+    // With no JS extensions there is nothing to parse. Calls after a fresh install
+    // can still acquire a worker on demand. Count busy workers on resume too.
+    if (!scriptPaths.length) return;
+    for (let i = this.idle.length + this.running; i < WARM_WORKERS; i++) this.release(spawn());
     // Read now, while nothing waits on them, instead of on the first call that needs each.
     for (const path of scriptPaths) void this.script(path).catch(() => undefined);
   }
