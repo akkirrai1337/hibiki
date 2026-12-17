@@ -117,3 +117,14 @@ it("picks the very same name in advance, to be checked, when the source says no 
   const other = await api.find(NEW, { id: "b", russianName: "Клинок, рассекающий демонов", year: 2019 } as AnimeTitle);
   expect(other.match).toBeNull();
 });
+
+it("reads a result's name without the source's own tag", async () => {
+  on(await openDevice());
+  const api = createSourceMigrationApi(fakeRuntime([
+    { id: "tv", originalName: "Jujutsu Kaisen (TV)" } as AnimeTitle,
+    { id: "movie", originalName: "Jujutsu Kaisen 0 Movie" } as AnimeTitle,
+    { id: "s2", originalName: "Jujutsu Kaisen 2nd Season" } as AnimeTitle,
+  ]));
+  const found = await api.find(NEW, { id: "a", englishName: "Jujutsu Kaisen", year: 2020 } as AnimeTitle);
+  expect(found.match?.id).toBe("tv");
+});
