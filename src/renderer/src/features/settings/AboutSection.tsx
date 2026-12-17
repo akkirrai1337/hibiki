@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Bug, ExternalLink, Package, Scale, Sparkles } from "lucide-react";
+import { Bug, ExternalLink, Scale, Sparkles } from "lucide-react";
 import appIcon from "@/assets/app-icon.svg";
 import { ReleaseNotes } from "@/components/ReleaseNotes";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
@@ -12,7 +12,6 @@ import { CARD, SettingsGroup, SettingsSection } from "./primitives";
 import { IconTile } from "./tone";
 
 const PROJECT_URL = "https://github.com/akkirrai1337/hibiki";
-const SOURCES_URL = "https://github.com/akkirrai1337/hibiki-sources";
 
 export function useAppVersion(): string | undefined {
   return useQuery({ queryKey: ["appVersion"], queryFn: () => hibiki.app.getVersion(), staleTime: Infinity }).data;
@@ -26,7 +25,6 @@ export function AboutSection() {
       <WhatsNew />
       <SettingsGroup>
         <LinkRow icon={GitHubMark} label={t("settings.about.github")} url={PROJECT_URL} />
-        <LinkRow icon={Package} label={t("settings.about.sources")} url={SOURCES_URL} />
         <LinkRow icon={Bug} label={t("settings.about.report")} url={`${PROJECT_URL}/issues`} />
         <LinkRow icon={Scale} label={t("settings.about.license")} url={`${PROJECT_URL}/blob/main/LICENSE`} />
       </SettingsGroup>
