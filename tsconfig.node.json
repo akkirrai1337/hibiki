@@ -14,10 +14,9 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "outDir": "dist-electron",
-    "baseUrl": ".",
     "paths": {
-      "@shared/*": ["src/shared/*"]
+      "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src/core", "src/main", "src/platform/types.ts", "src/platform/electron", "src/platform/contract", "src/preload", "src/shared", "vite.config.ts", "scripts/buildSecret.ts", "drizzle.config.ts"]
+  "include": ["./src/core", "src/main", "src/platform/types.ts", "src/platform/electron", "src/platform/contract", "src/preload", "src/shared", "vite.config.ts", "scripts/buildSecret.ts", "drizzle.config.ts"]
 }
