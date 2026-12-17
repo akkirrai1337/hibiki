@@ -51,8 +51,9 @@ export function Sidebar() {
   return (
     <aside
       // The column must never push its two bottom buttons (settings, profile) out of the window:
-      // the recent posters give way first (see SidebarRecent), and on a window too short for even
-      // the icons the rail scrolls - at that size a clipped hover tooltip is the lesser evil.
+      // the recent posters scroll in whatever room is left (see SidebarRecent), and on a window
+      // too short for even the icons the rail scrolls - at that size a clipped hover tooltip is
+      // the lesser evil.
       className="relative z-20 flex shrink-0 flex-col items-center border-r border-border bg-app-surface pb-4 pt-4 [@media(max-height:480px)]:no-scrollbar [@media(max-height:480px)]:overflow-y-auto"
       style={{ width: RAIL_WIDTH }}
       onContextMenu={(event) => {
