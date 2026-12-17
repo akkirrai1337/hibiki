@@ -50,16 +50,20 @@ export function Sidebar() {
 
   return (
     <aside
-      className="relative z-20 flex shrink-0 flex-col items-center border-r border-border bg-app-surface pb-4 pt-4"
+      // The column must never push its two bottom buttons (settings, profile) out of the window:
+      // the recent posters scroll in whatever room is left (see SidebarRecent), and on a window
+      // too short for even the icons the rail scrolls - at that size a clipped hover tooltip is
+      // the lesser evil.
+      className="relative z-20 flex shrink-0 flex-col items-center border-r border-border bg-app-surface pb-4 pt-4 [@media(max-height:480px)]:no-scrollbar [@media(max-height:480px)]:overflow-y-auto"
       style={{ width: RAIL_WIDTH }}
       onContextMenu={(event) => {
         event.preventDefault();
         setMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      <nav className="flex flex-col items-center gap-1">{navigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} badgeCount={item.to === "/sources" ? sourceUpdateCount : 0} />)}</nav>
+      <nav className="flex shrink-0 flex-col items-center gap-1">{navigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} badgeCount={item.to === "/sources" ? sourceUpdateCount : 0} />)}</nav>
       <SidebarRecent />
-      <div className="mt-auto flex flex-col items-center gap-1 pt-3">
+      <div className="mt-auto flex shrink-0 flex-col items-center gap-1 pt-3">
         {bottomNavigation.filter((item) => !hiddenNav.includes(item.to)).map((item) => item.to === "/settings"
           ? <SettingsNavButton key={item.to} label={t(item.labelKey)} icon={item.icon} />
           : <NavLink key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} />)}
