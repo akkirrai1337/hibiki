@@ -15,7 +15,9 @@ export function idleQueue(tasks: (() => Promise<unknown>)[]) {
       schedule();
     };
     if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(run, { timeout: 500 });
+      // WebView can withhold idle callbacks throughout the splash. Half a second per
+      // chunk left Settings and the blur warm-up competing with the first navigation.
+      const id = window.requestIdleCallback(run, { timeout: 120 });
       cancel = () => window.cancelIdleCallback(id);
     } else {
       const id = window.setTimeout(run, 50);

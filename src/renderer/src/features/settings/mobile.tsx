@@ -2,7 +2,6 @@
 import { useTranslation } from "react-i18next";
 import { ArrowDownToLine, ChevronRight, Info, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { motion } from "motion/react";
 import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
 import { useAppVersion } from "./AboutSection";
 
@@ -12,7 +11,7 @@ export function MobileSettingsList<Id extends string>({ categories, onOpen }: {
   onOpen: (id: Id | "about") => void;
 }) {
   return (
-    <motion.div initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="px-4 pb-6 pt-1">
+    <div className="px-4 pb-6 pt-1">
       <div className="overflow-hidden rounded-2xl border border-border bg-text/[.03]">
         {categories.filter((category) => category.id !== "about").map(({ id, label, icon: Icon }, index) => (
           <button
@@ -28,7 +27,7 @@ export function MobileSettingsList<Id extends string>({ categories, onOpen }: {
         ))}
       </div>
       <MobileAboutRow onOpen={() => onOpen("about")} />
-    </motion.div>
+    </div>
   );
 }
 
