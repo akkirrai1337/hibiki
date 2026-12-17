@@ -1,10 +1,11 @@
 import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { Bookmark, Trash2, TriangleAlert } from "lucide-react";
+import { Bookmark, LayoutGrid, Trash2, TriangleAlert } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { AnimeCard, type AnimeCardSource } from "@/components/AnimeCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
@@ -37,7 +38,8 @@ export function LibraryPage() {
           sidebar's own entries on desktop). */}
       {isMobile && <LibrarySegments active="/library" />}
       {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} />}
-      <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
+      {/* No chips over an empty library: a row of zeros says nothing the empty state doesn't. */}
+      {entries.length > 0 && <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
         <CategoryChip active={filter === "all"} onClick={() => setFilter("all")} label={t("library.filterAll")} count={entries.length} />
         {ALL_LIBRARY_CATEGORIES.map((category) => (
           <CategoryChip
@@ -49,11 +51,25 @@ export function LibraryPage() {
             icon={LIBRARY_CATEGORY_ICONS[category]}
           />
         ))}
-      </div>
+      </div>}
       {visible.length === 0 ? (
-        // The tabs are there either way; only the words under them differ: nothing at all yet, or
-        // nothing in this one.
-        <EmptyState icon={Bookmark} text={entries.length === 0 ? t("library.empty") : t("library.categoryEmpty")} />
+        // Nothing in this category, or nothing at all yet - then how to fill it, and where to start.
+        entries.length === 0 ? (
+          <EmptyState
+            icon={Bookmark}
+            noChips
+            text={t("library.empty")}
+            hint={t("library.emptyHint")}
+            action={
+              <Link to="/catalog" className="flex h-10 items-center gap-2 rounded-xl bg-text px-4 text-sm font-bold text-bg transition-opacity hover:opacity-90 mobile:rounded-full">
+                <LayoutGrid className="h-4 w-4" strokeWidth={2} />
+                {t("library.openCatalog")}
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState icon={Bookmark} text={t("library.categoryEmpty")} />
+        )
       ) : (
         <VirtualPosterGrid items={visible} layout="library">
           {entry => (
@@ -132,12 +148,13 @@ function CategoryChip({
       onClick={onClick}
       className={cn(
         "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors mobile:shrink-0 mobile:rounded-full mobile:px-3.5 mobile:py-2",
-        active ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
+        // Quieter than the switch above it: a filter, not a place.
+        active ? "bg-text/12 text-text ring-1 ring-inset ring-text/20" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}
       {label}
-      <span className={cn("text-xs", active ? "text-accent-fg/70" : "text-muted")}>{count}</span>
+      <span className={cn("text-xs", active ? "text-text/60" : "text-muted")}>{count}</span>
     </button>
   );
 }
