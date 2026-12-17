@@ -17,7 +17,7 @@ const outDir = path.resolve(path.dirname(planPath), plan.outDir);
 const doneFile = path.join(outDir, ".done");
 fs.rmSync(doneFile, { force: true });
 
-const TIMEOUT_MS = 180_000;
+const TIMEOUT_MS = Number(process.env.SNAPSHOT_TIMEOUT_MS) || 180_000;
 const dev = spawn("npx vite", {
   cwd: root,
   shell: true,
