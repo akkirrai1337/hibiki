@@ -29,6 +29,28 @@ export function buildActivitySeries(rows: DailyActivity[], days: number): DailyA
   return series;
 }
 
+// Achievements only need the best run. Compare active calendar days directly,
+// without constructing ten years of empty chart rows on each progress update.
+export function bestActivityStreak(rows: DailyActivity[], days: number): number {
+  if (!rows.length) return 0;
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayMs = 86_400_000;
+  const active = rows.filter(row => row.watchedMs > 0 || row.completedCount > 0)
+    .map(row => Date.parse(row.date + "T00:00:00Z"))
+    .filter(day => day <= today && day > today - days * dayMs)
+    .sort((a, b) => a - b);
+  let best = 0, run = 0, previous = -Infinity;
+  for (const day of active) {
+    if (day === previous) continue;
+    // One missed day between active days is allowed.
+    run = day - previous <= 2 * dayMs ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return best;
+}
+
 export interface StreakInfo {
   current: number;
   best: number;
