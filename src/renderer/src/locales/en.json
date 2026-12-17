@@ -283,7 +283,8 @@
       "upscaleStarting": "Turning on picture enhancement…",
       "upscaleSteppedLight": "Too heavy for this device: enhancement switched to Light",
       "upscaleSteppedOff": "Too heavy for this device: enhancement turned off",
-      "upscaleFailed": "Picture enhancement didn't start on this device"
+      "upscaleFailed": "Picture enhancement didn't start on this device",
+      "fillToggle": "Fill"
     },
     "settings": {
       "speed": "Speed",

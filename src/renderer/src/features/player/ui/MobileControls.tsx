@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import type { SubtitleOption } from "../types";
 import { AnimatePresence, motion } from "motion/react";
-import { Captions, ListVideo, Pause, PictureInPicture2, Play, Settings, SkipBack, SkipForward } from "lucide-react";
-import type { Episode, PlayerLink } from "@shared/types";
+import { Captions, Expand, ListVideo, Mic, Pause, PictureInPicture2, Play, Settings, Shrink, SkipBack, SkipForward } from "lucide-react";
+import type { PlayerLink } from "@shared/types";
 import { cn } from "@/lib/cn";
 import { stop, formatTime } from "../playerUtils";
 
@@ -12,17 +11,11 @@ export interface MobileTopActionsProps {
   enterPip: () => void;
   link: PlayerLink | undefined;
   unplayable: boolean | undefined;
-  setSelectedSubtitleId: Dispatch<SetStateAction<string | null>>;
-  selectedSubtitleId: string | null;
-  subtitleOptions: SubtitleOption[];
-  episodesLoading: boolean | undefined;
-  episodes: Episode[] | undefined;
-  onOpenEpisodes: (() => void) | undefined;
-  setSettingsOpen: Dispatch<SetStateAction<boolean>>;
-  setEpisodeListOpen: Dispatch<SetStateAction<boolean>>;
+  openSettings: () => void;
 }
 
-export function MobileTopActions({ showPip, enterPip, link, unplayable, setSelectedSubtitleId, selectedSubtitleId, subtitleOptions, episodesLoading, episodes, onOpenEpisodes, setSettingsOpen, setEpisodeListOpen }: MobileTopActionsProps) {
+/** Up top beside the title, as YouTube keeps them: picture-in-picture and the settings. */
+export function MobileTopActions({ showPip, enterPip, link, unplayable, openSettings }: MobileTopActionsProps) {
   const { t } = useTranslation();
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -31,24 +24,51 @@ export function MobileTopActions({ showPip, enterPip, link, unplayable, setSelec
         <PictureInPicture2 className="h-[22px] w-[22px]" strokeWidth={2} />
       </button>
     )}
-    <button
-      onClick={(e) => { stop(e); setSelectedSubtitleId(selectedSubtitleId ? null : subtitleOptions[0].id); }}
-      disabled={subtitleOptions.length === 0}
-      aria-pressed={!!selectedSubtitleId}
-      className={cn("relative flex h-10 w-10 items-center justify-center rounded-full", subtitleOptions.length === 0 ? "text-white/25" : "text-white active:bg-white/10")}
-    >
-      <Captions className="h-[22px] w-[22px]" strokeWidth={2} />
-      <span className={cn("absolute bottom-1.5 h-[2px] w-4 rounded-full bg-accent transition-opacity", selectedSubtitleId ? "opacity-100" : "opacity-0")} />
-    </button>
-    {(episodesLoading || !episodes || episodes.length > 1) && (
-      <button onClick={(e) => { stop(e); onOpenEpisodes?.(); setSettingsOpen(false); setEpisodeListOpen(true); }} className="flex h-10 w-10 items-center justify-center rounded-full text-white active:bg-white/10">
-        <ListVideo className="h-[22px] w-[22px]" strokeWidth={2} />
-      </button>
-    )}
-    <button onClick={(e) => { stop(e); setEpisodeListOpen(false); setSettingsOpen(true); }} className="flex h-10 w-10 items-center justify-center rounded-full text-white active:bg-white/10">
+    <button onClick={(e) => { stop(e); openSettings(); }} aria-label={t("nav.settings")} className="flex h-10 w-10 items-center justify-center rounded-full text-white active:bg-white/10">
       <Settings className="h-[22px] w-[22px]" strokeWidth={2} />
     </button>
   </div>
+  );
+}
+
+export interface MobileQuickActionsProps {
+  /** Null when there is no list to open (a single episode). */
+  openEpisodes: (() => void) | null;
+  /** The dub playing now, and opening the settings straight at the dub list; null with nothing to pick. */
+  dub: { title: string; open: () => void } | null;
+  subtitlesOn: boolean;
+  /** Null with no subtitles to show. */
+  toggleSubtitles: (() => void) | null;
+  videoFill: boolean;
+  toggleFill: () => void;
+}
+
+/** The row under the seek bar: what is reached for while watching, one tap each, as on YouTube. */
+export function MobileQuickActions({ openEpisodes, dub, subtitlesOn, toggleSubtitles, videoFill, toggleFill }: MobileQuickActionsProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+      {openEpisodes && <QuickPill icon={ListVideo} label={t("detail.episodes")} onClick={openEpisodes} />}
+      {dub && <QuickPill icon={Mic} label={dub.title} onClick={dub.open} wide />}
+      {toggleSubtitles && <QuickPill icon={Captions} label={t("watch.settings.subtitles")} onClick={toggleSubtitles} active={subtitlesOn} />}
+      <QuickPill icon={videoFill ? Shrink : Expand} label={t("watch.player.fillToggle")} onClick={toggleFill} active={videoFill} />
+    </div>
+  );
+}
+
+function QuickPill({ icon: Icon, label, onClick, active, wide }: { icon: typeof Mic; label: string; onClick: () => void; active?: boolean; wide?: boolean }) {
+  return (
+    <button
+      onClick={(e) => { stop(e); onClick(); }}
+      aria-pressed={active}
+      className={cn(
+        "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
+        active ? "bg-white text-black active:bg-white/85" : "bg-white/14 text-white active:bg-white/24",
+      )}
+    >
+      <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={2} />
+      <span className={cn("truncate", wide && "max-w-[11rem]")}>{label}</span>
+    </button>
   );
 }
 
@@ -84,9 +104,11 @@ export interface MobileControlsProps {
   episodeListRef: RefObject<HTMLDivElement | null>;
   settingsMenu: ReactNode;
   episodeListPanel: ReactNode;
+  /** The row under the seek bar (MobileQuickActions). */
+  quickActions: ReactNode;
 }
 
-export function MobileControls({ controlsVisible, playbackError, unplayable, onPrevEpisode, togglePlay, wake, busy, playing, onNextEpisode, bottomBarRef, stopOnControl, timeLabelChars, displayCurrentTime, seeking, hoverRatio, duration, seekBarRef, onSeekPointerDown, bufferedPercent, playedPercent, toggleRemainingTime, showRemainingTime, displayDuration, settingsOpen, episodeListOpen, setSettingsOpen, setEpisodeListOpen, settingsRef, episodeListRef, settingsMenu, episodeListPanel }: MobileControlsProps) {
+export function MobileControls({ controlsVisible, playbackError, unplayable, onPrevEpisode, togglePlay, wake, busy, playing, onNextEpisode, bottomBarRef, stopOnControl, timeLabelChars, displayCurrentTime, seeking, hoverRatio, duration, seekBarRef, onSeekPointerDown, bufferedPercent, playedPercent, toggleRemainingTime, showRemainingTime, displayDuration, settingsOpen, episodeListOpen, setSettingsOpen, setEpisodeListOpen, settingsRef, episodeListRef, settingsMenu, episodeListPanel, quickActions }: MobileControlsProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -145,24 +167,31 @@ export function MobileControls({ controlsVisible, playbackError, unplayable, onP
           {showRemainingTime ? `-${formatTime(Math.max(0, displayDuration - displayCurrentTime))}` : formatTime(displayDuration)}
         </button>
       </div>
+      {quickActions}
     </div>
     <AnimatePresence>
       {(settingsOpen || episodeListOpen) && (
-        <motion.div key="panel" className="absolute inset-0 z-30" onClick={stop}>
+        // A window in the middle of the screen, over the dimmed video - the settings and the episode
+        // list alike - rather than a panel pushed in from the side.
+        <motion.div
+          key="panel"
+          className="absolute inset-0 z-30 flex items-center justify-center"
+          style={{ paddingLeft: "max(1rem, var(--safe-left))", paddingRight: "max(1rem, var(--safe-right))", paddingTop: "max(0.75rem, var(--safe-top))", paddingBottom: "max(0.75rem, var(--safe-bottom))" }}
+          onClick={stop}
+        >
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
-            className="absolute inset-0 bg-black/40" onClick={() => { setSettingsOpen(false); setEpisodeListOpen(false); }} />
+            className="absolute inset-0 bg-black/60" onClick={() => { setSettingsOpen(false); setEpisodeListOpen(false); }} />
           <motion.div
             // The menus' own refs, so their outside-click closing (see the effects above) knows taps
-            // inside the panel from taps on the dimmed video beside it.
+            // inside the window from taps on the dimmed video around it.
             ref={settingsOpen ? settingsRef : episodeListRef}
-            // A single transform lets WebView run the spring without JS updates on every frame.
-            initial={{ transform: "translateX(100%)" }}
-            animate={{ transform: "translateX(0%)" }}
-            exit={{ transform: "translateX(100%)" }}
-            transition={{ type: "spring", stiffness: 420, damping: 42 }}
+            // Opacity and one transform only, so WebView runs it without JS on every frame.
+            initial={{ opacity: 0, transform: "scale(0.96)" }}
+            animate={{ opacity: 1, transform: "scale(1)" }}
+            exit={{ opacity: 0, transform: "scale(0.96)" }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
             data-player-panel=""
-            className="absolute inset-y-0 right-0 w-[min(400px,48vw)] overflow-y-auto overscroll-contain bg-[#141418]"
-            style={{ paddingRight: "max(0.5rem, var(--safe-right))", paddingTop: "0.5rem", paddingBottom: "0.5rem" }}
+            className="relative max-h-full w-[min(420px,100%)] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#141418] py-2 shadow-2xl"
           >
             {settingsOpen ? settingsMenu : episodeListPanel}
           </motion.div>

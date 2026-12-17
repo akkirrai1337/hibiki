@@ -44,7 +44,8 @@ import { PlaybackStatus } from "./ui/PlaybackStatus";
 import { SkipPrompt } from "./ui/SkipPrompt";
 import { TopBar } from "./ui/TopBar";
 import { DesktopControls } from "./ui/DesktopControls";
-import { MobileControls, MobileTopActions } from "./ui/MobileControls";
+import { MobileControls, MobileQuickActions, MobileTopActions } from "./ui/MobileControls";
+import { isGenericDubTitle } from "@/lib/dubTitle";
 
 interface VideoPlayerProps {
   // Optional, and that is the point: while the parent is still working out *which* link to play
@@ -151,6 +152,8 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   // autoSkipSegments (see the effects below), not something the button itself chooses.
   const skipCountdownSeconds = autoSkipSegments ? autoSkipDelaySeconds : skipButtonTimeoutSeconds;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The page the settings open at: the phone's dub button opens them straight at the dub list.
+  const [settingsStartPage, setSettingsStartPage] = useState<"main" | "dub">("main");
   const settingsRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -283,7 +286,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
 
   // --- hold-to-2x, the phone's pinch and taps (hooks/usePointerHold.ts, usePinchZoom.ts, useMobileTaps.ts) ---
   const { endPointerHold, onVideoPointerDown, onVideoPointerUp, pointerHoldWasActiveRef } = usePointerHold({ videoRef, containerRef, playbackSpeed, setFastForwardActive });
-  const { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd } = usePinchZoom({ videoRef, containerRef, linkUrl: link?.url, endPointerHold });
+  const { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd, toggleFill } = usePinchZoom({ videoRef, containerRef, linkUrl: link?.url, endPointerHold });
   const { onMobileTap } = useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVisible });
 
 
@@ -408,6 +411,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     onToggleAutoPlay={() => setAutoPlayNextEpisode(!autoPlayNextEpisode)}
     dubOptions={dubOptions ?? []}
     selectedDubId={selectedDubId}
+    startPage={settingsStartPage}
     onOpenDub={() => onOpenEpisodes?.()}
     dubLoading={episodesLoading ?? false}
     onSelectDub={(id) => {
@@ -443,12 +447,26 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     t={t}
   />;
 
-  // Subtitles, episodes and settings sit up top beside the title, where a phone player keeps them;
-  // their menus open as a panel down the right side of the screen.
-  const mobileTopActions = <MobileTopActions
-    showPip={!!pip} enterPip={enterPip} link={link} unplayable={unplayable} setSelectedSubtitleId={setSelectedSubtitleId}
-    selectedSubtitleId={selectedSubtitleId} subtitleOptions={subtitleOptions} episodesLoading={episodesLoading} episodes={episodes}
-    onOpenEpisodes={onOpenEpisodes} setSettingsOpen={setSettingsOpen} setEpisodeListOpen={setEpisodeListOpen}
+  // Up top beside the title only picture-in-picture and the settings; the rest is the row under the
+  // seek bar. Both menus open as a window in the middle of the screen.
+  const openSettings = (startPage: "main" | "dub") => {
+    setSettingsStartPage(startPage);
+    setEpisodeListOpen(false);
+    setSettingsOpen(true);
+  };
+  const mobileTopActions = <MobileTopActions showPip={!!pip} enterPip={enterPip} link={link} unplayable={unplayable} openSettings={() => openSettings("main")} />;
+  const pickedDub = (dubOptions ?? []).find((dub) => dub.id === selectedDubId);
+  const mobileQuickActions = <MobileQuickActions
+    openEpisodes={episodesLoading || !episodes || episodes.length > 1 ? () => { onOpenEpisodes?.(); setSettingsOpen(false); setEpisodeListOpen(true); } : null}
+    // Shown whenever the settings show their dub row (PlayerSettingsMenu's hideDubRow): the list may only
+    // be read once it is opened, so its length alone says nothing yet.
+    dub={(dubOptions ?? []).length <= 1 && isGenericDubTitle((dubOptions ?? [])[0]?.title)
+      ? null
+      : { title: pickedDub && !isGenericDubTitle(pickedDub.title) ? pickedDub.title : t("watch.settings.dub"), open: () => { onOpenEpisodes?.(); openSettings("dub"); } }}
+    subtitlesOn={!!selectedSubtitleId}
+    toggleSubtitles={subtitleOptions.length > 0 ? () => setSelectedSubtitleId(selectedSubtitleId ? null : subtitleOptions[0].id) : null}
+    videoFill={videoFill}
+    toggleFill={toggleFill}
   />;
 
   // The phone's controls. The middle of the screen holds play/pause with the previous and next
@@ -557,7 +575,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
           playedPercent={playedPercent} toggleRemainingTime={toggleRemainingTime} showRemainingTime={showRemainingTime}
           displayDuration={displayDuration} settingsOpen={settingsOpen} episodeListOpen={episodeListOpen} setSettingsOpen={setSettingsOpen}
           setEpisodeListOpen={setEpisodeListOpen} settingsRef={settingsRef} episodeListRef={episodeListRef} settingsMenu={settingsMenu}
-          episodeListPanel={episodeListPanel}
+          episodeListPanel={episodeListPanel} quickActions={mobileQuickActions}
         />
       ) : (
         <DesktopControls

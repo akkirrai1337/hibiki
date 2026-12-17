@@ -100,5 +100,12 @@ export function usePinchZoom({ videoRef, containerRef, linkUrl, endPointerHold }
   const onPinchEnd = (e: TouchEvent) => {
     if (e.touches.length < 2) pinchRef.current = null;
   };
-  return { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd };
+  // The same switch from a button: fill or fit, any zoom dropped, and the chip says which.
+  const toggleFill = () => {
+    const fill = !usePlayerPrefsStore.getState().videoFill;
+    showZoomView(fill ? FILL_VIEW : FIT_VIEW);
+    setVideoFill(fill);
+    setZoomNotice({ kind: fill ? "fill" : "fit", scale: 1, id: Date.now() });
+  };
+  return { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd, toggleFill };
 }

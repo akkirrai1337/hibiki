@@ -376,7 +376,7 @@ export function PlayerSettingsMenu({
   playbackSpeed, onSelectSpeed,
   autoSkipSegments, onToggleAutoSkip,
   autoPlayNextEpisode, onToggleAutoPlay,
-  dubOptions, selectedDubId, onSelectDub, onOpenDub, dubLoading,
+  dubOptions, selectedDubId, onSelectDub, onOpenDub, dubLoading, startPage = "main",
   translationOptions, selectedTranslation, onSelectTranslation,
   playerOptions, selectedPlayerName, onSelectPlayerName,
   qualityOptions, selectedQuality, onSelectQuality, qualityLocked,
@@ -395,6 +395,8 @@ export function PlayerSettingsMenu({
   selectedDubId: string | undefined;
   onSelectDub: (groupId: string) => void;
   onOpenDub: () => void;
+  /** Where it opens: the main list, or straight at the dubs (the phone's dub button under the seek bar). */
+  startPage?: "main" | "dub";
   dubLoading: boolean;
   translationOptions: string[];
   selectedTranslation: string | undefined;
@@ -423,7 +425,7 @@ export function PlayerSettingsMenu({
   onResetSubtitleDelay: () => void;
   t: TFunction;
 }) {
-  const [page, setPage] = useState<"main" | "speed" | "dub" | "translation" | "player" | "quality" | "audio" | "subtitles" | "orientation" | "upscale" | "sleep" | "subtitleStyle" | "subtitleDelay">("main");
+  const [page, setPage] = useState<"main" | "speed" | "dub" | "translation" | "player" | "quality" | "audio" | "subtitles" | "orientation" | "upscale" | "sleep" | "subtitleStyle" | "subtitleDelay">(startPage);
   const { i18n } = useTranslation();
   const sleepChoice = useSleepTimerStore((s) => s.choice);
   const sleepEndsAt = useSleepTimerStore((s) => s.endsAt);
