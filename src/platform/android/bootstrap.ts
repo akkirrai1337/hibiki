@@ -63,10 +63,10 @@ export async function installAndroidHibiki(): Promise<void> {
   const version = __APP_VERSION__;
   const { platform, events, migrate } = await createAndroidPlatform(version);
   installPlatform(platform);
-  await startAndroidLogFile(platform.paths.userData);
+  // Log rotation and database migration use independent native plugins.
+  const [applied] = await Promise.all([migrate(), startAndroidLogFile(platform.paths.userData)]);
   log("info", "app", `--- session start (android ${version}) ---`);
 
-  const applied = await migrate();
   if (applied > 0) log("info", "db", `applied ${applied} migration(s)`);
 
   // A package from an update that has since been installed has nothing left to do on disk.
