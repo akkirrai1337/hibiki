@@ -9,8 +9,6 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, Menu, protocol, shell } from "electron";
 import { IPC } from "@shared/ipc";
 import { ExtensionRuntime } from "../core/extensions/runtime";
-import { destroyAllPooledWindows } from "./extensions/browserFetchHost";
-import { destroyIdleResolverWindows } from "./extensions/browserResolveHost";
 import { destroyAllLoginWindows } from "./extensions/webLogin";
 import { registerSourceHandlers } from "./ipc/sources";
 import { registerLibraryHandlers } from "./ipc/library";
@@ -19,7 +17,6 @@ import { registerSyncHandlers } from "./ipc/sync";
 import { handleTrackingRedirect } from "../core/api/tracking";
 import { registerXpEventHandlers } from "./ipc/xpEvents";
 import { registerMarketplaceHandlers } from "./ipc/marketplace";
-import { repairMissingResolverDependencies } from "../core/api/extensions";
 import { registerDownloadHandlers } from "./ipc/downloads";
 import { registerProfileBannerHandlers } from "./ipc/profileBanner";
 import { registerPlayerHandlers } from "./ipc/player";
@@ -111,10 +108,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-// Sources are no longer bundled/preloaded — like the Android app, none are installed by default.
-// The Sources screen installs extensions here from a repository's marketplace (see
-// ipc/marketplace.ts), writing the same <id>.manifest.json + <id>.js pair hibiki-sources itself
-// uses, so this must be a writable, per-user location rather than the read-only app bundle.
+// Where earlier versions installed JS sources; the runtime clears what is left there.
 const EXTENSIONS_DIR = path.join(app.getPath("userData"), "extensions");
 
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
@@ -139,10 +133,6 @@ function handleDeepLink(rawUrl: string): void {
     pendingDeepLinkUrl = rawUrl;
   }
 }
-
-// Held at module scope only so before-quit can tear its worker pool down - everything else reaches
-// it through the IPC handlers it was registered with.
-let extensionRuntime: ExtensionRuntime | null = null;
 
 // Windows/Linux (macOS too, apart from its traffic lights): hide the native title bar and draw our own minimize/maximize/close
 // buttons in the renderer (see TitleBar.tsx) instead of Electron's titleBarOverlay (Window
@@ -373,7 +363,6 @@ app.whenReady().then(async () => {
   // Before any handler exists: a renderer call must never see an empty source list just because
   // the manifests were still being read.
   await runtime.reload();
-  extensionRuntime = runtime;
 
   registerSourceHandlers(runtime);
   registerMarketplaceHandlers(runtime);
@@ -397,20 +386,8 @@ app.whenReady().then(async () => {
   registerLogHandlers();
 
   createWindow();
-  // A transient failure while installing a hidden resolver must not permanently turn a source
-  // such as Anichi back into iframe playback. Repair in the background to preserve first paint;
-  // installResolver() reloads the runtime, so the next playback request sees the direct extractor.
-  void repairMissingResolverDependencies(runtime)
-    .then((changed) => {
-      if (changed && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.sourcesChanged);
-    })
-    .catch((error) => logger.warn("resolvers", `startup repair failed: ${error instanceof Error ? error.message : String(error)}`));
   void runtime.keepVideoPackages();
-  // After the window exists, not before: warming the worker pool parses a bundle on new threads,
-  // and doing that while Chromium is still bringing up the renderer only slows down first paint.
-  // Source queries arriving before warm-up finishes still take the normal fresh-worker path.
   mainWindow?.webContents.once("did-finish-load", () => {
-    runtime.warmWorkers();
     // A cold start via a "hibiki://..." link (see handleDeepLink above) has nowhere to send it
     // until the renderer's own listener is up - the window's first `did-finish-load` is that point.
     if (pendingDeepLinkUrl) {
@@ -434,11 +411,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
-  destroyAllPooledWindows();
-  destroyIdleResolverWindows();
   destroyAllLoginWindows();
-  // Idle extension worker threads would otherwise keep the process alive past the last window.
-  extensionRuntime?.dispose();
   shutdownDiscordRpc();
   void getApkHost()?.stop();
 });

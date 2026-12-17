@@ -5,8 +5,6 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, History, RefreshCw, Radio, Check, Sparkles, Play, Layers, Shuffle, Activity, UserRound, MessageSquare, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { isExtensionVersionNewer } from "@/lib/version";
-import { supportsHostApi } from "@shared/hostApi";
 import { languageBadge } from "./language";
 import type { MarketplaceExtension, SourceCapability } from "@shared/types";
 
@@ -87,16 +85,8 @@ export function ExtensionCard({
   onSelect: () => void;
 }) {
   const { t } = useTranslation();
-  // Decided by the parent, not recomputed here: an update can come from one of this source's
-  // resolvers rather than the source itself (see isExtensionUpdateAvailable), in which case
-  // `extension.version` and `installedVersion` are equal and comparing them here would have this
-  // card read "up to date" while sitting under the "updates available" header.
+  // Decided by the parent (isExtensionUpdateAvailable), not recomputed here.
   const upToDate = installedVersion !== null && !updateAvailable;
-  // Published, but only for a newer app: installing it would be refused (core/extensions/runtime).
-  const needsNewerApp = !supportsHostApi(extension);
-  const blockedUpdate = installedVersion !== null && !updateAvailable && needsNewerApp && isExtensionVersionNewer(extension.version, installedVersion);
-  // ...which is also why the arrow only shows when the two versions actually differ. A resolver
-  // update would otherwise render as "1.0.2 → 1.0.2".
   const versionLabel = installedVersion && !upToDate && installedVersion !== extension.version
     ? `${installedVersion} → ${extension.version}`
     : installedVersion ?? extension.version;
@@ -183,8 +173,7 @@ export function ExtensionCard({
         {installedVersion === null ? (
           <button
             onClick={onInstall}
-            disabled={installing || needsNewerApp}
-            title={needsNewerApp ? t("sources.needsNewerApp") : undefined}
+            disabled={installing}
             className="shrink-0 rounded-lg bg-text px-2.5 py-1.5 text-xs font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {t("sources.install")}
@@ -200,11 +189,6 @@ export function ExtensionCard({
           </button>
         )}
       </div>
-      {(blockedUpdate || (installedVersion === null && needsNewerApp)) && (
-        <p className="pl-[46px] text-xs text-muted">
-          {blockedUpdate ? t("sources.updateNeedsNewerApp", { version: extension.version }) : t("sources.needsNewerApp")}
-        </p>
-      )}
       {errorMessage && <p className="select-text pl-[46px] text-xs text-rose-400">{errorMessage}</p>}
     </motion.div>
   );

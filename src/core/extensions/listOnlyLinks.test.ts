@@ -1,36 +1,40 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./netFetch", () => ({ performNetFetch: vi.fn(), performNetFetchAll: vi.fn() }));
+vi.mock("./netFetch", () => ({ performNetFetch: vi.fn() }));
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("../platform", () => ({ getPlatform: () => ({ apkSources: {} }) }));
 
 import { ExtensionRuntime } from "./runtime";
 import type { PlayerLink, PlayerLinkPreference } from "@shared/types";
 
 type Internals = {
-  resolvers: Map<string, { id: string; version: string; hosts: string[] }>;
   run: (method: string, sourceId: string, args: unknown[]) => Promise<PlayerLink[]>;
   snapshotFor: () => Promise<null>;
-  attemptResolve: (resolver: { id: string }, link: PlayerLink) => Promise<PlayerLink[]>;
+  attemptResolve: (link: PlayerLink) => Promise<PlayerLink[]>;
   getPlayerLinks: (sourceId: string, titleId: string, groupId: string, episodeId: string, preference?: PlayerLinkPreference) => Promise<PlayerLink[]>;
 };
 
-const embed = (host: string, name: string): PlayerLink => ({ url: `https://${host}/e/1`, type: "EMBED", playerName: name, translation: "Dub" });
+const embed = (host: string, name: string): PlayerLink => ({
+  url: `https://${host}/e/1`,
+  type: "EMBED",
+  playerName: name,
+  translation: "Dub",
+  resolver: host === "unknown.test" ? null : { sourceId: "src", player: name.toLowerCase(), hosterName: name, episodeId: null },
+});
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A runtime whose source lists two players, and whose first player's page takes `resolveMs` to resolve. */
 function runtimeWith(resolveMs: number) {
   const runtime = new ExtensionRuntime("unused") as unknown as Internals;
-  runtime.resolvers.set("kodik", { id: "kodik", version: "1", hosts: ["kodik.test"] });
-  runtime.resolvers.set("alloha", { id: "alloha", version: "1", hosts: ["alloha.test"] });
   const sourceReads = vi.fn(async () => {
     await wait(20);
     return [embed("kodik.test", "Kodik"), embed("alloha.test", "Alloha")];
   });
   runtime.run = sourceReads as unknown as Internals["run"];
   runtime.snapshotFor = async () => null;
-  runtime.attemptResolve = async (resolver) => {
+  runtime.attemptResolve = async (link) => {
     await wait(resolveMs);
-    return [{ url: `https://cdn/${resolver.id}.m3u8`, type: "DIRECT_HLS", playerName: resolver.id === "kodik" ? "Kodik" : "Alloha", translation: "Dub" }];
+    return [{ url: `https://cdn/${link.playerName}.m3u8`, type: "DIRECT_HLS", playerName: link.playerName, translation: "Dub" }];
   };
   return { runtime, sourceReads };
 }
@@ -63,7 +67,7 @@ describe("getPlayerLinks with listOnly", () => {
     expect(sourceReads).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves out embeds no resolver can open, like the full call does", async () => {
+  it("leaves out embeds nothing can open, like the full call does", async () => {
     const { runtime } = runtimeWith(10);
     runtime.run = (async () => [embed("kodik.test", "Kodik"), embed("unknown.test", "Mystery")]) as unknown as Internals["run"];
     const list = await runtime.getPlayerLinks("src", "t", "g", "e", { listOnly: true });

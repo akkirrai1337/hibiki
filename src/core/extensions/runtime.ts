@@ -1,13 +1,10 @@
-// Orchestrator for Hibiki's scripted extensions (hibiki-sources/extensions/*.js). `list()` answers
-// from the manifests read by the last reload() and stays synchronous; every call that actually runs a
-// script (search/latest/getById/...) goes to the platform's extension host, which runs it off the
-// UI thread - extension scripts call a *synchronous* fetch() (matching the Rhino runtime they were
-// written for), which blocks whichever thread runs it. The script's host calls (fetch, challenge,
-// browserFetch) come back to `bridge` below.
+// The sources the app runs: the ones built into it (core/builtin) and the platform's APK sources
+// (ApkSourcesPort). `list()` answers from what the last reload() found and stays synchronous; a
+// built-in source's calls run here, an APK source's on the native side.
 //
-// The class is the facade the rest of the app calls. What is installed on disk is extensionStore.ts,
-// turning player pages into streams linkResolver.ts, a title's snapshot snapshots.ts, and what a
-// call's requests were answered with siteCheck.ts.
+// The class is the facade the rest of the app calls. Turning player pages into streams is
+// linkResolver.ts, a title's snapshot snapshots.ts, and what a call's requests were answered with
+// siteCheck.ts.
 import type {
   AnimeTitle,
   PlaybackGroup,
@@ -29,7 +26,7 @@ import type {
 import type { ExtensionMethod } from "./methods";
 import type { BridgeHandler } from "../../platform/types";
 import { getPlatform } from "../platform";
-import { performNetFetch, performNetFetchAll } from "./netFetch";
+import { performNetFetch } from "./netFetch";
 import { challengeUrlInError } from "./cloudflare";
 import { cloudflareCheckError, siteCheckError, splitNativePage, type SitePage } from "@shared/cloudflare";
 import { logger } from "../logger";
@@ -43,13 +40,9 @@ import { ExtensionStorage } from "./extensionStorage";
 import { withPlainStory, withTitleFacts } from "./titleFacts";
 import { chronologicalGroups } from "./episodeOrder";
 import { forgetSnapshot, type TitleSnapshot } from "./titleSnapshots";
-import { ExtensionStore, type InstalledResolverRequirement, type LoadedExtension, type Manifest } from "./extensionStore";
-import { isRetiredPlayerLink, isRetiredResolver, LinkResolver, type ResolverManifest } from "./linkResolver";
+import { isRetiredPlayerLink, LinkResolver } from "./linkResolver";
 import { playbackGroupsThroughSnapshot, snapshotFor, throughSnapshot, type SnapshotHost, type SnapshotSession } from "./snapshots";
 import { challengedUrls, pageOfBridgeAnswer } from "./siteCheck";
-
-export { HostApiError, type InstalledResolverRequirement } from "./extensionStore";
-export { isRetiredResolver } from "./linkResolver";
 
 // Generous for poor mobile data: an extension call is a few requests in a row (see netFetch.ts's
 // per-request limit), and running out here throws away everything they had already fetched.
@@ -69,31 +62,21 @@ export function isApkSource(sourceId: string): boolean {
 }
 
 export class ExtensionRuntime {
-  private readonly extensions = new Map<string, LoadedExtension>();
   /** The platform's own sources (APK sources on Android), as of the last reload. */
   private apkSources: Array<SourceInfo & { packageName: string }> = [];
   /** The sources that are part of the app and switched on (core/builtin). */
   private readonly builtIn = new Map<string, SourceInfo>();
   /** The APK packages the app installed for them: not sources of their own in any list. */
   private hiddenPackages = new Set<string>();
-  private readonly resolvers = new Map<string, ResolverManifest>();
   private readonly inFlightReads = new Map<string, Promise<unknown>>();
   private readonly cancellations = new Map<string, () => void>();
-  /** Each installed source's `<id>.origin` (the repository it came from), read at reload(). */
-  private readonly origins = new Map<string, string>();
-
   // Beside the extensions rather than inside them (platform.paths.extensionStorage): uninstalling a
   // source should be able to take its stored token with it without the store having to survive a
   // directory being rewritten.
   private readonly storage = new ExtensionStorage(() => getPlatform().paths.extensionStorage);
 
-  private readonly store: ExtensionStore;
-  private readonly links = new LinkResolver(this.resolvers, {
-    resolversDir: () => this.store.resolversDir,
-    workerTimeoutMs: WORKER_TIMEOUT_MS,
-    run: <T>(method: ExtensionMethod, resolverId: string, args: unknown[], options: { extensionsDir: string; timeoutMs: number }) =>
-      this.run<T>(method, resolverId, args, options),
-    attemptResolve: (resolver, link, attemptNo, of, deadline, dataSaver) => this.attemptResolve(resolver, link, attemptNo, of, deadline, dataSaver),
+  private readonly links = new LinkResolver({
+    attemptResolve: (link, deadline) => this.attemptResolve(link, deadline),
   });
   private readonly videoHost: VideoPackageHost = {
     apkSource: (packageName) => this.apkSources.find((source) => source.packageName === packageName) ?? null,
@@ -105,16 +88,7 @@ export class ExtensionRuntime {
     getTitleCore: (sourceId, id) => this.getTitleCore(sourceId, id),
   };
 
-  constructor(private readonly extensionsDir: string) {
-    this.store = new ExtensionStore(extensionsDir, {
-      extensions: this.extensions,
-      origins: this.origins,
-      resolvers: this.resolvers,
-      apkSources: () => this.listedApkSources(),
-      reload: () => this.reload(),
-      forgetStorage: (sourceId) => this.forgetStorage(sourceId),
-    });
-  }
+  constructor(private readonly extensionsDir: string) {}
 
   /** Called when a source is removed - a token for a source that is no longer installed is only a
    * secret waiting to leak. */
@@ -152,47 +126,12 @@ export class ExtensionRuntime {
     return (this.declaredBy(sourceId)?.settings ?? []).filter((setting) => setting.type !== "ACCOUNT").map((setting) => setting.key);
   }
 
-  private declaredBy(sourceId: string): { settings?: SourceInfo["settings"]; capabilities?: string[] } | undefined {
-    return this.builtIn.get(sourceId) ?? this.extensions.get(sourceId)?.manifest;
+  private declaredBy(sourceId: string): SourceInfo | undefined {
+    return this.builtIn.get(sourceId);
   }
 
   async reload(): Promise<void> {
     const { files } = getPlatform();
-    // Read into fresh maps and swap them in at the end, so a list() or a call arriving while the
-    // files are being read still sees the previous, complete set rather than a half-filled one.
-    const extensions = new Map<string, LoadedExtension>();
-    const origins = new Map<string, string>();
-    for (const file of await files.list(this.extensionsDir)) {
-      if (!file.endsWith(".manifest.json")) continue;
-      const manifestPath = files.join(this.extensionsDir, file);
-      const manifest = JSON.parse(await files.readText(manifestPath)) as Manifest;
-      // The app's own takes the place of one installed from a repository, whose files stay as they were.
-      if (builtInImplementation(manifest.id)) continue;
-      const scriptPath = manifestPath.replace(/\.manifest\.json$/, ".js");
-      if (!(await files.exists(scriptPath))) continue;
-      extensions.set(manifest.id, { manifest });
-      const originPath = this.store.originPath(manifest.id);
-      if (await files.exists(originPath)) origins.set(manifest.id, (await files.readText(originPath)).trim());
-    }
-
-    await this.store.removeRetiredResolverFiles();
-    const resolvers = new Map<string, ResolverManifest>();
-    for (const file of await files.list(this.store.resolversDir)) {
-      if (!file.endsWith(".manifest.json")) continue;
-      const manifestPath = files.join(this.store.resolversDir, file);
-      const manifest = JSON.parse(await files.readText(manifestPath)) as ResolverManifest;
-      const scriptPath = manifestPath.replace(/\.manifest\.json$/, ".js");
-      if (!(await files.exists(scriptPath))) continue;
-      if (isRetiredResolver(manifest.id)) continue;
-      resolvers.set(manifest.id, {
-        id: manifest.id,
-        version: manifest.version ?? "0.0.0",
-        hosts: manifest.hosts ?? [],
-        runtime: manifest.runtime,
-        streamLifetimeMs: typeof manifest.streamLifetimeMs === "number" && manifest.streamLifetimeMs > 0 ? manifest.streamLifetimeMs : undefined,
-      });
-    }
-
     const builtIn = new Map<string, SourceInfo>();
     const hiddenPackages = new Set<string>();
     for (const info of BUILT_IN_SOURCES) {
@@ -212,22 +151,21 @@ export class ExtensionRuntime {
 
     // New source files/settings must not adopt a request that started against the previous loaded
     // extension. The old work may still finish for its original caller, but no new call shares it.
+    await this.removeScriptSources();
+
     const apkSources = await getPlatform().apkSources?.list().catch((error: unknown) => {
       logger.warn("ext", `APK sources unavailable: ${error instanceof Error ? error.message : String(error)}`);
       return [];
     }) ?? [];
 
     this.inFlightReads.clear();
-    replaceMap(this.extensions, extensions);
     replaceMap(this.builtIn, builtIn);
     this.hiddenPackages = hiddenPackages;
-    replaceMap(this.origins, origins);
-    replaceMap(this.resolvers, resolvers);
     this.apkSources = apkSources;
   }
 
   list(): SourceInfo[] {
-    return [...this.builtIn.values(), ...this.jsSources(), ...this.listedApkSources()];
+    return [...this.builtIn.values(), ...this.listedApkSources()];
   }
 
   private listedApkSources(): Array<SourceInfo & { packageName: string }> {
@@ -255,69 +193,43 @@ export class ExtensionRuntime {
     if (source) await updateBuiltInState(source.id, { ownsVideo: false });
   }
 
-  private jsSources(): SourceInfo[] {
-    return [...this.extensions.values()].map(({ manifest }) => ({
-      id: manifest.id,
-      name: manifest.name,
-      version: manifest.version,
-      iconUrl: manifest.iconUrl ?? null,
-      lang: manifest.lang ?? null,
-      isNsfw: manifest.isNsfw === true,
-      capabilities: (manifest.capabilities ?? []) as SourceInfo["capabilities"],
-      runtime: "NODE",
-      settings: manifest.settings ?? [],
-      website: manifest.website ?? null,
-    }));
-  }
-
-  // Answers one challenge()/browserFetch()/fetch() request from a running extension script (see
-  // syncHostBridge.ts) - the real, GUI-capable work runs here, outside the worker, while the script
-  // waits for the answer.
-  private readonly bridge: BridgeHandler = (kind, payload) => {
-    if (kind === "challenge") {
-      return getPlatform().browser.challenge(
-        payload.url as string,
-        (payload.cookieNames as string[]) ?? [],
-        Boolean(payload.forceRefresh),
-      );
-    } else if (kind === "netFetchAll") {
-      return performNetFetchAll(
-        (payload.requests as Array<{ url: string; options?: Record<string, unknown> }>) ?? [],
-      );
-    } else if (kind === "netFetch") {
-      return performNetFetch(
-        payload.url as string,
-        (payload.options as { method?: string; headers?: Record<string, string>; body?: string } | undefined) ?? {},
-      );
-    }
-    return getPlatform().browser.browserFetch(
-      payload.pageUrl as string,
-      payload.targetUrl as string,
-      payload.options as { method?: string; headers?: Record<string, string>; body?: string } | undefined,
-    );
-  };
-
-  /** Starts worker bundle parsing ahead of the renderer's first source queries - and, once the
-   * manifests are read, the scripts of every installed source and resolver. */
-  warmWorkers(): void {
+  /**
+   * What is left of the JS sources the app used to run: their scripts, their player resolvers and
+   * what they stored (a session token among it). None of it can run any more. The built-in sources'
+   * own stored values stay - they live under the same ids as the scripts they replaced.
+   */
+  private async removeScriptSources(): Promise<void> {
     const { files } = getPlatform();
-    getPlatform().extensionHost.warm([
-      ...[...this.extensions.keys()].map((id) => files.join(this.extensionsDir, `${id}.js`)),
-      ...[...this.resolvers.keys()].map((id) => files.join(this.store.resolversDir, `${id}.js`)),
-    ]);
+    const removed = new Set<string>();
+    for (const file of await files.list(this.extensionsDir).catch(() => [] as string[])) {
+      const id = /^(.+)\.(manifest\.json|js|origin)$/.exec(file)?.[1];
+      if (!id) continue;
+      await files.remove(files.join(this.extensionsDir, file));
+      removed.add(id);
+    }
+    const resolversDir = files.join(this.extensionsDir, "resolvers");
+    for (const file of await files.list(resolversDir).catch(() => [] as string[])) await files.remove(files.join(resolversDir, file));
+    for (const id of removed) if (!builtInImplementation(id)) await this.storage.clear(id);
+    if (removed.size > 0) logger.info("sources", `removed the files of ${removed.size} JS source(s)`);
   }
+
+  // Answers a built-in source's requests (see core/builtin/run.ts).
+  private readonly bridge: BridgeHandler = (_kind, payload) =>
+    performNetFetch(
+      payload.url as string,
+      (payload.options as { method?: string; headers?: Record<string, string>; body?: string } | undefined) ?? {},
+    );
 
   private run<T>(
     method: ExtensionMethod,
     sourceId: string,
     args: unknown[],
-    options?: { extensionsDir?: string; requestId?: string; timeoutMs?: number; snapshot?: SnapshotSession },
+    options?: { requestId?: string; timeoutMs?: number; snapshot?: SnapshotSession },
   ): Promise<T> {
     if (isApkSource(sourceId)) return this.runApk<T>(method, sourceId, args);
-    const extensionsDir = options?.extensionsDir ?? this.extensionsDir;
     const timeoutMs = options?.timeoutMs ?? WORKER_TIMEOUT_MS;
-    const builtIn = !options?.extensionsDir && this.builtIn.has(sourceId) ? builtInImplementation(sourceId) : null;
-    if (!options?.extensionsDir && !builtIn && !this.extensions.has(sourceId)) return Promise.reject(new Error(`Unknown source: ${sourceId}`));
+    const builtIn = this.builtIn.has(sourceId) ? builtInImplementation(sourceId) : null;
+    if (!builtIn) return Promise.reject(new Error(`Unknown source: ${sourceId}`));
 
     const startedAt = Date.now();
 
@@ -356,11 +268,7 @@ export class ExtensionRuntime {
     // and a call that writes has its writes applied when it comes back.
     return this.storage
       .read(sourceId)
-      .then((storage) =>
-        builtIn
-          ? runBuiltIn(builtIn, method, args, storage, bridge, { timeoutMs, signal: controller.signal })
-          : getPlatform().extensionHost.run({ extensionsDir, sourceId, method, args, storage }, bridge, { timeoutMs, signal: controller.signal }),
-      )
+      .then((storage) => runBuiltIn(builtIn, method, args, storage, bridge, { timeoutMs, signal: controller.signal }))
       .then(
         async (message) => {
           clearCancellation();
@@ -425,11 +333,6 @@ export class ExtensionRuntime {
     if (!cancel) return false;
     cancel();
     return true;
-  }
-
-  /** Tears the worker pool down - called on app quit, so idle threads don't hold the process open. */
-  dispose(): void {
-    getPlatform().extensionHost.dispose();
   }
 
   /**
@@ -668,7 +571,7 @@ export class ExtensionRuntime {
       // A source-provided direct link needs no resolver at all. Let the renderer adopt the saved
       // choice from the returned list instead of resolving an unrelated EMBED first.
       if (preferredIndex >= 0 && links[preferredIndex].type !== "EMBED") return links;
-      return this.links.withoutUnplayableEmbeds(await this.resolveEmbedLinks(links, preferredIndex, preference?.dataSaver === true));
+      return this.links.withoutUnplayableEmbeds(await this.links.resolveEmbedLinks(links, preferredIndex));
     });
   }
 
@@ -684,18 +587,14 @@ export class ExtensionRuntime {
     return this.links.withoutUnplayableEmbeds(links.filter((link) => !isRetiredPlayerLink(link))).length > 0;
   }
 
-  async resolvePlayerLink(link: PlayerLink, options?: { dataSaver?: boolean }): Promise<PlayerLink[]> {
+  async resolvePlayerLink(link: PlayerLink): Promise<PlayerLink[]> {
     if (isRetiredPlayerLink(link)) return [];
-    return this.links.withoutUnplayableEmbeds(await this.resolveEmbedLinks([link], -1, options?.dataSaver === true));
+    return this.links.withoutUnplayableEmbeds(await this.links.resolveEmbedLinks([link]));
   }
 
-  private resolveEmbedLinks(links: PlayerLink[], preferredIndex = -1, dataSaver = false): Promise<PlayerLink[]> {
-    return this.links.resolveEmbedLinks(links, preferredIndex, dataSaver);
-  }
-
-  private attemptResolve(resolver: ResolverManifest, link: PlayerLink, attemptNo: number, of: number, deadline: number, dataSaver = false): Promise<PlayerLink[]> {
-    if (link.resolver) return resolveWithVideoPackage(link, this.videoHost, (apkSourceId, hoster) => this.runApk<PlayerLink[]>("getHosterLinks", apkSourceId, [hoster]), deadline);
-    return this.links.attemptResolve(resolver, link, attemptNo, of, deadline, dataSaver);
+  private attemptResolve(link: PlayerLink, deadline: number): Promise<PlayerLink[]> {
+    if (!link.resolver) return Promise.resolve([]);
+    return resolveWithVideoPackage(link, this.videoHost, (apkSourceId, hoster) => this.runApk<PlayerLink[]>("getHosterLinks", apkSourceId, [hoster]), deadline);
   }
 
   /** What the source offers to search by: its own sort orders and filters, as it describes them. */
@@ -708,34 +607,11 @@ export class ExtensionRuntime {
   }
 
   installedVersions(): Map<string, string> {
-    return this.store.installedVersions();
+    return new Map(this.listedApkSources().map((source): [string, string] => [source.id, source.version]));
   }
 
+  /** The package an installed APK source comes in (sources of one package go together). */
   apkPackageOf(sourceId: string): string | null {
-    return this.store.apkPackageOf(sourceId);
-  }
-
-  installedResolverVersions(): Record<string, string> {
-    return this.store.installedResolverVersions();
-  }
-
-  installedResolverRequirements(): InstalledResolverRequirement[] {
-    return this.store.installedResolverRequirements();
-  }
-
-  originOf(id: string): string | null {
-    return this.store.originOf(id);
-  }
-
-  install(id: string, manifestJson: string, jsPayload: string, originUrl: string): Promise<void> {
-    return this.store.install(id, manifestJson, jsPayload, originUrl);
-  }
-
-  installResolver(id: string, manifestJson: string, jsPayload: string): Promise<void> {
-    return this.store.installResolver(id, manifestJson, jsPayload);
-  }
-
-  uninstall(id: string): Promise<void> {
-    return this.store.uninstall(id);
+    return this.apkSources.find((source) => source.id === sourceId)?.packageName ?? null;
   }
 }

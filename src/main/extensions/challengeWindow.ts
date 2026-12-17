@@ -1,11 +1,23 @@
 // The visible half of the Cloudflare flow (core/extensions/cloudflare.ts): the site in a window of
-// its own, for as long as the person needs to pass its check. The window shares the default session
-// with the hidden pages (browserFetchHost.ts), so a check passed here also lets those through; the
-// clearance cookie and this browser's User-Agent go back to core for the app's own requests.
+// its own, for as long as the person needs to pass its check. The clearance cookie and this
+// browser's User-Agent go back to core for the app's own requests.
 import { BrowserWindow } from "electron";
-import { CHALLENGE_PROBE_SCRIPT, destroyAllPooledWindows } from "./browserFetchHost";
-import type { ChallengeSession } from "./browserBridge";
+import type { ChallengeSession } from "../../platform/types";
 import { isClearanceCookie } from "@shared/cloudflare";
+
+// Markers of an interstitial still running, rather than of the real page: title text Cloudflare
+// and its lookalikes use, plus the containers their widget mounts into. Deliberately a "still
+// challenged?" test and not a "real page?" test - the app cannot know what any given source's real
+// page looks like, but it does know what a challenge looks like.
+const CHALLENGE_PROBE_SCRIPT = `
+  (function () {
+    var title = (document.title || "").toLowerCase();
+    var challenged = /just a moment|attention required|checking your browser|verifying you are human|один момент/.test(title)
+      || !!document.querySelector("#challenge-running, #challenge-form, #cf-chl-widget, .cf-browser-verification, #turnstile-wrapper, #anubis_challenge");
+    return { challenged: challenged, ready: document.readyState === "complete" };
+  })();
+`;
+
 
 const POLL_MS = 500;
 // Once the check is gone the page is still redirecting and writing its cookie; a short calm spell
@@ -35,8 +47,6 @@ export function solveChallengeInWindow(url: string): Promise<ChallengeSession | 
       settled = true;
       clearInterval(poller);
       if (session) {
-        // Pooled hidden pages may still be holding the check page; they reload on next use.
-        destroyAllPooledWindows();
         if (!win.isDestroyed()) win.close();
       }
       resolve(session);

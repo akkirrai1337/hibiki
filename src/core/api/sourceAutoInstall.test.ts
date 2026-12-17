@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as schema from "../db/schema";
 import { library, watchProgress } from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
-import { DEFAULT_REPOSITORY_URL } from "../marketplace";
+import { DEFAULT_APK_REPOSITORY_URL } from "../marketplace";
 import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
@@ -15,31 +15,31 @@ import { findMissingSources, sourcesInData } from "./sourceAutoInstall";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const entry = (id: string) => ({ id, name: id, version: "1.0.0", lang: "ru", capabilities: [], resolverDependencies: [], isNsfw: false, type: "source", manifestUrl: `https://x/${id}.manifest.json` });
+const apkEntry = (pkg: string, sourceId: string) => ({ name: `Aniyomi: ${pkg}`, pkg, apk: `${pkg}.apk`, lang: "ru", version: "1", sources: [{ name: pkg, lang: "ru", id: sourceId }] });
 
 describe("sources the synced data needs", () => {
-  it("lists the uninstalled ones a repository has, and counts the rest", async () => {
+  it("lists the uninstalled ones a repository has, counts the rest, and leaves JS sources to the migration", async () => {
     const db = await openDb();
     installPlatform({
       db: { get: () => db },
       paths: { userData: "data" },
       files: { join: (...parts: string[]) => parts.join("/"), exists: async () => true, writeText: async () => undefined },
-      http: { request: async ({ url }: { url: string }) => ({ status: 200, url, headers: {}, body: JSON.stringify({ extensions: [entry("yummy-anime"), entry("ani-liberty"), entry("installed")] }) }) },
+      apkSources: {},
+      http: { request: async ({ url }: { url: string }) => ({ status: 200, url, headers: {}, body: JSON.stringify([apkEntry("anilib", "42"), apkEntry("other", "43")]) }) },
     } as unknown as Platform);
-    await db.insert(schema.sourceRepositories).values({ url: DEFAULT_REPOSITORY_URL, addedAt: 1 }).run();
-    await db.insert(library).values({ sourceId: "installed", animeId: "a", category: "watching", addedAt: 1, animeJson: "{}" }).run();
+    await db.insert(schema.sourceRepositories).values({ url: DEFAULT_APK_REPOSITORY_URL, addedAt: 1 }).run();
+    await db.insert(library).values({ sourceId: "apk:43", animeId: "a", category: "watching", addedAt: 1, animeJson: "{}" }).run();
     await db.insert(watchProgress).values({ sourceId: "yummy-anime", titleId: "4689", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
-    await db.insert(watchProgress).values({ sourceId: "ani-liberty", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
-    await db.insert(watchProgress).values({ sourceId: "gone", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
     await db.insert(watchProgress).values({ sourceId: "apk:42", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
+    await db.insert(watchProgress).values({ sourceId: "apk:99", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
+    await db.insert(watchProgress).values({ sourceId: "animego", titleId: "1", episodeId: "e", episodeNumber: 1, positionMs: 1, durationMs: 2, updatedAt: 1 }).run();
 
-    expect((await sourcesInData()).sort()).toEqual(["ani-liberty", "apk:42", "gone", "installed", "yummy-anime"]);
-    const runtime = { list: () => [{ id: "installed" }] } as unknown as ExtensionRuntime;
-    const missing = await findMissingSources(runtime, await sourcesInData(), { apkFromDefaultOnly: false });
-    // No APK sources on this platform: apk:42 is neither offered nor counted.
-    // The built-in one is offered as such, to switch on; a repository listing it as well changes nothing.
-    expect(Object.fromEntries(missing.available.map((item) => [item.extension.id, item.repositoryUrl]))).toEqual({ "yummy-anime": "", "ani-liberty": DEFAULT_REPOSITORY_URL });
-    expect(missing.unavailable).toEqual(["gone"]);
+    expect((await sourcesInData()).sort()).toEqual(["animego", "apk:42", "apk:43", "apk:99", "yummy-anime"]);
+    const runtime = { list: () => [{ id: "apk:43" }] } as unknown as ExtensionRuntime;
+    const missing = await findMissingSources(runtime, await sourcesInData(), { apkFromDefaultOnly: true });
+    // The built-in one is offered as such, to switch on.
+    expect(Object.fromEntries(missing.available.map((item) => [item.extension.id, item.repositoryUrl]))).toEqual({ "yummy-anime": "", "apk:42": DEFAULT_APK_REPOSITORY_URL });
+    expect(missing.unavailable).toEqual(["apk:99"]);
   });
 });
 

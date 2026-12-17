@@ -20,5 +20,7 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["./src/renderer", "src/shared", "src/core", "src/platform/types.ts", "src/platform/android", "src/main/extensions/globals.ts", "src/main/extensions/jsoupShim.ts", "src/main/extensions/browserBridge.ts", "src/main/types/sync-fetch.d.ts"]
+  "include": ["./src/renderer", "src/shared", "src/core", "src/platform/types.ts", "src/platform/android"],
+  // Core's tests run under Node and are checked with its types by tsconfig.node.json.
+  "exclude": ["src/core/**/*.test.ts", "src/core/**/*.testkit.ts"]
 }

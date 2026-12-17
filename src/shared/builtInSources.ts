@@ -89,7 +89,6 @@ export function builtInAsExtension(id: string): MarketplaceExtension | null {
     website: source.website,
     lang: source.lang ?? "",
     capabilities: source.capabilities,
-    resolverDependencies: [],
     isNsfw: source.isNsfw,
     type: "source",
     manifestUrl: "",

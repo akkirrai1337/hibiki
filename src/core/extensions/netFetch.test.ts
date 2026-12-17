@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HttpRequest, HttpResponse, Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
-import { clearNetFetchCache, performNetFetch, performNetFetchAll } from "./netFetch";
+import { clearNetFetchCache, performNetFetch } from "./netFetch";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -90,14 +90,3 @@ describe("performNetFetch", () => {
   });
 });
 
-describe("performNetFetchAll", () => {
-  it("answers in order and reports a dead request instead of failing the batch", async () => {
-    handler = async (request) => {
-      if (request.url.endsWith("/bad")) throw new Error("socket hang up");
-      return respond(request.url.split("/").pop() ?? "");
-    };
-    const results = await performNetFetchAll([{ url: "https://example.org/one" }, { url: "https://example.org/bad" }, { url: "https://example.org/three" }]);
-    expect(results.map((r) => r.body)).toEqual(["one", "", "three"]);
-    expect(results[1]).toMatchObject({ status: 0, ok: false, error: "socket hang up" });
-  });
-});

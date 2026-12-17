@@ -42,7 +42,6 @@
     "@xhayper/discord-rpc": "^1.5.1",
     "anime4k-webgpu": "^1.0.0",
     "better-sqlite3": "^13.2.0",
-    "cheerio": "^1.2.0",
     "clsx": "^2.1.1",
     "dashjs": "^5.3.0",
     "discord-api-types": "^0.38.64",
@@ -54,7 +53,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
-    "sync-fetch": "^0.7.1",
     "tailwind-merge": "^3.7.3",
     "undici": "^8.14.1",
     "zustand": "^5.1.0"
@@ -69,6 +67,7 @@
     "@tanstack/router-plugin": "^1.170.1",
     "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

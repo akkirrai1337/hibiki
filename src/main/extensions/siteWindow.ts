@@ -5,7 +5,7 @@
 // (every cookie, a sign-in's among them) with the window's User-Agent, for the source's later requests.
 // The window shares the default session with the hidden pages, so they see the same cookies.
 import { BrowserWindow } from "electron";
-import type { ChallengeSession } from "./browserBridge";
+import type { ChallengeSession } from "../../platform/types";
 
 export function openSiteInWindow(url: string): Promise<ChallengeSession | null> {
   const host = new URL(url).hostname;

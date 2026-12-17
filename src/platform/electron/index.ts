@@ -10,7 +10,6 @@ import { electronAppInstaller } from "./appInstaller";
 import { electronBrowser } from "./browser";
 import { electronDb } from "./db";
 import { electronDownloadTransfer } from "./downloadTransfer";
-import { ElectronExtensionHost } from "./extensionHost";
 import { electronFiles } from "./files";
 import { electronHttp } from "./http";
 import { electronPaths } from "./paths";
@@ -60,7 +59,6 @@ export function createElectronPlatform(getWindow: () => BrowserWindow | null): P
         app.exit();
       },
     },
-    extensionHost: new ElectronExtensionHost(),
     appInstaller: electronAppInstaller,
     // Reaching another computer for device sync; this one also listens (main/sync.ts).
     syncTransport: electronSyncTransport,

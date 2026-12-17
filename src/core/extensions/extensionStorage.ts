@@ -1,14 +1,9 @@
-// Per-source persistent storage for extension scripts.
-//
-// Extensions had nowhere to keep anything between calls, which is fine for a catalog and useless
-// for an account: a login is worth nothing if the token dies with the worker that fetched it. This
-// gives each source its own small key/value store, owned by the host rather than by the script -
-// the script asks for a value by name and never learns where it lives, which is what lets the
-// value be encrypted here (platform.secureStore) without every extension having to care.
+// Per-source persistent storage: a session token, a source's settings. Owned by the host rather than
+// by the source, which asks for a value by name and never learns where it lives - what lets the value
+// be encrypted here (platform.secureStore).
 //
 // Values are handed to a call as a plain snapshot and any writes come back with the result (see
-// execute.ts), so scripts keep the synchronous, Rhino-shaped API they were written against and
-// nothing needs a second bridge across the worker boundary.
+// core/builtin/run.ts).
 //
 // File access is asynchronous, so every operation on one source runs strictly after the previous
 // one: two writes landing together must not both start from the same old values, and a read must

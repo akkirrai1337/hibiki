@@ -1,10 +1,9 @@
-// The Android Platform: Capacitor plugins for transports and host capabilities, Web Workers for
-// extensions. Assembled once at startup by bootstrap.ts.
+// The Android Platform: Capacitor plugins for transports and host capabilities. Assembled once at
+// startup by bootstrap.ts.
 import type { EventsPort, PlatformPaths, PlayerPort } from "../types";
 import type { Platform } from "../types";
 import { androidBrowser } from "./browser";
 import { createAndroidDb } from "./db";
-import { AndroidExtensionHost } from "./extensionHost";
 import { HibikiApk, HibikiApp, HibikiFiles, HibikiNet, HibikiSync } from "./native";
 import { DISCOVERY_PORT, DISCOVERY_PROBE } from "../../core/sync/protocol";
 import { Capacitor } from "@capacitor/core";
@@ -81,7 +80,6 @@ export async function createAndroidPlatform(version: string): Promise<{ platform
       },
       relaunch: () => window.location.reload(),
     },
-    extensionHost: new AndroidExtensionHost(androidFiles),
     syncTransport: {
       request: async (host, port, message, timeoutMs) => (await HibikiSync.request({ host, port, message, timeoutMs })).message,
       discover: async (timeoutMs, probe) => (await HibikiSync.discover({ timeoutMs, port: DISCOVERY_PORT, probe: probe ?? DISCOVERY_PROBE })).devices,

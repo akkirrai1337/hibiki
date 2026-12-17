@@ -14,7 +14,7 @@ import { isExtensionUpdateAvailable } from "@/lib/version";
 import { TabButton } from "@/components/TabButton";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { MarketplaceExtension } from "@shared/types";
-import { isRepositoryAlreadyAdded } from "@shared/repositoryErrors";
+import { repositoryErrorKey } from "@shared/repositoryErrors";
 import { repositoryTitle, RepositoriesTab, AddRepositoryDialog, RemoveRepositoryDialog } from "@/features/sources/repositories";
 import { ToolbarButton } from "@/features/sources/parts";
 import { LanguageFilterPopover, LanguageRows } from "@/features/sources/language";
@@ -102,7 +102,6 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         iconUrl: source.iconUrl,
         lang: source.lang ?? "",
         capabilities: source.capabilities,
-        resolverDependencies: [],
         isNsfw: source.isNsfw === true,
         type: "source",
         manifestUrl: "",
@@ -159,7 +158,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const visibleExtensions = pool.filter(matchesFilters);
   const installedExtensions = visibleExtensions.filter((e) => installedVersions.has(e.id));
   const updateAvailableExtensions = installedExtensions.filter((e) =>
-    isExtensionUpdateAvailable(e, installedVersions, installed.data?.resolvers ?? {}, mergedExtensions),
+    isExtensionUpdateAvailable(e, installedVersions),
   );
   const settingsUpdate = updateAvailableExtensions.find((extension) => extension.id === settingsSourceId);
   const upToDateExtensions = installedExtensions.filter((e) => !updateAvailableExtensions.includes(e));
@@ -249,7 +248,8 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
       return null;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return isRepositoryAlreadyAdded(message) ? t("sources.repositoriesAlreadyAdded") : message;
+      const key = repositoryErrorKey(message);
+      return key ? t(key) : message;
     }
   }
 

@@ -3,7 +3,7 @@ import type { HibikiApi } from "@shared/hibikiApi";
 import type { RepositoryFetchResult } from "@shared/types";
 import { sourceRepositories } from "../db/schema";
 import { repositoryAlreadyAddedError } from "@shared/repositoryErrors";
-import { DEFAULT_APK_REPOSITORY_URL, fetchRepositoryResult, repositoryIndexCandidates, repositoryKey, resolveRepositoryUrl } from "../marketplace";
+import { DEFAULT_APK_REPOSITORY_URL, SCRIPT_REPOSITORY_URL, fetchRepositoryResult, repositoryIndexCandidates, repositoryKey, resolveRepositoryUrl } from "../marketplace";
 import { builtInSource } from "@shared/builtInSources";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -23,20 +23,20 @@ async function seedOnce(url: string, markerName: string): Promise<void> {
 }
 
 async function listRepositoryUrls(): Promise<string[]> {
-  // A fresh install starts with the Aniyomi APK repository only (where APK sources run). hibiki-sources,
-  // the JS sources, is no longer added: an install that already got it keeps it until its library
-  // moves to APK sources, and anyone can still add it by hand.
+  // A fresh install starts with the Aniyomi APK repository (where APK sources run).
   if (getPlatform().apkSources) await seedOnce(DEFAULT_APK_REPOSITORY_URL, APK_REPOSITORY_SEEDED);
   const rows = await getDb().select().from(sourceRepositories).all();
   // One URL per repository: copies saved before add() compared addresses (another spelling of the
-  // same index) go, the earliest-added one stays.
-  const seen = new Set<string>();
+  // same index) go, the earliest-added one stays. hibiki-sources, which earlier versions added by
+  // themselves, goes as well: its JS sources no longer run.
+  const scriptRepository = repositoryKey(SCRIPT_REPOSITORY_URL);
+  const seen = new Set<string>([scriptRepository]);
   const kept = new Set<string>();
   for (const { url } of [...rows].sort((a, b) => a.addedAt - b.addedAt)) {
     const key = repositoryKey(url);
     if (seen.has(key)) {
       await getDb().delete(sourceRepositories).where(eq(sourceRepositories.url, url)).run();
-      logger.info("sources", `duplicate repository removed: ${url}`);
+      logger.info("sources", `${key === scriptRepository ? "JS" : "duplicate"} repository removed: ${url}`);
       continue;
     }
     seen.add(key);

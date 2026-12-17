@@ -1,17 +1,14 @@
-// Talks to hibiki-sources-style repositories over plain HTTPS: a `repository/index.json` listing
-// available extensions, and a `<id>.manifest.json` + `<id>.js` pair per extension (see
-// hibiki-sources' own layout) — the exact same convention the Android app's
-// ExtensionMarketplaceClient speaks, so both clients can share a repository. Unlike Android,
-// which merges manifest+payload into one on-device JSON file, the desktop runtime already reads
-// extensions as separate `<id>.manifest.json`/`<id>.js` files (see extensions/runtime.ts), so
-// installing here just means fetching and writing those two files as-is — no merge step needed.
+// Talks to source repositories over plain HTTPS: an Aniyomi-style `index.min.json` listing APK
+// sources (see apkIndexEntries). The JS repositories the app used to read (hibiki-sources' own
+// `repository/index.json`) are refused: their sources no longer run anywhere in the app.
 import type { MarketplaceExtension, RepositoryFetchResult } from "@shared/types";
 import { getPlatform } from "./platform";
+import { isRepositoryScriptsOnly, repositoryScriptsOnlyError } from "@shared/repositoryErrors";
 
-export const DEFAULT_REPOSITORY_URL =
+/** The repository of the JS sources the app used to run. Only read to name them (sourceMigration.ts). */
+export const SCRIPT_REPOSITORY_URL =
   "https://raw.githubusercontent.com/akkirrai1337/hibiki-sources/main/repository/index.json";
 
-const MANIFEST_SUFFIX = ".manifest.json";
 const GITHUB_RAW_MAIN_URL = /^(https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+)\/main\/(.+)$/;
 
 export function isHttpsRepositoryUrl(url: string): boolean {
@@ -43,7 +40,7 @@ async function getText(url: string, label: string): Promise<string> {
   return response.body;
 }
 
-/** The Aniyomi APK repository the Android build starts with, beside DEFAULT_REPOSITORY_URL. */
+/** The Aniyomi APK repository a new install starts with. */
 export const DEFAULT_APK_REPOSITORY_URL = "https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json";
 
 interface AniyomiIndexEntry {
@@ -65,8 +62,14 @@ export async function fetchRepositoryIndex(url: string): Promise<MarketplaceExte
     throw new Error("Repository index is invalid");
   }
   // An Aniyomi/Mihon-style repository: an array of APK entries (index.min.json beside apk/ and icon/).
-  if (Array.isArray(parsed)) return apkIndexEntries(url, parsed as AniyomiIndexEntry[]);
-  return (parsed as { extensions?: MarketplaceExtension[] }).extensions ?? [];
+  if (!Array.isArray(parsed)) throw repositoryScriptsOnlyError();
+  return apkIndexEntries(url, parsed as AniyomiIndexEntry[]);
+}
+
+/** What a JS repository lists, as it lists it: for telling which source an old title came from. */
+export async function fetchScriptRepositoryIndex(url: string = SCRIPT_REPOSITORY_URL): Promise<MarketplaceExtension[]> {
+  const parsed = JSON.parse(await getText(url, "Repository index")) as { extensions?: MarketplaceExtension[] };
+  return Array.isArray(parsed?.extensions) ? parsed.extensions : [];
 }
 
 /**
@@ -97,7 +100,6 @@ function apkIndexEntries(indexUrl: string, entries: AniyomiIndexEntry[]): Market
         iconUrl: resolve(`icon/${entry.pkg}.png`),
         lang: variants.length > 1 ? "all" : source.lang ?? entry.lang ?? "all",
         capabilities: ["PLAYBACK"],
-        resolverDependencies: [],
         isNsfw: entry.nsfw === 1,
         type: "source",
         manifestUrl: resolve(`apk/${entry.apk}`),
@@ -168,15 +170,18 @@ export async function resolveRepositoryUrl(input: string): Promise<string> {
     await fetchRepositoryIndex(candidates[0]);
     return candidates[0];
   }
+  let scriptsOnly: Error | null = null;
   for (const candidate of candidates) {
     try {
       await fetchRepositoryIndex(candidate);
       return candidate;
-    } catch {
-      // Not there (404) or not an index: the next usual place.
+    } catch (error) {
+      // Not there (404) or not an index: the next usual place. A JS repository found on the way is
+      // what the person is told about if nothing better turns up.
+      if (error instanceof Error && isRepositoryScriptsOnly(error.message)) scriptsOnly = error;
     }
   }
-  throw new Error(`No repository index found at ${input.trim()}`);
+  throw scriptsOnly ?? new Error(`No repository index found at ${input.trim()}`);
 }
 
 export async function fetchRepositoryResult(url: string): Promise<RepositoryFetchResult> {
@@ -185,31 +190,4 @@ export async function fetchRepositoryResult(url: string): Promise<RepositoryFetc
   } catch (error) {
     return { url, ok: false, error: error instanceof Error ? error.message : String(error) };
   }
-}
-
-function payloadUrlFor(manifestUrl: string): string {
-  if (!manifestUrl.endsWith(MANIFEST_SUFFIX)) {
-    throw new Error(`Manifest URL doesn't follow the <id>${MANIFEST_SUFFIX} convention: ${manifestUrl}`);
-  }
-  return manifestUrl.slice(0, -MANIFEST_SUFFIX.length) + ".js";
-}
-
-export async function fetchExtensionFiles(
-  extension: MarketplaceExtension,
-): Promise<{ manifestJson: string; jsPayload: string }> {
-  const manifestJson = await getText(extension.manifestUrl, `manifest for '${extension.id}'`);
-  const jsPayload = await getText(payloadUrlFor(extension.manifestUrl), `payload for '${extension.id}'`);
-  return { manifestJson, jsPayload };
-}
-
-/** Basic-semver (x.y.z) comparison; a non-matching string never triggers an update prompt. */
-export function isExtensionVersionNewer(remoteVersion: string, installedVersion: string): boolean {
-  const remote = remoteVersion.trim().split(".").map(Number).filter((n) => !Number.isNaN(n));
-  const installed = installedVersion.trim().split(".").map(Number).filter((n) => !Number.isNaN(n));
-  if (remote.length === 0 || installed.length === 0) return false;
-  for (let i = 0; i < Math.max(remote.length, installed.length); i++) {
-    const comparison = (remote[i] ?? 0) - (installed[i] ?? 0);
-    if (comparison !== 0) return comparison > 0;
-  }
-  return false;
 }

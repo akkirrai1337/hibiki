@@ -52,7 +52,6 @@ const androidEntry: Plugin = {
 const aliases = {
   "@": path.join(root, "src/renderer/src"),
   "@shared": path.join(root, "src/shared"),
-  "node:module": shim("module"),
   "node:zlib": shim("zlib"),
 };
 

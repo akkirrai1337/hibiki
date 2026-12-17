@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as schema from "../db/schema";
 import { sourceRepositories } from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
-import { DEFAULT_APK_REPOSITORY_URL, DEFAULT_REPOSITORY_URL, repositoryIndexCandidates, repositoryKey } from "../marketplace";
+import { DEFAULT_APK_REPOSITORY_URL, SCRIPT_REPOSITORY_URL, repositoryIndexCandidates, repositoryKey } from "../marketplace";
 import { getPlatform, installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import { createRepositoriesApi } from "./repositories";
@@ -53,9 +53,10 @@ describe("preinstalled repositories", () => {
     expect(await (await install({ apk: false })).list()).toEqual([]);
   });
 
-  it("keep hibiki-sources on an install that already has it", async () => {
-    const repositories = await install({ apk: true, markers: ["default-repository-seeded", "apk-repository-seeded"], repositories: [DEFAULT_REPOSITORY_URL, DEFAULT_APK_REPOSITORY_URL] });
-    expect(await repositories.list()).toEqual([DEFAULT_REPOSITORY_URL, DEFAULT_APK_REPOSITORY_URL]);
+  it("drop hibiki-sources, the JS sources' repository, from an install that has it", async () => {
+    const repositories = await install({ apk: true, markers: ["apk-repository-seeded"], repositories: [SCRIPT_REPOSITORY_URL, DEFAULT_APK_REPOSITORY_URL] });
+    expect(await repositories.list()).toEqual([DEFAULT_APK_REPOSITORY_URL]);
+    expect(await repositories.list()).toEqual([DEFAULT_APK_REPOSITORY_URL]);
   });
 
   it("stay removed once removed", async () => {
@@ -86,41 +87,58 @@ describe("typed repository addresses", () => {
   });
 
   it("save the first place that really holds an index", async () => {
-    const repositories = await install({ apk: false, markers: ["default-repository-seeded"] });
+    const repositories = await install({ apk: true, markers: ["apk-repository-seeded"] });
     const platform = getPlatform() as unknown as Record<string, unknown>;
     platform.http = {
-      request: async ({ url }: { url: string }) => url.includes("/someone/sources/master/repository/index.json")
-        ? { status: 200, url, headers: {}, body: JSON.stringify({ extensions: [] }) }
+      request: async ({ url }: { url: string }) => url.includes("/someone/sources/master/index.min.json")
+        ? { status: 200, url, headers: {}, body: JSON.stringify([]) }
         : { status: 404, url, headers: {}, body: "" },
     };
-    expect(await repositories.add("https://github.com/someone/sources")).toEqual(["https://raw.githubusercontent.com/someone/sources/master/repository/index.json"]);
+    expect(await repositories.add("https://github.com/someone/sources")).toEqual(["https://raw.githubusercontent.com/someone/sources/master/index.min.json"]);
     await expect(repositories.add("https://github.com/someone/nothing-here")).rejects.toThrow("No repository index found");
   });
 });
 
+describe("a repository of JS sources", () => {
+  it("is refused, by its raw address and through its GitHub page", async () => {
+    const repositories = await install({ apk: true, markers: ["apk-repository-seeded"] });
+    (getPlatform() as unknown as Record<string, unknown>).http = {
+      request: async ({ url }: { url: string }) => url.includes("/repository/index.json")
+        ? { status: 200, url, headers: {}, body: JSON.stringify({ extensions: [] }) }
+        : { status: 404, url, headers: {}, body: "" },
+    };
+    await expect(repositories.add("https://raw.githubusercontent.com/someone/scripts/main/repository/index.json")).rejects.toThrow("[repository-scripts-only]");
+    await expect(repositories.add("github.com/someone/scripts")).rejects.toThrow("[repository-scripts-only]");
+    expect(await repositories.list()).toEqual([]);
+  });
+});
+
 describe("the same repository twice", () => {
-  const longForm = "https://raw.githubusercontent.com/akkirrai1337/hibiki-sources/refs/heads/main/repository/index.json";
+  const OTHER = "https://raw.githubusercontent.com/someone/sources/main/index.min.json";
+  const longForm = "https://raw.githubusercontent.com/someone/sources/refs/heads/main/index.min.json";
 
   it("is one repository under any spelling of its raw address", () => {
-    expect(repositoryKey(longForm)).toBe(repositoryKey(DEFAULT_REPOSITORY_URL));
-    expect(repositoryKey("https://RAW.githubusercontent.com/AkkirRai1337/Hibiki-Sources/main/repository/index.json?x=1#top")).toBe(repositoryKey(DEFAULT_REPOSITORY_URL));
-    expect(repositoryKey("https://raw.githubusercontent.com/akkirrai1337/hibiki-sources/dev/repository/index.json")).not.toBe(repositoryKey(DEFAULT_REPOSITORY_URL));
+    expect(repositoryKey(longForm)).toBe(repositoryKey(OTHER));
+    expect(repositoryKey("https://RAW.githubusercontent.com/SomeOne/Sources/main/index.min.json?x=1#top")).toBe(repositoryKey(OTHER));
+    expect(repositoryKey("https://raw.githubusercontent.com/someone/sources/dev/index.min.json")).not.toBe(repositoryKey(OTHER));
   });
 
   it("is refused before anything is fetched, and through a GitHub page too", async () => {
-    const repositories = await install({ apk: false, repositories: [DEFAULT_REPOSITORY_URL] });
-    const request = vi.fn(async ({ url }: { url: string }) => ({ status: 200, url, headers: {}, body: JSON.stringify({ extensions: [] }) }));
+    const repositories = await install({ apk: true, markers: ["apk-repository-seeded"], repositories: [OTHER] });
+    const request = vi.fn(async ({ url }: { url: string }) =>
+      url.includes("/index.min.json") ? { status: 200, url, headers: {}, body: JSON.stringify([]) } : { status: 404, url, headers: {}, body: "" },
+    );
     (getPlatform() as unknown as Record<string, unknown>).http = { request };
     await expect(repositories.add(longForm)).rejects.toThrow("[repository-already-added]");
-    await expect(repositories.add(DEFAULT_REPOSITORY_URL)).rejects.toThrow("[repository-already-added]");
+    await expect(repositories.add(OTHER)).rejects.toThrow("[repository-already-added]");
     expect(request).not.toHaveBeenCalled();
-    await expect(repositories.add("github.com/akkirrai1337/hibiki-sources")).rejects.toThrow("[repository-already-added]");
-    expect(await repositories.list()).toEqual([DEFAULT_REPOSITORY_URL]);
+    await expect(repositories.add("github.com/someone/sources")).rejects.toThrow("[repository-already-added]");
+    expect(await repositories.list()).toEqual([OTHER]);
   });
 
   it("saved before this check is cleaned up, the earliest copy staying", async () => {
-    const repositories = await install({ apk: false, markers: ["default-repository-seeded"], repositories: [DEFAULT_REPOSITORY_URL, longForm] });
-    expect(await repositories.list()).toEqual([DEFAULT_REPOSITORY_URL]);
-    expect(await repositories.remove(DEFAULT_REPOSITORY_URL)).toEqual([]);
+    const repositories = await install({ apk: true, markers: ["apk-repository-seeded"], repositories: [OTHER, longForm] });
+    expect(await repositories.list()).toEqual([OTHER]);
+    expect(await repositories.remove(OTHER)).toEqual([]);
   });
 });

@@ -161,7 +161,7 @@ describe("the built-in source among the installed ones", () => {
     installPlatform({
       systemLanguage,
       app: { version: () => "9.9.9" },
-      paths: { userData: "data" },
+      paths: { userData: "data", extensionStorage: "store" },
       events: { emit: vi.fn() },
       files: {
         join: (...parts: string[]) => parts.join("/"),
@@ -192,14 +192,26 @@ describe("the built-in source among the installed ones", () => {
     expect(ids(later)).toEqual(["yummy-anime"]);
   });
 
-  it("takes the place of the one installed from a repository, whose files stay", async () => {
+  it("takes the place of the one installed from a repository, whose files go", async () => {
     files.set("ext/yummy-anime.manifest.json", JSON.stringify({ id: "yummy-anime", name: "Old", version: "1.3.20" }));
     files.set("ext/yummy-anime.js", "var Provider = {};");
+    files.set("ext/yummy-anime.origin", "https://repo");
     const runtime = start("en-US");
     await runtime.reload();
     expect(runtime.list()).toMatchObject([{ id: "yummy-anime", builtIn: true, version: "9.9.9" }]);
     expect(runtime.installedVersions().size).toBe(0);
-    expect(files.has("ext/yummy-anime.js")).toBe(true);
+    expect([...files.keys()].filter((path) => path.startsWith("ext/"))).toEqual([]);
+  });
+
+  it("removes what the JS sources left: scripts, player resolvers and stored values, but not the built-in source's", async () => {
+    for (const path of ["ext/animego.manifest.json", "ext/animego.js", "ext/animego.origin", "ext/resolvers/kodik.manifest.json", "ext/resolvers/kodik.js"]) files.set(path, "{}");
+    files.set("store/animego.json", "{\"session\":\"t\"}");
+    files.set("store/yummy-anime.json", "{\"session_token\":\"t\"}");
+    const runtime = start("ru-RU");
+    await runtime.reload();
+    expect(ids(runtime)).toEqual(["yummy-anime"]);
+    expect([...files.keys()].sort()).toEqual(expect.arrayContaining(["store/yummy-anime.json"]));
+    expect([...files.keys()].filter((path) => path.startsWith("ext/") || path === "store/animego.json")).toEqual([]);
   });
 
   it("hides the video extension the app installed, and removes it when switched off", async () => {
