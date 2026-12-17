@@ -60,6 +60,9 @@ import type {
   TrackerMediaDetails,
   UpdateDownloadProgress,
   WatchProgress,
+  EpisodeKey,
+  HistoryRow,
+  HistoryFrame,
   XpEvent,
   MemorySnapshot,
 } from "@shared/types";
@@ -215,6 +218,8 @@ export interface HibikiApi {
   progress: {
     get(sourceId: string, titleId: string, episodeId: string): Promise<WatchProgress | null>;
     upsert(progress: WatchProgress): Promise<void>;
+    listHistory(limit: number): Promise<HistoryRow[]>;
+    listThumbnails(keys: EpisodeKey[]): Promise<HistoryFrame[]>;
     listRecent(limit: number): Promise<WatchProgress[]>;
     listForAnime(sourceId: string, titleId: string): Promise<WatchProgress[]>;
     listDailyActivity(days: number): Promise<DailyActivity[]>;

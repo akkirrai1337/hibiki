@@ -47,6 +47,7 @@ import type {
   TitleExtras,
   UpdateDownloadProgress,
   WatchProgress,
+  EpisodeKey,
   RatingSyncResult,
   XpEvent,
   MemorySnapshot,
@@ -241,6 +242,8 @@ const api: HibikiApi = {
     get: (sourceId: string, titleId: string, episodeId: string): Promise<WatchProgress | null> =>
       ipcRenderer.invoke(IPC.progressGet, sourceId, titleId, episodeId),
     upsert: (progress: WatchProgress): Promise<void> => ipcRenderer.invoke(IPC.progressUpsert, progress),
+    listHistory: (limit: number) => ipcRenderer.invoke(IPC.progressListHistory, limit),
+    listThumbnails: (keys: EpisodeKey[]) => ipcRenderer.invoke(IPC.progressListThumbnails, keys),
     listRecent: (limit: number): Promise<WatchProgress[]> => ipcRenderer.invoke(IPC.progressListRecent, limit),
     listForAnime: (sourceId: string, titleId: string): Promise<WatchProgress[]> =>
       ipcRenderer.invoke(IPC.progressListForAnime, sourceId, titleId),

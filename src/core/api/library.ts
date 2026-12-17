@@ -1,4 +1,4 @@
-import { eq, and, gte, desc, sql } from "drizzle-orm";
+import { eq, and, or, gte, desc, getTableColumns, sql } from "drizzle-orm";
 import type { HibikiApi } from "@shared/hibikiApi";
 import type { DailyActivity, LibraryEntry, RatingSyncResult, SourceAccount, SourceInfo, SourceLibraryEntry, StatsEpisode, TitleRatingEntry, WatchProgress } from "@shared/types";
 import { library, watchProgress, dailyActivity, titleRatings } from "../db/schema";
@@ -9,6 +9,7 @@ import { requestSync } from "../sync/client";
 import { onEpisodeWatched, onLibraryChanged } from "../tracking/hooks";
 
 const getDb = () => getPlatform().db.get();
+const { thumbnailDataUrl, ...progressColumns } = getTableColumns(watchProgress);
 
 /** What the library needs from the extension runtime: mirroring changes to a source's account. */
 export interface LibrarySyncRuntime {
@@ -225,7 +226,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
         const { watchedDeltaMs: measuredWatchedMs, ...progress } = incoming;
         const db = getDb();
         const previous = await db
-          .select()
+          .select({ positionMs: watchProgress.positionMs, watched: watchProgress.watched })
           .from(watchProgress)
           .where(
             and(
@@ -291,13 +292,36 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
         requestSync();
       },
 
+      async listHistory(limit) {
+        return getDb()
+          .select({ ...progressColumns, hasThumbnail: sql<boolean>`${thumbnailDataUrl} is not null`.mapWith(Boolean) })
+          .from(watchProgress)
+          .orderBy(desc(watchProgress.updatedAt))
+          .limit(limit)
+          .all();
+      },
+
+      async listThumbnails(keys) {
+        if (!keys.length) return [];
+        // Three bindings per episode. Keep batches below SQLite's legacy variable limit.
+        if (keys.length > 300) throw new RangeError("Too many history thumbnails");
+        const { sourceId, titleId, episodeId } = watchProgress;
+        return getDb()
+          .select({ sourceId, titleId, episodeId, thumbnailDataUrl })
+          .from(watchProgress)
+          .where(or(...keys.map(key => and(
+            eq(sourceId, key.sourceId), eq(titleId, key.titleId), eq(episodeId, key.episodeId),
+          ))))
+          .all();
+      },
+
       async listRecent(limit: number) {
         return await getDb().select().from(watchProgress).orderBy(desc(watchProgress.updatedAt)).limit(limit).all();
       },
 
       async listForAnime(sourceId: string, titleId: string): Promise<WatchProgress[]> {
         return await getDb()
-          .select()
+          .select(progressColumns)
           .from(watchProgress)
           .where(and(eq(watchProgress.sourceId, sourceId), eq(watchProgress.titleId, titleId)))
           .all();

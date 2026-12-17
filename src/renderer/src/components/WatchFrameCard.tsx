@@ -24,6 +24,7 @@ import type { WatchProgress } from "@shared/types";
 // row is undated and clears a title's progress outright.
 export interface WatchFrameCardProps {
   slot: ContinueWatchingSlot;
+  framePending?: boolean;
   sourceById?: Map<string, AnimeCardSource>;
   // e.g. "Today" / "3 Sep" - history only; the home row's cards are always the recent ones.
   dateLabel?: string;
@@ -37,7 +38,7 @@ export interface WatchFrameCardProps {
   removeEpisode?: () => Promise<void>;
 }
 
-export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, showUnresolved, removeEpisode }: WatchFrameCardProps) {
+export function WatchFrameCard({ slot, framePending, sourceById, dateLabel, showWatchedBadge, showUnresolved, removeEpisode }: WatchFrameCardProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const knownSources = useKnownSourcesStore((s) => s.byId);
@@ -106,10 +107,10 @@ export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, 
               `groupId` is known), which TanStack Router's own `to`-driven prop inference can't
               narrow from a plain conditional like that; both branches are well-formed on their own. */}
           <Link {...(linkProps as any)} className="group block">
-            <div ref={progress.thumbnailDataUrl || !anime?.posterUrl ? undefined : frameRef} className="relative aspect-video overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-shadow duration-300 group-hover:shadow-[0_16px_40px_rgba(0,0,0,.45)]">
+            <div ref={framePending || progress.thumbnailDataUrl || !anime?.posterUrl ? undefined : frameRef} className="relative aspect-video overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-shadow duration-300 group-hover:shadow-[0_16px_40px_rgba(0,0,0,.45)]">
               {progress.thumbnailDataUrl ? (
                 <img decoding="async" src={progress.thumbnailDataUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
-              ) : anime?.posterUrl && nearScreen ? (
+              ) : !framePending && anime?.posterUrl && nearScreen ? (
                 <>
                   <PosterImage src={anime.posterUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-[.35] blur-xl" />
                   <div className="absolute inset-0 bg-black/40" />

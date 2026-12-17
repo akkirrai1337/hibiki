@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
-import type { AnimeTitle, CachedAnimeEntry, WatchProgress } from "@shared/types";
+import type { AnimeTitle, CachedAnimeEntry, EpisodeKey, HistoryRow, WatchProgress } from "@shared/types";
 
 const RECENT_FETCH_LIMIT = 12;
 
@@ -127,11 +127,23 @@ export function useContinueWatching(limit: number = RECENT_FETCH_LIMIT): { slots
   return { slots, hasHistory: !!recent.data?.length };
 }
 
-// Keep the one SQLite lookup, but subscribe to live metadata only inside mounted grid cells.
-// The grid is per episode, even when several cells share one title query.
+// Adjacent virtual cells share a frame query. Keep the full identity in its key so
+// reordering or removing an episode cannot attach its picture to another row.
+function groupHistory(rows: HistoryRow[]) {
+  const items: { progress: HistoryRow; batch: EpisodeKey[] }[] = [];
+  const size = 12;
+  for (let i = 0; i < rows.length; i += size) {
+    const group = rows.slice(i, i + size);
+    const batch = group.filter(row => row.hasThumbnail)
+      .map(({ sourceId, titleId, episodeId }) => ({ sourceId, titleId, episodeId }));
+    for (const progress of group) items.push({ progress, batch });
+  }
+  return items;
+}
+
 export function useWatchHistory(limit: number) {
-  const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit) });
-  const rows = recent.data ?? [];
-  const { cachedTitles, ready } = useCachedTitles(rows);
+  const recent = useQuery({ queryKey: ["recent-progress", "history", limit], queryFn: () => hibiki.progress.listHistory(limit) });
+  const { cachedTitles, ready } = useCachedTitles(recent.data ?? []);
+  const rows = useMemo(() => groupHistory(recent.data ?? []), [recent.data]);
   return { rows, loading: recent.isLoading, cachedTitles, ready };
 }

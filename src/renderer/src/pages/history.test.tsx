@@ -6,7 +6,7 @@ import { HistoryPage } from "./history";
 
 const api = vi.hoisted(() => ({
   sources: { list: vi.fn(async () => []), cachedTitles: vi.fn(), getById: vi.fn() },
-  progress: { listRecent: vi.fn(), removeEpisode: vi.fn(), removeForAnime: vi.fn() },
+  progress: { listHistory: vi.fn(), listThumbnails: vi.fn(), removeEpisode: vi.fn(), removeForAnime: vi.fn() },
 }));
 const translate = vi.hoisted(() => vi.fn((key: string) => key));
 vi.mock("@/lib/hibiki", () => ({ hibiki: api }));
@@ -20,14 +20,13 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 
-function mount() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60000 } } });
+function mount(client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60000 } } })) {
   return render(<QueryClientProvider client={client}><div data-page-scroll="/history"><HistoryPage /></div></QueryClientProvider>);
 }
 
 const rows = Array.from({ length: 200 }, (_, i) => ({
   sourceId: "s", titleId: "title-" + Math.floor(i / 2), episodeId: String(i), episodeNumber: i + 1,
-  updatedAt: Date.now(), watched: true, positionMs: 100, durationMs: 200, groupId: "g",
+  hasThumbnail: false, updatedAt: Date.now(), watched: true, positionMs: 100, durationMs: 200, groupId: "g",
 }));
 
 beforeEach(() => {
@@ -36,7 +35,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(155);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
-  api.progress.listRecent.mockResolvedValue(rows);
+  api.progress.listHistory.mockResolvedValue(rows);
   api.sources.cachedTitles.mockResolvedValue({ "s:title-0": { title: { id: "cached" }, cachedAt: Date.now() } });
   api.sources.getById.mockImplementation(async (_, id) => ({ id }));
 });
@@ -51,6 +50,7 @@ it("shares cached and live titles across episodes and only fetches mounted rows"
   expect(api.sources.getById.mock.calls.filter(([, id]) => id === "title-1")).toHaveLength(1);
   expect(api.sources.getById.mock.calls.length).toBeLessThan(10);
   expect(view.queryByText("title-99")).toBeNull();
+  expect(api.progress.listThumbnails).not.toHaveBeenCalled();
   const box = view.container.firstElementChild!;
   box.scrollTop = 100 * 167 - 412;
   fireEvent.scroll(box);
@@ -73,4 +73,24 @@ it("keeps unresolved episodes accessible if the cache and source both fail", asy
   api.sources.getById.mockRejectedValueOnce(new Error("unavailable"));
   const view = mount();
   expect(await view.findAllByText("title-0")).toHaveLength(2);
+});
+
+it("loads only mounted batches, matches unordered frames and refreshes them after saves", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60000 } } });
+  api.progress.listHistory.mockResolvedValue(rows.map(row => ({ ...row, hasThumbnail: true })));
+  let version = 1;
+  api.progress.listThumbnails.mockImplementation(async keys =>
+    keys.map((key: typeof rows[number]) => ({ ...key, thumbnailDataUrl: `frame-${key.episodeId}-v${version}` })).reverse());
+  const view = mount(client);
+  const frames = () => Array.from(view.container.querySelectorAll("img"), img => img.getAttribute("src"));
+  await waitFor(() => expect(frames().slice(0, 2)).toEqual(["frame-0-v1", "frame-1-v1"]));
+  expect(api.progress.listThumbnails).toHaveBeenCalledTimes(1);
+  expect(api.progress.listThumbnails.mock.calls[0][0]).toHaveLength(12);
+  version++;
+  await client.invalidateQueries({ queryKey: ["recent-progress"] });
+  await waitFor(() => expect(frames()[0]).toBe("frame-0-v2"));
+  const box = view.container.firstElementChild!;
+  box.scrollTop = 100 * 167 - 412;
+  fireEvent.scroll(box);
+  await waitFor(() => expect(frames()).toContain("frame-199-v2"));
 });

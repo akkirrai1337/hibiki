@@ -17,6 +17,8 @@ export function registerLibraryHandlers(runtime: ExtensionRuntime): void {
 
   ipcMain.handle(IPC.progressGet, (_e, sourceId: string, titleId: string, episodeId: string) => progress.get(sourceId, titleId, episodeId));
   ipcMain.handle(IPC.progressUpsert, (_e, incoming: WatchProgress) => progress.upsert(incoming));
+  ipcMain.handle(IPC.progressListHistory, (_e, limit: number) => progress.listHistory(limit));
+  ipcMain.handle(IPC.progressListThumbnails, (_e, keys) => progress.listThumbnails(keys));
   ipcMain.handle(IPC.progressListRecent, (_e, limit: number) => progress.listRecent(limit));
   ipcMain.handle(IPC.progressListForAnime, (_e, sourceId: string, titleId: string) => progress.listForAnime(sourceId, titleId));
   ipcMain.handle(IPC.progressRemoveForAnime, (_e, sourceId: string, titleId: string) => progress.removeForAnime(sourceId, titleId));
