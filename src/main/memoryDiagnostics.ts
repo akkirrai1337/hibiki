@@ -17,7 +17,7 @@ function shortUrl(url: string): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "file:" || parsed.hostname === "localhost" ? "app" : `${parsed.origin}${parsed.pathname}`;
+    return parsed.protocol === "file:" || (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") ? "app" : `${parsed.origin}${parsed.pathname}`;
   } catch {
     return null;
   }

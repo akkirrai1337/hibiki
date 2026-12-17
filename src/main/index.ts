@@ -43,7 +43,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Serves downloaded episode files to the player. A bare `file://` src would work when the
 // renderer itself is loaded via `file://` (a packaged build's `loadFile`) but not in dev, where
-// the renderer comes from `http://localhost:...` instead - Chromium treats that as cross-origin
+// the renderer comes from `http://127.0.0.1:...` instead - Chromium treats that as cross-origin
 // from `file://` and blocks it. A custom scheme works the same way regardless of how the renderer
 // itself was loaded, so playback behaves identically in dev and packaged builds. Must be
 // registered before the app is ready.
@@ -111,7 +111,10 @@ if (!app.requestSingleInstanceLock()) {
 // Where earlier versions installed JS sources; the runtime clears what is left there.
 const EXTENSIONS_DIR = path.join(app.getPath("userData"), "extensions");
 
-const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+// vite-plugin-electron always reports a loopback dev server as "localhost", which Chromium on
+// Windows can resolve to IPv4 while the server sits on IPv6 (or vice versa) - pin the address the
+// dev server actually binds (see server.host in vite.config.ts) instead.
+const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL?.replace("localhost", "127.0.0.1");
 
 let mainWindow: BrowserWindow | null = null;
 // Set only when a deep link arrives before the renderer is ready to receive it (a cold start, or

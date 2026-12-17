@@ -29,7 +29,8 @@ export function registerPlayerHeaderOrigin(sessionId: string, url: string): bool
 function isPlayerRequest(details: { resourceType: string; initiator?: string }): boolean {
   if (details.resourceType !== "xhr" && details.resourceType !== "media") return false;
   const initiator = details.initiator;
-  return !initiator || initiator === "null" || initiator.startsWith("file:") || /^https?:\/\/localhost(:\d+)?$/.test(initiator);
+  // The dev renderer is served from 127.0.0.1 (vite.config.ts, server.host), older setups from localhost.
+  return !initiator || initiator === "null" || initiator.startsWith("file:") || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(initiator);
 }
 
 export function unregisterPlayerHeaders(sessionId: string): void {
