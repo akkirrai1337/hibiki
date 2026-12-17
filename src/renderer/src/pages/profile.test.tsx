@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProfilePage } from "./profile";
@@ -21,16 +21,16 @@ vi.mock("@/components/WatchStyle", () => ({ WatchStyleCard: () => <section>Stats
 
 afterEach(cleanup);
 
-it("opens the profile while history and ratings are pending, without showing empty statistics", async () => {
+it("waits for the watch style history to show the profile whole, reading it once", async () => {
   let finish!: (rows: never[]) => void;
   api.progress.listForStats.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   api.ratings.list.mockResolvedValueOnce([]);
   const client = new QueryClient();
   const view = render(<QueryClientProvider client={client}><ProfilePage /></QueryClientProvider>);
-  const header = await view.findByText("Profile");
-  expect(view.queryByText("Stats")).toBeNull();
+  await waitFor(() => expect(api.progress.listForStats).toHaveBeenCalledOnce());
+  expect(view.queryByText("Profile")).toBeNull();
   finish([]);
-  await view.findByText("Stats");
-  expect(view.getByText("Profile")).toBe(header);
+  await view.findByText("Profile");
+  expect(view.getByText("Stats")).toBeTruthy();
   expect(api.progress.listForStats).toHaveBeenCalledOnce();
 });

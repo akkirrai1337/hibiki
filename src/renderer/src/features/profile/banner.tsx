@@ -6,10 +6,7 @@ import { Pencil, ImageUp, Trash2, X } from "lucide-react";
 import { hibiki, profileBannerUrl } from "@/lib/hibiki";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 
-export function mobileCornerButton(banner: string | null) {
-  const base = "flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/10 active:bg-black/70";
-  return banner ? base + " backdrop-blur-md" : base;
-}
+export const MOBILE_CORNER_BUTTON = "flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/10 backdrop-blur-md active:bg-black/70";
 
 // Kept in sync with EXTENSION_BY_MIME in main/ipc/profileBanner.ts, which is what actually
 // enforces this - this is just what keeps the OS picker (and the guard right below it) from
@@ -90,7 +87,7 @@ export function BannerActions({ filename, onChange, inline }: { filename: string
           onClick={() => (filename ? setSheetOpen(true) : inputRef.current?.click())}
           disabled={busy}
           aria-label={t("profile.editBanner")}
-          className={mobileCornerButton(filename)}
+          className={MOBILE_CORNER_BUTTON}
         >
           <ImageUp className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>

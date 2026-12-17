@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
-import { isMobile } from "@/lib/mobile";
 import { cn } from "@/lib/cn";
 import type { GenreShare, StyleAxis, WatchStats } from "@/lib/watchStats";
 
@@ -107,7 +106,7 @@ function Radar({ axes, label, footer }: { axes: RadarAxis[]; label: string; foot
           return <line key={a.id} x1={CENTER} y1={CENTER} x2={x} y2={y} stroke={hovered === a.id ? "rgb(var(--color-text) / 0.3)" : "rgb(var(--color-text) / 0.09)"} strokeWidth={1} />;
         })}
 
-        <motion.g initial={isMobile ? false : { scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: `${CENTER}px ${CENTER}px` }}>
+        <motion.g initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: `${CENTER}px ${CENTER}px` }}>
           <polygon points={polygon(shape)} fill={`url(#${gradientId})`} stroke="rgb(var(--color-accent-text))" strokeWidth={1.5} strokeLinejoin="round" />
           {shape.map(([x, y], i) => (
             <circle key={axes[i].id} cx={x} cy={y} r={hovered === axes[i].id ? 4.5 : 3} fill="rgb(var(--color-accent-text))" className="transition-[r]" />

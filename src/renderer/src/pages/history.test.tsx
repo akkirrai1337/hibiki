@@ -80,7 +80,7 @@ it("starts frames before metadata resolves and waits for cached titles before co
   expect(api.sources.getById).not.toHaveBeenCalled();
   const placeholder = view.container.querySelector('[aria-busy="true"]')!;
   expect(placeholder.querySelector(".aspect-video")).toBeTruthy();
-  expect(placeholder.outerHTML).not.toContain("animate-pulse");
+  expect(placeholder.outerHTML).toContain("animate-pulse");
   finish({ "s:title-0": { title: { id: "from-cache" }, cachedAt: Date.now() } });
   await view.findByText("from-cache");
   expect(placeholder.isConnected).toBe(false);
@@ -94,7 +94,7 @@ it("skips the temporary play icon while reading a frame but restores it on failu
   api.progress.listThumbnails.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
   const view = mount();
   await view.findByText("cached");
-  const icon = () => view.container.querySelector(".aspect-video .text-muted > span");
+  const icon = () => view.container.querySelector(".aspect-video .text-muted > .lucide-play");
   expect(icon()).toBeNull();
   fail(new Error("frame unavailable"));
   await waitFor(() => expect(icon()).toBeTruthy());
@@ -103,12 +103,12 @@ it("skips the temporary play icon while reading a frame but restores it on failu
 it("mounts the play overlay only for a hovering input", async () => {
   const touch = mount();
   await touch.findAllByText("cached");
-  expect(touch.container.querySelector(".aspect-video .lucide-play")).toBeNull();
+  expect(touch.container.querySelector('.aspect-video [class~="bg-black/30"]')).toBeNull();
   touch.unmount();
   hover.enabled = true;
   const mouse = mount();
   await mouse.findAllByText("cached");
-  expect(mouse.container.querySelector(".aspect-video .lucide-play")).toBeTruthy();
+  expect(mouse.container.querySelector('.aspect-video [class~="bg-black/30"] .lucide-play')).toBeTruthy();
 });
 
 it("translates the delete action on demand and removes only the selected episode", async () => {
