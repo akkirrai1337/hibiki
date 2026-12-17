@@ -100,7 +100,7 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
         <span
           ref={pill}
           aria-hidden
-          className="absolute inset-y-1 rounded-full bg-app-popover shadow-[0_1px_4px_rgba(0,0,0,0.35)]"
+          className="absolute inset-y-1 rounded-full bg-text shadow-[0_1px_4px_rgba(0,0,0,0.35)]"
           style={{ width: `calc((100% - 0.5rem) / ${LIBRARY_SEGMENTS.length})`, left: `calc(0.25rem + ${index} * (100% - 0.5rem) / ${LIBRARY_SEGMENTS.length})` }}
         />
         {LIBRARY_SEGMENTS.map((segment) => (
@@ -111,7 +111,7 @@ export function LibrarySegments({ active }: { active: (typeof LIBRARY_SEGMENTS)[
             className={cn(
               // Four views share the row: the narrow padding and type keep "Сохранённое" whole on a 360px screen.
               "relative truncate rounded-full px-1 py-2 text-center text-[12px] font-semibold transition-colors duration-200",
-              segment.to === active ? "text-text" : "text-muted",
+              segment.to === active ? "text-bg" : "text-muted",
             )}
           >
             {t(segment.labelKey)}

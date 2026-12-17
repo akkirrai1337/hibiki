@@ -436,7 +436,9 @@
       "downloads": "Downloads",
       "trackers": "Trackers"
     },
-    "empty": "Nothing here yet",
+    "empty": "Your saved titles will be here",
+    "emptyHint": "Tap the bookmark on an anime’s page to save it.",
+    "openCatalog": "Open catalog",
     "filterAll": "All",
     "categoryEmpty": "Nothing here yet",
     "categories": {
