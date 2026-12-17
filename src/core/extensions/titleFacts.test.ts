@@ -88,6 +88,37 @@ describe("cleanStory", () => {
 });
 
 describe("withTitleFacts", () => {
+  it("keeps studio, MAL score and age rating separate when stripping a facts block", () => {
+    expect(withTitleFacts(title({
+      description: "Story.\nStudios: Bones, MAPPA | MAL Score: 8,45/10 | Rating: PG-13",
+    }))).toMatchObject({
+      description: "Story.", studios: ["Bones", "MAPPA"], ageRating: "PG-13",
+      ratings: [{ source: "MAL", value: 8.45 }],
+    });
+  });
+
+  it("preserves structured fields and rejects scores on a different scale", () => {
+    const ratings = [{ source: "MAL", value: 7 }];
+    expect(withTitleFacts(title({
+      studios: ["Bones"], ratings, description: "Studio: A | MAL Score: 8 | Score: 4/5",
+    }))).toMatchObject({ studios: ["Bones"], ratings });
+  });
+
+  it.each(["8 из 12", "8 / 12", "1-8 of 12"])("splits episode progress %s", value => {
+    expect(withTitleFacts(title({ description: "Серии: " + value + "\nТип: ТВ" })))
+      .toMatchObject({ availableEpisodeCount: 8, episodeCount: 12 });
+  });
+
+  it("leaves open totals unknown", () => {
+    expect(withTitleFacts(title({ description: "Серии: 8 из 12+\nТип: ТВ" })).episodeCount).toBeUndefined();
+  });
+
+  it.each([["Finished Airing", "released"], ["Not yet aired", "announced"], ["Currently Airing", "ongoing"]])(
+    "reads the whole status %s", (status, expected) => {
+      expect(withTitleFacts(title({ description: "Status: " + status + "\nType: TV" })).status).toBe(expected);
+    },
+  );
+
   it("fills the fields from the name and the description, keeping only the story", () => {
     const result = withTitleFacts(title({
       originalName: "Боруто: Новое поколение Наруто / Boruto: Naruto Next Generations [1-293 из 293]",

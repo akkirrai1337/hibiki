@@ -37,8 +37,11 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   const statusLabel = normalizedStatus ? t(`detail.status.${normalizedStatus}`, { defaultValue: normalizedStatus }) : null;
   // An unreleased title has no episode count worth showing yet - "0 эп." next to "Анонс" reads as
   // a real (missing) fact about the show rather than the show simply not existing yet.
-  const episodesLabel = normalizedStatus !== "announced" && anime.availableEpisodeCount != null
-    ? t("common.episodesShort", { count: anime.episodeCount ? `${anime.availableEpisodeCount} / ${anime.episodeCount}` : anime.availableEpisodeCount })
+  const count = anime.availableEpisodeCount != null && anime.episodeCount
+    ? `${anime.availableEpisodeCount} / ${anime.episodeCount}`
+    : anime.availableEpisodeCount ?? (anime.episodeCount || null);
+  const episodesLabel = normalizedStatus !== "announced" && count != null
+    ? t("common.episodesShort", { count })
     : null;
   // Only worth showing while there's actually still something to wait for - a stale nextEpisodeAt
   // left over from a source that never updated it after the show finished would otherwise print a
@@ -58,7 +61,7 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
     episodesLabel && <span key="episodes">{episodesLabel}</span>,
     statusLabel && <span key="status" className={cn("flex items-center gap-1.5", ongoing && "text-accent-text")}>{ongoing && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}{statusLabel}</span>,
   ].filter(Boolean);
-  const factsLine = facts.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold tabular-nums text-text/75">
+  const factsLine = (facts.length > 0 || (!isMobile && !!anime.ratings?.length)) && <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold tabular-nums text-text/75">
     {facts.map((fact, index) => <Fragment key={index}>{index > 0 && <Dot />}{fact}</Fragment>)}
     {!isMobile && (anime.ratings?.length ?? 0) > 0 && <span className="ml-2 flex items-center gap-3"><SourceRatings ratings={anime.ratings ?? []} /></span>}
     {!isMobile && nextEpisode}

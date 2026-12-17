@@ -9,7 +9,7 @@
 // two of them are there - a colon inside the story itself is never mistaken for one.
 import type { AnimeTitle, AnimeType } from "@shared/types";
 
-type Field = "year" | "type" | "episodes" | "status" | "genres" | "rating" | "score" | "names" | "studio" | "ignored" | "story";
+type Field = "year" | "type" | "episodes" | "status" | "genres" | "rating" | "score" | "malScore" | "names" | "studio" | "ignored" | "story";
 
 /** Labels, lower-cased, without the colon. "story" marks where the description proper begins. */
 const LABELS: Array<[Field, string[]]> = [
@@ -19,7 +19,8 @@ const LABELS: Array<[Field, string[]]> = [
   ["status", ["статус", "status"]],
   ["genres", ["жанр", "жанры", "жанри", "genre", "genres"]],
   ["rating", ["рейтинг", "возрастной рейтинг", "возрастные ограничения", "вікове обмеження", "rating", "age rating"]],
-  ["score", ["оценка", "рейтинг mal", "score", "mal score", "mean score"]],
+  ["score", ["оценка", "score", "mean score"]],
+  ["malScore", ["рейтинг mal", "mal score", "myanimelist score"]],
   ["names", ["альтернативное название", "другие названия", "оригинальное название", "назва", "other name", "other names", "synonyms", "japanese", "english"]],
   ["studio", ["студия", "студии", "студія", "studio", "studios"]],
   ["ignored", [
@@ -116,9 +117,9 @@ function readType(value: string): AnimeType | null {
 
 function readStatus(value: string): string | null {
   const v = value.toLowerCase();
-  if (/онгоинг|выходит|ongoing|airing|виходить/.test(v)) return "ongoing";
   if (/анонс|announced|upcoming|not yet/.test(v)) return "announced";
   if (/вышел|заверш|released|finished|completed|вийшов|завершено/.test(v)) return "released";
+  if (/онгоинг|выходит|ongoing|airing|виходить/.test(v)) return "ongoing";
   return null;
 }
 
@@ -202,7 +203,8 @@ export function withTitleFacts(title: AnimeTitle): AnimeTitle {
   const parsed = title.description ? parseDescriptionFacts(title.description) : null;
   if (title.description) next.description = cleanStory(parsed ? parsed.story : title.description);
   if (parsed) {
-    for (const { field, value } of parsed.facts) {
+    for (const { field, value: raw } of parsed.facts) {
+      const value = raw.replace(/\s*[|•·;]\s*$/, "");
       if (!value) continue;
       switch (field) {
         case "year": {
@@ -216,8 +218,14 @@ export function withTitleFacts(title: AnimeTitle): AnimeTitle {
           break;
         }
         case "episodes": {
-          const count = value.match(/\d+/)?.[0];
-          if (count && next.episodeCount == null && !/\+/.test(value.split(/\s/)[0])) next.episodeCount = Number(count);
+          const progress = /^(?:1\s*[-–]\s*)?(\d+)\s*(?:из|of|з|\/)\s*(\d+|\?)(\+?)/i.exec(value);
+          if (progress) {
+            next.availableEpisodeCount ??= Number(progress[1]);
+            if (!progress[3] && Number(progress[2]) > 0) next.episodeCount ??= Number(progress[2]);
+          } else {
+            const count = /^(\d+)(?=$|\s*(?:\(|эп|сер|eps?\b|episodes?\b))/i.exec(value);
+            if (count && Number(count[1]) > 0) next.episodeCount ??= Number(count[1]);
+          }
           break;
         }
         case "status": {
@@ -228,9 +236,23 @@ export function withTitleFacts(title: AnimeTitle): AnimeTitle {
         case "genres":
           if (!next.genres?.length) next.genres = value.split(/\s*[,;/]\s*/).map((g) => g.trim()).filter(Boolean);
           break;
-        case "rating":
-          if (!/^\d+([.,]\d+)?(\s*\/\s*10)?$/.test(value) && next.ageRating == null) next.ageRating = value.split(/\n/)[0].trim();
+        case "studio":
+          if (!next.studios?.length) next.studios = value.split(/[,;]|\s+\/\s+/).map(s => s.trim()).filter(Boolean);
           break;
+        case "malScore":
+        case "score":
+        case "rating": {
+          const score = /^(\d+(?:[.,]\d+)?)(?:\s*\/\s*10)?$/.exec(value);
+          const number = Number(score?.[1].replace(",", "."));
+          const source = field === "malScore" ? "MAL" : "Source";
+          const explicitScore = field === "malScore" || field === "score" || value.includes("/");
+          if (explicitScore && number > 0 && number <= 10 && !next.ratings?.some(r => r.source.toLowerCase() === source.toLowerCase())) {
+            next.ratings = [...(next.ratings ?? []), { source, value: number }];
+          } else if (field === "rating" && !score && !/^\d+\s*\//.test(value)) {
+            next.ageRating ??= value.split(/\n/)[0].trim();
+          }
+          break;
+        }
         case "names":
           next.synonyms = [...new Set([...(next.synonyms ?? []), ...value.split(/\s*[,;]\s*/).map((n) => n.trim()).filter(Boolean)])];
           break;
