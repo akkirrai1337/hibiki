@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { episodeNotice } from "../db/schema";
+import { episodeNotice, library } from "../db/schema";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { on, openDevice } from "../sync/syncDevices.testkit";
 import { checkDue, listNotices, markNoticesRead } from "./checker";
@@ -27,4 +27,11 @@ it("drops notices older than a month after a check", async () => {
   await db.insert(episodeNotice).values([notice(NOW - 40 * DAY, "1"), notice(NOW - DAY, "2")]).run();
   await checkDue({ list: () => [] } as unknown as ExtensionRuntime, NOW);
   expect((await db.select().from(episodeNotice).all()).map((row) => row.episodeId)).toEqual(["2"]);
+});
+
+it("gives a notice found without a poster the title's own from the library", async () => {
+  const db = on(await openDevice());
+  await db.insert(library).values({ sourceId: "s", animeId: "a", category: "watching", addedAt: 1, animeJson: JSON.stringify({ id: "a", posterUrl: "poster.jpg" }) }).run();
+  await db.insert(episodeNotice).values([notice(NOW - DAY, "1")]).run();
+  expect((await listNotices(NOW))[0].posterUrl).toBe("poster.jpg");
 });

@@ -259,9 +259,27 @@ async function keepNotices(notices: NewEpisodeNotice[], now: number): Promise<vo
 /** What the checks found in the last month, newest first. */
 export async function listNotices(now = Date.now()): Promise<StoredEpisodeNotice[]> {
   const rows = await getDb().select().from(episodeNotice).orderBy(desc(episodeNotice.createdAt), desc(episodeNotice.id)).all();
-  return rows
-    .filter((row) => row.createdAt >= now - NOTICE_KEEP_MS)
-    .map((row) => ({ ...row, numbers: JSON.parse(row.numbers) as number[] }));
+  const kept = rows.filter((row) => row.createdAt >= now - NOTICE_KEEP_MS);
+  // The source gave no poster when it was found: the title's own, from the cache or the library.
+  const posters = new Map<string, string | null>();
+  for (const row of kept) {
+    const key = `${row.sourceId}\n${row.animeId}`;
+    if (row.posterUrl || posters.has(key)) continue;
+    posters.set(key, await posterOf(row.sourceId, row.animeId).catch(() => null));
+  }
+  return kept.map((row) => ({
+    ...row,
+    posterUrl: row.posterUrl ?? posters.get(`${row.sourceId}\n${row.animeId}`) ?? null,
+    numbers: JSON.parse(row.numbers) as number[],
+  }));
+}
+
+async function posterOf(sourceId: string, animeId: string): Promise<string | null> {
+  const cached = await getCachedAnime(sourceId, animeId);
+  if (cached?.posterUrl) return cached.posterUrl;
+  const entry = await getDb().select({ animeJson: library.animeJson }).from(library)
+    .where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
+  return entry ? ((JSON.parse(entry.animeJson) as AnimeTitle).posterUrl ?? null) : null;
 }
 
 export async function markNoticesRead(ids: number[]): Promise<void> {
