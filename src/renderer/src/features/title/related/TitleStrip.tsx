@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye } from "lucide-react";
 import { HorizontalScrollRow } from "@/components/HorizontalScrollRow";
 import { SmoothImage } from "@/components/SmoothImage";
+import { PosterFallback } from "@/components/PosterFallback";
 import { isMobile } from "@/lib/mobile";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { cn } from "@/lib/cn";
@@ -27,6 +29,27 @@ function MobileCover({ children }: { children: React.ReactNode }) {
   return near ? children : <div ref={ref} className="aspect-2/3 w-full rounded-xl bg-surface" />;
 }
 
+// The strip's poster with its own fallback: it shows while the picture loads (instead of a blank
+// frame), and stays if it never arrives - a failed <img> would otherwise flash its broken mark.
+function StripCover({ item, isCurrent }: { item: RelatedAnimeTitle; isCurrent: boolean }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  if (!item.posterUrl || failed) return <PosterFallback title={item.title} caption={t("common.noPoster")} />;
+  return <>
+    {!loaded && <div className="absolute inset-0"><PosterFallback title={item.title} /></div>}
+    <SmoothImage
+      lazy={!isMobile}
+      src={item.posterUrl}
+      alt={item.title}
+      onLoad={() => setLoaded(true)}
+      onError={() => setFailed(true)}
+      // Hidden, not unmounted, until loaded - see PosterCard's own poster.
+      className={cn("h-full w-full transition-transform duration-500 ease-out", !loaded && "invisible", isCurrent ? "opacity-50 grayscale" : "group-hover:scale-[1.05] group-hover:will-change-transform")}
+    />
+  </>;
+}
+
 export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items: RelatedAnimeTitle[]; sourceId: string; currentAnimeId?: string; heading: React.ReactNode }) {
   const { t } = useTranslation();
   if (items.length === 0) return null;
@@ -49,7 +72,7 @@ export function TitleStrip({ items, sourceId, currentAnimeId, heading }: { items
         // under it, and not something that only shows on hover; the line below it says what kind of
         // title it is, when it came out and how it stands.
         const cover = <div className="relative aspect-2/3 w-full overflow-hidden rounded-xl bg-surface ring-1 ring-border">
-          {item.posterUrl ? <SmoothImage lazy={!isMobile} src={item.posterUrl} alt={item.title} className={cn("h-full w-full transition-transform duration-500 ease-out", isCurrent ? "opacity-50 grayscale" : "group-hover:scale-[1.05] group-hover:will-change-transform")} /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted">{t("common.noPoster")}</div>}
+          <StripCover item={item} isCurrent={isCurrent} />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
             <p className="line-clamp-3 text-[13px] font-semibold leading-snug text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.1))_drop-shadow(0_1px_1px_rgb(0_0_0/0.06))]">{item.title}</p>
