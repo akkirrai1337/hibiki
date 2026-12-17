@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
-import type { AnimeTitle, WatchProgress } from "@shared/types";
+import type { AnimeTitle, CachedAnimeEntry, WatchProgress } from "@shared/types";
 
 const RECENT_FETCH_LIMIT = 12;
 
@@ -53,10 +53,9 @@ function distinctTitles(rows: WatchProgress[]): WatchProgress[] {
  * start a request and then receive the cached copy far too late to matter. That lookup is a local
  * SQLite read behind one IPC hop; waiting a frame for it is the whole difference.
  *
- * The detail page is untouched by any of this. It keys its own query separately and always fetches
- * live, so nothing that genuinely changes - episode counts, related titles - is ever read here.
+ * The detail and watch pages share the per-title query, including its freshness timestamp.
  */
-function useCardTitles(rows: WatchProgress[]): Record<string, AnimeTitle | null | undefined> {
+function useCachedTitles(rows: WatchProgress[]) {
   const unique = useMemo(() => distinctTitles(rows), [rows]);
   const keys = unique.map((row) => `${row.sourceId}:${row.titleId}`);
   const cached = useQuery({
@@ -78,36 +77,40 @@ function useCardTitles(rows: WatchProgress[]): Record<string, AnimeTitle | null 
   // once, when a query is first created, so creating it earlier means fetching live instead of using
   // the cache. Every title the previous answer covered is ready right away; a new one waits for its own
   // lookup, and until then is the only skeleton in the row.
-  const active = unique.filter((row) => cachedTitles && (!cached.isPlaceholderData || answeredKeys.current.has(`${row.sourceId}:${row.titleId}`)));
+  const ready = (key: string) => cached.isError || (!!cachedTitles && (!cached.isPlaceholderData || answeredKeys.current.has(key)));
+  return { unique, cachedTitles, ready };
+}
 
+export function cardTitleQuery({ sourceId, titleId }: WatchProgress, entry?: CachedAnimeEntry) {
+  return {
+    // Same key the detail and watch pages fetch a title's full record under (["anime",
+    // sourceId, id]) - not a card-only key of its own. Clicking straight from this row into
+    // an episode used to skip the detail page's own warm cache entirely, so the watch page's
+    // title bar sat blank for a beat while it redid the exact getById this row just made.
+    queryKey: ["anime", sourceId, titleId],
+    // Each title resolves independently - a slow or dead source shouldn't block the others.
+    queryFn: async (): Promise<AnimeTitle | null> => {
+      try {
+        return await hibiki.sources.getById(sourceId, titleId);
+      } catch {
+        return null;
+      }
+    },
+    initialData: entry?.title,
+    initialDataUpdatedAt: entry?.cachedAt,
+    staleTime: CARD_METADATA_STALE_MS,
+  };
+}
+
+function useCardTitles(rows: WatchProgress[]): Record<string, AnimeTitle | null | undefined> {
+  const { unique, cachedTitles, ready } = useCachedTitles(rows);
+  const active = unique.filter(row => ready(`${row.sourceId}:${row.titleId}`));
   const queries = useQueries({
-    queries: active.map((row) => {
-      const key = `${row.sourceId}:${row.titleId}`;
-      return {
-        // Same key the detail and watch pages fetch a title's full record under (["anime",
-        // sourceId, id]) - not a card-only key of its own. Clicking straight from this row into
-        // an episode used to skip the detail page's own warm cache entirely, so the watch page's
-        // title bar sat blank for a beat while it redid the exact getById this row just made.
-        queryKey: ["anime", row.sourceId, row.titleId],
-        // Each title resolves independently - a slow or dead source shouldn't block the others.
-        queryFn: async (): Promise<AnimeTitle | null> => {
-          try {
-            return await hibiki.sources.getById(row.sourceId, row.titleId);
-          } catch {
-            return null;
-          }
-        },
-        initialData: cachedTitles?.[key]?.title,
-        initialDataUpdatedAt: cachedTitles?.[key]?.cachedAt,
-        staleTime: CARD_METADATA_STALE_MS,
-      };
-    }),
+    queries: active.map(row => cardTitleQuery(row, cachedTitles?.[`${row.sourceId}:${row.titleId}`])),
   });
-
   const result: Record<string, AnimeTitle | null | undefined> = {};
-  unique.forEach((row) => {
-    const index = active.indexOf(row);
-    result[`${row.sourceId}:${row.titleId}`] = index >= 0 ? queries[index]?.data : undefined;
+  active.forEach((row, index) => {
+    result[`${row.sourceId}:${row.titleId}`] = queries[index].data;
   });
   return result;
 }
@@ -124,22 +127,11 @@ export function useContinueWatching(limit: number = RECENT_FETCH_LIMIT): { slots
   return { slots, hasHistory: !!recent.data?.length };
 }
 
-export interface WatchHistoryEntry {
-  progress: WatchProgress;
-  anime: AnimeTitle | null | undefined;
-}
-
-// The history page's own feed (routes/history.tsx) - same ["recent-progress", limit] query as
-// useContinueWatching above (same cache entry at a shared limit, same delete-invalidation prefix),
-// but deliberately NOT deduped by title: every episode with saved progress gets its own entry,
-// since the point of this page is "which episodes did I stop on", not "which titles". Anime
-// metadata is still fetched once per unique title (no reason to refetch it per episode).
-export function useWatchHistory(limit: number): { entries: WatchHistoryEntry[]; loading: boolean } {
+// Keep the one SQLite lookup, but subscribe to live metadata only inside mounted grid cells.
+// The grid is per episode, even when several cells share one title query.
+export function useWatchHistory(limit: number) {
   const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit) });
   const rows = recent.data ?? [];
-  const titles = useCardTitles(rows);
-  // Plain recompute every render, same reasoning as useContinueWatching's `slots` above.
-  const entries = rows.map((progress) => ({ progress, anime: titles[`${progress.sourceId}:${progress.titleId}`] }));
-  // `loading` lets the page tell "nothing yet" from "nothing at all" instead of flashing the latter.
-  return { entries, loading: recent.isLoading };
+  const { cachedTitles, ready } = useCachedTitles(rows);
+  return { rows, loading: recent.isLoading, cachedTitles, ready };
 }
