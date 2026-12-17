@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 import type { DailyActivity } from "@shared/types";
+import { formatDate } from "@/lib/dateFormat";
 
 function shortDayLabel(dateKey: string, locale: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return formatDate(new Date(y, m - 1, d), locale, { day: "numeric", month: "short" });
 }
 
 const WEEK = 7;
@@ -103,7 +104,7 @@ export function MobileActivityBars({ series, locale }: { series: DailyActivity[]
                 />
               </div>
               <span className={cn("mt-2 text-[11px] leading-tight", i === last ? "font-bold text-text" : "text-muted/80")}>
-                {date.toLocaleDateString(locale, { weekday: "short" })}
+                {formatDate(date, locale, { weekday: "short" })}
               </span>
               <span className={cn("text-[11px] leading-tight", i === last ? "font-semibold text-text" : "text-muted/60")}>{date.getDate()}</span>
             </button>
