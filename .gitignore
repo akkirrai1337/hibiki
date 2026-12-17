@@ -36,6 +36,7 @@ docs/*.md
 # Downloads and scratch files (APKs, sources to compare, etc.)
 .tmp/
 apk-host/build/
+apk-host/bin/
 apk-host/.gradle/
 
 # Local scripts. The ones already in the repository stay tracked (the build, the release workflow and

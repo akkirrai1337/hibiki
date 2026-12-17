@@ -23,6 +23,12 @@ const trackerClients = {
 
 export default defineConfig({
   root: "src/renderer",
+  server: {
+    // On Windows, Node resolves "localhost" to ::1 first, so the dev server would bind IPv6-only -
+    // while Electron's Chromium connects to localhost over IPv4 and gets ERR_CONNECTION_REFUSED.
+    // Binding 127.0.0.1 explicitly keeps the two on the same address.
+    host: "127.0.0.1",
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src/renderer/src", import.meta.url)),
