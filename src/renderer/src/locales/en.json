@@ -20,7 +20,8 @@
     "welcome": {
       "lead": "A catalog, a player, downloads and a library that remembers where you stopped.",
       "language": "Language",
-      "note": "hibiki doesn't host or share any content: the anime comes from sources you add."
+      "note": "hibiki doesn't host or share any content: the anime comes from sources you add.",
+      "later": "Set up later"
     },
     "theme": {
       "title": "Make it yours",
@@ -29,27 +30,31 @@
     },
     "sources": {
       "title": "Where to watch from",
-      "description": "A source is a site hibiki takes the catalog and videos from. Install at least one: the home page starts from it. You can add more later.",
+      "description": "A source is a site hibiki takes the catalog and videos from. One is enough; you can add more later.",
       "allLanguages": "All languages",
       "loading": "Loading the list of sources…",
       "nothing": "Nothing found.",
       "someFailed": "Some repositories didn't answer — try again",
-      "addRepository": "Add your own repository",
       "builtIn": "built-in",
       "installed": "Installed",
       "installing": "Installing…",
-      "multiLanguage": "Multiple languages"
+      "multiLanguage": "Multiple languages",
+      "retry": "Try again",
+      "installFailed": "Couldn't install. Check your connection and try again.",
+      "addRepository": "Add your own repository"
     },
     "trackers": {
       "title": "Your lists",
-      "description": "Connect AniList, MyAnimeList or Shikimori and your progress is marked there by itself. Sign-in opens in the browser.",
-      "descriptionImport": "Connect AniList, MyAnimeList or Shikimori and your progress is marked there by itself, and the list you already have can come into the library right away. Sign-in opens in the browser.",
+      "description": "Your progress gets marked on AniList, MyAnimeList or Shikimori by itself. Sign-in opens in the browser.",
+      "descriptionImport": "Your progress gets marked on AniList, MyAnimeList or Shikimori by itself, and the list you have can come into the library.",
       "later": "You can connect or import later in Settings → Sync.",
       "signIn": "Sign in",
       "import": "Import list",
       "importInto": "Into the library, via {{source}}",
-      "importing": "Importing…"
-    }
+      "importing": "Importing…",
+      "connected": "Connected"
+    },
+    "step": "Step {{current}} of {{total}}"
   },
   "common": {
     "secondsShort": "{{count}} s",

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
-import { BUILT_IN_REPOSITORY, builtInRepository } from "@shared/builtInSources";
+import { BUILT_IN_REPOSITORY, BUILT_IN_VIDEO_PACKAGES, builtInRepository } from "@shared/builtInSources";
 import type { MarketplaceExtension } from "@shared/types";
 
 export function useSourceCatalog() {
@@ -33,7 +33,8 @@ export function useSourceCatalog() {
     for (const result of results) {
       if (!result.ok) { failed++; continue; }
       for (const extension of result.extensions) {
-        if (extension.type !== "source" || origins.has(extension.id)) continue;
+        // A built-in source's own video extension is the app's business, not a choice to offer.
+        if (extension.type !== "source" || origins.has(extension.id) || (extension.apkPackage && BUILT_IN_VIDEO_PACKAGES.has(extension.apkPackage))) continue;
         origins.set(extension.id, result.url);
         list.push(extension);
       }

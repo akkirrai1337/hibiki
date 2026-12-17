@@ -1,7 +1,7 @@
 // YummyAnime, built into the app: the catalogue, the account and everything it unlocks come from the
 // site's API here; only the video is opened by an Aniyomi extension.
 import type { AnimeTitle, SearchRequest } from "@shared/types";
-import { YUMMY_ID } from "@shared/builtInSources";
+import { YUMMY_ID, YUMMY_VIDEO_PACKAGE } from "@shared/builtInSources";
 import type { ExtensionMethod } from "../../extensions/methods";
 import type { BuiltInSource, SourceContext } from "../types";
 import * as account from "./account";
@@ -46,7 +46,7 @@ const handlers: Partial<Record<ExtensionMethod, Handler>> = {
 
 export const yummy: BuiltInSource = {
   id: YUMMY_ID,
-  videoPackage: "eu.kanade.tachiyomi.animeextension.ru.yummyanime",
+  videoPackage: YUMMY_VIDEO_PACKAGE,
   call(method, args, context) {
     const handler = handlers[method];
     if (!handler) return Promise.reject(new Error(`YummyAnime does not support ${method}()`));

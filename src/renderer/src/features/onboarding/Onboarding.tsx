@@ -49,8 +49,8 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   return (
     <div className="relative h-full overflow-hidden">
       <EchoBackground
-        focus={step === "welcome" ? { x: "50%", y: isMobile ? "34%" : "30%" } : { x: "100%", y: "0%" }}
-        strength={step === "welcome" ? 1 : 0.7}
+        focus={step === "welcome" ? { x: "50%", y: isMobile ? "34%" : "30%" } : { x: "50%", y: "-12%" }}
+        strength={step === "welcome" ? 1 : 0.85}
       />
       {/* As the app's own page transitions: only the step arriving moves, the one left is gone at once -
           two screens of text sliding over each other read as a smear. */}
@@ -62,7 +62,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
         className="absolute inset-0"
       >
         {step === "welcome" ? (
-          <WelcomeStep intro={!entered.current} onNext={() => goTo("theme")} />
+          <WelcomeStep intro={!entered.current} onNext={() => goTo("theme")} onSkipAll={onComplete} />
         ) : (
           <div className="flex h-full flex-col">
             {isMobile && (
@@ -78,25 +78,28 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                 <Progress index={index - 1} total={STEPS.length - 1} />
               </div>
             )}
-            {/* Room at the bottom on the phone so the end of the list scrolls clear of the pinned button. */}
-            <div className="min-h-0 flex-1 overflow-y-auto mobile:pb-[calc(3.25rem+1.5rem)]">
-              <div className="mx-auto w-full max-w-4xl px-10 pb-10 pt-12 mobile:px-4 mobile:pt-3">
+            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges] mobile:[scrollbar-gutter:auto]">
+              <div className={cn(
+                "mx-auto w-full px-4 py-8 sm:px-8",
+                step === "sources" ? "max-w-5xl sm:pt-10" : "flex min-h-full max-w-4xl flex-col justify-center mobile:pb-8 mobile:pt-4",
+              )}>
                 {step === "theme" && <ThemeStep />}
                 {step === "sources" && <SourcesStep />}
                 {step === "trackers" && <TrackersStep />}
               </div>
             </div>
             {isMobile ? (
-              <div className="absolute inset-x-3 bottom-3">
+              <div className="shrink-0 border-t border-border bg-surface/80 px-3 py-2 backdrop-blur-md">
                 <PrimaryButton quiet={primary.quiet} onClick={primary.onClick}>{primary.label}</PrimaryButton>
               </div>
             ) : (
-              <div className="flex h-20 shrink-0 items-center justify-between border-t border-border bg-app-bg/70 px-10 backdrop-blur-md">
-                <button type="button" onClick={back} className="rounded-lg px-3 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+              <div className="grid min-h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-border bg-surface/70 px-4 py-3 backdrop-blur-md sm:px-8">
+                <button type="button" onClick={back} className="flex items-center gap-2 justify-self-start rounded-lg px-3 py-2 text-sm font-semibold text-muted transition-colors hover:bg-text/[.06] hover:text-text">
+                  <ArrowLeft aria-hidden className="h-4 w-4" />
                   {t("onboarding.back")}
                 </button>
                 <Progress index={index - 1} total={STEPS.length - 1} />
-                <PrimaryButton quiet={primary.quiet} onClick={primary.onClick} className="min-w-[8.5rem]">{primary.label}</PrimaryButton>
+                <PrimaryButton quiet={primary.quiet} onClick={primary.onClick} className="justify-self-end sm:min-w-[8.5rem]">{primary.label}</PrimaryButton>
               </div>
             )}
           </div>
@@ -106,12 +109,17 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   );
 }
 
+/** Where the person is: the dots, and in words which step of how many. */
 function Progress({ index, total }: { index: number; total: number }) {
+  const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-1.5" aria-hidden>
-      {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-accent" : i < index ? "w-1.5 bg-accent/50" : "w-1.5 bg-text/[.15]")} />
-      ))}
+    <div className="flex items-center gap-2.5">
+      <span className="text-xs font-semibold tabular-nums text-muted">{t("onboarding.step", { current: index + 1, total })}</span>
+      <div className="flex items-center gap-1.5" aria-hidden>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === index ? "w-6 bg-accent" : i < index ? "w-1.5 bg-accent/50" : "w-1.5 bg-text/[.15]")} />
+        ))}
+      </div>
     </div>
   );
 }
