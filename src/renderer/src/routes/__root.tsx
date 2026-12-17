@@ -12,6 +12,7 @@ import { MobileUpdateSheet } from "@/components/MobileUpdateSheet";
 import { BackgroundWorkNotice } from "@/components/BackgroundWorkNotice";
 import { SyncListener } from "@/components/DeviceSync";
 import { MissingSourcesPrompt } from "@/components/MissingSourcesPrompt";
+import { SourceMigrationPrompt } from "@/components/SourceMigrationPrompt";
 import { Sidebar } from "@/components/Sidebar";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
@@ -475,6 +476,7 @@ function RootLayoutContent() {
     {isMobile && <BackgroundWorkNotice />}
     <SyncListener />
     <MissingSourcesPrompt />
+    <SourceMigrationPrompt />
     {isMobile && !isWatching && <MobileTabBar hidden={pathname.startsWith("/anime/")} />}
     {/* Phone: the downloads indicator floats over every screen, at the right above the tab bar (or a
         title page's pinned buttons), shown only while something is downloading. */}

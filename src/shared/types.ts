@@ -389,6 +389,60 @@ export interface SourceSetting {
 }
 
 /** Sources the data here (library, history, ratings) refers to but which are not installed. */
+/** A source titles can move to from an old JS source (core/api/sourceMigration.ts). */
+export interface MigrationTarget {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  lang: string | null;
+  installed: boolean;
+  /** Where to install it from, when it is not installed yet. */
+  extension?: MarketplaceExtension;
+  repositoryUrl?: string;
+}
+
+/** An old JS source the library, progress, ratings or downloads here still refer to. */
+export interface LegacySource {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  lang: string | null;
+  titleCount: number;
+  /** The same site among `targets`, when one was recognised. */
+  suggested: string | null;
+  targets: MigrationTarget[];
+}
+
+/** One of an old source's titles, as the library remembers it. */
+export interface MigrationTitle {
+  animeId: string;
+  anime: AnimeTitle;
+  category: LibraryCategory | null;
+}
+
+/** A title looked for on the new source: a confident match, and the closest results to pick from. */
+export interface MigrationFind {
+  match: AnimeTitle | null;
+  /** The match is as sure as a tracker import's; false = the same name, but no year to confirm it. */
+  sure: boolean;
+  candidates: AnimeTitle[];
+}
+
+export interface MigrationPair {
+  /** The title on the old source. */
+  animeId: string;
+  /** Its counterpart on the new one. */
+  target: AnimeTitle;
+}
+
+export interface MigrationReport {
+  moved: number;
+  /** Old ids whose move failed; they stay on the old source. */
+  failed: string[];
+  /** Watched or downloaded episodes the new source has no episode of that number for. */
+  episodesUnmatched: number;
+}
+
 export interface MissingSources {
   /** Installable from a configured repository; one entry per APK package. */
   available: Array<{ extension: MarketplaceExtension; repositoryUrl: string }>;

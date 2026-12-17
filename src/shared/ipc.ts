@@ -58,6 +58,11 @@ export const IPC = {
   sourceChallengeSolve: "sources:challenge:solve",
   sourceSiteOpen: "sources:site:open",
   sourcesMissing: "sources:missing",
+  // Moving titles off the old JS sources (core/api/sourceMigration.ts).
+  migrationLegacySources: "sources:migration:legacy",
+  migrationLegacyTitles: "sources:migration:titles",
+  migrationFind: "sources:migration:find",
+  migrationApply: "sources:migration:apply",
 
   // The profile banner's bytes, written to disk (see main/ipc/profileBanner.ts) rather than kept
   // in the same localStorage-backed store as the rest of the profile - too big for that.

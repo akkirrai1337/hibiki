@@ -2,6 +2,11 @@
 // Electron preload (src/preload/index.ts) is checked against it, and so another platform can
 // implement the same surface without going through Electron IPC.
 import type {
+  LegacySource,
+  MigrationFind,
+  MigrationPair,
+  MigrationReport,
+  MigrationTitle,
   NetworkConfig,
   TrafficSnapshot,
   AnimeTitle,
@@ -195,6 +200,13 @@ export interface HibikiApi {
     /** Sources the library, history and ratings here use that are not installed - offered after a
      * sync brings in another device's titles - with where each can be installed from. */
     missingSources(): Promise<MissingSources>;
+    /** Moving titles off the old JS sources (core/api/sourceMigration.ts). */
+    migration: {
+      legacySources(): Promise<LegacySource[]>;
+      legacyTitles(sourceId: string): Promise<MigrationTitle[]>;
+      find(targetId: string, anime: AnimeTitle): Promise<MigrationFind>;
+      apply(fromId: string, toId: string, pairs: MigrationPair[]): Promise<MigrationReport>;
+    };
   };
   ratings: {
     get(sourceId: string, animeId: string): Promise<number | null>;
