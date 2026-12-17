@@ -34,14 +34,13 @@ export interface WatchFrameCardProps {
   // silently losing rows from it would be worse than a card with only the id for a name.
   showUnresolved?: boolean;
   // Defaults to clearing the whole title's progress (what the home row wants).
-  remove?: { label: string; run: () => Promise<void> };
+  removeEpisode?: () => Promise<void>;
 }
 
-export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, showUnresolved, remove }: WatchFrameCardProps) {
+export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, showUnresolved, removeEpisode }: WatchFrameCardProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const knownSources = useKnownSourcesStore((s) => s.byId);
-  const popoverTheme = usePopoverTheme();
   // The poster stand-in downloads once the card nears the screen; a captured frame is local anyway.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,12 +75,12 @@ export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, 
   const onRemoveProgress = async () => {
     // Whole-title removal only: the history feed removes a single episode's row, and dropping every
     // row of the title from its cache would take the other episodes with it until the refetch.
-    if (!remove) {
+    if (!removeEpisode) {
       // Gone from the row the instant it is chosen, not after the round trip and refetch - the list
       // used to sit there for a beat and then redraw.
       queryClient.setQueriesData<WatchProgress[]>({ queryKey: ["recent-progress"] }, (current) => current?.filter((row) => !(row.sourceId === sourceId && row.titleId === titleId)));
     }
-    await (remove ? remove.run() : hibiki.progress.removeForAnime(sourceId, titleId));
+    await (removeEpisode ? removeEpisode() : hibiki.progress.removeForAnime(sourceId, titleId));
     queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
     queryClient.invalidateQueries({ queryKey: ["progress-all", sourceId, titleId] });
   };
@@ -107,9 +106,9 @@ export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, 
               `groupId` is known), which TanStack Router's own `to`-driven prop inference can't
               narrow from a plain conditional like that; both branches are well-formed on their own. */}
           <Link {...(linkProps as any)} className="group block">
-            <div ref={frameRef} className="relative aspect-video overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-shadow duration-300 group-hover:shadow-[0_16px_40px_rgba(0,0,0,.45)]">
+            <div ref={progress.thumbnailDataUrl || !anime?.posterUrl ? undefined : frameRef} className="relative aspect-video overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-shadow duration-300 group-hover:shadow-[0_16px_40px_rgba(0,0,0,.45)]">
               {progress.thumbnailDataUrl ? (
-                <img src={progress.thumbnailDataUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                <img decoding="async" src={progress.thumbnailDataUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
               ) : anime?.posterUrl && nearScreen ? (
                 <>
                   <PosterImage src={anime.posterUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-[.35] blur-xl" />
@@ -156,30 +155,38 @@ export function WatchFrameCard({ slot, sourceById, dateLabel, showWatchedBadge, 
           </div>
         </div>
       </ContextMenu.Trigger>
-      <ContextMenu.Portal forceMount>
-        <AnimatePresence>
-          {menuOpen && (
-            <ContextMenu.Content asChild forceMount>
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ type: "spring", stiffness: 500, damping: 45 }}
-                style={popoverTheme}
-                className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
-              >
-                <ContextMenu.Item
-                  onSelect={onRemoveProgress}
-                  className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
-                >
-                  <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
-                  {remove ? remove.label : t("catalog.removeProgress")}
-                </ContextMenu.Item>
-              </motion.div>
-            </ContextMenu.Content>
-          )}
-        </AnimatePresence>
-      </ContextMenu.Portal>
+      <AnimatePresence>
+        {menuOpen && (
+          <ContextMenu.Portal key="menu" forceMount>
+            <RemovalMenu episodeOnly={!!removeEpisode} onRemove={onRemoveProgress} />
+          </ContextMenu.Portal>
+        )}
+      </AnimatePresence>
     </ContextMenu.Root>
+  );
+}
+
+function RemovalMenu({ episodeOnly, onRemove }: { episodeOnly: boolean; onRemove: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const theme = usePopoverTheme();
+  return (
+    <ContextMenu.Content asChild forceMount>
+      <motion.div
+        initial={{ opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -4 }}
+        transition={{ type: "spring", stiffness: 500, damping: 45 }}
+        style={theme}
+        className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
+      >
+        <ContextMenu.Item
+          onSelect={onRemove}
+          className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-none transition-colors data-[highlighted]:bg-text/[.06]"
+        >
+          <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />
+          {t(episodeOnly ? "history.deleteEntry" : "catalog.removeProgress")}
+        </ContextMenu.Item>
+      </motion.div>
+    </ContextMenu.Content>
   );
 }

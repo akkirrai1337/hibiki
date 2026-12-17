@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import { measureElement, observeElementOffset, observeElementRect, useVirtualizer, type VirtualizerOptions } from "@tanstack/react-virtual";
 import { isMobile } from "@/lib/mobile";
 
-type Layout = "catalog" | "library" | "trackers";
+type Layout = "catalog" | "library" | "trackers" | "history";
 
 function useGridColumns(layout: Layout) {
   const query = "(min-width: 1280px)";
@@ -15,6 +15,7 @@ function useGridColumns(layout: Layout) {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [layout]);
+  if (layout === "history") return isMobile ? 2 : wide ? 4 : 3;
   if (isMobile) return layout === "catalog" ? 2 : 3;
   return layout !== "library" && wide ? 6 : 5;
 }
@@ -58,7 +59,7 @@ export function VirtualPosterGrid<T>({ items, layout, children }: {
   children: (item: T) => ReactNode;
 }) {
   const columns = useGridColumns(layout);
-  const gap = isMobile && layout !== "catalog" ? 20 : 24;
+  const gap = layout === "history" ? (isMobile ? 12 : 16) : isMobile && layout !== "catalog" ? 20 : 24;
   // The page's own scroll box (__root.tsx gives every persisted page one), and how far down it the
   // grid starts - below the page's header.
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
@@ -82,7 +83,7 @@ export function VirtualPosterGrid<T>({ items, layout, children }: {
     // A rough guess (poster + two-line title + meta row, at a typical card width) - corrected per
     // row against its real rendered height via `measureElement` below, so this only matters for
     // the very first estimate before anything's actually been measured.
-    estimateSize: () => (isMobile ? (layout === "catalog" ? 360 : 240) : 400),
+    estimateSize: () => layout === "history" ? (isMobile ? 155 : 270) : (isMobile ? (layout === "catalog" ? 360 : 240) : 400),
     overscan: isMobile ? 2 : 4,
     gap,
     scrollMargin,
