@@ -1,4 +1,5 @@
 // The in-player settings menu: a drill-down of pages (speed, subtitles, player, quality, ...).
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -180,7 +181,7 @@ function SubtitleDelayPage({ title, delayMs, onChange, onReset, onBack, t, local
   onChange: (deltaMs: number) => void;
   onReset: () => void;
   onBack: () => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
   locale: string;
 }) {
   const seconds = t("watch.subtitleDelay.secondsUnit");
@@ -321,7 +322,7 @@ function StyleChoices<T extends string | number>({ label, options, selected, onS
 
 // Changes apply at once - the subtitles on the video behind the menu show them too, and a sample
 // at the top shows them when no line happens to be on screen.
-function SubtitleStylePage({ title, onBack, t }: { title: string; onBack: () => void; t: (key: string, options?: Record<string, unknown>) => string }) {
+function SubtitleStylePage({ title, onBack, t }: { title: string; onBack: () => void; t: TFunction }) {
   const style = usePlayerPrefsStore((s) => s.subtitleStyle);
   const setStyle = usePlayerPrefsStore((s) => s.setSubtitleStyle);
   const isDefault = (Object.keys(DEFAULT_SUBTITLE_STYLE) as (keyof SubtitleStyle)[]).every((key) => style[key] === DEFAULT_SUBTITLE_STYLE[key]);
@@ -420,7 +421,7 @@ export function PlayerSettingsMenu({
   subtitleDelayMs: number | null;
   onChangeSubtitleDelay: (deltaMs: number) => void;
   onResetSubtitleDelay: () => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
 }) {
   const [page, setPage] = useState<"main" | "speed" | "dub" | "translation" | "player" | "quality" | "audio" | "subtitles" | "orientation" | "upscale" | "sleep" | "subtitleStyle" | "subtitleDelay">("main");
   const { i18n } = useTranslation();

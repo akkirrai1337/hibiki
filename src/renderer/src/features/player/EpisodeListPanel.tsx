@@ -1,4 +1,5 @@
 // The in-player episode picker (panel + loading skeleton).
+import type { TFunction } from "i18next";
 import { memo, useLayoutEffect, useRef } from "react";
 import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
 import { Check } from "lucide-react";
@@ -13,7 +14,7 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
   currentEpisodeId: string | undefined;
   onSelect: (episodeId: string) => void;
   title: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
 }) {
   const range = useEpisodeWindow(episodes.length, "player", episodes.findIndex(ep => ep.id === currentEpisodeId));
   const listRef = useRef<HTMLDivElement>(null);

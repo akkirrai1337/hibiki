@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { TFunction } from "i18next";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EpisodeListPanel } from "@/features/player/EpisodeListPanel";
@@ -61,7 +62,7 @@ it("centers the current episode in the outer phone panel and selects the last ep
   const view = render(<div data-player-panel="" ref={box => {
     if (box) box.scrollTo = ((options: ScrollToOptions) => { box.scrollTop = options.top ?? 0; }) as typeof box.scrollTo;
   }}>
-    <EpisodeListPanel episodes={episodes} currentEpisodeId="240" onSelect={select} title="Episodes" t={key => key} />
+    <EpisodeListPanel episodes={episodes} currentEpisodeId="240" onSelect={select} title="Episodes" t={((key: string) => key) as unknown as TFunction} />
   </div>);
   const box = view.container.firstElementChild!;
   expect(box.scrollTop).toBe(239 * 50 + 25 - 200);

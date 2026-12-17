@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -205,7 +206,7 @@ function StatusChip({ active, onClick, label, count, icon: Icon }: { active: boo
   );
 }
 
-function progressText(entry: TrackerListEntry, t: (key: string, options?: Record<string, unknown>) => string): string {
+function progressText(entry: TrackerListEntry, t: TFunction): string {
   return t("trackers.progress", { done: entry.progress, total: entry.episodes ?? "?" });
 }
 
