@@ -72,3 +72,8 @@ export function XpHistoryRow({ event, locale }: { event: XpEvent; locale: string
     </div>
   );
 }
+
+/** Hours watched as the stat shows them: one decimal, but a plain 0 before anything is watched. */
+export function formatHours(ms: number): string {
+  return ms === 0 ? "0" : (ms / 3_600_000).toFixed(1);
+}

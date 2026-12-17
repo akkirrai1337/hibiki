@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Film, Clock, Settings, Sparkles } from "lucide-react";
+import { ChevronRight, Film, Clock, LayoutGrid, Radar, Settings, Sparkles } from "lucide-react";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { cn } from "@/lib/cn";
 import { BottomSheet } from "@/components/BottomSheet";
@@ -10,7 +10,7 @@ import { type LevelProgress } from "@/lib/levelProgress";
 import type { DailyActivity, LibraryEntry, XpEvent } from "@shared/types";
 import { MOBILE_CORNER_BUTTON, BannerMedia, BannerActions } from "./banner";
 import { LevelBar } from "./LevelBar";
-import { RecentRow, XpHistoryRow } from "./rows";
+import { RecentRow, XpHistoryRow, formatHours } from "./rows";
 import { MobileActivityBars } from "./activity";
 
 /**
@@ -53,7 +53,9 @@ export function MobileProfileLayout({
   recent: LibraryEntry[];
 }) {
   const { t, i18n } = useTranslation();
-  const [sheet, setSheet] = useState<"achievements" | "xp" | "recent" | null>(null);
+  const [sheet, setSheet] = useState<"achievements" | "xp" | "recent" | "style" | null>(null);
+  // Nothing watched yet: one card that says where the numbers will come from, not a page of zeros.
+  const fresh = watchedMs === 0 && episodes === 0;
   const unlocked = achievements.filter((a) => a.unlocked).length;
   // Earned first, then the nearest to done - the same order as the full list.
   const badges = useMemo(() => [...achievements].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.current / b.target - a.current / a.target), [achievements]);
@@ -88,20 +90,34 @@ export function MobileProfileLayout({
       <div className="space-y-3 px-4 pt-4">
         <div><LevelBar levelProgress={levelProgress} /></div>
 
-        <div className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-text/3 py-3.5 text-center">
-          <MobileStat value={t("profile.hours", { hours: (watchedMs / 3_600_000).toFixed(1) })} label={t("profile.statWatchTime")} />
-          <MobileStat value={episodes} label={t("profile.episodesCompleted")} />
-          <MobileStat value={titles} label={t("profile.statCompletedTitles")} />
-        </div>
-        <p className="px-1 text-xs text-muted">
-          {t("profile.statPace")}: {t("common.episodesShort", { count: weeklyPace })} · {t("profile.statLibrarySize")}: {librarySize}
-        </p>
+        {fresh ? (
+          <section className="rounded-2xl border border-border bg-text/3 px-5 py-6 text-center">
+            <p className="text-[15px] font-bold text-text">{t("profile.freshTitle")}</p>
+            <p className="mx-auto mt-1 max-w-xs text-sm leading-6 text-muted">{t("profile.freshHint")}</p>
+            <Link to="/catalog" className="mx-auto mt-4 flex h-10 w-fit items-center gap-2 rounded-full bg-text px-4 text-sm font-bold text-bg active:opacity-80">
+              <LayoutGrid className="h-4 w-4" strokeWidth={2} />
+              {t("library.openCatalog")}
+            </Link>
+          </section>
+        ) : (
+          <>
+            <div className="overflow-hidden rounded-2xl border border-border bg-text/3 text-center">
+              <div className="grid grid-cols-3 divide-x divide-border py-3.5">
+                <MobileStat value={t("profile.hours", { hours: formatHours(watchedMs) })} label={t("profile.statWatchTime")} />
+                <MobileStat value={episodes} label={t("profile.episodesCompleted")} />
+                <MobileStat value={titles} label={t("profile.statCompletedTitles")} />
+              </div>
+              <p className="border-t border-border px-3 py-2 text-xs text-muted">
+                {t("profile.statPace")}: <span className="font-semibold text-text/80">{t("common.episodesShort", { count: weeklyPace })}</span>
+                {" · "}{t("profile.statLibrarySize")}: <span className="font-semibold text-text/80">{librarySize}</span>
+              </p>
+            </div>
 
-        <section className="rounded-2xl border border-border bg-text/3 p-3.5">
-          <MobileActivityBars series={activitySeries} locale={i18n.language} />
-        </section>
-
-        {watchStyle}
+            <section className="rounded-2xl border border-border bg-text/3 p-3.5">
+              <MobileActivityBars series={activitySeries} locale={i18n.language} />
+            </section>
+          </>
+        )}
 
         <section className="pt-2">
           <button onClick={() => setSheet("achievements")} className="mb-2.5 flex w-full items-center justify-between">
@@ -124,6 +140,7 @@ export function MobileProfileLayout({
         </section>
 
         <div className="overflow-hidden rounded-2xl border border-border bg-text/3">
+          {!fresh && <MobileMenuRow icon={Radar} label={t("profile.style.title")} onClick={() => setSheet("style")} />}
           <MobileMenuRow icon={Sparkles} label={t("profile.xpHistoryTitle")} detail={xpEvents.length || undefined} onClick={() => setSheet("xp")} />
           <MobileMenuRow icon={Clock} label={t("profile.recentTitle")} detail={recent.length || undefined} onClick={() => setSheet("recent")} />
         </div>
@@ -139,6 +156,9 @@ export function MobileProfileLayout({
         footer={xpEvents.length > 0 ? <button onClick={onClearXpHistory} className="w-full rounded-full py-2.5 text-sm font-semibold text-rose-400 active:bg-text/6">{t("profile.xpHistoryClear")}</button> : undefined}
       >
         {xpEvents.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted">{t("profile.xpHistoryEmpty")}</p> : xpEvents.map((event) => <XpHistoryRow key={event.id} event={event} locale={i18n.language} />)}
+      </BottomSheet>
+      <BottomSheet open={sheet === "style"} onClose={() => setSheet(null)} title={t("profile.style.title")}>
+        {watchStyle}
       </BottomSheet>
       <BottomSheet open={sheet === "recent"} onClose={() => setSheet(null)} title={t("profile.recentTitle")}>
         {recent.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted">{t("profile.recentEmpty")}</p> : recent.map((entry) => <RecentRow key={`${entry.sourceId}:${entry.animeId}`} entry={entry} locale={i18n.language} />)}
