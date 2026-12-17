@@ -16,20 +16,40 @@
     "back": "Back",
     "next": "Next",
     "done": "Done",
+    "skip": "Skip",
     "welcome": {
-      "title": "Welcome to hibiki",
-      "description": "Let's set up the app in a couple of steps so you can start watching right away.",
-      "kicker": "Welcome",
-      "lead": "A catalog, a player and a library that remembers where you stopped. The anime comes from sources you add.",
-      "note": "hibiki doesn't host or share any content: sources are installed from outside repositories."
+      "lead": "A catalog, a player, downloads and a library that remembers where you stopped.",
+      "language": "Language",
+      "note": "hibiki doesn't host or share any content: the anime comes from sources you add."
+    },
+    "theme": {
+      "title": "Make it yours",
+      "description": "Theme and accent color. Every pick applies to the whole app right away.",
+      "later": "You can change all of this later in Settings → Appearance."
     },
     "sources": {
-      "title": "Add sources",
-      "description": "Install at least one source and pick it as active - without one there's nothing to work with.",
-      "mobileDescription": "Install at least one: the catalog starts from it. You can add more later in Settings."
+      "title": "Where to watch from",
+      "description": "A source is a site hibiki takes the catalog and videos from. Install at least one: the home page starts from it. You can add more later.",
+      "allLanguages": "All languages",
+      "loading": "Loading the list of sources…",
+      "nothing": "Nothing found.",
+      "someFailed": "Some repositories didn't answer — try again",
+      "addRepository": "Add your own repository",
+      "builtIn": "built-in",
+      "installed": "Installed",
+      "installing": "Installing…",
+      "multiLanguage": "Multiple languages"
     },
-    "skip": "Skip for now",
-    "continue": "Continue"
+    "trackers": {
+      "title": "Your lists",
+      "description": "Connect AniList, MyAnimeList or Shikimori and your progress is marked there by itself. Sign-in opens in the browser.",
+      "descriptionImport": "Connect AniList, MyAnimeList or Shikimori and your progress is marked there by itself, and the list you already have can come into the library right away. Sign-in opens in the browser.",
+      "later": "You can connect or import later in Settings → Sync.",
+      "signIn": "Sign in",
+      "import": "Import list",
+      "importInto": "Into the library, via {{source}}",
+      "importing": "Importing…"
+    }
   },
   "common": {
     "secondsShort": "{{count}} s",

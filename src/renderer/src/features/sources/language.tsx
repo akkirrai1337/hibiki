@@ -8,7 +8,7 @@ import { Switch } from "@/components/Switch";
  * not know is shown as the tag.
  */
 const labels = new Map<string, { native: string; english: string }>();
-function languageLabel(lang: string) {
+export function languageLabel(lang: string) {
   const cached = labels.get(lang);
   if (cached) return cached;
   const label = resolveLanguage(lang);
