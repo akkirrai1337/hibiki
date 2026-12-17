@@ -14,6 +14,7 @@ import { AchievementGrid } from "@/components/AchievementCards";
 import { computeLevelProgress, totalXpEarned } from "@/lib/levelProgress";
 import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
 import { WatchStyleCard } from "@/components/WatchStyle";
+import type { DailyActivity, LibraryEntry } from "@shared/types";
 import { computeWatchStats } from "@/lib/watchStats";
 import { MobileProfileLayout } from "@/features/profile/MobileProfileLayout";
 import { ClearXpHistoryDialog } from "@/features/profile/ClearXpHistoryDialog";
@@ -86,14 +87,6 @@ export function ProfilePage() {
   const achievements = useAchievementsStore((s) => s.achievements);
 
   const xpEventsQuery = useQuery({ queryKey: ["xpEvents"], queryFn: () => hibiki.xp.list() });
-  // Read fresh on every visit: both change from the player and the title page, which don't tell
-  // these queries so.
-  const statsEpisodesQuery = useQuery({ queryKey: ["statsEpisodes"], queryFn: () => hibiki.progress.listForStats(), staleTime: 0 });
-  const ratingsQuery = useQuery({ queryKey: ["ratings", "all"], queryFn: () => hibiki.ratings.list(), staleTime: 0 });
-  const watchStats = useMemo(
-    () => computeWatchStats({ library: entries, episodes: statsEpisodesQuery.data ?? [], ratings: ratingsQuery.data ?? [], activity: lifetimeActivityQuery.data ?? [] }),
-    [entries, statsEpisodesQuery.data, ratingsQuery.data, lifetimeActivityQuery.data],
-  );
   const queryClient = useQueryClient();
   const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
   const clearXpHistory = async () => {
@@ -116,7 +109,7 @@ export function ProfilePage() {
   // one of these - rendering the real layout before they've resolved just showed a page full of
   // zeroes and empty sections that then visibly jumped to their real values a moment later, which
   // read as broken on the first visit.
-  const isLoading = libraryQuery.isLoading || activityQuery.isLoading || lifetimeActivityQuery.isLoading || xpEventsQuery.isLoading || statsEpisodesQuery.isLoading;
+  const isLoading = libraryQuery.isLoading || activityQuery.isLoading || lifetimeActivityQuery.isLoading || xpEventsQuery.isLoading;
   if (isLoading) return <ProfileSkeleton />;
 
   if (isMobile) {
@@ -138,7 +131,7 @@ export function ProfilePage() {
           weeklyPace={weeklyPace}
           librarySize={entries.length}
           activitySeries={activitySeries}
-          watchStats={watchStats}
+          watchStyle={<ProfileWatchStyle entries={entries} activity={lifetimeRows} />}
           achievements={achievements}
           xpEvents={xpEventsQuery.data ?? []}
           onClearXpHistory={() => setClearHistoryOpen(true)}
@@ -180,7 +173,7 @@ export function ProfilePage() {
             <StatCard icon={Gauge} label={t("profile.statPace")} value={t("common.episodesShort", { count: weeklyPace })} />
           </div>
 
-          <WatchStyleCard stats={watchStats} />
+          <ProfileWatchStyle entries={entries} activity={lifetimeRows} />
 
           <DesktopContinueWatching />
 
@@ -329,4 +322,19 @@ function DesktopContinueWatching() {
       <ContinueWatchingRow slots={slots} limit={CONTINUE_LIMIT} sourceById={sourceById} />
     </section>
   );
+}
+
+// Keep the history read and its updates local to the only card that uses them.
+function ProfileWatchStyle({ entries, activity }: { entries: LibraryEntry[]; activity: DailyActivity[] }) {
+  // Read fresh on every visit: both change from the player and the title page, which don't tell
+  // these queries so.
+  const statsEpisodesQuery = useQuery({ queryKey: ["statsEpisodes"], queryFn: () => hibiki.progress.listForStats(), staleTime: 0 });
+  const ratingsQuery = useQuery({ queryKey: ["ratings", "all"], queryFn: () => hibiki.ratings.list(), staleTime: 0 });
+  const pending = statsEpisodesQuery.isLoading || ratingsQuery.isLoading;
+  const watchStats = useMemo(
+    () => pending ? null : computeWatchStats({ library: entries, episodes: statsEpisodesQuery.data ?? [], ratings: ratingsQuery.data ?? [], activity }),
+    [pending, entries, statsEpisodesQuery.data, ratingsQuery.data, activity],
+  );
+  if (!watchStats) return <div data-watch-style-loading="" className="h-80 rounded-2xl bg-text/[.03] mobile:h-[28rem]" />;
+  return <WatchStyleCard stats={watchStats} compact={isMobile} />;
 }

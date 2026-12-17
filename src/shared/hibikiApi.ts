@@ -223,7 +223,7 @@ export interface HibikiApi {
     listRecent(limit: number): Promise<WatchProgress[]>;
     listForAnime(sourceId: string, titleId: string): Promise<WatchProgress[]>;
     listDailyActivity(days: number): Promise<DailyActivity[]>;
-    /** Every episode with progress, light enough to read whole - for the profile's statistics. */
+    /** Non-imported progress for titles with at least one locally watched episode, including unfinished episodes. */
     listForStats(): Promise<StatsEpisode[]>;
     removeForAnime(sourceId: string, titleId: string): Promise<void>;
     removeEpisode(sourceId: string, titleId: string, episodeId: string): Promise<void>;

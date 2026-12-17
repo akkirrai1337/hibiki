@@ -7,8 +7,6 @@ import { cn } from "@/lib/cn";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AchievementGrid } from "@/components/AchievementCards";
 import { type LevelProgress } from "@/lib/levelProgress";
-import { WatchStyleCard } from "@/components/WatchStyle";
-import { type WatchStats } from "@/lib/watchStats";
 import type { DailyActivity, LibraryEntry, XpEvent } from "@shared/types";
 import { mobileCornerButton, BannerMedia, BannerActions } from "./banner";
 import { LevelBar } from "./LevelBar";
@@ -32,7 +30,7 @@ export function MobileProfileLayout({
   weeklyPace,
   librarySize,
   activitySeries,
-  watchStats,
+  watchStyle,
   achievements,
   xpEvents,
   onClearXpHistory,
@@ -48,7 +46,7 @@ export function MobileProfileLayout({
   weeklyPace: number;
   librarySize: number;
   activitySeries: DailyActivity[];
-  watchStats: WatchStats;
+  watchStyle: React.ReactNode;
   achievements: ReturnType<typeof useAchievementsStore.getState>["achievements"];
   xpEvents: XpEvent[];
   onClearXpHistory: () => void;
@@ -103,7 +101,7 @@ export function MobileProfileLayout({
           <MobileActivityBars series={activitySeries} locale={i18n.language} />
         </section>
 
-        <WatchStyleCard stats={watchStats} compact />
+        {watchStyle}
 
         <section className="pt-2">
           <button onClick={() => setSheet("achievements")} className="mb-2.5 flex w-full items-center justify-between">
