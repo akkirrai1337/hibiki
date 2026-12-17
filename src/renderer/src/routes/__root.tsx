@@ -131,6 +131,7 @@ function RootLayout() {
   }), [queryClient]);
   return (
     <SignInPromptProvider>
+      <AchievementListener />
       <DeepLinkHandler />
       {isMobile && <SystemSiteNotices />}
       <RootLayoutContent />
@@ -143,6 +144,12 @@ function SystemSiteNotices() {
   useSystemSiteNotices();
   return null;
 }
+
+// Progress and library updates shouldn't render the entire navigation shell.
+const AchievementListener = memo(function AchievementListener() {
+  useAchievementUnlocks();
+  return null;
+});
 
 function RootLayoutContent() {
   useTrackingRefresh();
@@ -326,12 +333,6 @@ function RootLayoutContent() {
       void device.keepAwake(false);
     };
   }, [isWatching, playerOrientation]);
-  // Kept mounted for the whole session (not just while the profile page is open) - an episode
-  // finishing (the most common trigger, via the "finisher" family) happens on the watch page, not
-  // profile, so the tier-crossing check this owns has to keep running regardless of where the user
-  // actually is when it happens. See its own comment for why profile.tsx no longer computes this
-  // itself.
-  useAchievementUnlocks();
   // Remembers every currently-installed source's name/icon (see knownSourcesStore) - shared with
   // whichever page happens to fetch ["sources"] first (React Query dedupes the actual request), so
   // a continue-watching/library card whose source later gets uninstalled can still show its real

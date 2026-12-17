@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
 import { computeAchievements, tiersClearedInRange, withRecordedBest, type Achievement } from "@/lib/achievements";
 import { useAchievementMarksStore } from "@/stores/achievementMarksStore";
-import { buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
+import { bestActivityStreak } from "@/components/StreakBadge";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { useAchievementToastStore } from "@/stores/achievementToastStore";
 
@@ -31,13 +31,7 @@ export function useAchievementUnlocks(): void {
   const entries = libraryQuery.data ?? [];
   const lifetimeRows = lifetimeActivityQuery.data ?? [];
   const lifetimeWatchedMs = useMemo(() => lifetimeRows.reduce((sum, d) => sum + d.watchedMs, 0), [lifetimeRows]);
-  // computeStreaks needs a gap-filled series (a missing day must break the run) - the raw rows
-  // from the query only include days with actual activity, which would let a real gap of inactive
-  // days silently count as "still consecutive".
-  const lifetimeBestStreak = useMemo(
-    () => computeStreaks(buildActivitySeries(lifetimeRows, LIFETIME_ACTIVITY_DAYS)).best,
-    [lifetimeRows],
-  );
+  const lifetimeBestStreak = useMemo(() => bestActivityStreak(lifetimeRows, LIFETIME_ACTIVITY_DAYS), [lifetimeRows]);
   const markedTitles = useAchievementMarksStore((s) => s.titles);
   const markedCompleted = useAchievementMarksStore((s) => s.completed);
   const markedGenres = useAchievementMarksStore((s) => s.genres);
