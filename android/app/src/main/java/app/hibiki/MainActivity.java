@@ -49,7 +49,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HibikiDbPlugin.class);
         registerPlugin(HibikiSecurePlugin.class);
         registerPlugin(HibikiDownloadsPlugin.class);
-        registerPlugin(HibikiResolverPlugin.class);
         registerPlugin(HibikiAppPlugin.class);
         registerPlugin(HibikiSyncPlugin.class);
         registerPlugin(app.hibiki.apk.HibikiApkPlugin.class);

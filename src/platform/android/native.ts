@@ -18,7 +18,6 @@ export interface HibikiNetPlugin {
   unregisterStream(options: { sid: string }): Promise<void>;
   preconnect(options: { origins: string[] }): Promise<void>;
   imageStats(): Promise<{ network: number; networkBytes: number; revalidated: number; cached: number; failed: number; breakdown: TrafficBucket[] }>;
-  bridgeResolve(options: { id: string; body: string }): Promise<void>;
 }
 
 export interface HibikiFilesPlugin {
@@ -65,22 +64,6 @@ export interface HibikiBrowserPlugin {
   close(options: { key: string }): Promise<void>;
   /** A shown page the user dismissed with Back. */
   addListener(event: "closed", listener: (event: { key: string }) => void): Promise<PluginListenerHandle>;
-}
-
-export interface HibikiResolverPlugin {
-  open(options: { key: string; bootScript: string; resolverScript: string }): Promise<void>;
-  setResolverScript(options: { key: string; resolverScript: string }): Promise<void>;
-  navigate(options: { key: string; url: string; headers?: Record<string, string>; documentOnly?: boolean }): Promise<void>;
-  setDocumentOnly(options: { key: string; value: boolean }): Promise<void>;
-  /** Hosts (and their subdomains) whose subresource requests the page answers empty. */
-  setBlockedHosts(options: { key: string; hosts: string[] }): Promise<void>;
-  evalTop(options: { key: string; js: string }): Promise<{ value: string; url?: string }>;
-  frames(options: { key: string }): Promise<{ frames: Array<{ id: number; url: string; origin: string; main: boolean }> }>;
-  frameCall(options: { key: string; frameId: number; id: string; payload: string }): Promise<{ raw: string }>;
-  takeCaptures(options: { key: string }): Promise<{ captures: Array<{ url: string; headers: Record<string, string> }> }>;
-  userAgent(): Promise<{ value: string }>;
-  cookies(options: { url: string }): Promise<{ value: string }>;
-  close(options: { key: string }): Promise<void>;
 }
 
 export interface HibikiAppPlugin {
@@ -182,7 +165,6 @@ export const HibikiApp = registerPlugin<HibikiAppPlugin>("HibikiApp");
 export const HibikiSync = registerPlugin<HibikiSyncPlugin>("HibikiSync");
 export const HibikiApk = registerPlugin<HibikiApkPlugin>("HibikiApk");
 export const HibikiNet = registerPlugin<HibikiNetPlugin>("HibikiNet");
-export const HibikiResolver = registerPlugin<HibikiResolverPlugin>("HibikiResolver");
 export const HibikiFiles = registerPlugin<HibikiFilesPlugin>("HibikiFiles");
 export const HibikiDb = registerPlugin<HibikiDbPlugin>("HibikiDb");
 export const HibikiSecure = registerPlugin<HibikiSecurePlugin>("HibikiSecure");
