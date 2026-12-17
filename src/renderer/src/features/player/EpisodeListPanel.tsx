@@ -10,8 +10,8 @@ import { formatDate } from "@/lib/dateFormat";
 import { GENERIC_EPISODE_TITLE } from "@/features/title/episodes/EpisodeChip";
 
 // The episode picker's own panel - a plain scrollable list rather than the settings menu's
-// drill-down, since there's only ever this one page of it. Each row: the number large, the title
-// (or "Episode N" without one), and a line of what is known about it - where you are in it, when
+// drill-down, since there's only ever this one page of it. Each row: "N. Title", or "Episode N"
+// without a title of its own, and a line of what is known about it - where you are in it, when
 // it came out, filler. Watched ones step back, a started one shows how far, the one playing is
 // lit. Rows are all one height: the list is windowed (useEpisodeWindow) by one measured row.
 export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, currentEpisodeId, onSelect, title, progress, t }: {
@@ -44,7 +44,7 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
     box.scrollTop += offset - (box.clientHeight - item.offsetHeight) / 2;
   }, []);
   return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
-    <div className="flex items-baseline gap-2 px-2.5 py-1.5 mobile:py-2.5">
+    <div className="flex items-baseline gap-2 px-3.5 py-1.5 mobile:py-2.5">
       <span className="text-sm font-semibold text-white mobile:text-base">{title}</span>
       <span className="text-xs font-medium tabular-nums text-white/40 mobile:text-sm">{episodes.length}</span>
     </div>
@@ -78,7 +78,7 @@ function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
   const [previewFailed, setPreviewFailed] = useState(false);
   const watched = !current && (progress?.watched ?? false);
   const percent = !progress?.watched && progress && progress.durationMs > 0 ? Math.min(100, (progress.positionMs / progress.durationMs) * 100) : 0;
-  const name = episode.title && !GENERIC_EPISODE_TITLE.test(episode.title.trim()) ? episode.title : t("detail.episodeFallback", { number: episode.number });
+  const name = episode.title && !GENERIC_EPISODE_TITLE.test(episode.title.trim()) ? `${episode.number}. ${episode.title}` : t("detail.episodeFallback", { number: episode.number });
   const aired = episode.airedAt ? formatDate(episode.airedAt, i18n.language, { day: "numeric", month: "short", year: "numeric" }) : null;
   const status = current ? t("watch.player.nowPlaying")
     : watched ? t("detail.episodeStatus.watched")
@@ -90,17 +90,11 @@ function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
       data-selected={current}
       onClick={() => onSelect(episode.id)}
       className={cn(
-        "relative flex h-14 w-full items-center gap-3 rounded-xl px-2.5 text-left transition-colors mobile:h-16",
+        "relative flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left transition-colors mobile:h-16",
         current ? "bg-white/9" : "hover:bg-white/6 active:bg-white/8",
       )}
     >
       {current && <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-accent" />}
-      <span className={cn(
-        "w-8 shrink-0 text-right text-lg font-semibold tabular-nums mobile:text-xl",
-        current ? "text-accent-text" : watched ? "text-white/30" : "text-white/75",
-      )}>
-        {episode.number}
-      </span>
       {withPreview && (
         <span className="relative h-11 w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-white/6 mobile:h-12 mobile:w-[5.25rem]">
           {preview && <img src={preview} alt="" loading="lazy" onError={() => setPreviewFailed(true)} className={cn("h-full w-full object-cover", watched && "opacity-45")} />}
@@ -129,7 +123,7 @@ function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
 
 export function EpisodeListSkeleton({ title }: { title: string }) {
   return <div className="w-80 p-1.5 mobile:w-full mobile:p-2">
-    <div className="px-2.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
+    <div className="px-3.5 py-1.5 text-sm font-semibold text-white mobile:py-2.5 mobile:text-base">{title}</div>
     <div className="space-y-1.5 p-1">
       {Array.from({ length: 7 }, (_, index) => <div key={index} className="h-12 animate-shimmer rounded-xl" />)}
     </div>
