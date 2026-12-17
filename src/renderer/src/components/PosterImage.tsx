@@ -59,10 +59,18 @@ export function posterSizes(width: number, devicePixelRatio: number): string {
 export function PosterImage({ src, srcSet, sizes, lazy = false, layoutWidth, alt, onError, ...props }: PosterImageProps) {
   const [nearRef, near, nearWidth] = useNearViewport<HTMLImageElement>();
   const [srcSetFailed, setSrcSetFailed] = useState<string | null>(null);
+  // The URL that ultimately failed, after the srcset and resize-proxy retries below. Once set,
+  // the element is dropped instead of staying up: an <img> with a failed source keeps painting
+  // the browser's broken-image mark until something replaces it, which is the flash a card's
+  // fallback is supposed to prevent, not follow.
+  const [deadSrc, setDeadSrc] = useState<string | null>(null);
   const usingSrcSet = srcSet && srcSetFailed !== srcSet ? srcSet : undefined;
   const width = layoutWidth ?? nearWidth;
   const [wanted, handleError] = useResizeProxyFallback(src, onError);
   const shown = lazy && !near ? undefined : wanted;
+  // Keyed by URL: a different poster gets a clean try, the failed one stays dropped.
+  const dead = shown !== undefined && shown === deadSrc;
+  if (dead) return null;
   return (
     <img
       decoding="async"
@@ -80,7 +88,10 @@ export function PosterImage({ src, srcSet, sizes, lazy = false, layoutWidth, alt
       alt={shown ? alt : ""}
       onError={(event) => {
         if (usingSrcSet) setSrcSetFailed(usingSrcSet);
-        else handleError(event);
+        else {
+          if (shown) setDeadSrc(shown);
+          handleError(event);
+        }
       }}
     />
   );

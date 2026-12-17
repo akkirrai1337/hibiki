@@ -1,5 +1,6 @@
 import { useHoverPreview } from "@/lib/useHoverPreview";
-import { memo } from "react";
+import { memo, useState } from "react";
+import { PosterFallback } from "@/components/PosterFallback";
 import { useNearViewport } from "@/lib/useNearViewport";
 import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
@@ -139,22 +140,38 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   ].filter(Boolean).join(" · "));
   // The poster downloads once its card nears the screen - see useNearViewport.
   const [frameRef, nearScreen, frameWidth] = useNearViewport<HTMLDivElement>();
+  // Keyed by URL, so a card that gets a fresh poster URL tries again on its own instead of
+  // keeping the fallback forever.
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const [loadedPoster, setLoadedPoster] = useState<string | null>(null);
   return <>
     <div ref={frameRef} className={cn("relative aspect-2/3 overflow-hidden rounded-xl bg-surface ring-1 ring-border",
       preview && "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
-      {posterUrl ? <SmoothImage
+      {/* Under the poster, not instead of it: it shows through while the picture loads, so a
+          broken one never flashes before the fallback takes over. The caption belongs only to a
+          poster that is really gone - a loading one shouldn't claim there is none. */}
+      {(!posterUrl || failedPoster === posterUrl || loadedPoster !== posterUrl) && (
+        <div className="absolute inset-0">
+          <PosterFallback title={title} caption={!posterUrl || failedPoster === posterUrl ? t("common.noPoster") : undefined} />
+        </div>
+      )}
+      {posterUrl && failedPoster !== posterUrl && <SmoothImage
         src={nearScreen ? posterUrl : undefined}
         srcSet={posterSrcSet}
         layoutWidth={frameWidth}
         alt={nearScreen ? title : ""}
+        onLoad={() => setLoadedPoster(posterUrl)}
+        onError={() => setFailedPoster(posterUrl)}
+        // Hidden, not unmounted, until it has loaded: it has to stay in the document to keep
+        // downloading, but painting it early is what shows the half-state this fallback covers.
+        className={cn("h-full w-full", loadedPoster !== posterUrl && "invisible", preview && "transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:will-change-transform")}
         // `will-change` only while actually hovered, not unconditionally - applied to every card
         // at once, it makes the browser keep a persistent GPU compositing layer alive for every
         // single poster in the grid for as long as it's mounted, not just the one about to
         // transform. That layer bookkeeping cost scales with how many cards have accumulated as
         // more catalog pages load, working against scroll performance instead of for it - the
         // opposite of what `will-change` is supposed to buy here.
-        className={cn("h-full w-full", preview && "transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:will-change-transform")}
-      /> : <div className="flex h-full items-center justify-center px-3 text-center text-sm text-muted">{t("common.noPoster")}</div>}
+      />}
       <SourceBadge source={source} />
       {detailed && rating != null && rating > 0 && (
         <span className="absolute left-2 top-2 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-xs font-bold leading-none tabular-nums text-white">
