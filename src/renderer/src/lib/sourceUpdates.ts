@@ -55,7 +55,7 @@ export function useSourceUpdateCount(): number {
       mergedExtensions
         .filter((extension) => extension.type === "source" && installedVersions.has(extension.id))
         .filter((extension) =>
-          isExtensionUpdateAvailable(extension, installedVersions, installed.data?.resolvers ?? {}, mergedExtensions),
+          isExtensionUpdateAvailable(extension, installedVersions),
         ).length,
     [mergedExtensions, installedVersions, installed.data],
   );

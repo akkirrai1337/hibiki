@@ -250,13 +250,7 @@ export async function installAndroidHibiki(): Promise<void> {
     HibikiApp.setImmersive({ value: false }),
     HibikiApp.keepAwake({ value: false }),
   ]).catch((error) => log("warn", "app", `screen state not reset: ${error instanceof Error ? error.message : String(error)}`));
-  runtime.warmWorkers();
   void runtime.keepVideoPackages();
-  // Android may stop a backgrounded WebView's workers; coming back tops the pool up again before
-  // the first source call after the pause needs one.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") runtime.warmWorkers();
-  });
   // MainActivity.onResume: the WebView may be showing nothing until something on the page changes.
   // A change no eye can see to the root's opacity makes it draw the whole page anew. The log line is
   // for the case that is not enough: a long wait here is a screen that stayed blank.

@@ -8,9 +8,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Plus, Radio, RefreshCw, Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
-import { supportsHostApi } from "@shared/hostApi";
 import { BUILT_IN_SOURCES } from "@shared/builtInSources";
-import { isRepositoryAlreadyAdded } from "@shared/repositoryErrors";
+import { repositoryErrorKey } from "@shared/repositoryErrors";
 import type { MarketplaceExtension } from "@shared/types";
 import { AddRepositoryDialog } from "@/features/sources/repositories";
 import { languageBadge, languageLabel } from "@/features/sources/language";
@@ -70,7 +69,8 @@ export function SourcesStep() {
       return null;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return isRepositoryAlreadyAdded(message) ? t("sources.repositoriesAlreadyAdded") : message;
+      const key = repositoryErrorKey(message);
+      return key ? t(key) : message;
     }
   }
 
@@ -169,7 +169,6 @@ function SourceRow({ extension, installed, installing, error, onInstall }: {
   onInstall: () => void;
 }) {
   const { t } = useTranslation();
-  const needsNewerApp = !supportsHostApi(extension);
   return (
     <article
       style={CARD_STYLE}
@@ -199,8 +198,7 @@ function SourceRow({ extension, installed, installing, error, onInstall }: {
           <button
             type="button"
             onClick={onInstall}
-            disabled={installing || needsNewerApp}
-            title={needsNewerApp ? t("sources.needsNewerApp") : undefined}
+            disabled={installing}
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-text/[.07] px-3 text-xs font-bold text-text transition-colors hover:bg-text/13 disabled:opacity-50 mobile:rounded-full"
           >
             {installing && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}

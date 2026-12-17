@@ -1,6 +1,7 @@
 // Moving what the library knows of titles from the old JS sources onto APK ones (or a built-in
 // source): the entry and its category, episode progress, the rating, tracker links, the new-episode
-// bell and downloaded episodes. The JS pipeline is on its way out; this carries a person's data over.
+// bell and downloaded episodes. The app no longer runs JS sources; this carries a person's data over
+// from them - by what the library remembers of each title, since the old source itself cannot be asked.
 //
 // The person drives it (components/SourceMigrationPrompt.tsx): a source to move to is suggested for
 // each old one, every title is looked for there (the import's matching, tracking/matching.ts), and
@@ -16,6 +17,7 @@ import { getPlatform } from "../platform";
 import { requestSync } from "../sync/client";
 import { allNamesOf, pickConfident, scoreMatch, searchQueriesFor, withoutSourceTag, type Comparable } from "../tracking/matching";
 import { createRepositoriesApi } from "./repositories";
+import { fetchScriptRepositoryIndex } from "../marketplace";
 
 const getDb = () => getPlatform().db.get();
 
@@ -91,11 +93,9 @@ function toTarget(source: SourceInfo | MarketplaceExtension, installed: boolean,
 }
 
 export function createSourceMigrationApi(runtime: ExtensionRuntime) {
-  /** The old source's name and site: from the installed script, else a repository's listing, else its id. */
-  async function describe(id: string, listings: MarketplaceExtension[]): Promise<{ name: string; iconUrl: string | null; lang: string | null; website: string | null }> {
-    const installed = runtime.list().find((source) => source.id === id);
-    if (installed) return { name: installed.name, iconUrl: installed.iconUrl ?? null, lang: installed.lang ?? null, website: installed.website ?? null };
-    const listed = listings.find((extension) => extension.id === id && !extension.apkPackage);
+  /** The old source's name and site: from hibiki-sources' listing (where the JS sources came from), else its id. */
+  function describe(id: string, listings: MarketplaceExtension[]): { name: string; iconUrl: string | null; lang: string | null; website: string | null } {
+    const listed = listings.find((extension) => extension.id === id);
     if (listed) return { name: listed.name, iconUrl: listed.iconUrl ?? null, lang: listed.lang || null, website: listed.website ?? null };
     return { name: id, iconUrl: null, lang: null, website: null };
   }
@@ -108,11 +108,12 @@ export function createSourceMigrationApi(runtime: ExtensionRuntime) {
       const { repositories, marketplace } = createRepositoriesApi();
       const results = await marketplace(await repositories.list()).catch(() => []);
       const listings = results.flatMap((result) => (result.ok ? result.extensions.map((extension) => ({ extension, url: result.url })) : []));
+      const scripts = await fetchScriptRepositoryIndex().catch(() => [] as MarketplaceExtension[]);
       const installed = runtime.list().filter((source) => !isLegacySource(source.id));
       const installedIds = new Set(installed.map((source) => source.id));
       const out: LegacySource[] = [];
       for (const [id, ids] of titles) {
-        const old = await describe(id, listings.map((l) => l.extension));
+        const old = describe(id, scripts);
         const pool: Array<{ target: MigrationTarget; score: number }> = [];
         for (const source of installed) pool.push({ target: toTarget(source, true), score: sameSiteScore(old, source) });
         for (const { extension, url } of listings) {
@@ -153,8 +154,7 @@ export function createSourceMigrationApi(runtime: ExtensionRuntime) {
         } catch {
           anime = null;
         }
-        // Progress or a rating with nothing describing the title: the installed script may still know it.
-        if (!anime) anime = await runtime.getById(sourceId, animeId).catch(() => null);
+        // Progress or a rating with nothing describing the title: only its id is left, to look it up by hand.
         out.push({ animeId, anime: anime ?? ({ id: animeId, russianName: animeId } as AnimeTitle), category: (entry?.category as LibraryCategory | undefined) ?? null });
       }
       return out.sort((a, b) => (a.anime.russianName ?? "").localeCompare(b.anime.russianName ?? ""));

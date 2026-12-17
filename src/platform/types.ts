@@ -9,7 +9,7 @@
 // direct electron/node import with one of these ports, and adds what that module turns out to need.
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { UpdateKind } from "@shared/appUpdateSelection";
-import type { PlayerLink, SourceInfo, SubtitleTrack } from "@shared/types";
+import type { SourceInfo } from "@shared/types";
 import type * as schema from "../core/db/schema";
 
 export type PlatformKind = "electron" | "android";
@@ -147,25 +147,6 @@ export interface ChallengeSession {
   userAgent: string;
 }
 
-export interface BrowserFetchResult {
-  status: number;
-  ok: boolean;
-  body: string;
-  headers: Record<string, string>;
-}
-
-export interface ResolvedStream {
-  url: string;
-  type: string;
-  quality: string | null;
-  /** Which of several sound tracks this stream carries, when the resolver reported more than one. */
-  audioTrack?: string | null;
-  headers: Record<string, string>;
-  segments: [];
-  /** Tracks the resolver reported on the embed page, with the headers to fetch them with. */
-  subtitles?: SubtitleTrack[];
-}
-
 export interface HarvestedCookie {
   name: string;
   value: string;
@@ -176,18 +157,10 @@ export interface HarvestedCookie {
 }
 
 /**
- * Work that needs a real browser engine running a real page: anti-bot challenges, requests that
- * only succeed from inside the page's origin, BROWSER-runtime player resolvers, and sign-in pages.
- * Hidden pages on Electron (BrowserWindow), hidden WebViews on Android - shown to the user when a
- * page needs a person (a captcha, a sign-in form).
+ * Work that needs a real browser engine showing a real page to the person: anti-bot checks and
+ * sign-in pages. A BrowserWindow on Electron, a WebView on Android.
  */
 export interface BrowserPort {
-  /** Loads `url` until it holds every cookie in `cookieNames`, then returns that session. */
-  challenge(url: string, cookieNames: string[], forceRefresh: boolean): Promise<ChallengeSession>;
-  /** Runs a request from inside a loaded `pageUrl`, with that page's cookies and origin. */
-  browserFetch(pageUrl: string, targetUrl: string, options?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<BrowserFetchResult>;
-  /** Runs a BROWSER resolver's script inside the embed page and reports the streams it found. */
-  resolve(link: PlayerLink, script: string, timeoutMs?: number, parentUrl?: string | null, blockHosts?: string[]): Promise<ResolvedStream[]>;
   /** Shows `url` to the person until its anti-bot check is passed, and resolves with the session it
    * earned - or null when the window was closed first. */
   solveChallenge(url: string): Promise<ChallengeSession | null>;
@@ -247,7 +220,6 @@ export interface Platform {
   player: PlayerPort;
   events: EventsPort;
   app: AppPort;
-  extensionHost: ExtensionHostPort;
   /** Compiled sources the platform runs itself, beside the JS ones (Android: Aniyomi APK
    * extensions). Absent where there are none. */
   apkSources?: ApkSourcesPort;
@@ -286,7 +258,7 @@ export interface AppInstallerPort {
 
 /**
  * Sources the platform runs natively, addressed by ids starting "apk:". ExtensionRuntime lists them
- * with the JS sources and hands them the same calls it would make of a JS source - method names,
+ * with the built-in sources and hands them the same calls it makes of those - method names,
  * arguments and result shapes - so nothing above it can tell the two apart.
  */
 export interface ApkSourcesPort {
@@ -304,24 +276,12 @@ export interface ApkSourcesPort {
   resetClearances?(urls: string[]): Promise<void>;
 }
 
-// --- Extension workers -------------------------------------------------------------------------
+// --- Built-in sources ---------------------------------------------------------------------------
 
-export type BridgeKind = "netFetch" | "netFetchAll" | "challenge" | "browserFetch";
+export type BridgeKind = "netFetch";
 
-/** Answers one synchronous host call from a running extension script (fetch, challenge, ...). */
+/** Answers one request a built-in source makes (core/builtin/run.ts). */
 export type BridgeHandler = (kind: BridgeKind, payload: Record<string, unknown>) => Promise<unknown>;
-
-export interface ExtensionWorkerCall {
-  sourceId: string;
-  method: string;
-  args: unknown[];
-  /** The directory holding `<sourceId>.js` beside `<sourceId>.manifest.json`. How the code reaches
-   * the worker is the port's business: Electron's worker reads (and caches) the file itself,
-   * Android's is handed the text. */
-  extensionsDir: string;
-  /** This source's stored values as of dispatch. */
-  storage?: Record<string, string>;
-}
 
 export interface ExtensionWorkerResult {
   ok: boolean;
@@ -329,23 +289,4 @@ export interface ExtensionWorkerResult {
   error?: string;
   /** Storage changes the call made; `null` removes a key. */
   storageWrites?: Record<string, string | null>;
-}
-
-/**
- * Runs extension scripts off the UI thread. A script's host calls are synchronous for the script
- * and async for the host: the worker blocks (Atomics.wait on Electron, a held synchronous XHR on
- * Android, where SharedArrayBuffer is unavailable) while `bridge` does the work.
- *
- * `run` resolves with whatever the script answered, failure included. It rejects only when there
- * is no answer: an Error named "TimeoutError" after `timeoutMs`, "AbortError" when `signal` fires,
- * and any other error when the worker itself crashed. A worker that timed out or was aborted is
- * discarded, never reused.
- */
-export interface ExtensionHostPort {
-  run(call: ExtensionWorkerCall, bridge: BridgeHandler, options: { timeoutMs: number; signal?: AbortSignal }): Promise<ExtensionWorkerResult>;
-  /** Starts workers ahead of the first call; `scriptPaths`, when given, are the scripts the coming
-   * calls will run, which a host that reads them slowly (Android: through the Capacitor bridge)
-   * loads ahead too. */
-  warm(scriptPaths?: string[]): void;
-  dispose(): void;
 }

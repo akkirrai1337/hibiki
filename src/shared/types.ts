@@ -541,7 +541,6 @@ export interface SourceInfo {
   /** The orders its comments can be read in; absent where there is only one. */
   commentSorts?: CommentSort[];
   capabilities: SourceCapability[];
-  runtime?: "NODE" | "BROWSER";
   /** Empty for every source that does not declare any - which is all of them until one does. */
   settings: SourceSetting[];
   /** The source's own homepage, from its manifest - the fallback for a title page's "open on site"
@@ -593,9 +592,7 @@ export interface SearchFilterDef {
 export type FilterValue = string | string[] | { include: string[]; exclude: string[] } | { from?: number; to?: number };
 export type FilterValues = Record<string, FilterValue>;
 
-// A source not yet installed, as listed by a repository's index.json (see hibiki-sources'
-// repository/index.json / extensions/<id>.manifest.json convention). Mirrors the Android app's
-// MarketplaceExtension so both clients can talk to the same repositories.
+// A source not yet installed, as listed by a repository's index (core/marketplace.ts).
 export interface MarketplaceExtension {
   id: string;
   name: string;
@@ -605,12 +602,9 @@ export interface MarketplaceExtension {
   iconUrl?: string | null;
   lang: string;
   capabilities: SourceCapability[];
-  resolverDependencies: string[];
   isNsfw: boolean;
-  type: string; // "source" | "player-resolver"
-  /** The extension API this version needs (shared/hostApi.ts); absent = not checked. */
-  hostApi?: number;
-  /** For a JS source its manifest; for an APK source (Android) the APK file itself. */
+  type: string; // "source"
+  /** The APK file the source comes in. */
   manifestUrl: string;
   /** Set for an APK source (an Aniyomi extension, Android only): the package it comes in. One
    * package can hold several sources, each its own entry; they install and uninstall together. */
@@ -859,8 +853,6 @@ export interface UpdateDownloadProgress {
 export interface InstalledVersions {
   /** Source id -> installed version. */
   sources: Record<string, string>;
-  /** Player-resolver id -> installed version. Resolvers never appear in the sources list. */
-  resolvers: Record<string, string>;
 }
 
 /** A title read back out of the on-disk cache, with when it was last written. */

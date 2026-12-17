@@ -1,5 +1,3 @@
-import { supportsHostApi } from "@shared/hostApi";
-
 /** Basic-semver (x.y.z) comparison; a non-matching string never triggers an update prompt. */
 export function isExtensionVersionNewer(remoteVersion: string, installedVersion: string): boolean {
   // Guarded rather than trusted, despite the types. These strings come from manifest JSON on disk
@@ -23,39 +21,10 @@ export function isExtensionVersionNewer(remoteVersion: string, installedVersion:
 export interface UpdatableExtension {
   id: string;
   version: string;
-  type?: string;
-  resolverDependencies?: string[];
-  hostApi?: number;
 }
 
-/**
- * Whether an installed source has an update waiting - which includes one of its *resolvers* having
- * one, not just the source itself.
- *
- * Resolvers (kodik, alloha, sibnet, ...) are hidden dependencies: they're fetched only as a side
- * effect of installing the source that declares them, and they never appear in the sources list.
- * So without this, a resolver-only fix could be published and no installed app would ever pick it
- * up - the source's own version hadn't changed, nothing offered an update, and the only way to get
- * it was to uninstall and reinstall the source. Mirrors the Android app's isUpdateAvailable(),
- * which has always counted resolver versions this way.
- */
-export function isExtensionUpdateAvailable(
-  extension: UpdatableExtension,
-  installedVersions: Map<string, string>,
-  installedResolverVersions: Record<string, string>,
-  allExtensions: UpdatableExtension[],
-): boolean {
+/** Whether an installed source has an update waiting. */
+export function isExtensionUpdateAvailable(extension: UpdatableExtension, installedVersions: Map<string, string>): boolean {
   const installed = installedVersions.get(extension.id);
-  if (installed === undefined) return false;
-  // A version this app can't run is no update at all; the installed one keeps working.
-  if (isExtensionVersionNewer(extension.version, installed) && supportsHostApi(extension)) return true;
-
-  return (extension.resolverDependencies ?? []).some((resolverId) => {
-    const available = allExtensions.find((e) => e.id === resolverId && e.type === "player-resolver");
-    if (available === undefined || !supportsHostApi(available)) return false;
-    const installedResolver = installedResolverVersions[resolverId];
-    // Re-running the source install repairs an interrupted best-effort dependency download.
-    // Hiding this state used to leave the source permanently stuck on iframe playback.
-    return installedResolver === undefined || isExtensionVersionNewer(available.version, installedResolver);
-  });
+  return installed !== undefined && isExtensionVersionNewer(extension.version, installed);
 }

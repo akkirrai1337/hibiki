@@ -13,6 +13,7 @@ import { getPlatform } from "../platform";
 import type { MissingSources } from "@shared/types";
 import { createExtensionsApi } from "./extensions";
 import { createRepositoriesApi } from "./repositories";
+import { isLegacySource } from "./sourceMigration";
 
 /**
  * Where each of `sourceIds` not installed here can be installed from, by the configured repositories.
@@ -22,7 +23,9 @@ import { createRepositoriesApi } from "./repositories";
 export async function findMissingSources(runtime: ExtensionRuntime, sourceIds: Iterable<string>, options: { apkFromDefaultOnly: boolean }): Promise<MissingSources> {
   const installed = new Set(runtime.list().map((source) => source.id));
   const runsApk = !!getPlatform().apkSources;
-  const missing = [...new Set(sourceIds)].filter((id) => !installed.has(id) && (runsApk || !id.startsWith("apk:")));
+  // A JS source's titles are not installed for: the app no longer runs those, and moving the
+  // titles onto another source is the migration's (sourceMigration.ts).
+  const missing = [...new Set(sourceIds)].filter((id) => !installed.has(id) && !isLegacySource(id) && (runsApk || !id.startsWith("apk:")));
   if (missing.length === 0) return { available: [], unavailable: [] };
   const { repositories, marketplace } = createRepositoriesApi();
   const results = await marketplace(await repositories.list());

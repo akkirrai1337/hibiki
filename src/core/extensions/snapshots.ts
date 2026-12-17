@@ -34,21 +34,6 @@ export function throughSnapshot(forward: BridgeHandler, session: SnapshotSession
       keep(key, result);
       return result;
     }
-    if (kind === "netFetchAll") {
-      const requests = (payload.requests as Array<{ url: string; options?: { method?: string; headers?: Record<string, string> } }>) ?? [];
-      const keys = requests.map((request) => (isGet(request.options) ? requestKey(request.url, request.options?.headers) : null));
-      const results: unknown[] = keys.map((key) => (key ? session.serve?.[key] : undefined));
-      const missing = results.map((result, index) => (result === undefined ? index : -1)).filter((index) => index >= 0);
-      if (missing.length > 0) {
-        const fetched = (await forward(kind, { ...payload, requests: missing.map((index) => requests[index]) })) as unknown[];
-        missing.forEach((index, i) => {
-          results[index] = fetched[i];
-          const key = keys[index];
-          if (key) keep(key, fetched[i]);
-        });
-      }
-      return results;
-    }
     return forward(kind, payload);
   };
 }

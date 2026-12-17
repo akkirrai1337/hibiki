@@ -161,8 +161,6 @@ const api: HibikiApi = {
     install: (extension: MarketplaceExtension, originUrl: string): Promise<SourceInfo[]> =>
       ipcRenderer.invoke(IPC.sourcesInstall, extension, originUrl),
     uninstall: (id: string): Promise<SourceInfo[]> => ipcRenderer.invoke(IPC.sourcesUninstall, id),
-    // Installed player-resolver versions, keyed by id. Resolvers are hidden dependencies and
-    // never appear in list(), but the Sources screen needs them to spot a resolver update.
     installedVersions: (): Promise<InstalledVersions> => ipcRenderer.invoke(IPC.sourcesInstalledVersions),
     onChanged: (callback: () => void): (() => void) => {
       const listener = () => callback();

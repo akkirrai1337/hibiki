@@ -41,7 +41,6 @@ export default defineConfig({
       main: {
         entry: {
           index: path.join(root, "src/main/index.ts"),
-          extensionWorker: path.join(root, "src/main/extensions/worker.ts"),
         },
         // vite-plugin-electron 1.x starts Electron in Vite's root (src/renderer); the app is the
         // project folder, where package.json's "main" points at the built main process.

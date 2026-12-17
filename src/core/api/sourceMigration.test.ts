@@ -4,6 +4,7 @@ import type { AnimeTitle, PlaybackGroup } from "@shared/types";
 import { cachedAnime, cachedPlaybackGroups, downloadedEpisodes, episodeWatch, library, titleRatings, trackerLinks, watchProgress } from "../db/schema";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { on, openDevice } from "../sync/syncDevices.testkit";
+import { getPlatform } from "../platform";
 import { createSourceMigrationApi, isLegacySource } from "./sourceMigration";
 
 vi.mock("../sync/client", () => ({ requestSync: vi.fn() }));
@@ -127,4 +128,22 @@ it("reads a result's name without the source's own tag", async () => {
   ]));
   const found = await api.find(NEW, { id: "a", englishName: "Jujutsu Kaisen", year: 2020 } as AnimeTitle);
   expect(found.match?.id).toBe("tv");
+});
+
+it("names an old source by hibiki-sources' listing, and suggests an installed source of the same site", async () => {
+  on(await openDevice());
+  const db = getPlatform().db.get();
+  await db.insert(library).values({ sourceId: OLD, animeId: "a", category: "watching", addedAt: 1, animeJson: "{}" }).run();
+  const listing = { id: OLD, name: "AnimeGo", version: "1.0.0", website: "https://animego.me", lang: "ru", capabilities: [], isNsfw: false, type: "source", manifestUrl: "https://x/animego.manifest.json" };
+  (getPlatform() as unknown as Record<string, unknown>).http = {
+    request: async ({ url }: { url: string }) => (url.includes("/hibiki-sources/") ? { status: 200, url, headers: {}, body: JSON.stringify({ extensions: [listing] }) } : { status: 404, url, headers: {}, body: "" }),
+  };
+  const runtime = {
+    ...fakeRuntime(),
+    list: () => [{ id: NEW, name: "AnimeGO.studio", website: "https://animego.me", lang: "ru", version: "1", iconUrl: null }],
+  } as unknown as ExtensionRuntime;
+
+  const [old] = await createSourceMigrationApi(runtime).legacySources();
+
+  expect(old).toMatchObject({ id: OLD, name: "AnimeGo", lang: "ru", titleCount: 1, suggested: NEW });
 });

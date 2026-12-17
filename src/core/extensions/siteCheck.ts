@@ -11,14 +11,8 @@ function isChallengeAnswer(result: unknown): boolean {
 }
 
 /** The pages a bridge answer stopped at a Cloudflare check on. */
-export function challengedUrls(kind: Parameters<BridgeHandler>[0], payload: Record<string, unknown>, result: unknown): string[] {
-  if (kind === "netFetch") return isChallengeAnswer(result) ? [payload.url as string] : [];
-  if (kind === "browserFetch") return isChallengeAnswer(result) ? [payload.pageUrl as string] : [];
-  if (kind === "netFetchAll" && Array.isArray(result)) {
-    const requests = (payload.requests as Array<{ url: string }>) ?? [];
-    return result.flatMap((answer, index) => (isChallengeAnswer(answer) && requests[index] ? [requests[index].url] : []));
-  }
-  return [];
+export function challengedUrls(_kind: Parameters<BridgeHandler>[0], payload: Record<string, unknown>, result: unknown): string[] {
+  return isChallengeAnswer(result) ? [payload.url as string] : [];
 }
 
 const HTML_TITLE = /<title[^>]*>([^<]{0,160})/i;
@@ -35,15 +29,6 @@ function pageOfAnswer(url: string | undefined, answer: unknown): SitePage | null
 }
 
 /** The last page a bridge answer was, for the error of a call that then fails (siteCheckError). */
-export function pageOfBridgeAnswer(kind: Parameters<BridgeHandler>[0], payload: Record<string, unknown>, result: unknown): SitePage | null {
-  if (kind === "netFetch") return pageOfAnswer(payload.url as string | undefined, result);
-  if (kind === "browserFetch") return pageOfAnswer(payload.pageUrl as string | undefined, result);
-  if (kind === "netFetchAll" && Array.isArray(result)) {
-    const requests = (payload.requests as Array<{ url: string }>) ?? [];
-    for (let i = result.length - 1; i >= 0; i--) {
-      const page = pageOfAnswer(requests[i]?.url, result[i]);
-      if (page) return page;
-    }
-  }
-  return null;
+export function pageOfBridgeAnswer(_kind: Parameters<BridgeHandler>[0], payload: Record<string, unknown>, result: unknown): SitePage | null {
+  return pageOfAnswer(payload.url as string | undefined, result);
 }
