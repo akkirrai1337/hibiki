@@ -41,6 +41,9 @@ export default defineConfig({
           index: path.join(root, "src/main/index.ts"),
           extensionWorker: path.join(root, "src/main/extensions/worker.ts"),
         },
+        // vite-plugin-electron 1.x starts Electron in Vite's root (src/renderer); the app is the
+        // project folder, where package.json's "main" points at the built main process.
+        onstart: ({ startup }) => { void startup([".", "--no-sandbox"], { cwd: root }); },
         vite: {
           define: { __ANILIST_CLIENT_ID__: JSON.stringify(anilistClientId), ...trackerClients },
           resolve: {
