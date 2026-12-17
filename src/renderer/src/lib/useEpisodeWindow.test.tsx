@@ -62,7 +62,8 @@ it("centers the current episode in the outer phone panel and selects the last ep
   const view = render(<div data-player-panel="" ref={box => {
     if (box) box.scrollTo = ((options: ScrollToOptions) => { box.scrollTop = options.top ?? 0; }) as typeof box.scrollTo;
   }}>
-    <EpisodeListPanel episodes={episodes} currentEpisodeId="240" onSelect={select} title="Episodes" t={((key: string) => key) as unknown as TFunction} />
+    <EpisodeListPanel episodes={episodes} currentEpisodeId="240" onSelect={select} title="Episodes" progress={new Map()}
+      t={((key: string, options?: { number?: number }) => key === "detail.episodeFallback" ? `Episode ${options?.number}` : key) as unknown as TFunction} />
   </div>);
   const box = view.container.firstElementChild!;
   expect(box.scrollTop).toBe(239 * 50 + 25 - 200);
