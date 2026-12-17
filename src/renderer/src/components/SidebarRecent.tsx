@@ -8,6 +8,19 @@ import { useContinueWatching, type ContinueWatchingSlot } from "@/lib/continueWa
 // How many of the last watched titles the rail shows under its icons.
 const RECENT_COUNT = 4;
 
+// The rail clips its column instead of scrolling (see Sidebar), so everything in it has to fit
+// above the bottom buttons (settings, profile) - and the recent posters are the only part that
+// can give way. Each extra poster appears only once the window is tall enough to hold it AND the
+// buttons: the title bar is 40px, the nav 284px, the bottom buttons 104px, the rail's own padding
+// 32px and this block's margin/border/padding 29px, so one poster needs ~550px of window height,
+// two ~620px, three ~690px, four ~760px.
+const RECENT_POSTER_CLASSES = [
+  "",
+  "hidden [@media(min-height:620px)]:block",
+  "hidden [@media(min-height:690px)]:block",
+  "hidden [@media(min-height:760px)]:block",
+];
+
 /**
  * The last watched titles as small posters under the rail's icons, each with its progress. Hovering
  * one opens a card beside the rail: the episode, the time left and two ways in (resume in the player,
@@ -18,8 +31,12 @@ export function SidebarRecent() {
   const visible = slots.filter((slot) => slot.anime).slice(0, RECENT_COUNT);
   if (visible.length === 0) return null;
   return (
-    <div className="mt-3 flex flex-col items-center gap-2.5 border-t border-border pt-4">
-      {visible.map((slot) => <RecentPoster key={`${slot.progress.sourceId}:${slot.progress.titleId}`} slot={slot} />)}
+    <div className="mt-3 hidden flex-col items-center gap-2.5 border-t border-border pt-4 [@media(min-height:550px)]:flex">
+      {visible.map((slot, index) => (
+        <div key={`${slot.progress.sourceId}:${slot.progress.titleId}`} className={RECENT_POSTER_CLASSES[index]}>
+          <RecentPoster slot={slot} />
+        </div>
+      ))}
     </div>
   );
 }
