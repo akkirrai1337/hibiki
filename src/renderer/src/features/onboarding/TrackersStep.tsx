@@ -9,24 +9,30 @@ import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { isTracking, useTrackerAccount } from "@/lib/tracking";
-import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
+import { TRACKERS, TrackerMark } from "@/lib/trackers";
 import type { TrackerId, TrackerImportProgress, TrackerImportReport } from "@shared/types";
 import { StepHeading } from "./parts";
+
+const TRACKER_TONES: Record<TrackerId, string> = {
+  anilist: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  mal: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+  shikimori: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+};
 
 export function TrackersStep() {
   const { t } = useTranslation();
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const canImport = (sources.data?.length ?? 0) > 0;
   return (
-    <div>
+    <div className="w-full">
       <StepHeading
         title={t("onboarding.trackers.title")}
         description={canImport ? t("onboarding.trackers.descriptionImport") : t("onboarding.trackers.description")}
       />
-      <div className="mt-6 grid grid-cols-3 gap-3 mobile:grid-cols-1">
-        {TRACKERS.map((tracker) => <TrackerCard key={tracker.id} tracker={tracker.id} canImport={canImport} />)}
+      <div className="mt-6 grid grid-cols-1 items-start gap-3 sm:mt-9 sm:grid-cols-3 sm:gap-4">
+        {TRACKERS.map((tracker) => <TrackerCard key={tracker.id} service={tracker} canImport={canImport} />)}
       </div>
-      <p className="mt-6 text-xs text-muted">{t("onboarding.trackers.later")}</p>
+      <p className="mt-5 text-center text-xs leading-relaxed text-muted">{t("onboarding.trackers.later")}</p>
     </div>
   );
 }
@@ -37,7 +43,8 @@ export function useAnyTrackerSignedIn(): boolean {
   return accounts.some((account) => isTracking(account.data));
 }
 
-function TrackerCard({ tracker, canImport }: { tracker: TrackerId; canImport: boolean }) {
+function TrackerCard({ service, canImport }: { service: (typeof TRACKERS)[number]; canImport: boolean }) {
+  const { id: tracker, name, site } = service;
   const { t } = useTranslation();
   const account = useTrackerAccount(tracker);
   const [waiting, setWaiting] = useState(false);
@@ -46,24 +53,23 @@ function TrackerCard({ tracker, canImport }: { tracker: TrackerId; canImport: bo
   useEffect(() => {
     if (data?.user || data?.signInError) setWaiting(false);
   }, [data?.user, data?.signInError]);
-  const name = trackerName(tracker);
   const signedIn = isTracking(data);
 
   return (
-    <div className={cn("flex flex-col rounded-2xl border p-4 backdrop-blur-sm transition-colors", signedIn ? "border-accent/40 bg-accent/[.07]" : "border-border bg-app-bg/60")}>
+    <article className={cn("flex min-w-0 flex-col rounded-2xl border p-4 transition-colors", signedIn ? "border-accent/40 bg-accent/[.07]" : "border-border bg-surface/80")}>
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-text/[.07]">
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", TRACKER_TONES[tracker])}>
           <TrackerMark tracker={tracker} className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-text">{name}</p>
-          <p className="truncate text-xs text-muted">{TRACKERS.find((item) => item.id === tracker)?.site}</p>
+          <h2 className="truncate text-[15px] font-bold text-text">{name}</h2>
+          <p className="truncate text-xs text-muted">{site}</p>
         </div>
-        {signedIn && <Check className="h-5 w-5 shrink-0 text-accent-text" strokeWidth={2.5} />}
+        {signedIn && <Check aria-label={t("onboarding.trackers.connected")} className="h-5 w-5 shrink-0 text-accent-text" strokeWidth={2.5} />}
       </div>
 
       {signedIn && data?.user ? (
-        <div className="mt-4 flex items-center gap-2.5">
+        <div className="mt-4 flex min-h-10 items-center gap-2.5">
           {data.user.avatarUrl
             ? <img src={data.user.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
             : <span className="h-7 w-7 shrink-0 rounded-full bg-text/10" />}
@@ -76,7 +82,7 @@ function TrackerCard({ tracker, canImport }: { tracker: TrackerId; canImport: bo
           type="button"
           onClick={() => signIn.mutate()}
           disabled={!data || signIn.isPending}
-          className="mt-4 flex h-9 items-center justify-center gap-2 rounded-lg bg-text/[.08] text-[13px] font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full"
+          className="mt-4 flex min-h-10 items-center justify-center gap-2 rounded-xl bg-text px-3 py-2 text-sm font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50 mobile:rounded-full"
         >
           <LogIn className="h-4 w-4" strokeWidth={2} />
           {t("onboarding.trackers.signIn")}
@@ -85,7 +91,7 @@ function TrackerCard({ tracker, canImport }: { tracker: TrackerId; canImport: bo
       {waiting && !signedIn && <p className="mt-2 text-xs leading-relaxed text-muted">{t("trackers.waiting")}</p>}
       {data?.signInError && !signedIn && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{t("trackers.signInFailed", { error: data.signInError })}</p>}
       {signedIn && canImport && <ImportList tracker={tracker} />}
-    </div>
+    </article>
   );
 }
 
@@ -133,7 +139,7 @@ function ImportList({ tracker }: { tracker: TrackerId }) {
           <button
             type="button"
             onClick={() => run.mutate()}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent-solid text-[13px] font-bold text-accent-solid-fg transition-opacity hover:opacity-90 mobile:rounded-full"
+            className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-3 text-sm font-bold text-accent-solid-fg transition-opacity hover:opacity-90 mobile:rounded-full"
           >
             <ArrowDownToLine className="h-4 w-4" strokeWidth={2} />
             {t("onboarding.trackers.import")}

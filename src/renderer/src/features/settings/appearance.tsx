@@ -82,13 +82,14 @@ export function BackgroundThemeSwatch({ gradient, active, onClick, label, icon: 
  * Desktop: a theme to pick, shown as a small picture of the app in it - with the accent and the
  * background gradient picked below, so the three choices are seen together.
  */
-export function ThemeCard({ mode, active, icon: Icon, label, backgroundGradient, onClick }: {
+export function ThemeCard({ mode, active, icon: Icon, label, backgroundGradient, onClick, expanded = false }: {
   mode: "dark" | "light";
   active: boolean;
   icon: typeof Sun;
   label: string;
   backgroundGradient?: string;
   onClick: () => void;
+  expanded?: boolean;
 }) {
   const dark = mode === "dark";
   const ink = dark ? "255 255 255" : "24 24 27";
@@ -100,29 +101,30 @@ export function ThemeCard({ mode, active, icon: Icon, label, backgroundGradient,
       onClick={onClick}
       className={cn(
         "group overflow-hidden rounded-xl border text-left transition-[border-color,box-shadow]",
+        expanded && "rounded-2xl bg-surface",
         active ? "border-transparent ring-2 ring-accent" : "border-border hover:border-text/25",
       )}
     >
-      <div className="relative h-[92px] overflow-hidden" style={{ backgroundColor: dark ? "#0c0c0f" : "#fafafb" }}>
+      <div aria-hidden className={cn("relative overflow-hidden", expanded ? "h-28 sm:h-44" : "h-[92px]")} style={{ backgroundColor: dark ? "#0c0c0f" : "#fafafb" }}>
         {backgroundGradient && <div className="absolute inset-0 opacity-30" style={{ backgroundImage: backgroundGradient }} />}
-        <div className="absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-1.5 pt-3" style={{ borderRight: `1px solid rgb(${ink} / .08)` }}>
+        <div className={cn("absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-1.5 pt-3", expanded && "sm:inset-y-4 sm:left-4 sm:w-9 sm:gap-2 sm:pt-4")} style={{ borderRight: `1px solid rgb(${ink} / .08)` }}>
           <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: "rgb(var(--color-accent) / .3)" }} />
           <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
           <span className="h-3.5 w-3.5 rounded" style={{ backgroundColor: `rgb(${ink} / .1)` }} />
         </div>
-        <div className="absolute inset-y-0 left-7 right-0 px-3 pt-3">
+        <div className={cn("absolute inset-y-0 left-7 right-0 px-3 pt-3", expanded && "sm:inset-y-4 sm:left-[3.25rem] sm:right-4 sm:rounded-xl sm:bg-[rgb(var(--preview-ink)/.04)] sm:px-5 sm:pt-4")} style={{ ["--preview-ink" as string]: ink }}>
           <span className="block h-2 w-3/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .8)` }} />
           <span className="mt-1.5 block h-1.5 w-4/5 rounded-full" style={{ backgroundColor: `rgb(${ink} / .22)` }} />
-          <div className="mt-3 flex gap-1.5">
+          <div className={cn("mt-3 flex gap-1.5", expanded && "sm:mt-4 sm:gap-2")}>
             <span className="h-4 w-12 rounded-full" style={{ backgroundColor: "rgb(var(--color-accent))" }} />
             <span className="h-4 w-9 rounded-full" style={{ boxShadow: `inset 0 0 0 1px rgb(${ink} / .25)` }} />
           </div>
-          <div className="mt-2.5 flex gap-1.5">
-            {[0, 1, 2].map((i) => <span key={i} className="h-7 flex-1 rounded-md" style={{ backgroundColor: `rgb(${ink} / ${dark ? ".08" : ".07"})`, ...(dark ? {} : { boxShadow: `inset 0 0 0 1px rgb(${ink} / .06)` }) }} />)}
+          <div className={cn("mt-2.5 flex gap-1.5", expanded && "sm:mt-4 sm:gap-2")}>
+            {[0, 1, 2].map((i) => <span key={i} className={cn("h-7 flex-1 rounded-md", expanded && "sm:h-10")} style={{ backgroundColor: `rgb(${ink} / ${dark ? ".08" : ".07"})`, ...(dark ? {} : { boxShadow: `inset 0 0 0 1px rgb(${ink} / .06)` }) }} />)}
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2.5 border-t border-border px-3.5 py-2.5">
+      <div className={cn("flex items-center gap-2.5 border-t border-border px-3.5 py-2.5", expanded && "sm:px-5 sm:py-3.5")}>
         <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[1.5px]", active ? "border-accent" : "border-text/30")}>
           {active && <span className="h-2 w-2 rounded-full bg-accent" />}
         </span>
@@ -165,7 +167,7 @@ export function GradientStopSwatch({ value, onCommit, label }: { value: string; 
 // a style recalculation across every accent-colored element in the app on top of whatever the
 // picker popup itself was already doing to track the pointer. Only the final color, from the
 // native `change` event that fires once the picker closes, is worth the cost now.
-export function CustomAccentInput({ value, onCommit }: { value: string; onCommit: (color: string) => void }) {
+export function CustomAccentInput({ value, onCommit, label }: { value: string; onCommit: (color: string) => void; label?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Keeps the swatch in sync when the color changes from elsewhere (a preset click) without ever
@@ -181,6 +183,7 @@ export function CustomAccentInput({ value, onCommit }: { value: string; onCommit
     <input
       ref={inputRef}
       type="color"
+      aria-label={label}
       defaultValue={value}
       onChange={(e) => onCommit(e.target.value)}
       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"

@@ -4,10 +4,10 @@ import { cn } from "@/lib/cn";
 
 export function StepHeading({ title, description }: { title: string; description: ReactNode }) {
   return (
-    <div>
-      <h1 className="text-3xl font-bold leading-[1.08] tracking-[-.03em] text-text mobile:text-[28px]">{title}</h1>
-      <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{description}</p>
-    </div>
+    <header className="text-center">
+      <h1 className="text-3xl font-bold leading-[1.08] tracking-[-.04em] text-text sm:text-4xl">{title}</h1>
+      <p className="mx-auto mt-3 max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-base">{description}</p>
+    </header>
   );
 }
 

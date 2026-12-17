@@ -3,6 +3,10 @@
 import type { MarketplaceExtension, RepositoryFetchResult, SourceInfo } from "./types";
 
 export const YUMMY_ID = "yummy-anime";
+// The Aniyomi extension that plays YummyAnime's video: the app installs and hides it itself
+// (core/builtin/videoPackage), so it is never a source of its own to pick.
+export const YUMMY_VIDEO_PACKAGE = "eu.kanade.tachiyomi.animeextension.ru.yummyanime";
+export const BUILT_IN_VIDEO_PACKAGES = new Set([YUMMY_VIDEO_PACKAGE]);
 // Yummy fetches genres, but the supported orders are known before the request.
 // "votes" and "comments" return HTTP 400.
 export const YUMMY_SORTS = ["relevance", "top", "title", "year", "rating", "rating_counters", "views", "random", "id"];

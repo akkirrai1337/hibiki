@@ -3,7 +3,7 @@ import type { HibikiApi } from "@shared/hibikiApi";
 import type { RepositoryFetchResult } from "@shared/types";
 import { sourceRepositories } from "../db/schema";
 import { repositoryAlreadyAddedError } from "@shared/repositoryErrors";
-import { DEFAULT_APK_REPOSITORY_URL, DEFAULT_REPOSITORY_URL, fetchRepositoryResult, repositoryIndexCandidates, repositoryKey, resolveRepositoryUrl } from "../marketplace";
+import { DEFAULT_APK_REPOSITORY_URL, fetchRepositoryResult, repositoryIndexCandidates, repositoryKey, resolveRepositoryUrl } from "../marketplace";
 import { builtInSource } from "@shared/builtInSources";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -11,12 +11,9 @@ import { getPlatform } from "../platform";
 const getDb = () => getPlatform().db.get();
 
 // Where each one-time seeding is remembered, so removing a preinstalled repository sticks.
-const DEFAULT_REPOSITORY_SEEDED = "default-repository-seeded";
 const APK_REPOSITORY_SEEDED = "apk-repository-seeded";
 
-/** Adds a preinstalled repository once per install. Each has its own marker: hibiki-sources used to
- * be added only to an empty list, which on Android never was one - the APK repository got there
- * first - so the app's own sources were missing there. */
+/** Adds a preinstalled repository once per install; its marker keeps a removal by hand removed. */
 async function seedOnce(url: string, markerName: string): Promise<void> {
   const { files, paths } = getPlatform();
   const marker = files.join(paths.userData, markerName);
@@ -26,9 +23,9 @@ async function seedOnce(url: string, markerName: string): Promise<void> {
 }
 
 async function listRepositoryUrls(): Promise<string[]> {
-  // hibiki-sources first, so on a fresh install it heads the list (the first repository to list an
-  // id owns it); the Aniyomi APK repository only where APK sources run.
-  await seedOnce(DEFAULT_REPOSITORY_URL, DEFAULT_REPOSITORY_SEEDED);
+  // A fresh install starts with the Aniyomi APK repository only (where APK sources run). hibiki-sources,
+  // the JS sources, is no longer added: an install that already got it keeps it until its library
+  // moves to APK sources, and anyone can still add it by hand.
   if (getPlatform().apkSources) await seedOnce(DEFAULT_APK_REPOSITORY_URL, APK_REPOSITORY_SEEDED);
   const rows = await getDb().select().from(sourceRepositories).all();
   // One URL per repository: copies saved before add() compared addresses (another spelling of the
