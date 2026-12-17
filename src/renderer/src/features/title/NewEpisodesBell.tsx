@@ -24,7 +24,7 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
   const bellQuery = useQuery({
     queryKey: ["episodeBell", sourceId, animeId],
     queryFn: () => api!.getBell(sourceId, animeId),
-    enabled: !!api?.notify,
+    enabled: !!api,
   });
   const account = useNotifyingAccount();
   const onSite = account?.source.id === sourceId;
@@ -33,7 +33,7 @@ export function NewEpisodesBell({ sourceId, animeId, groupId, ongoing, inWatchin
     queryFn: () => hibiki.sources.subscription.get(sourceId, animeId),
     enabled: onSite,
   });
-  const bell = api?.notify && enabled ? bellQuery.data : undefined;
+  const bell = api && enabled ? bellQuery.data : undefined;
   const site = onSite ? followed.data : undefined;
   const byHand = bell === "on" || (site?.groupIds.length ?? 0) > 0;
   const on = byHand || (bell === "auto" && ongoing && inWatching);

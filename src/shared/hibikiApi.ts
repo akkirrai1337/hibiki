@@ -41,6 +41,7 @@ import type {
   TitleLogo,
   EpisodeBell,
   NewEpisodeNotice,
+  StoredEpisodeNotice,
   RepositoryFetchResult,
   SearchFilterCatalog,
   SearchRequest,
@@ -96,9 +97,12 @@ export interface PipState {
 }
 
 export interface HibikiApi {
-  /** New-episode notices (phone only for now): checks what is due, the title page's bell. */
+  /** New-episode notices: checks what is due, the title page's bell, and what was found (the bell's list). */
   newEpisodes?: {
     checkDue(): Promise<NewEpisodeNotice[]>;
+    /** What the checks found in the last month, newest first. */
+    list(): Promise<StoredEpisodeNotice[]>;
+    markRead(ids: number[]): Promise<void>;
     getBell(sourceId: string, animeId: string): Promise<EpisodeBell>;
     setBell(sourceId: string, animeId: string, bell: EpisodeBell): Promise<void>;
     /** Shows the notices (texts are the renderer's, in the app's language); whether they could be. */

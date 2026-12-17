@@ -1250,7 +1250,8 @@
     "summary_one": "{{count}} нове сповіщення",
     "summary_few": "{{count}} нові сповіщення",
     "summary_many": "{{count}} нових сповіщень",
-    "summary_other": "{{count}} нових сповіщень"
+    "summary_other": "{{count}} нових сповіщень",
+    "emptyEpisodes": "Тут з’являться нові серії онгоінгів із «Дивлюся» і тайтлів, де ввімкнено дзвіночок."
   },
   "trackers": {
     "title": "Трекери",
