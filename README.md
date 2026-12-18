@@ -4,7 +4,7 @@
 
   # hibiki
 
-  [Русский](README_RU.md)
+  **English** · [Русский](README_RU.md) · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md)
 
   **hibiki is an anime client for browsing titles, managing a personal library, and watching episodes with saved progress. Sources are connected through external repositories; the app does not host or distribute content.**
 
@@ -15,14 +15,49 @@
 ### 📚 Features
 
 * Browse anime from your chosen sources, with search, filters, and sorting
-* Connect external source repositories and manage extensions ([hibiki-sources](https://github.com/akkirrai1337/hibiki-sources))
-* Explore title details, descriptions, genres, related and similar anime
+* Add sources as Aniyomi extensions from external repositories; YummyAnime (Russian) is built in
+* Explore title details: descriptions, genres, the franchise by year, and similar anime
 * Choose episodes and voice-overs, and adjust playback quality and speed
-* Built-in player with HLS, DASH, and MP4 support, autoplay, and opening/ending skip
-* Save watch progress, resume episodes, and view your watch history and statistics
+* Built-in player with HLS, DASH, and MP4 support, autoplay, opening/ending skip, and Anime4K picture enhancement
+* Save watch progress, resume episodes, and view your watch history, statistics, and achievements
 * Organize your local library: watching, planned, completed, dropped, on hold, and favourites
+* Keep AniList, MyAnimeList, and Shikimori up to date with your library and progress
+* Get notified about new episodes
 * Download episodes for offline viewing
-* Customize the appearance and interface language, and optionally enable Discord Rich Presence
+* Sync your library and progress between devices on the same network
+* Customize the appearance, and optionally enable Discord Rich Presence
+* Interface in English, Russian, Ukrainian, Spanish, Brazilian Portuguese, and Indonesian
+
+### 🖼️ Screenshots
+
+The screenshots show the Russian interface.
+
+<div align="center">
+
+<h4>Desktop</h4>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/desktop-home.jpg" alt="Home screen — Desktop" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-details.jpg" alt="Title page — Desktop" width="400"/></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Catalog — Desktop" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-library.jpg" alt="Library — Desktop" width="400"/></td>
+  </tr>
+</table>
+
+<h4>Android</h4>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-home.jpg" alt="Home screen — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-details.jpg" alt="Title page — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-library.jpg" alt="Library — Android" width="250"/></td>
+  </tr>
+</table>
+
+</div>
 
 ### 📥 Install
 
@@ -41,31 +76,6 @@ Download from the [Releases](https://github.com/akkirrai1337/hibiki/releases) pa
   **macOS and Gatekeeper.** The app is not signed with an Apple Developer certificate, so a copy you download in a browser is blocked on first launch. Installing with the command above avoids that. If you used the `.dmg` instead: drag the app to Applications, then run `xattr -cr /Applications/hibiki.app` once (or, on macOS 15, allow it in System Settings → Privacy & Security → "Open Anyway").
 
 Updates are offered inside the app. On Windows it runs the new installer; on macOS and Linux it swaps the app itself and restarts (if the app sits somewhere you cannot write to, it opens the release page instead).
-
-### 🖼️ Screenshots
-
-
-<div align="center">
-
-<h4>Android</h4>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-home.jpg" alt="Android home screen" width="250"/></td>
-    <td><img src="./docs/screenshots/android-details.jpg" alt="Android title details" width="250"/></td>
-  </tr>
-</table>
-
-<h4>Desktop</h4>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/desktop-home.png" alt="Desktop home screen" width="400"/></td>
-    <td><img src="./docs/screenshots/desktop-details.png" alt="Desktop title details" width="400"/></td>
-  </tr>
-</table>
-
-</div>
 
 ### 🎬 Credits
 
