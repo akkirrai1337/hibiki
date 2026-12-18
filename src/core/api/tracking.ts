@@ -1,9 +1,9 @@
 import { cardDetails } from "../tracking/mediaCache";
 // The `window.hibiki.tracking` part both hosts share. The tracker id is in every call.
 //
-// Linking titles and mirroring the library work the same for all three (tracking/liveSync.ts). AniList
-// alone has its own sign-in, its favourites and its import (tracking/tracker.ts); Shikimori and
-// MyAnimeList share theirs (tracking/oauth.ts, tracking/import.ts).
+// Linking titles, mirroring the library (tracking/liveSync.ts) and importing (tracking/import.ts) work
+// the same for all three. AniList alone has its own sign-in and its favourites (tracking/tracker.ts);
+// Shikimori and MyAnimeList share a sign-in (tracking/oauth.ts).
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import type { TrackerEntryChange, TrackerId, TrackerLink, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
@@ -11,7 +11,7 @@ import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
-import { importFile, importTracker, watchTarget } from "../tracking/import";
+import { importFile, importTracker, watchTarget, type ImportRuntime } from "../tracking/import";
 import { dropListCache, isFresh, listGeneration, readListCache, recordEntryWrite, writeListCache } from "../tracking/listCache";
 import { withEntryLock } from "../tracking/entryLock";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider, type TrackerService } from "../tracking/provider";
@@ -49,7 +49,7 @@ function anilistOnly(tracker: TrackerId): void {
 
 // --- lists -------------------------------------------------------------------------------------
 
-function toListEntry(provider: TrackerProvider, item: TrackerLibraryItem): TrackerListEntry {
+function toListEntry(provider: TrackerService, item: TrackerLibraryItem): TrackerListEntry {
   return {
     tracker: provider.id,
     mediaId: item.media.id,
@@ -63,15 +63,14 @@ function toListEntry(provider: TrackerProvider, item: TrackerLibraryItem): Track
     progress: item.entry.progress,
     episodes: item.media.episodes,
     score: item.entry.score,
-    favourite: false,
+    favourite: item.favourite ?? false,
     updatedAt: item.entry.updatedAt,
     url: item.media.url,
   };
 }
 
 function fetchList(tracker: TrackerId): Promise<TrackerListEntry[]> {
-  if (tracker === "anilist") return anilist.listEntries();
-  const provider = codeFlow(tracker);
+  const provider = serviceOf(tracker);
   return oauth.withToken(tracker, provider, async (token, viewerId) =>
     (await provider.library(token, viewerId)).map((item) => toListEntry(provider, item)));
 }
@@ -269,7 +268,7 @@ function progress(done: number, total: number): void {
   getPlatform().events.emit(IPC.trackingImportProgress, { done, total });
 }
 
-export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
+export function createTrackingApi(runtime: ImportRuntime): TrackingApi {
   // Pushes that did not get through go again while the app runs (pendingSync.ts).
   startRetryingPushes();
   return {
@@ -305,7 +304,7 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
     removeFromList: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.removeFromList(sourceId, animeId)),
     setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
     importLibrary: (tracker, sourceId) =>
-      oneImport(() => (tracker === "anilist" ? anilist.importLibrary(runtime, sourceId, progress) : importTracker(codeFlow(tracker), runtime, sourceId, progress))),
+      oneImport(() => importTracker(serviceOf(tracker), runtime, sourceId, progress)),
     importFile: (sourceId, fileName, content) => oneImport(() => importFile(runtime, sourceId, fileName, content, progress)),
     watchTarget: async (tracker, mediaId, sourceId) => {
       const entry = (await list(tracker)).find((item) => item.mediaId === mediaId);

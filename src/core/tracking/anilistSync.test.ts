@@ -1,4 +1,4 @@
-// AniList's live sync from the library hooks and the tracking API down to the GraphQL requests, over
+// AniList's live sync and import from the library hooks and the tracking API down to the GraphQL requests, over
 // a real migrated database and a small stand-in for AniList's server.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -52,6 +52,11 @@ interface Server {
   favourite: boolean;
   fail: null | "network" | "token";
   onRead: () => void;
+  /** The account's lists and favourites, when a test needs more than the one title. */
+  list: Array<{ status: string; media: object }> | null;
+  favourites: object[] | null;
+  /** Shikimori's public names, by MyAnimeList id. */
+  russian: Record<number, string>;
   requests: Array<{ kind: string; token: string | undefined; variables: Record<string, unknown> }>;
 }
 let server: Server;
@@ -71,8 +76,8 @@ function answer(query: string, variables: Record<string, unknown>): { kind: stri
     return { kind: "favourite", data: { ToggleFavourite: {} } };
   }
   if (query.includes("search:")) return { kind: "search", data: { Page: { media: [bebop] } } };
-  if (query.includes("MediaListCollection")) return { kind: "list", data: { MediaListCollection: { lists: [{ entries: [{ ...(server.entry ?? { status: "CURRENT", progress: 0 }), media: bebop }] }] } } };
-  if (query.includes("favourites")) return { kind: "favourites", data: { User: { favourites: { anime: { nodes: server.favourite ? [bebop] : [] } } } } };
+  if (query.includes("MediaListCollection")) return { kind: "list", data: { MediaListCollection: { lists: [{ entries: server.list ?? [{ ...(server.entry ?? { status: "CURRENT", progress: 0 }), media: bebop }] }] } } };
+  if (query.includes("favourites")) return { kind: "favourites", data: { User: { favourites: { anime: { nodes: server.favourites ?? (server.favourite ? [bebop] : []) } } } } };
   if (query.includes("Media(")) {
     server.onRead();
     return { kind: "read", data: { Media: { ...bebop, isFavourite: server.favourite, mediaListEntry: server.entry, description: "Space." } } };
@@ -83,6 +88,9 @@ function answer(query: string, variables: Record<string, unknown>): { kind: stri
 type Db = Awaited<ReturnType<typeof freshDb>>;
 let db: Db;
 const files = new Map<string, string>();
+const emitted: string[] = [];
+// The source an import looks titles up on.
+const source = { search: vi.fn(async (_query: string): Promise<AnimeTitle[]> => []), getById: vi.fn(async (_id: string): Promise<AnimeTitle> => anime) };
 
 installPlatform({
   db: { get: () => db },
@@ -96,9 +104,14 @@ installPlatform({
     remove: async (path: string) => void files.delete(path),
   },
   secureStore: { isAvailable: async () => false },
-  events: { emit: () => undefined },
+  events: { emit: (channel: string) => void emitted.push(channel) },
   http: {
-    request: async (request: { body: string; headers: Record<string, string> }) => {
+    request: async (request: { url: string; body: string; headers: Record<string, string> }) => {
+      if (request.url.startsWith("https://shikimori.one/api/v1/animes?ids=")) {
+        const ids = new URL(request.url).searchParams.get("ids")!.split(",").map(Number);
+        const known = ids.filter((id) => server.russian[id]).map((id) => ({ id, name: "", russian: server.russian[id] }));
+        return { status: 200, headers: {}, body: JSON.stringify(known) };
+      }
       const { query, variables } = JSON.parse(request.body) as { query: string; variables: Record<string, unknown> };
       if (server.fail === "network") throw new Error("offline");
       if (server.fail === "token") return { status: 401, headers: {}, body: JSON.stringify({ errors: [{ message: "Invalid token", status: 401 }] }) };
@@ -109,7 +122,7 @@ installPlatform({
   },
 } as unknown as Platform);
 
-const api = createTrackingApi({ search: async () => [], getById: async () => anime });
+const api = createTrackingApi({ search: (_source, { query }) => source.search(query), getById: (_source, id) => source.getById(id) });
 
 const anime = { id: "651", sourceId: "src", englishName: "Cowboy Bebop", year: 1998, type: "tv" } as unknown as AnimeTitle;
 const settle = () => new Promise((resolve) => realSetTimeout(resolve, 80));
@@ -133,7 +146,10 @@ beforeEach(async () => {
   db = await freshDb();
   files.clear();
   resetPendingForTests();
-  server = { entry: null, favourite: false, fail: null, onRead: () => undefined, requests: [] };
+  server = { entry: null, favourite: false, fail: null, onRead: () => undefined, list: null, favourites: null, russian: {}, requests: [] };
+  emitted.length = 0;
+  source.search.mockReset().mockResolvedValue([]);
+  source.getById.mockReset().mockResolvedValue(anime);
   await saveSession("anilist", { accessToken: "token", expiresAt: Date.now() + 86_400_000, user: { id: 7, name: "someone", avatarUrl: null } });
 });
 
@@ -340,5 +356,88 @@ describe("AniList through the tracking API", () => {
     await expect(api.list("anilist")).rejects.toThrow();
     expect((await loadSession("anilist")).needsSignIn).toBe(true);
     expect(await api.account("anilist")).toMatchObject({ needsSignIn: true, user: { name: "someone" } });
+  });
+});
+
+describe("AniList import", () => {
+  const titan = { id: 22, idMal: 2, title: { romaji: "Shingeki no Kyojin", english: "Attack on Titan", userPreferred: "Attack on Titan" }, synonyms: [], seasonYear: 2013, format: "TV", episodes: 25 };
+  const onSource = (id: string, names: Partial<AnimeTitle>) => ({ id, sourceId: "src", ...names }) as unknown as AnimeTitle;
+  const rows = async () => (await db.select().from(library).all()).map(({ animeId, category }) => ({ animeId, category }));
+  const run = () => api.importLibrary("anilist", "src");
+
+  it("finds a title by its name and the year its page gives, adds it and links it", async () => {
+    server.list = [{ status: "PAUSED", media: bebop }];
+    source.search.mockResolvedValue([onSource("651", { englishName: "Cowboy Bebop" })]);
+    expect(await run()).toEqual({ added: 1, updated: 0, unmatched: [], failed: 0 });
+    expect(source.getById).toHaveBeenCalledWith("651");
+    expect(await rows()).toEqual([{ animeId: "651", category: "on_hold" }]);
+    expect(await linkRow()).toMatchObject({ animeId: "651", remoteId: 11, linkedBy: "auto" });
+    expect(emitted).toContain("tracking:changed");
+    expect(saved()).toEqual([]);
+  });
+
+  it("searches by the romaji name first, then by the English one", async () => {
+    server.list = [{ status: "CURRENT", media: titan }];
+    source.search.mockImplementation(async (query) => (query === "Attack on Titan" ? [onSource("7", { englishName: "Attack on Titan", year: 2013, type: "tv" })] : []));
+    expect(await run()).toMatchObject({ added: 1 });
+    expect(source.search.mock.calls.map(([query]) => query).slice(0, 2)).toEqual(["Shingeki no Kyojin", "Attack on Titan"]);
+  });
+
+  it("brings a favourite that is on no list into favourites, and a listed one by its status", async () => {
+    server.list = [{ status: "COMPLETED", media: titan }];
+    server.favourites = [titan, bebop];
+    source.search.mockImplementation(async (query) =>
+      query === "Cowboy Bebop" ? [onSource("651", { englishName: query, year: 1998 })] : query === "Attack on Titan" ? [onSource("7", { englishName: query, year: 2013 })] : []);
+    await run();
+    expect(await rows()).toEqual(expect.arrayContaining([{ animeId: "651", category: "favorite" }, { animeId: "7", category: "completed" }]));
+  });
+
+  it("moves a title linked before to the list's category, with no search", async () => {
+    await addToLibrary("planned");
+    await link();
+    server.list = [{ status: "COMPLETED", media: bebop }];
+    expect(await run()).toEqual({ added: 0, updated: 1, unmatched: [], failed: 0 });
+    expect(await rows()).toEqual([{ animeId: "651", category: "completed" }]);
+    expect(source.search).not.toHaveBeenCalled();
+    expect(source.getById).not.toHaveBeenCalled();
+  });
+
+  it("puts back a linked title from what the app keeps of it, without asking the source", async () => {
+    await link();
+    await db.insert(schema.cachedAnime).values({ sourceId: "src", animeId: "651", animeJson: JSON.stringify(anime), cachedAt: 1 }).run();
+    server.list = [{ status: "CURRENT", media: bebop }];
+    expect(await run()).toMatchObject({ added: 1, failed: 0 });
+    expect(source.getById).not.toHaveBeenCalled();
+  });
+
+  it("leaves a link picked by hand alone", async () => {
+    await link("user", 99);
+    server.list = [{ status: "CURRENT", media: bebop }];
+    source.search.mockResolvedValue([onSource("651", { englishName: "Cowboy Bebop", year: 1998 })]);
+    expect(await run()).toMatchObject({ added: 1 });
+    expect(await linkRow()).toMatchObject({ remoteId: 99, linkedBy: "user" });
+  });
+
+  it("names what it did not find as AniList shows it, and counts what failed", async () => {
+    server.list = [{ status: "CURRENT", media: titan }, { status: "CURRENT", media: bebop }];
+    source.search.mockImplementation(async (query) => {
+      if (query === "Cowboy Bebop") throw new Error("down");
+      return [];
+    });
+    expect(await run()).toEqual({ added: 0, updated: 0, unmatched: ["Attack on Titan"], failed: 1 });
+  });
+
+  it("finds a title a source names in Russian only, by Shikimori's name", async () => {
+    server.list = [{ status: "CURRENT", media: titan }];
+    server.russian[2] = "Атака титанов";
+    source.search.mockImplementation(async (query) => (query === "Атака титанов" ? [onSource("7", { russianName: query, year: 2013 })] : []));
+    expect(await run()).toMatchObject({ added: 1, unmatched: [] });
+  });
+
+  it("does not let two entries of the list land on one title of the source", async () => {
+    const again = { ...bebop, id: 12, idMal: 3 };
+    server.list = [{ status: "COMPLETED", media: bebop }, { status: "PLANNING", media: again }];
+    source.search.mockResolvedValue([onSource("651", { englishName: "Cowboy Bebop", year: 1998 })]);
+    expect(await run()).toEqual({ added: 1, updated: 0, unmatched: ["Cowboy Bebop"], failed: 0 });
   });
 });

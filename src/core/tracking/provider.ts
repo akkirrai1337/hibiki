@@ -1,7 +1,7 @@
-// What the shared tracking code asks of a list service. TrackerService is what keeping an account in
-// step with the library needs (liveSync.ts) - all three services have it. TrackerProvider adds the
-// OAuth authorization code flow and the account's whole list, for Shikimori and MyAnimeList; AniList
-// signs in with the implicit grant and reads its list with favourites, both in tracker.ts.
+// What the shared tracking code asks of a list service. TrackerService is the account's entries, its
+// whole list and linking - what the live sync (liveSync.ts) and the import (import.ts) need - and all
+// three services have it. TrackerProvider adds the OAuth authorization code flow, for Shikimori and
+// MyAnimeList; AniList signs in with the implicit grant (tracker.ts).
 //
 // Transport and field mapping stay inside each provider (providers/*.ts). The renderer never sees a
 // provider: it goes through the IPC API, which carries a TrackerId on every call.
@@ -35,6 +35,8 @@ export interface TrackerEntry {
 export interface TrackerLibraryItem {
   media: TrackerMediaDetails;
   entry: TrackerEntry;
+  /** Only from a service that has toggleFavourite. */
+  favourite?: boolean;
 }
 
 /**
@@ -82,6 +84,8 @@ export interface TrackerService {
   syncEntry?(token: string, viewerId: number, mediaId: number): Promise<{ media: Pick<TrackerMediaDetails, "episodes">; entry: TrackerEntry | null; favourite?: boolean }>;
   /** Writes only the fields `change` names; creates the entry when the title is not listed yet. */
   save(token: string, viewerId: number, mediaId: number, change: TrackerEntryChange): Promise<void>;
+  /** The account's whole list; favourites that are on no list too, with no status. */
+  library(token: string, viewerId: number): Promise<TrackerLibraryItem[]>;
   /** Flips the favourite, whatever it is - so the caller reads it first. Left out by a service whose
    * favourites the app does not keep. */
   toggleFavourite?(token: string, mediaId: number): Promise<void>;
@@ -102,7 +106,6 @@ export interface TrackerProvider extends TrackerService {
   exchangeCode(code: string, verifier: string): Promise<TrackerTokens>;
   refreshTokens(refreshToken: string): Promise<TrackerTokens>;
   viewer(token: string): Promise<{ id: number; name: string; avatarUrl: string | null }>;
-  library(token: string, viewerId: number): Promise<TrackerLibraryItem[]>;
 }
 
 /** The services' redirects all look alike: hibiki://<host>[/]?code=...&state=... or ?error=... */
