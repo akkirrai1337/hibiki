@@ -806,6 +806,8 @@
       "add": "Tambah",
       "remove": "Hapus",
       "full": "Bilah sudah penuh: hapus satu tab untuk menambah yang lain.",
+      "iconsOnly": "Hanya ikon",
+      "iconsOnlyHint": "Tanpa nama di bawah ikon",
       "reset": "Kembalikan ke bawaan"
     },
     "appearance": {

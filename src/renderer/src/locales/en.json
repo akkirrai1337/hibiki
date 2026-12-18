@@ -819,6 +819,8 @@
       "add": "Add",
       "remove": "Remove",
       "full": "The bar is full: remove a tab to add another.",
+      "iconsOnly": "Icons only",
+      "iconsOnlyHint": "No names under the icons",
       "reset": "Restore the default"
     },
     "appearance": {

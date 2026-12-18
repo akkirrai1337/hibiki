@@ -5,6 +5,7 @@ import { mobileSearchMemory } from "@/lib/mobile";
 import { MOBILE_TABS, tabFor, useMobileTabs, type MobileTabPath } from "@/lib/mobileTabs";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
+import { useUiStore } from "@/stores/uiStore";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
 
 // The phone's whole navigation: up to five places, picked and ordered in Settings > Appearance (see
@@ -18,6 +19,8 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
   const sourceUpdateCount = useSourceUpdateCount();
   // A title page belongs to whichever tab it was opened from, so that tab stays lit under it.
   const tabs = useMobileTabs();
+  const iconsOnly = useUiStore((s) => s.mobileTabIconsOnly);
+  const iconSize = iconsOnly ? "h-6 w-6" : "h-[21px] w-[21px]";
   const lastTab = useRef<MobileTabPath>("/");
   const owner = tabFor(pathname, tabs);
   if (owner) lastTab.current = owner;
@@ -39,6 +42,7 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
           <button
             key={tab.to}
             type="button"
+            aria-label={iconsOnly ? t(tab.labelKey) : undefined}
             aria-current={isActive ? "page" : undefined}
             onClick={() => {
               if (pathname === tab.to) {
@@ -55,17 +59,17 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
               {tab.to === "/profile" ? (
                 <AvatarNavIcon
                   active={isActive}
-                  className="h-[21px] w-[21px]"
-                  fallback={<tab.icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2.3 : 1.9} />}
+                  className={iconSize}
+                  fallback={<tab.icon className={iconSize} strokeWidth={isActive ? 2.3 : 1.9} />}
                 />
               ) : (
-                <tab.icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2.3 : 1.9} />
+                <tab.icon className={iconSize} strokeWidth={isActive ? 2.3 : 1.9} />
               )}
               {to === updatesTab && sourceUpdateCount > 0 && (
                 <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">{sourceUpdateCount > 9 ? "9+" : sourceUpdateCount}</span>
               )}
             </span>
-            <span className="max-w-full truncate px-0.5 leading-tight">{t(tab.labelKey)}</span>
+            {!iconsOnly && <span className="max-w-full truncate px-0.5 leading-tight">{t(tab.labelKey)}</span>}
           </button>
         );
       })}
