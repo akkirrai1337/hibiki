@@ -16,19 +16,27 @@ export function useThumbnailCapture({ videoRef, link, onCaptureThumbnail }: {
     let cancelled = false;
     let pending = false;
     let lastCapture = 0;
+    // Where the last frame handed over was taken: while paused there it is still the same picture.
+    let capturedAt: number | null = null;
     const video = videoRef.current;
     const capture = async () => {
       const surface = video;
       if (cancelled || pending || !onCaptureThumbnail || !surface?.isConnected || document.hidden) return;
       if (!video || video.readyState < 2 || video.seeking) return;
+      if (video.paused && video.currentTime === capturedAt) return;
       if (Date.now() - lastCapture < 2000) return;
       const rect = surface.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       pending = true;
       lastCapture = Date.now();
+      const position = video.currentTime;
       try {
         const dataUrl = await hibiki.player.captureFrame({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-        if (!cancelled && surface.isConnected && dataUrl) onCaptureThumbnail(dataUrl);
+        if (!cancelled && surface.isConnected && dataUrl) {
+          onCaptureThumbnail(dataUrl);
+          // Taken while playing, the frame may be a moment later than `position`: only a still one counts.
+          capturedAt = video.paused && video.currentTime === position ? position : null;
+        }
       } catch (error) {
         log.warn("player:video", "thumbnail capture failed:", error);
       } finally {
