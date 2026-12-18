@@ -99,28 +99,32 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   const glassButton = "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-text/15 bg-text/[.07] text-sm font-semibold text-text/85 backdrop-blur-md transition-colors hover:bg-text/[.14] hover:text-text";
   return <section className="relative isolate">
     <DesktopArt posterUrl={anime.posterUrl ?? null} backdropUrl={logo?.background ?? anime.backdropUrl ?? null} label={title} onClick={onPosterClick} />
-    {/* The title's logo sits on the art, low on its right, as a caption to the picture. */}
-    <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[calc(clamp(30rem,34vw,40rem)-15rem)] flex h-28 w-88 items-end justify-end" imageClassName="max-h-28 max-w-88 object-contain object-bottom-right drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
-    <div className="relative max-w-2xl px-8 pt-24">
-      <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
-      {factsLine}
-      {story}
-      {/* Wider than the text column above (42rem): with the trackers' chip the row no longer fits in
-          it, and the art it runs over is behind it anyway. Never past the window's edge. */}
-      <div className="mt-6 flex w-[min(60rem,calc(100vw-var(--sidebar-width,236px)-4rem))] flex-wrap items-center gap-2.5">
-        {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex h-12 items-center gap-2.5 rounded-full bg-text px-7 text-[15px] font-bold text-bg shadow-[0_10px_30px_rgba(0,0,0,.25)] transition-opacity hover:opacity-90"><Play className="h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
-          : <span className="inline-flex h-12 items-center gap-2 rounded-full bg-text/10 px-7 text-sm font-bold text-text/70">{episodesLoading && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}{episodesLoading ? t("detail.loadingEpisodes") : t("detail.noEpisodes")}</span>}
-        <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />
-        {bell}
-        {rating}
-        {tracker}
-        {/* This title's own page when the source supplied one, else the source's homepage (its
-            manifest) - opens in the browser, see the window-open handler in main/index.ts. */}
-        {(anime.pageUrl || source?.website) && (
-          <a href={anime.pageUrl || source!.website!} target="_blank" rel="noreferrer" title={t("detail.openOnSite")} aria-label={t("detail.openOnSite")} className={cn(glassButton, "w-12")}>
-            <ExternalLink className="h-[18px] w-[18px]" strokeWidth={2} />
-          </a>
-        )}
+    {/* Lets clicks through to the art under it. */}
+    <div className="pointer-events-none relative">
+      {/* The title's logo sits on the art, low on its right, as a caption to the picture - but never
+          below the text's own block, where the franchise starts: a short description brings that up. */}
+      <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[min(calc(clamp(30rem,34vw,40rem)-15rem),calc(100%-7rem))] flex h-28 w-88 items-end justify-end" imageClassName="max-h-28 max-w-88 object-contain object-bottom-right drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
+      <div className="pointer-events-auto relative max-w-2xl px-8 pt-24">
+        <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
+        {factsLine}
+        {story}
+        {/* Wider than the text column above (42rem): with the trackers' chip the row no longer fits in
+            it, and the art it runs over is behind it anyway. Never past the window's edge. */}
+        <div className="mt-6 flex w-[min(60rem,calc(100vw-var(--sidebar-width,236px)-4rem))] flex-wrap items-center gap-2.5">
+          {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex h-12 items-center gap-2.5 rounded-full bg-text px-7 text-[15px] font-bold text-bg shadow-[0_10px_30px_rgba(0,0,0,.25)] transition-opacity hover:opacity-90"><Play className="h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
+            : <span className="inline-flex h-12 items-center gap-2 rounded-full bg-text/10 px-7 text-sm font-bold text-text/70">{episodesLoading && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}{episodesLoading ? t("detail.loadingEpisodes") : t("detail.noEpisodes")}</span>}
+          <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />
+          {bell}
+          {rating}
+          {tracker}
+          {/* This title's own page when the source supplied one, else the source's homepage (its
+              manifest) - opens in the browser, see the window-open handler in main/index.ts. */}
+          {(anime.pageUrl || source?.website) && (
+            <a href={anime.pageUrl || source!.website!} target="_blank" rel="noreferrer" title={t("detail.openOnSite")} aria-label={t("detail.openOnSite")} className={cn(glassButton, "w-12")}>
+              <ExternalLink className="h-[18px] w-[18px]" strokeWidth={2} />
+            </a>
+          )}
+        </div>
       </div>
     </div>
     <FranchiseStrip className="mt-8" related={related} sourceId={sourceId} animeId={animeId} />
