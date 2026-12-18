@@ -206,6 +206,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Test the core
+        run: npm run test:main
+
       # APK sources (Aniyomi extensions) run in a JVM process of their own that ships inside the
       # installer: its jars and a Java trimmed to what they use, built here and picked up by
       # electron-builder (extraResources in electron-builder.yml).
@@ -283,6 +286,9 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Test the core
+        run: npm run test:main
 
       # The web layer goes into the Android project's assets, as `npm run android:build` does.
       - name: Build the web layer and copy it into the Android project
@@ -382,6 +388,9 @@ jobs:
       # The first run of the tests anywhere but Windows: what only works by luck of the platform shows here.
       - name: Test
         run: npm test
+
+      - name: Test the core
+        run: npm run test:main
 
       # The APK source host's own tests (the offline ones: the sample extensions are not downloaded
       # here), then its jars and the trimmed Java that ship inside the AppImage.
