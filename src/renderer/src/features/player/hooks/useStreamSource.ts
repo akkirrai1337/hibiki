@@ -155,4 +155,19 @@ export function useStreamSource({
       for (const sessionId of subtitleSessionIds) void hibiki.player.unregisterHeaders(sessionId);
     };
   }, [link, armPlaybackTimeout, playbackRetryKey]);
+
+  // A file the element plays by itself (MP4) keeps its connection open for as long as the element
+  // is alive, which is until some later garbage collection - not until it leaves the page. Chromium
+  // opens six per host, so the seventh episode in a row waited for that to happen (13 s seen).
+  // Only when the player goes away: a switch of stream replaces the source itself, and emptying the
+  // element before that would blank the picture it keeps meanwhile. After the cleanup above, which
+  // already leaves nothing behind for hls.js and dash.js.
+  useEffect(() => {
+    const video = videoRef.current;
+    return () => {
+      if (!video?.getAttribute("src")) return;
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [videoRef]);
 }
