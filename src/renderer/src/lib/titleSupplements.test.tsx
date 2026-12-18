@@ -24,7 +24,7 @@ it("shows the source's card at once, fills it when the answer comes, and never w
   const render = (anime: AnimeTitle) => act(async () => root.render(<QueryClientProvider client={client}><Page anime={anime} /></QueryClientProvider>));
   const answer = (id: string, value: TitleSupplement[]) => act(async () => {
     answers.get(id)!(value);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => expect(client.getQueryData(["title-supplements", "apk:1", id, "1"])).toEqual(value));
   });
   const first: AnimeTitle = { id: "1", sourceId: "apk:1", year: 2020 };
   const second: AnimeTitle = { id: "2", sourceId: "apk:1" };
@@ -35,7 +35,7 @@ it("shows the source's card at once, fills it when the answer comes, and never w
   await answer("1", [{ type: "movie" }]);
   expect(shown).toBe(second);
   await answer("2", [{ type: "tv", year: 1998 }]);
-  expect(shown).toEqual({ ...second, type: "tv", year: 1998 });
+  await act(() => vi.waitFor(() => expect(shown).toEqual({ ...second, type: "tv", year: 1998 })));
   await render(first);
   expect(shown).toEqual({ ...first, type: "movie" });
   expect(first).toEqual({ id: "1", sourceId: "apk:1", year: 2020 });
