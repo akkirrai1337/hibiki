@@ -868,6 +868,7 @@
     },
     "general": "Общие",
     "language": "Язык",
+    "findLanguage": "Найти язык",
     "about": {
       "title": "О приложении",
       "version": "Версия {{version}}",

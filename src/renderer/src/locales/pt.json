@@ -855,6 +855,7 @@
     },
     "general": "Geral",
     "language": "Idioma",
+    "findLanguage": "Buscar um idioma",
     "about": {
       "title": "Sobre",
       "version": "Versão {{version}}",

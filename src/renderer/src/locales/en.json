@@ -842,6 +842,7 @@
     },
     "general": "General",
     "language": "Language",
+    "findLanguage": "Find a language",
     "about": {
       "title": "About",
       "version": "Version {{version}}",

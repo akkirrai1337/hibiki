@@ -868,6 +868,7 @@
     },
     "general": "Загальні",
     "language": "Мова",
+    "findLanguage": "Знайти мову",
     "about": {
       "title": "Про застосунок",
       "version": "Версія {{version}}",

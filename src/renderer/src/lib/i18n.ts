@@ -54,4 +54,13 @@ export function localeName(code: Locale, inLanguage: string): string {
   return name.charAt(0).toLocaleUpperCase(inLanguage) + name.slice(1);
 }
 
+const searchable = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** The languages a search names: in themselves, in the interface's language, in English, or by code. */
+export function findLocales(query: string, inLanguage: string) {
+  const wanted = searchable(query.trim());
+  return LOCALES.filter(({ code, nativeName }) =>
+    [nativeName, localeName(code, inLanguage), localeName(code, "en"), code].some((name) => searchable(name).includes(wanted)));
+}
+
 export default i18n;
