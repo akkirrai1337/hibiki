@@ -43,10 +43,7 @@ Tangkapan layar menampilkan antarmuka berbahasa Inggris.
   </tr>
   <tr>
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Katalog — Desktop" width="400"/></td>
-    <td><img src="./docs/screenshots/desktop-library.jpg" alt="Pustaka — Desktop" width="400"/></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Profil — Desktop" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-profile.jpg" alt="Profil — Desktop" width="400"/></td>
   </tr>
 </table>
 

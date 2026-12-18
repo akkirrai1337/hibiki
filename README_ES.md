@@ -43,10 +43,7 @@ Las capturas muestran la interfaz en inglés.
   </tr>
   <tr>
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Catálogo — Escritorio" width="400"/></td>
-    <td><img src="./docs/screenshots/desktop-library.jpg" alt="Biblioteca — Escritorio" width="400"/></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Perfil — Escritorio" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-profile.jpg" alt="Perfil — Escritorio" width="400"/></td>
   </tr>
 </table>
 

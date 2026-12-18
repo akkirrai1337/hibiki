@@ -43,10 +43,7 @@
   </tr>
   <tr>
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Каталог — ПК" width="400"/></td>
-    <td><img src="./docs/screenshots/desktop-library.jpg" alt="Библиотека — ПК" width="400"/></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Профиль — ПК" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-profile.jpg" alt="Профиль — ПК" width="400"/></td>
   </tr>
 </table>
 

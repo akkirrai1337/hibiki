@@ -43,10 +43,7 @@ As capturas mostram a interface em inglês.
   </tr>
   <tr>
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Catálogo — Computador" width="400"/></td>
-    <td><img src="./docs/screenshots/desktop-library.jpg" alt="Biblioteca — Computador" width="400"/></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Perfil — Computador" width="400"/></td>
+    <td><img src="./docs/screenshots/desktop-profile.jpg" alt="Perfil — Computador" width="400"/></td>
   </tr>
 </table>
 
