@@ -405,6 +405,8 @@
         "cancelled": "Cancelado",
         "hiatus": "Em hiato"
       },
+      "any": "Qualquer",
+      "nothingPicked": "Nada escolhido",
       "findOption": "Buscar…",
       "done": "Pronto",
       "season": "Temporada",

@@ -405,6 +405,8 @@
         "cancelled": "Annulé",
         "hiatus": "En pause"
       },
+      "any": "Peu importe",
+      "nothingPicked": "Aucun filtre choisi",
       "findOption": "Rechercher…",
       "done": "Terminé",
       "season": "Saison",

@@ -505,13 +505,22 @@ function RangeNumberInput({ label, min, max, value, base, onChange }: { label: s
 
 // A long list (genres...) with a box to find an option in it; it scrolls on its own so the panel stays
 // about the height of the compact controls next to it.
-export function LongList({ def, value, onChange }: { def: SearchFilterDef; value: FilterValue | undefined; onChange: (value: FilterValue) => void }) {
+export function LongList(props: { def: SearchFilterDef; value: FilterValue | undefined; onChange: (value: FilterValue) => void }) {
+  const { t } = useTranslation();
+  return (
+    <FilterSection title={t(`search.filters.${props.def.id}`, { defaultValue: props.def.title })}>
+      <LongListOptions {...props} />
+    </FilterSection>
+  );
+}
+
+export function LongListOptions({ def, value, onChange }: { def: SearchFilterDef; value: FilterValue | undefined; onChange: (value: FilterValue) => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = needle ? { ...def, options: (def.options ?? []).filter((o) => o.title.toLowerCase().includes(needle)) } : def;
   return (
-    <FilterSection title={t(`search.filters.${def.id}`, { defaultValue: def.title })}>
+    <>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" strokeWidth={2} />
         <input
@@ -521,10 +530,10 @@ export function LongList({ def, value, onChange }: { def: SearchFilterDef; value
           className="h-8 w-full rounded-lg border border-border bg-text/4 pl-8 pr-2.5 text-xs text-text outline-hidden focus:border-accent/70"
         />
       </div>
-      <div className="no-scrollbar max-h-[40vh] overflow-y-auto">
+      <div className="slim-scrollbar max-h-[40vh] overflow-y-auto">
         <FilterControl def={shown} value={value} onChange={onChange} />
       </div>
-    </FilterSection>
+    </>
   );
 }
 

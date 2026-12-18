@@ -399,6 +399,8 @@
         "cancelled": "Dibatalkan",
         "hiatus": "Hiatus"
       },
+      "any": "Semua",
+      "nothingPicked": "Belum ada yang dipilih",
       "findOption": "Cari…",
       "done": "Selesai",
       "season": "Musim",

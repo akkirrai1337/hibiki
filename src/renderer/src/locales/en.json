@@ -402,6 +402,8 @@
         "cancelled": "Cancelled",
         "hiatus": "Hiatus"
       },
+      "any": "Any",
+      "nothingPicked": "Nothing picked",
       "findOption": "Find…",
       "done": "Done",
       "season": "Season",

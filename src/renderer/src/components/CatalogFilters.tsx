@@ -8,6 +8,7 @@ import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { FilterControl, FilterSection, LongList, inWindowOrder, isLongList } from "@/components/SearchFiltersPanel";
 import { type SearchFilters } from "@/lib/searchFilters";
 import { withoutUnknown } from "@/lib/filterVisuals";
+import { FilterRows } from "@/components/FilterRows";
 import { MobileFilterSheet } from "@/components/MobileFilterSheet";
 import { pickedCount, useLiveFilters } from "@/lib/liveFilters";
 import { isMobile } from "@/lib/mobile";
@@ -163,9 +164,7 @@ export function CatalogFilters({
                     <X className="h-4 w-4" strokeWidth={2.25} />
                   </button>
                 </div>
-                <div className="no-scrollbar flex-1 overflow-y-auto px-5 py-3">
-                  {loading ? <p className="py-6 text-center text-sm text-muted">…</p> : <FilterSections defs={defs} draft={draft} onChange={change} />}
-                </div>
+                {loading ? <p className="flex-1 py-6 text-center text-sm text-muted">…</p> : <FilterRows defs={defs} draft={draft} onChange={change} />}
                 <div className="flex items-center justify-between gap-2 border-t border-border p-3">
                   <button
                     onClick={() => onChange({})}
