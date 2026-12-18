@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * Phone only: the top of a screen - its name, and for one a level inside a tab (settings under the
- * profile) the way back to the tab beside it. A tab's own screen (sources) has no way back.
+ * profile) the way back to the tab beside it. A tab's own screen has no way back.
  */
 export function MobilePageHeader({ title, parent, onBack, actions }: {
   title: string;

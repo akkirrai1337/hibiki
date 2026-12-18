@@ -242,6 +242,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="px-4 pt-2">
           <MobilePageHeader
             title={t("nav.sources")}
+            parent="/profile"
             actions={<>
               <ToolbarButton onClick={() => setRepositoryDialog("list")} label={repositoriesLabel}>
                 <Boxes className="h-5 w-5" strokeWidth={2} />

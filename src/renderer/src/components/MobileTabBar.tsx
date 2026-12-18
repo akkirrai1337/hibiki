@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Bookmark, Home, LayoutGrid, Radio, Search, User } from "lucide-react";
+import { Bookmark, Home, LayoutGrid, Search, User } from "lucide-react";
 import { mobileSearchMemory } from "@/lib/mobile";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
@@ -9,16 +9,15 @@ import { AvatarNavIcon } from "@/components/AvatarNavIcon";
 
 // The phone's whole navigation: five places, each owning the screens reached from it. History and
 // downloads live under the library, settings under the profile - the desktop sidebar's other
-// entries, one level down. Sources are a tab of their own, one tap from anywhere: switching where the
-// anime comes from used to be profile > settings > sources. Search is a tab too - an icon in the corner
-// of two screens was hard to find - and opens with what was last searched.
+// entries, one level down. Sources are a button in the profile's corner beside the settings: six tabs
+// were too many. Search is a tab - an icon in the corner of two screens was hard to find - and opens
+// with what was last searched.
 const tabs = [
   { to: "/", labelKey: "nav.home", icon: Home, owns: ["/", "/notifications"] },
   { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid, owns: ["/catalog"] },
   { to: "/search", labelKey: "nav.search", icon: Search, owns: ["/search"] },
-  { to: "/sources", labelKey: "nav.sources", icon: Radio, owns: ["/sources"] },
   { to: "/library", labelKey: "library.title", icon: Bookmark, owns: ["/library", "/history", "/downloads", "/trackers"] },
-  { to: "/profile", labelKey: "nav.profile", icon: User, owns: ["/profile", "/settings"] },
+  { to: "/profile", labelKey: "nav.profile", icon: User, owns: ["/profile", "/settings", "/sources"] },
 ] as const;
 
 type TabPath = (typeof tabs)[number]["to"];
@@ -74,7 +73,8 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
               ) : (
                 <tab.icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2.3 : 1.9} />
               )}
-              {tab.to === "/sources" && sourceUpdateCount > 0 && (
+              {/* Source updates wait behind the profile's sources button. */}
+              {tab.to === "/profile" && sourceUpdateCount > 0 && (
                 <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">{sourceUpdateCount > 9 ? "9+" : sourceUpdateCount}</span>
               )}
             </span>

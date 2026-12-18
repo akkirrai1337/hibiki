@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Film, Clock, LayoutGrid, Radar, Settings, Sparkles } from "lucide-react";
+import { ChevronRight, Film, Clock, LayoutGrid, Radar, Radio, Settings, Sparkles } from "lucide-react";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { cn } from "@/lib/cn";
+import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AchievementGrid } from "@/components/AchievementCards";
 import { type LevelProgress } from "@/lib/levelProgress";
@@ -57,6 +58,7 @@ export function MobileProfileLayout({
   // Nothing watched yet: one card that says where the numbers will come from, not a page of zeros.
   const fresh = watchedMs === 0 && episodes === 0;
   const unlocked = achievements.filter((a) => a.unlocked).length;
+  const sourceUpdateCount = useSourceUpdateCount();
   // Earned first, then the nearest to done - the same order as the full list.
   const badges = useMemo(() => [...achievements].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.current / b.target - a.current / a.target), [achievements]);
 
@@ -79,6 +81,10 @@ export function MobileProfileLayout({
               corner where an app keeps them, with the banner's own edit beside. */}
           <div className="absolute right-3 flex items-center gap-2" style={{ top: "calc(0.5rem + var(--safe-top))" }}>
             <BannerActions filename={bannerFilename} onChange={onBannerChange} inline />
+            <Link to="/sources" aria-label={t("nav.sources")} className={cn(MOBILE_CORNER_BUTTON, "relative")}>
+              <Radio className="h-[18px] w-[18px]" strokeWidth={2} />
+              {sourceUpdateCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">{sourceUpdateCount > 9 ? "9+" : sourceUpdateCount}</span>}
+            </Link>
             <Link to="/settings" aria-label={t("nav.settings")} className={MOBILE_CORNER_BUTTON}>
               <Settings className="h-[18px] w-[18px]" strokeWidth={2} />
             </Link>
