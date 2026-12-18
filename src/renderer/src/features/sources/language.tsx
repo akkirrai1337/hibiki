@@ -48,6 +48,11 @@ export function languageKey(lang: string | null | undefined): string {
   return MULTI.has(key) ? MULTI_KEY : key;
 }
 
+/** Whether a source's language is the interface's one; the interface has no regions, so "pt" takes "pt-br". */
+function isInterfaceLanguage(lang: string, interfaceLanguage: string): boolean {
+  return lang === interfaceLanguage || lang.split(/[-_]/)[0] === interfaceLanguage;
+}
+
 /** A source's language as a row shows it: the short code, or "many languages". */
 export function sourceLanguageText(t: TFunction, lang: string | null | undefined): string {
   if (!lang) return "";
@@ -68,13 +73,13 @@ export function useLanguageChoice(extensions: readonly { lang?: string | null }[
       if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     // The interface's language leads, sources in many languages come last, the rest by how many there are.
-    const rank = (lang: string) => (lang === i18n.language ? -1 : lang === MULTI_KEY ? 1 : 0);
+    const rank = (lang: string) => (isInterfaceLanguage(lang, i18n.language) ? -1 : lang === MULTI_KEY ? 1 : 0);
     return [...counts.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).map(([lang]) => lang);
   }, [extensions, i18n.language]);
 
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [i18n.language]);
-  const language = picked ?? (languages.includes(i18n.language) ? i18n.language : ALL_LANGUAGES);
+  const language = picked ?? languages.find((lang) => isInterfaceLanguage(lang, i18n.language)) ?? ALL_LANGUAGES;
   const options = [
     { value: ALL_LANGUAGES, label: t("onboarding.sources.allLanguages") },
     ...languages.map((lang) => ({

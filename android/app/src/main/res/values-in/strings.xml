@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Android's own resource code for Indonesian is "in". -->
+    <string name="background_work_channel">Unduhan</string>
+</resources>
