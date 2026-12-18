@@ -35,7 +35,12 @@ function link(overrides: Partial<PlayerLink> = {}): PlayerLink {
 }
 
 function makeInput(overrides: Partial<StreamSourceInput> = {}) {
-  const video = { src: "" } as unknown as HTMLVideoElement;
+  const video = {
+    src: "",
+    getAttribute: () => video.src || null,
+    removeAttribute: () => { (video as { src: string }).src = ""; },
+    load: vi.fn(),
+  } as unknown as HTMLVideoElement;
   const input: StreamSourceInput = {
     videoRef: { current: video },
     link: link(),
@@ -353,5 +358,35 @@ describe("when it restarts", () => {
     expect(player.registerHeaders).toHaveBeenCalledTimes(2);
     expect(sources.hls.mock.calls[1][0].sessionId).toBe("s2");
     expect(player.unregisterHeaders).toHaveBeenCalledWith("s1");
+  });
+});
+
+describe("letting go of a file the element plays itself", () => {
+  const mp4 = (name: string) => link({ type: "DIRECT_MP4", url: `https://cdn.example/${name}.mp4` });
+
+  it("empties the element when the player goes away, so its connection closes", async () => {
+    const { video, unmount } = setup({ link: mp4("a") });
+    await flush();
+    expect(video.src).toBe("https://cdn.example/a.mp4");
+    unmount();
+    expect(video.src).toBe("");
+    expect(video.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("not on a switch of stream, which replaces the source itself", async () => {
+    const { input, video, rerender } = setup({ link: mp4("a") });
+    await flush();
+    rerender({ ...input, link: mp4("b") });
+    expect(video.src).toBe("https://cdn.example/a.mp4");
+    await flush();
+    expect(video.src).toBe("https://cdn.example/b.mp4");
+    expect(video.load).not.toHaveBeenCalled();
+  });
+
+  it("not when an engine has already detached itself", async () => {
+    const { video, unmount } = setup();
+    await flush();
+    unmount();
+    expect(video.load).not.toHaveBeenCalled();
   });
 });
