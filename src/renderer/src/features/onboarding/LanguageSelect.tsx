@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import * as Select from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp, Languages } from "lucide-react";
+import { Check, ChevronDown, Languages } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useBackHandler } from "@/lib/mobile";
+import { usePopoverTheme } from "@/lib/usePopoverTheme";
 
 export function LanguageSelect<T extends string>({ label, value, options, onChange, id, className }: {
   label: string;
@@ -14,6 +15,7 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
 }) {
   const [open, setOpen] = useState(false);
   useBackHandler(open, () => setOpen(false));
+  const popoverTheme = usePopoverTheme();
   // A finger on the button of an open list: the list closes as "pressed outside" during that very tap,
   // whose click then reached the button and opened it again. That one click is let go.
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -38,7 +40,7 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
         }}
         aria-label={label}
         className={cn(
-          "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 text-left text-sm font-semibold text-text outline-hidden transition-colors hover:border-text/25 focus-visible:border-accent data-[state=open]:border-accent/60",
+          "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-app-surface px-3.5 text-left text-sm font-semibold text-text outline-hidden transition-colors hover:border-text/25 focus-visible:border-accent data-[state=open]:border-accent/60",
           className,
         )}
       >
@@ -60,10 +62,12 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
             closedByTap.current = true;
             setTimeout(() => { closedByTap.current = false; });
           }}
-          className="z-100 max-h-[min(19rem,var(--radix-select-content-available-height))] w-(--radix-select-trigger-width) min-w-[min(12rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-surface text-text shadow-xl"
+          className="z-100 max-h-[min(19rem,var(--radix-select-content-available-height))] w-(--radix-select-trigger-width) min-w-[min(12rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-app-popover text-text shadow-xl"
+          style={popoverTheme}
         >
-          <Select.ScrollUpButton className="flex justify-center py-1 text-muted"><ChevronUp className="h-4 w-4" /></Select.ScrollUpButton>
-          <Select.Viewport className="p-1">
+          {/* A scrollbar, which Radix hides in favour of its arrow buttons: those appearing at the ends
+              moved the list under the wheel. */}
+          <Select.Viewport className="slim-scrollbar p-1">
             {options.map((option) => (
               <Select.Item
                 key={option.value}
@@ -75,7 +79,6 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
               </Select.Item>
             ))}
           </Select.Viewport>
-          <Select.ScrollDownButton className="flex justify-center py-1 text-muted"><ChevronDown className="h-4 w-4" /></Select.ScrollDownButton>
         </Select.Content>
       </Select.Portal>
     </Select.Root>

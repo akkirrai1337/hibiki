@@ -146,7 +146,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   const [loadedPoster, setLoadedPoster] = useState<string | null>(null);
   return <>
     <div ref={frameRef} className={cn("relative aspect-2/3 overflow-hidden rounded-xl bg-surface ring-1 ring-border",
-      preview && "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
+      preview && "transition-[translate,box-shadow] duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,.6)] group-hover:ring-white/20")}>
       {/* Under the poster, not instead of it: it shows through while the picture loads, so a
           broken one never flashes before the fallback takes over. The caption belongs only to a
           poster that is really gone - a loading one shouldn't claim there is none. */}
@@ -182,7 +182,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
       {/* What the hover tells. A detailed card has the rest in plain sight: there only a description is worth it. */}
       {preview && (!detailed || description) && <>
       <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,translate] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
         {!detailed && genres && genres.length > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1">
             {genres.slice(0, 3).map((genre) => (

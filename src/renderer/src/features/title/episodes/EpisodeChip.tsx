@@ -140,8 +140,8 @@ export function EpisodeChip({
           ) : (
             // The number gives way to a play button under the pointer, in the same spot.
             <span className="relative flex h-9 w-full items-center justify-center">
-              <span className={cn("text-xl font-bold leading-none tabular-nums transition-[opacity,transform] duration-200 group-hover:scale-75 group-hover:opacity-0", isNext || percent > 0 ? "text-accent-text" : watched ? "text-muted" : "text-text")}>{episode.number}</span>
-              {hoverPreview && !picking && <span className="absolute flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-accent text-accent-fg opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:scale-100 group-hover:opacity-100">
+              <span className={cn("text-xl font-bold leading-none tabular-nums transition-[opacity,scale] duration-200 group-hover:scale-75 group-hover:opacity-0", isNext || percent > 0 ? "text-accent-text" : watched ? "text-muted" : "text-text")}>{episode.number}</span>
+              {hoverPreview && !picking && <span className="absolute flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-accent text-accent-fg opacity-0 shadow-lg transition-[opacity,scale] duration-200 group-hover:scale-100 group-hover:opacity-100">
                 <Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={0} />
               </span>}
             </span>

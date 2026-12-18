@@ -65,7 +65,7 @@ function ToggleRow({ icon, label, checked, onChange }: { icon: typeof Gauge; lab
         content box (h-5 minus a 1px border and 2px padding a side = 14px) it lands centered and
         symmetric on its own - same approach as Settings' own Switch. */}
     <span className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/15 p-0.5 transition-colors", checked ? "bg-accent" : "bg-white/15")}>
-      <span className={cn("h-[14px] w-[14px] rounded-full shadow-sm ring-1 ring-black/10 transition-[transform,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
+      <span className={cn("h-[14px] w-[14px] rounded-full shadow-sm ring-1 ring-black/10 transition-[translate,background-color]", checked ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-white")} />
     </span>
   </button>;
 }

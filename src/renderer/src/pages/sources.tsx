@@ -268,7 +268,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t("sources.searchPlaceholder")}
                 placeholder={t("sources.searchPlaceholder")}
-                className={cn("select-text h-10 w-full rounded-xl border border-border bg-surface pl-9 text-sm text-text outline-hidden transition-colors placeholder:text-muted hover:border-text/25 focus:border-accent", query ? "pr-10" : "pr-3")}
+                className={cn("select-text h-10 w-full rounded-xl border border-border bg-app-surface pl-9 text-sm text-text outline-hidden transition-colors placeholder:text-muted hover:border-text/25 focus:border-accent", query ? "pr-10" : "pr-3")}
               />
               {query && (
                 <button

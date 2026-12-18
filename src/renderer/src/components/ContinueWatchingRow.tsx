@@ -168,7 +168,7 @@ export function ContinueWatchingFrameRow({ slots, sourceById }: { slots: Continu
       </div>
     );
   }
-  const buttonClass = "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/60 text-zinc-200 shadow-md backdrop-blur-xs transition-[transform,background-color,border-color,color] hover:scale-110 hover:border-white/20 hover:bg-black/80 hover:text-white active:scale-95";
+  const buttonClass = "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/60 text-zinc-200 shadow-md backdrop-blur-xs transition-[scale,background-color,border-color,color] hover:scale-110 hover:border-white/20 hover:bg-black/80 hover:text-white active:scale-95";
   return (
     <div className="relative" style={{ "--frame-width": visible.length > 3 ? "calc((100% - 48px) / 3.2)" : "calc((100% - 32px) / 3)" } as React.CSSProperties}>
       <div ref={scroller} className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">

@@ -21,7 +21,7 @@ export function PrimaryButton({ children, quiet = false, onClick, className }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold transition-[background-color,color,opacity,transform] duration-300 hover:opacity-90 active:scale-[0.98]",
+        "flex h-11 items-center justify-center rounded-xl px-6 text-sm font-bold transition-[background-color,color,opacity,scale] duration-300 hover:opacity-90 active:scale-[0.98]",
         "mobile:h-13 mobile:w-full mobile:rounded-full mobile:text-[15px] mobile:shadow-[0_10px_30px_rgba(0,0,0,0.5)]",
         quiet ? "border border-border bg-app-popover text-muted" : "bg-accent-solid text-accent-solid-fg",
         className,

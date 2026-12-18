@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
  * having to own the route it points at. The accent glow on hover is the one place this otherwise
  * black-and-white block borrows the app's own colour, instead of staying entirely neutral. */
 export const HERO_ACTION_CLASS =
-  "inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-900 shadow-[0_0_0_0_rgb(var(--color-accent)/0)] transition-[transform,box-shadow] hover:scale-[1.02] hover:shadow-[0_10px_30px_-6px_rgb(var(--color-accent)/0.55)] active:scale-[0.98]";
+  "inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-900 shadow-[0_0_0_0_rgb(var(--color-accent)/0)] transition-[scale,box-shadow] hover:scale-[1.02] hover:shadow-[0_10px_30px_-6px_rgb(var(--color-accent)/0.55)] active:scale-[0.98]";
 
 const HERO_INTERVAL_MS = 7000;
 const HERO_BOTTOM_FADE: React.CSSProperties = {

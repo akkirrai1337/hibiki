@@ -205,7 +205,7 @@ function MobileHeroThumb({ slide, active, index, running, onClick, label }: { sl
     >
       {/* Keep the tap targets in place when the active thumbnail changes size. */}
       <span className={cn(
-        "absolute inset-0 origin-bottom overflow-hidden rounded-lg bg-white/10 transition-[transform,opacity] duration-300 motion-reduce:transition-none",
+        "absolute inset-0 origin-bottom overflow-hidden rounded-lg bg-white/10 transition-[scale,opacity] duration-300 motion-reduce:transition-none",
         active ? "opacity-100" : "scale-[0.81] opacity-55",
       )}>
         {src && <img src={src} onError={onError} decoding="async" alt="" draggable={false} className="h-full w-full object-cover" />}

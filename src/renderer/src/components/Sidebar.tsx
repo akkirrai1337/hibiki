@@ -91,7 +91,7 @@ function SettingsNavButton({ label, icon: Icon }: { label: string; icon: typeof 
 /** The rail's own label: a small pill to the right of the icon, shown on hover/focus. */
 export function RailTooltip({ label }: { label: string }) {
   return (
-    <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-app-popover px-2.5 py-1 text-xs font-medium text-text opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+    <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-app-popover px-2.5 py-1 text-xs font-medium text-text opacity-0 shadow-lg transition-[opacity,translate] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
       {label}
     </span>
   );
