@@ -7,7 +7,7 @@ import { isMobile } from "@/lib/mobile";
 import type { AnimeTitle } from "@shared/types";
 
 /** How many genres show before "+N": what fits about one line beside the facts above them. */
-const GENRES_SHOWN = isMobile ? 3 : 6;
+const GENRES_SHOWN = isMobile ? 3 : 5;
 
 /** A genre's chip: quiet beside the buttons below, but no longer taken for one more line of facts. */
 const CHIP = "inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold transition-colors mobile:h-8";
