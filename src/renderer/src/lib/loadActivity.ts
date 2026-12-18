@@ -44,7 +44,13 @@ export function createLoadActivity(): LoadActivity {
           super.load(context, config, {
             ...callbacks,
             onSuccess: (...args) => { settle(this); callbacks.onSuccess(...args); },
-            onError: (...args) => { settle(this); callbacks.onError(...args); },
+            // An error answer's body (the stream proxy's 502 text) is not the stream: counted, a dead
+            // server read as a slow one and was waited for a whole minute.
+            onError: (...args) => {
+              if (args[0].code >= 400) running.delete(this);
+              else settle(this);
+              callbacks.onError(...args);
+            },
             onTimeout: (...args) => { settle(this); callbacks.onTimeout(...args); },
             ...(callbacks.onAbort ? { onAbort: (...args: Parameters<NonNullable<typeof callbacks.onAbort>>) => { settle(this); callbacks.onAbort!(...args); } } : {}),
           });

@@ -41,6 +41,19 @@ describe("createLoadActivity", () => {
     expect(activity.bytes()).toBe(150);
   });
 
+  it("does not count an error answer's body, but keeps what a broken connection brought", () => {
+    const activity = createLoadActivity();
+    const Loader = activity.hlsLoader(FakeLoader as never);
+    const refused = start(Loader);
+    refused.stats.loaded = 54;
+    refused.callbacks!.onError({ code: 502, text: "Bad Gateway" }, {} as LoaderContext, null, refused.stats as never);
+    expect(activity.bytes()).toBe(0);
+    const broken = start(Loader);
+    broken.stats.loaded = 900;
+    broken.callbacks!.onError({ code: 0, text: "" }, {} as LoaderContext, null, broken.stats as never);
+    expect(activity.bytes()).toBe(900);
+  });
+
   it("counts progress reported from outside hls.js", () => {
     const activity = createLoadActivity();
     activity.mark();

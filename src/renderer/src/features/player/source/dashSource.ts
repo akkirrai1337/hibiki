@@ -110,10 +110,11 @@ export async function startDashSource(ctx: SourceContext): Promise<void> {
   dash.on(DashMediaPlayer.events.STREAM_INITIALIZED, () => dashErrors.initialized());
   dash.on(DashMediaPlayer.events.ERROR, (e) => {
     log.error("player:dash", "dash.js error:", e);
-    // Nothing in the manifest is playable: dash.js gives up on its own, so waiting for more
-    // errors (or the startup timeout) would only keep the spinner turning.
+    // Nothing in the manifest is playable, or it is not a manifest at all: dash.js gives up on its
+    // own, so waiting for more errors (or the startup timeout) would only keep the spinner turning.
     const code = typeof e.error === "object" && e.error ? e.error.code : undefined;
-    if (dashErrors.error(code === DashMediaPlayer.errors.MANIFEST_ERROR_ID_NOSTREAMS_CODE)) {
+    const { MANIFEST_ERROR_ID_NOSTREAMS_CODE, MANIFEST_LOADER_PARSING_FAILURE_ERROR_CODE } = DashMediaPlayer.errors;
+    if (dashErrors.error(code === MANIFEST_ERROR_ID_NOSTREAMS_CODE || code === MANIFEST_LOADER_PARSING_FAILURE_ERROR_CODE)) {
       const detail = typeof e.error === "object" && e.error ? e.error.message : e.error;
       const reason = detail || "playback failed";
       if (!reportPlaybackFailure(link, reason)) setPlaybackError(reason);

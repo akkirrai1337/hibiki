@@ -206,13 +206,16 @@ export function pickPlaybackFallback(
   failed: PlayerLink,
   excludedUrls: ReadonlySet<string>,
 ): PlayerLink | undefined {
+  // Every provider that failed this episode, not only the last one: with two of them down, the choice
+  // went back to the first one's lower quality before a third player was ever tried.
   const failedProvider = linkProvider(failed.url);
+  const failedProviders = new Set([failed.url, ...excludedUrls].map(linkProvider));
   return links
     .filter((link) => link.url !== failed.url && !excludedUrls.has(link.url))
     .map((link, index) => {
       const provider = linkProvider(link.url);
       const score =
-        (provider && failedProvider && provider !== failedProvider ? 100 : 0) +
+        (provider && failedProvider && !failedProviders.has(provider) ? 100 : 0) +
         (link.translation === failed.translation ? 20 : 0) +
         (link.playerName === failed.playerName ? 10 : 0) +
         (link.type !== "EMBED" ? 5 : 0) +

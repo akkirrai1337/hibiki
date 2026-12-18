@@ -23,7 +23,7 @@ const fake = vi.hoisted(() => {
   }
   const MediaPlayer = () => ({ create: () => new FakeDash() });
   MediaPlayer.events = { STREAM_INITIALIZED: "streamInitialized", ERROR: "error" };
-  MediaPlayer.errors = { MANIFEST_ERROR_ID_NOSTREAMS_CODE: 25 };
+  MediaPlayer.errors = { MANIFEST_ERROR_ID_NOSTREAMS_CODE: 25, MANIFEST_LOADER_PARSING_FAILURE_ERROR_CODE: 10 };
   return { FakeDash, MediaPlayer };
 });
 const { FakeDash } = fake;
@@ -254,6 +254,13 @@ describe("errors", () => {
     const { dash, ctx } = await start();
     dash.emit("error", dashError(25, "No streams to play"));
     expect(ctx.setPlaybackError).toHaveBeenCalledWith("No streams to play");
+    expect(dash.destroy).toHaveBeenCalled();
+  });
+
+  it("a manifest that cannot be read gives up at once", async () => {
+    const { dash, ctx } = await start();
+    dash.emit("error", dashError(10, "parsing failed"));
+    expect(ctx.reportPlaybackFailure).toHaveBeenCalledWith(link, "parsing failed");
     expect(dash.destroy).toHaveBeenCalled();
   });
 

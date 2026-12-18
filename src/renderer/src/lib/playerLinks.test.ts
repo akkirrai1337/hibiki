@@ -48,6 +48,17 @@ describe("pickPlaybackFallback", () => {
     expect(pickPlaybackFallback([failed, sameCdn480, sameCdn360], failed, new Set([failed.url]))).toBe(sameCdn480);
   });
 
+  it("tries a player not tried yet before another quality of one that already failed", () => {
+    const kodik = link({ url: "https://cloud2.solodcdn.com/a/720.m3u8", quality: "720p", playerName: "Kodik", translation: "Dub" });
+    const kodikLower = link({ url: "https://cloud2.solodcdn.com/a/480.m3u8", quality: "480p", playerName: "Kodik", translation: "Dub" });
+    const aksor = link({ url: "https://old.tut-video.net/1080.mpd", type: "DIRECT_DASH", playerName: "Aksor", translation: "Dub" });
+    const untried = link({ url: "https://cvh.test/embed", type: "EMBED", playerName: "CVH", translation: "Dub" });
+    const list = [kodik, kodikLower, aksor, untried];
+
+    expect(pickPlaybackFallback(list, aksor, new Set([kodik.url, aksor.url]))).toBe(untried);
+    expect(pickPlaybackFallback(list, untried, new Set([kodik.url, aksor.url, untried.url]))).toBe(kodikLower);
+  });
+
   it("never returns a URL that already failed", () => {
     const failed = link({ url: "https://edge-a.test/720.m3u8" });
     const previouslyFailed = link({ url: "https://edge-b.test/480.m3u8" });
