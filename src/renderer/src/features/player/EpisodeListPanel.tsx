@@ -27,6 +27,8 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
   const listRef = useRef<HTMLDivElement>(null);
   // A picture column only when the source gives pictures at all; then every row keeps the slot.
   const withPreviews = episodes.some((episode) => episode.previewUrl);
+  // Nothing known about any episode but its name: one line a row, its status at the end of it.
+  const compact = !withPreviews && !episodes.some((episode) => episode.airedAt || episode.filler);
   // Opens already scrolled to wherever you actually are, not the top of a list that can run into
   // the hundreds - this mounts fresh every time the panel opens, so there's no stale scroll
   // position to carry over. useLayoutEffect, so it happens before the first paint, not as a jump.
@@ -57,6 +59,7 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
             current={episode.id === currentEpisodeId}
             progress={progress.get(episode.id)}
             withPreview={withPreviews}
+            compact={compact}
             onSelect={onSelect}
             t={t}
           />
@@ -66,11 +69,12 @@ export const EpisodeListPanel = memo(function EpisodeListPanel({ episodes, curre
   </div>;
 });
 
-function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
+function EpisodeRow({ episode, current, progress, withPreview, compact, onSelect, t }: {
   episode: Episode;
   current: boolean;
   progress: WatchProgress | undefined;
   withPreview: boolean;
+  compact: boolean;
   onSelect: (episodeId: string) => void;
   t: TFunction;
 }) {
@@ -90,7 +94,8 @@ function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
       data-selected={current}
       onClick={() => onSelect(episode.id)}
       className={cn(
-        "relative flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left transition-colors mobile:h-16",
+        "relative flex w-full items-center gap-3 rounded-xl px-3.5 text-left transition-colors",
+        compact ? "h-11 mobile:h-12" : "h-14 mobile:h-16",
         current ? "bg-white/9" : "hover:bg-white/6 active:bg-white/8",
       )}
     >
@@ -101,21 +106,21 @@ function EpisodeRow({ episode, current, progress, withPreview, onSelect, t }: {
           {percent >= 1 && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black/50"><span className="block h-full bg-accent" style={{ width: `${percent}%` }} /></span>}
         </span>
       )}
-      <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className={cn("flex min-w-0 flex-1", compact ? "items-center justify-between gap-3" : "flex-col gap-0.5")}>
         <span className={cn("truncate text-sm font-medium mobile:text-[15px]", current ? "text-white" : watched ? "text-white/45" : "text-zinc-100")}>{name}</span>
-        <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/45 mobile:text-[13px]">
+        <span className={cn("flex min-w-0 items-center gap-1.5 text-xs text-white/45 mobile:text-[13px]", compact && "shrink-0")}>
           {watched && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />}
           {status && <span className={cn("shrink-0", current && "font-semibold text-accent-text")}>{status}</span>}
+          {/* Started and not finished: how far, beside the status when there is no picture to carry it. */}
+          {!withPreview && percent >= 1 && (
+            <span className="h-[3px] w-12 shrink-0 overflow-hidden rounded-full bg-white/12">
+              <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+            </span>
+          )}
           {status && aired && <span aria-hidden="true">·</span>}
           {aired && <span className="truncate">{aired}</span>}
           {episode.filler && <span className="shrink-0 rounded px-1.5 py-px text-[11px] font-semibold text-amber-300/90 ring-1 ring-inset ring-amber-300/30">{t("detail.filler")}</span>}
         </span>
-        {/* Started and not finished: how far, under the text when there is no picture to carry it. */}
-        {!withPreview && percent >= 1 && (
-          <span className="absolute -bottom-1.5 left-0 h-[3px] w-24 overflow-hidden rounded-full bg-white/12">
-            <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
-          </span>
-        )}
       </span>
     </button>
   );
