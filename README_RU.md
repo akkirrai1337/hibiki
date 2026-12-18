@@ -55,6 +55,13 @@
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Каталог — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-profile.jpg" alt="Профиль — Android" width="250"/></td>
+  </tr>
+</table>
+
 </div>
 
 ### 📥 Установка

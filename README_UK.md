@@ -30,7 +30,7 @@
 
 ### 🖼️ Скріншоти
 
-На скріншотах інтерфейс російською.
+На частині скріншотів інтерфейс російською.
 
 <div align="center">
 
@@ -54,6 +54,13 @@
     <td><img src="./docs/screenshots/android-home.jpg" alt="Головна — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Сторінка тайтла — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-library.jpg" alt="Бібліотека — Android" width="250"/></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Каталог — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-profile.jpg" alt="Профіль — Android" width="250"/></td>
   </tr>
 </table>
 

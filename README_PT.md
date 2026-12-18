@@ -30,7 +30,7 @@
 
 ### 🖼️ Capturas de tela
 
-As capturas mostram a interface em russo.
+Algumas capturas mostram a interface em russo.
 
 <div align="center">
 
@@ -54,6 +54,13 @@ As capturas mostram a interface em russo.
     <td><img src="./docs/screenshots/android-home.jpg" alt="Início — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Página do título — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-library.jpg" alt="Biblioteca — Android" width="250"/></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Catálogo — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-profile.jpg" alt="Perfil — Android" width="250"/></td>
   </tr>
 </table>
 

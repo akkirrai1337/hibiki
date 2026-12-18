@@ -30,7 +30,7 @@
 
 ### 🖼️ Screenshots
 
-The screenshots show the Russian interface.
+Some of the screenshots show the Russian interface.
 
 <div align="center">
 
@@ -54,6 +54,13 @@ The screenshots show the Russian interface.
     <td><img src="./docs/screenshots/android-home.jpg" alt="Home screen — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Title page — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-library.jpg" alt="Library — Android" width="250"/></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Catalog — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-profile.jpg" alt="Profile — Android" width="250"/></td>
   </tr>
 </table>
 

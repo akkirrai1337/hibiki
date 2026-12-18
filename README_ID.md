@@ -30,7 +30,7 @@
 
 ### 🖼️ Tangkapan layar
 
-Tangkapan layar menampilkan antarmuka berbahasa Rusia.
+Beberapa tangkapan layar menampilkan antarmuka berbahasa Rusia.
 
 <div align="center">
 
@@ -54,6 +54,13 @@ Tangkapan layar menampilkan antarmuka berbahasa Rusia.
     <td><img src="./docs/screenshots/android-home.jpg" alt="Beranda — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Halaman judul — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-library.jpg" alt="Pustaka — Android" width="250"/></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Katalog — Android" width="250"/></td>
+    <td><img src="./docs/screenshots/android-profile.jpg" alt="Profil — Android" width="250"/></td>
   </tr>
 </table>
 
