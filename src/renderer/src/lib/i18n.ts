@@ -3,6 +3,9 @@ import { initReactI18next } from "react-i18next";
 import ru from "@/locales/ru.json";
 import en from "@/locales/en.json";
 import uk from "@/locales/uk.json";
+import es from "@/locales/es.json";
+import pt from "@/locales/pt.json";
+import id from "@/locales/id.json";
 
 /**
  * Every language of the interface, in the order the settings list them. Adding one is its JSON file
@@ -12,6 +15,9 @@ export const LOCALES = [
   { code: "ru", nativeName: "Русский", messages: ru },
   { code: "en", nativeName: "English", messages: en },
   { code: "uk", nativeName: "Українська", messages: uk },
+  { code: "es", nativeName: "Español", messages: es },
+  { code: "pt", nativeName: "Português (Brasil)", messages: pt },
+  { code: "id", nativeName: "Bahasa Indonesia", messages: id },
 ] as const;
 export type Locale = (typeof LOCALES)[number]["code"];
 
@@ -32,7 +38,8 @@ function detectInitialLocale(): Locale {
 i18n.use(initReactI18next).init({
   resources: Object.fromEntries(LOCALES.map(({ code, messages }) => [code, { translation: messages }])),
   lng: detectInitialLocale(),
-  fallbackLng: "ru",
+  // A string a translation lacks comes from the language its readers are likelier to know.
+  fallbackLng: { en: ["ru"], uk: ["ru"], default: ["en"] },
   interpolation: { escapeValue: false },
 });
 
