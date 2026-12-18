@@ -6,6 +6,7 @@ import { logger } from "../logger";
 import { recommendationsForSource } from "../recommendations/forSource";
 import { skipTimesFor } from "../skipTimes";
 import { titleLogoFor } from "../titleLogo";
+import { titleSupplements } from "../titleSupplements";
 import { cacheAnime, cachePlaybackGroups, getCachedAnime, getCachedAnimeMany, getCachedPlaybackGroups, getCachedPlaybackGroupsEntry } from "../offlineCache";
 import { syncWatchHistory } from "../watchHistory";
 import { forCache, mergeKnownExtras, withExtras } from "../titleParts";
@@ -74,6 +75,7 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
     // is not there yet: then the page's own request for it, still in flight, is shared instead of asking twice.
     titleLogo: (sourceId, animeId) =>
       titleLogoFor(sourceId, animeId, async () => (await getCachedAnime(sourceId, animeId)) ?? (await runtime.getTitleCore(sourceId, animeId).catch(() => null))),
+    titleSupplements: (sourceId, animeId) => titleSupplements(sourceId, animeId),
     cachedPlaybackGroups: (sourceId, titleId) => getCachedPlaybackGroupsEntry(sourceId, titleId),
 
     // Lazily where the source can: a season listed `pending` keeps the episodes cached for it, so the

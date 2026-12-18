@@ -1,3 +1,4 @@
+import type { TitleSupplement } from "@shared/mergeTitle";
 import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { IPC } from "@shared/ipc";
 import type { HibikiApi, LogEntry } from "@shared/hibikiApi";
@@ -107,6 +108,8 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.sourceSkipTimes, sourceId, animeId, episodeNumber, durationMs, knownMalId),
     titleLogo: (sourceId: string, animeId: string): Promise<TitleLogo | null> =>
       ipcRenderer.invoke(IPC.sourceTitleLogo, sourceId, animeId),
+    titleSupplements: (sourceId: string, animeId: string): Promise<TitleSupplement[]> =>
+      ipcRenderer.invoke(IPC.sourceTitleSupplements, sourceId, animeId),
     filterCatalog: (sourceId: string): Promise<SearchFilterCatalog> =>
       ipcRenderer.invoke(IPC.sourceFilterCatalog, sourceId),
     recommendations: (sourceId: string, sort?: string): Promise<SourceRecommendations> =>

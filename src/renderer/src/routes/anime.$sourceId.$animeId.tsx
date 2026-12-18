@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { useUiStore } from "@/stores/uiStore";
 import { useTitleLogo } from "@/lib/titleLogo";
+import { useFilledTitle } from "@/lib/titleSupplements";
 import { usePosterTint } from "@/lib/posterTint";
 import type { Episode, LibraryCategory } from "@shared/types";
 import { resolveContinue } from "@/features/title/continue";
@@ -104,6 +105,8 @@ function AnimeDetailPage() {
   );
   useTitleExtras(sourceId, animeId, anime);
   const titleArt = useTitleLogo(sourceId, animeId, isMobile || !!anime);
+  // For showing only: what goes to the library below is `anime`, the source's own.
+  const shown = useFilledTitle(sourceId, animeId, anime, `${animeQuery.dataUpdatedAt}/${titleArt.pending}`);
   // The desktop page takes a little of its poster's colour. A flat one: the poster itself, blurred, came
   // out as muddy blotches under the episodes.
   const tint = usePosterTint(isMobile || backgroundTheme ? null : anime?.posterUrl);
@@ -223,7 +226,7 @@ function AnimeDetailPage() {
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
-      <Overview anime={anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
+      <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
       <EpisodesSection
         restoreScroll={!deferComments}
         sourceId={sourceId}
