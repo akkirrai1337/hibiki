@@ -1,4 +1,4 @@
-// What a change here means for the account's entry on a tracker - the decisions tracker.ts acts on,
+// What a change here means for the account's entry on a tracker - the decisions liveSync.ts acts on,
 // kept pure so the rules that protect someone's account are tested on their own.
 import type { LibraryCategory, TrackerStatus } from "@shared/types";
 

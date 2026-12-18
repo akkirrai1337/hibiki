@@ -1,21 +1,21 @@
 import { cardDetails } from "../tracking/mediaCache";
 // The `window.hibiki.tracking` part both hosts share. The tracker id is in every call.
 //
-// AniList is the live tracker: titles are linked and the library mirrored to it (tracking/tracker.ts).
-// Shikimori and MyAnimeList, for now, are lists to look at, edit entry by entry and import from;
-// linking and mirroring stay AniList's until they are built for the others.
+// Linking titles and mirroring the library work the same for all three (tracking/liveSync.ts). AniList
+// alone has its own sign-in, its favourites and its import (tracking/tracker.ts); Shikimori and
+// MyAnimeList share theirs (tracking/oauth.ts, tracking/import.ts).
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import type { TrackerEntryChange, TrackerId, TrackerLink, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { AniListAuthError } from "../tracking/anilist";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
 import { importFile, importTracker, watchTarget } from "../tracking/import";
 import { dropListCache, isFresh, listGeneration, readListCache, recordEntryWrite, writeListCache } from "../tracking/listCache";
 import { withEntryLock } from "../tracking/entryLock";
-import { clampScore, type TrackerLibraryItem, type TrackerProvider } from "../tracking/provider";
+import { clampScore, type TrackerLibraryItem, type TrackerProvider, type TrackerService } from "../tracking/provider";
+import { aniListService } from "../tracking/providers/anilist";
 import { myAnimeListProvider } from "../tracking/providers/myanimelist";
 import { shikimoriProvider } from "../tracking/providers/shikimori";
 import * as live from "../tracking/liveSync";
@@ -37,9 +37,14 @@ function codeFlow(tracker: TrackerId): TrackerProvider {
   return provider;
 }
 
-/** Linking and mirroring exist for AniList only. */
+/** Any of the three, for what they all do alike. */
+function serviceOf(tracker: TrackerId): TrackerService {
+  return tracker === "anilist" ? aniListService : codeFlow(tracker);
+}
+
+/** Favourites and taking a title off the list exist for AniList only. */
 function anilistOnly(tracker: TrackerId): void {
-  if (tracker !== "anilist") throw new Error(`Linking titles to ${tracker} is not available`);
+  if (tracker !== "anilist") throw new Error(`Not available for ${tracker}`);
 }
 
 // --- lists -------------------------------------------------------------------------------------
@@ -90,7 +95,7 @@ async function signedInUser(tracker: TrackerId): Promise<number | null> {
  * sign in again.
  */
 async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEntry[]> {
-  if (tracker !== "anilist") codeFlow(tracker);
+  serviceOf(tracker);
   const epoch = sessionEpoch(tracker);
   const userId = await signedInUser(tracker);
   if (userId == null) return [];
@@ -114,7 +119,7 @@ async function list(tracker: TrackerId, refresh = false): Promise<TrackerListEnt
     })
     .catch((error: unknown) => {
       if (epoch !== sessionEpoch(tracker)) return [];
-      const refused = error instanceof oauth.TrackerSignedOutError || error instanceof AniListAuthError;
+      const refused = error instanceof oauth.TrackerSignedOutError;
       if (!refresh && !refused && cached && cached.userId === userId && listGeneration(tracker) === generation) {
         logger.warn("tracking", `${tracker} list not refreshed, the stored one is shown: ${error instanceof Error ? error.message : String(error)}`);
         return cached.entries;
@@ -137,8 +142,7 @@ async function listChanged(tracker: TrackerId): Promise<void> {
 }
 
 async function media(tracker: TrackerId, mediaId: number, view: "summary" | "card"): Promise<TrackerMediaDetails> {
-  if (tracker === "anilist") return anilist.mediaDetails(mediaId);
-  const provider = codeFlow(tracker);
+  const provider = serviceOf(tracker);
   return oauth.withToken(tracker, provider, (token) => provider.media(token, mediaId, view));
 }
 
@@ -159,8 +163,7 @@ function cleanChange(change: TrackerEntryChange): TrackerEntryChange {
 }
 
 async function liveProgress(tracker: TrackerId, mediaId: number) {
-  if (tracker === "anilist") return anilist.currentEntry(mediaId);
-  const provider = codeFlow(tracker);
+  const provider = serviceOf(tracker);
   return oauth.withToken(tracker, provider, (token, user) => provider.syncEntry
     ? provider.syncEntry(token, user, mediaId)
     : provider.entry(token, user, mediaId));
@@ -194,13 +197,9 @@ async function saveEntry(tracker: TrackerId, mediaId: number, change: TrackerEnt
       if (link && await live.linkedMediaId(tracker, link.sourceId, link.animeId) !== mediaId) throw new Error("Tracker link changed");
       check();
       clean = cleanChange({ ...change, progress });
-      if (tracker === "anilist") {
-        await anilist.updateEntry(mediaId, clean);
-      } else {
-        const provider = codeFlow(tracker);
-        await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
-        logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
-      }
+      const provider = serviceOf(tracker);
+      await oauth.withToken(tracker, provider, (token, viewerId) => provider.save(token, viewerId, mediaId, clean));
+      logger.info("tracking", `${provider.name} ${mediaId} edited by hand: ${JSON.stringify(clean)}`);
     } catch (error) {
       // Even a failed write may have gone through before the answer was lost: the list is read again.
       await listChanged(tracker);
@@ -235,9 +234,7 @@ async function getLink(tracker: TrackerId, sourceId: string, animeId: string, fi
   const key = JSON.stringify([tracker, epoch, user, generation, sourceId, animeId, find]);
   let task = refreshingLinks.get(key);
   if (!task) {
-    const read = tracker === "anilist" ? anilist.getLink(sourceId, animeId, find)
-      : live.getLink(codeFlow(tracker), sourceId, animeId, find);
-    task = read.then(async (link) => {
+    task = live.getLink(serviceOf(tracker), sourceId, animeId, find).then(async (link) => {
       if (epoch !== sessionEpoch(tracker)) return null;
       if (link && generation === listGeneration(tracker)) {
         await writeMetadata(scope, String(link.media.id), link, 15 * 60_000, String(user));
@@ -284,8 +281,7 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
       await dropListCache(tracker);
     },
     signOut: async (tracker) => {
-      if (tracker === "anilist") await anilist.signOut();
-      else await oauth.signOut(tracker, codeFlow(tracker));
+      await oauth.signOut(tracker, serviceOf(tracker));
       await listChanged(tracker);
     },
     list,
@@ -299,9 +295,8 @@ export function createTrackingApi(runtime: anilist.ImportRuntime): TrackingApi {
       await live.confirmLink(tracker, sourceId, animeId);
       return getLink(tracker, sourceId, animeId, true);
     },
-    search: async (tracker, query) => (tracker === "anilist" ? anilist.search(query) : live.search(codeFlow(tracker), query)),
-    setLink: async (tracker, sourceId, animeId, mediaId) =>
-      tracker === "anilist" ? anilist.setLink(sourceId, animeId, mediaId) : live.setLink(codeFlow(tracker), sourceId, animeId, mediaId),
+    search: async (tracker, query) => live.search(serviceOf(tracker), query),
+    setLink: async (tracker, sourceId, animeId, mediaId) => live.setLink(serviceOf(tracker), sourceId, animeId, mediaId),
     setSync: async (tracker, on) => {
       await updateSession(tracker, { syncOff: !on });
       logger.info("tracking", `${tracker} syncing turned ${on ? "on" : "off"}`);

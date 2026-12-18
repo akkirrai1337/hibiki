@@ -1,3 +1,6 @@
+// withToken and what stands behind it keep every tracker's sign-in, AniList's too (which has no
+// refresh token: once refused or run out, it asks to sign in again).
+//
 // Signing in to a tracker whose OAuth is the authorization code flow (Shikimori, MyAnimeList), and
 // keeping the token good afterwards. The provider knows the URLs and the shape of the token calls;
 // this is the part they share.
@@ -13,7 +16,7 @@ import type { TrackerAccount, TrackerId } from "@shared/types";
 import { IPC } from "@shared/ipc";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { TrackerAuthError, type TrackerProvider } from "./provider";
+import { TrackerAuthError, type TrackerProvider, type TrackerService } from "./provider";
 import { loadSession, newSessionEpoch, saveSession, sessionEpoch, updateSession, type TrackerSession } from "./session";
 
 /** A redirect arriving later than this after the sign-in began is refused. */
@@ -23,7 +26,7 @@ const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 /** Signed out, or signed in but refused: what the account card shows. */
 export class TrackerSignedOutError extends Error {
-  constructor(provider: TrackerProvider) {
+  constructor(provider: TrackerService) {
     super(`Not signed in to ${provider.name}`);
     this.name = "TrackerSignedOutError";
   }
@@ -134,7 +137,7 @@ export async function completeSignIn(tracker: TrackerId, provider: TrackerProvid
 
 /** The account is kept on screen, asking to sign in again - unless the refusal was of a sign-in that
  * has been replaced since (`epoch`), which says nothing about the one now. */
-export async function markSignInNeeded(tracker: TrackerId, provider: TrackerProvider, epoch = sessionEpoch(tracker)): Promise<void> {
+export async function markSignInNeeded(tracker: TrackerId, provider: TrackerService, epoch = sessionEpoch(tracker)): Promise<void> {
   if (epoch !== sessionEpoch(tracker)) return;
   const session = await loadSession(tracker);
   if (session.needsSignIn || !session.accessToken) return;
@@ -151,13 +154,13 @@ const refreshing = new Map<TrackerId, { epoch: number; run: Promise<string> }>()
  * timeout, the service down - is thrown as it is and leaves the session alone, so the next request
  * simply tries again. Signed in or out meanwhile, the answer is thrown away.
  */
-function refresh(tracker: TrackerId, provider: TrackerProvider, epoch: number): Promise<string> {
+function refresh(tracker: TrackerId, provider: TrackerService, epoch: number): Promise<string> {
   const running = refreshing.get(tracker);
   if (running && running.epoch === epoch) return running.run;
   const run = (async () => {
     if (epoch !== sessionEpoch(tracker)) throw new TrackerSignedOutError(provider);
     const session = await loadSession(tracker);
-    if (!session.refreshToken) {
+    if (!session.refreshToken || !provider.refreshTokens) {
       await markSignInNeeded(tracker, provider, epoch);
       throw new TrackerSignedOutError(provider);
     }
@@ -203,13 +206,15 @@ async function usableSession(tracker: TrackerId): Promise<(TrackerSession & { ac
  * usable sign-in. A token refused mid-way is refreshed once and the work retried, since a token can
  * be revoked before its stated expiry; a second refusal signs the account out.
  */
-export async function withToken<T>(tracker: TrackerId, provider: TrackerProvider, work: (token: string, viewerId: number) => Promise<T>): Promise<T> {
+export async function withToken<T>(tracker: TrackerId, provider: TrackerService, work: (token: string, viewerId: number) => Promise<T>): Promise<T> {
   // The sign-in this work belongs to: its token and its account, and never another's.
   const epoch = sessionEpoch(tracker);
   const session = await usableSession(tracker);
   if (!session) throw new TrackerSignedOutError(provider);
   const viewerId = session.user.id;
-  const token = session.expiresAt != null && session.expiresAt - REFRESH_MARGIN_MS <= Date.now()
+  // A token nothing can renew (AniList's) is used until it runs out.
+  const margin = provider.refreshTokens ? REFRESH_MARGIN_MS : 0;
+  const token = session.expiresAt != null && session.expiresAt - margin <= Date.now()
     ? await refresh(tracker, provider, epoch)
     : session.accessToken;
   try {
@@ -219,7 +224,7 @@ export async function withToken<T>(tracker: TrackerId, provider: TrackerProvider
     // Signed in again (maybe as someone else) or out while this ran: the retry would go out under
     // another sign-in than the one this work was meant for.
     if (epoch !== sessionEpoch(tracker)) throw new TrackerSignedOutError(provider);
-    logger.warn("tracking", `${provider.name} refused the token; refreshing once`);
+    logger.warn("tracking", `${provider.name} refused the token${provider.refreshTokens ? "; refreshing once" : ""}`);
     const fresh = await refresh(tracker, provider, epoch);
     try {
       return await work(fresh, viewerId);
@@ -247,7 +252,7 @@ export async function getAccount(tracker: TrackerId, provider: TrackerProvider):
   };
 }
 
-export async function signOut(tracker: TrackerId, provider: TrackerProvider): Promise<void> {
+export async function signOut(tracker: TrackerId, provider: TrackerService): Promise<void> {
   newSessionEpoch(tracker);
   await saveSession(tracker, { syncOff: (await loadSession(tracker)).syncOff });
   logger.info("tracking", `${provider.name} signed out`);

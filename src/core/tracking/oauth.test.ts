@@ -28,6 +28,7 @@ function provider(overrides: Partial<TrackerProvider> = {}): TrackerProvider {
   return {
     id: "mal",
     name: "MyAnimeList",
+    idsAreMal: true,
     redirectUri: "hibiki://mal-auth",
     configured: () => true,
     authorizeUrl: () => "https://example.test/authorize",

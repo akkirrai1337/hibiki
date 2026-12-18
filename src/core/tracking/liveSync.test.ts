@@ -65,6 +65,7 @@ function fakeProvider(entry: TrackerEntry | null = null) {
   const provider: TrackerProvider = {
     id: "mal",
     name: "MyAnimeList",
+    idsAreMal: true,
     redirectUri: "hibiki://mal-auth",
     configured: () => true,
     authorizeUrl: () => "",

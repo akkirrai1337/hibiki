@@ -4,10 +4,9 @@ import { installPlatform } from "../platform";
 import type { PendingPush } from "./pendingSync";
 
 const live = vi.hoisted(() => ({ onLibraryChanged: vi.fn(), onEpisodeWatched: vi.fn() }));
-const anilist = vi.hoisted(() => ({ onLibraryChanged: vi.fn(), onEpisodeWatched: vi.fn() }));
 const pending = vi.hoisted(() => ({ pushDone: vi.fn(async () => undefined), retry: null as null | ((item: PendingPush) => void) }));
 vi.mock("./liveSync", () => live);
-vi.mock("./tracker", () => anilist);
+vi.mock("./providers/anilist", () => ({ aniListService: { id: "anilist", configured: () => true } }));
 vi.mock("./providers/myanimelist", () => ({ myAnimeListProvider: { id: "mal", configured: () => true } }));
 vi.mock("./providers/shikimori", () => ({ shikimoriProvider: { id: "shikimori", configured: () => false } }));
 vi.mock("./pendingSync", () => ({
@@ -47,12 +46,12 @@ describe("a push made again", () => {
     expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "mal" }), "src", "1");
   });
 
-  it("goes to AniList's own sync for AniList", async () => {
+  it("goes to AniList the same way", async () => {
     pending.retry!(item("anilist", "dropped"));
     pending.retry!(item("anilist", null));
     await settle();
-    expect(anilist.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ category: "dropped" }));
-    expect(anilist.onEpisodeWatched).toHaveBeenCalledWith("src", "1");
+    expect(live.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), expect.objectContaining({ category: "dropped" }));
+    expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), "src", "1");
   });
 
   it("forgets a push to a service this build has no key for", async () => {

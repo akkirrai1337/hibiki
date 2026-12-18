@@ -237,6 +237,7 @@ async function allRates(token: string, viewerId: number): Promise<ShikimoriRate[
 export const shikimoriProvider: TrackerProvider = {
   id: "shikimori",
   name: "Shikimori",
+  idsAreMal: true,
   redirectUri: SHIKIMORI_REDIRECT,
   configured: () => clientId() !== "" && clientSecret() !== "",
 

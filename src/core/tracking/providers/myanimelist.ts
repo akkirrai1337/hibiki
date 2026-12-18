@@ -151,6 +151,7 @@ function entryOf(status: MalListStatus): TrackerEntry {
 export const myAnimeListProvider: TrackerProvider = {
   id: "mal",
   name: "MyAnimeList",
+  idsAreMal: true,
   redirectUri: MAL_REDIRECT,
   configured: () => clientId() !== "",
 

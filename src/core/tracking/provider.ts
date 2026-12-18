@@ -1,11 +1,11 @@
-// What the shared tracking code asks of a list service that signs in with the OAuth authorization
-// code flow (Shikimori, MyAnimeList): the sign-in itself, one title's details, writes to the
-// account's entry, and the account's whole list. AniList stays in anilist.ts/tracker.ts - its
-// sign-in is the implicit grant and it also does the live library mirroring.
+// What the shared tracking code asks of a list service. TrackerService is what keeping an account in
+// step with the library needs (liveSync.ts) - all three services have it. TrackerProvider adds the
+// OAuth authorization code flow and the account's whole list, for Shikimori and MyAnimeList; AniList
+// signs in with the implicit grant and reads its list with favourites, both in tracker.ts.
 //
 // Transport and field mapping stay inside each provider (providers/*.ts). The renderer never sees a
 // provider: it goes through the IPC API, which carries a TrackerId on every call.
-import type { TrackerEntryChange, TrackerId, TrackerMediaDetails, TrackerStatus } from "@shared/types";
+import type { AnimeTitle, TrackerEntryChange, TrackerId, TrackerMediaDetails, TrackerStatus } from "@shared/types";
 
 /** What a sign-in or a refresh leaves behind. `expiresAt` is epoch ms, null when the service does
  * not say. */
@@ -58,15 +58,43 @@ export class TrackerNotFoundError extends Error {
   }
 }
 
-export interface TrackerProvider {
+export interface TrackerService {
   readonly id: TrackerId;
   readonly name: string;
+  /** Whether this build can talk to it: has the client credentials its requests need. */
+  configured(): boolean;
 
-  // --- sign-in ---------------------------------------------------------------------------------
+  // --- linking ---------------------------------------------------------------------------------
+  /** Whether its title ids are MyAnimeList's, so a link to another service gives the title here. */
+  readonly idsAreMal: boolean;
+  /** The names it is searched by; every name the app knows when left out. */
+  namesOf?(anime: AnimeTitle): string[];
+
+  // --- titles and the account's entries ----------------------------------------------------------
+  /** Only the open list card needs a synopsis. */
+  media(token: string, mediaId: number, view?: "summary" | "card"): Promise<TrackerMediaDetails>;
+  /** Titles by name, for linking one: its own and the closest few. */
+  search(token: string, query: string, limit: number): Promise<TrackerMediaDetails[]>;
+  /** One title with the account's entry for it (null when it is on no list there). `favourite` only
+   * from a service that has toggleFavourite. */
+  entry(token: string, viewerId: number, mediaId: number): Promise<{ media: TrackerMediaDetails; entry: TrackerEntry | null; favourite?: boolean }>;
+  /** Fresh progress and episode count when the service can fetch both without a full title. */
+  syncEntry?(token: string, viewerId: number, mediaId: number): Promise<{ media: Pick<TrackerMediaDetails, "episodes">; entry: TrackerEntry | null; favourite?: boolean }>;
+  /** Writes only the fields `change` names; creates the entry when the title is not listed yet. */
+  save(token: string, viewerId: number, mediaId: number, change: TrackerEntryChange): Promise<void>;
+  /** Flips the favourite, whatever it is - so the caller reads it first. Left out by a service whose
+   * favourites the app does not keep. */
+  toggleFavourite?(token: string, mediaId: number): Promise<void>;
+
+  // --- keeping the sign-in -----------------------------------------------------------------------
+  /** Left out by a service that hands out no refresh token: a refused token then asks to sign in. */
+  refreshTokens?(refreshToken: string): Promise<TrackerTokens>;
+}
+
+/** A service signed in to with the authorization code flow. */
+export interface TrackerProvider extends TrackerService {
   /** The hibiki:// address the service sends the browser back to (registered with the OAuth app). */
   readonly redirectUri: string;
-  /** Whether this build has the client credentials for it. */
-  configured(): boolean;
   /** `verifier` is the PKCE code verifier; a service without PKCE leaves it out. */
   authorizeUrl(state: string, verifier: string): string;
   /** Null for a link that is not this service's redirect. */
@@ -74,18 +102,6 @@ export interface TrackerProvider {
   exchangeCode(code: string, verifier: string): Promise<TrackerTokens>;
   refreshTokens(refreshToken: string): Promise<TrackerTokens>;
   viewer(token: string): Promise<{ id: number; name: string; avatarUrl: string | null }>;
-
-  // --- the account's list ----------------------------------------------------------------------
-  /** Only the open list card needs a synopsis. */
-  media(token: string, mediaId: number, view?: "summary" | "card"): Promise<TrackerMediaDetails>;
-  /** Titles by name, for linking one: its own and the closest few. */
-  search(token: string, query: string, limit: number): Promise<TrackerMediaDetails[]>;
-  /** One title with the account's entry for it (null when it is on no list there). */
-  entry(token: string, viewerId: number, mediaId: number): Promise<{ media: TrackerMediaDetails; entry: TrackerEntry | null }>;
-  /** Fresh progress and episode count when the service can fetch both without a full title. */
-  syncEntry?(token: string, viewerId: number, mediaId: number): Promise<{ media: Pick<TrackerMediaDetails, "episodes">; entry: TrackerEntry | null }>;
-  /** Writes only the fields `change` names; creates the entry when the title is not listed yet. */
-  save(token: string, viewerId: number, mediaId: number, change: TrackerEntryChange): Promise<void>;
   library(token: string, viewerId: number): Promise<TrackerLibraryItem[]>;
 }
 

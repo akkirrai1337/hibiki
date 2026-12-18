@@ -7,6 +7,7 @@
 import type { TrackerEntryChange, TrackerMedia, TrackerStatus } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
+import { TrackerAuthError } from "./provider";
 
 declare const __ANILIST_CLIENT_ID__: string | undefined;
 
@@ -42,13 +43,6 @@ export function parseAniListRedirect(raw: string): AniListRedirect | null {
 }
 
 /** The account's token was refused: signed out elsewhere, revoked, or a year old. */
-export class AniListAuthError extends Error {
-  constructor(message = "AniList sign-in is no longer valid") {
-    super(message);
-    this.name = "AniListAuthError";
-  }
-}
-
 const STATUS_FROM_ANILIST: Record<string, TrackerStatus> = {
   CURRENT: "watching",
   PLANNING: "planned",
@@ -227,7 +221,10 @@ export function anilistQuery<T>(token: string | null, query: string, variables: 
       const error = parsed?.errors?.[0];
       if (response.status === 401 || error?.status === 401 || /invalid token|unauthorized/i.test(error?.message ?? "")) {
         logger.warn("tracking", `AniList ${operation}: token refused (http ${response.status})`);
-        throw new AniListAuthError();
+        // Asked without an account, it says nothing of any sign-in - and must not look as if it did to
+        // another tracker's push, which asks AniList for a shared id on its way.
+        if (!token) throw new Error("AniList refused the request");
+        throw new TrackerAuthError("AniList sign-in is no longer valid");
       }
       if (error) {
         logger.warn("tracking", `AniList ${operation}: ${error.message ?? "request failed"} (http ${response.status})`);

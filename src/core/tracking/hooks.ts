@@ -7,20 +7,19 @@ import { library } from "../db/schema";
 import { getPlatform } from "../platform";
 import * as live from "./liveSync";
 import { pushDone, startPendingRetries, type PendingPush } from "./pendingSync";
+import type { TrackerService } from "./provider";
+import { aniListService } from "./providers/anilist";
 import { myAnimeListProvider } from "./providers/myanimelist";
 import { shikimoriProvider } from "./providers/shikimori";
-import * as anilist from "./tracker";
 
-const LIVE_PROVIDERS = [myAnimeListProvider, shikimoriProvider];
+const SERVICES: TrackerService[] = [aniListService, myAnimeListProvider, shikimoriProvider];
 
 export function onLibraryChanged(change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }): void {
-  anilist.onLibraryChanged(change);
-  for (const provider of LIVE_PROVIDERS) if (provider.configured()) live.onLibraryChanged(provider, change);
+  for (const provider of SERVICES) if (provider.configured()) live.onLibraryChanged(provider, change);
 }
 
 export function onEpisodeWatched(sourceId: string, animeId: string): void {
-  anilist.onEpisodeWatched(sourceId, animeId);
-  for (const provider of LIVE_PROVIDERS) if (provider.configured()) live.onEpisodeWatched(provider, sourceId, animeId);
+  for (const provider of SERVICES) if (provider.configured()) live.onEpisodeWatched(provider, sourceId, animeId);
 }
 
 /** A push that did not get through, made again: the category only while the library still has it
@@ -33,12 +32,7 @@ async function retry(item: PendingPush): Promise<void> {
     category = null;
   }
   const change = { sourceId: item.sourceId, animeId: item.animeId, anime: null, previous: null, category };
-  if (item.tracker === "anilist") {
-    if (category) anilist.onLibraryChanged(change);
-    else anilist.onEpisodeWatched(item.sourceId, item.animeId);
-    return;
-  }
-  const provider = LIVE_PROVIDERS.find((candidate) => candidate.id === item.tracker);
+  const provider = SERVICES.find((candidate) => candidate.id === item.tracker);
   if (!provider?.configured()) {
     await pushDone(item.tracker, item.sourceId, item.animeId, item.category);
     return;
