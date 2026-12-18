@@ -1,0 +1,421 @@
+[
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Attack on Titan",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": null,
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nEpisodes: 25\nYear: 2013",
+      "genres": [
+        "Action",
+        "Drama",
+        "Fantasy",
+        "Mystery"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.",
+      "episodeCount": 25,
+      "year": 2013
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Tsuihou Sareta Tensei Juukishi wa Game Chishiki de Musou Suru",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "ongoing",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\n(Source: Crunchyroll)\n\nRelease: SUMMER 2026\nType: TV\nTotal Episode Count: 26\n[AniList](https://anilist.co/anime/180136)",
+      "genres": [
+        "Action",
+        "Fantasy"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "GoHands"
+      ],
+      "similarAnime": []
+    },
+    "read": {
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\n(Source: Crunchyroll)\n\n[AniList](https://anilist.co/anime/180136)",
+      "year": 2026,
+      "season": {
+        "name": "summer",
+        "year": 2026
+      },
+      "type": "tv",
+      "episodeCount": 26
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "The Iceblade Sorcerer Shall Rule the World II",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "ongoing",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nEpisodes: 11+ Year: 2026 Score: ?",
+      "genres": [
+        "Action",
+        "Fantasy",
+        "Magic",
+        "Magic School",
+        "Overpowered Main Characters",
+        "School Life",
+        "Based On A Light Novel"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nEpisodes: 11+",
+      "year": 2026
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Sousou no Frieren",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": null,
+      "description": "Also known as: Frieren: Beyond Journey’s End, 葬送のフリーレン\n\nA young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\n\n\n(Source: Crunchyroll)",
+      "genres": [
+        "Adventure",
+        "Drama",
+        "Fantasy"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {}
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Quiztopia",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "completed",
+      "description": "\n\nAlternative Names: \n• Kokumin Kuizu",
+      "genres": [
+        "Drama",
+        "political",
+        "Sci-fi",
+        "Thriller"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "status": "released",
+      "description": "Alternative Names: \n• Kokumin Kuizu"
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Battle Through the Heavens Season 5",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "completed",
+      "description": "The 5th season of Battle Through the Heavens\n\nAlternative name(s): Battle Through the Heavens Season 5, btth Season 5, 斗破苍穹 第5季, dou po cangqiong season 5\nStatus: Completed\nNetwork: Team, Tencent Penguin Pictures\nStudio: Motion Magic\nReleased: Jul 31, 2022\nDuration: 20min\nSeason: 2022\nType: ONA\nFansub: Team\nPosted by: admin\nReleased on: May 27, 2023\nUpdated on: November 22, 2026\n",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Drama",
+        "Fantasy",
+        "funny",
+        "Martial arts",
+        "Monsters",
+        "MY FAVOURITE",
+        "Popular"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "Team",
+        "Motion Magic"
+      ],
+      "similarAnime": []
+    },
+    "read": {
+      "status": "released",
+      "description": "The 5th season of Battle Through the Heavens\n\nNetwork: Team, Tencent Penguin Pictures\nSeason: 2022\nFansub: Team\nPosted by: admin\nReleased on: May 27, 2023\nUpdated on: November 22, 2026",
+      "synonyms": [
+        "Battle Through the Heavens Season 5",
+        "btth Season 5",
+        "斗破苍穹 第5季",
+        "dou po cangqiong season 5"
+      ],
+      "year": 2022,
+      "durationMinutes": 20,
+      "type": "ona"
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Renegade Immortal [Xian Ni] (2023)",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "ongoing",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nAlternative name(s): Renegade Immortal,Xian Ni, 仙逆\nStatus: Ongoing\nNetwork: Tencent Animation, Tencent Penguin Pictures\nStudio: BUILD DREAM\nReleased: Sep 25, 2023\nDuration: 18 min. per ep.\nSeason: 1\nCountry: China\nType: DONGHUA\nEpisodes: 24\nFansub: Team\nPosted by: Admin\nReleased on: September 9, 2023\nUpdated on: December 13, 2026\n",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Comedy",
+        "Demons",
+        "Fantasy",
+        "Martial Art",
+        "Romance"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "Team",
+        "BUILD DREAM"
+      ],
+      "similarAnime": []
+    },
+    "read": {
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nNetwork: Tencent Animation, Tencent Penguin Pictures\nSeason: 1\nCountry: China\nType: DONGHUA\nFansub: Team\nPosted by: Admin\nReleased on: September 9, 2023\nUpdated on: December 13, 2026",
+      "synonyms": [
+        "Renegade Immortal",
+        "Xian Ni",
+        "仙逆"
+      ],
+      "year": 2023,
+      "durationMinutes": 18,
+      "episodeCount": 24
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Perfect Crown (2026)",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "ongoing",
+      "description": "Director: Park Joon Hwa\nCountry: South Korea\nReleased: 2026\nOther names: 21segi Daegun Buin, 21st Century Grand Prince's Wife, 21st Century Prince's Wife, A Esposa do Grande Príncipe do Século 21, Wife of a 21st Century Prince\n\nA young cartographer finds a map of a city nobody has built yet: that is how the journey begins.",
+      "genres": [
+        "Comedy",
+        "Drama",
+        "Romance"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "Park Joon Hwa"
+      ],
+      "similarAnime": []
+    },
+    "read": {
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nCountry: South Korea",
+      "directors": [
+        "Park Joon Hwa"
+      ],
+      "year": 2026,
+      "synonyms": [
+        "21segi Daegun Buin",
+        "21st Century Grand Prince's Wife",
+        "21st Century Prince's Wife",
+        "A Esposa do Grande Príncipe do Século 21",
+        "Wife of a 21st Century Prince"
+      ]
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Bungou Stray Dogs 5th Season",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "completed",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\n\nAvailable Dub Languages: Japanese, English, \nSeason: Summer\nYear: 2023",
+      "genres": [
+        "Action",
+        "Adult Cast",
+        "Mystery",
+        "Organized Crime",
+        "Seinen",
+        "Super Power",
+        "Supernatural"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "status": "released",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.\n\nAvailable Dub Languages: Japanese, English,",
+      "season": {
+        "name": "summer",
+        "year": 2023
+      },
+      "year": 2023
+    }
+  },
+  {
+    "lang": "en",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Renegade Immortal",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "ongoing",
+      "description": "A young cartographer finds a map of a city nobody has built yet: that is how the journey begins.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Drama",
+        "Fantasy",
+        "Martial Arts",
+        "Vengeance"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "BUILD DREAM"
+      ],
+      "similarAnime": []
+    },
+    "read": {}
+  },
+  {
+    "lang": "ru",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Ван Пис / One Piece [1-1180 из 10000+] [1181 серия - в 2027 году]",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": null,
+      "description": "Год: 1999\nТип: ТВ Количество серий: 10000+ (25 мин.) Режиссёр: Уда Коносукэ Описание: Юный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь. Это аниме состоит из: Ван Пис (пайлот) - к/ф, адаптация манги, 1998 Ван Пис - ТВ (>1000 эп.), адаптация манги, 1999 Ван Пис (фильм первый) - к/ф, sidestory (ответвление сюжета), 2000 Ван Пис (фильм второй) - к/ф, sidestory (ответвление сюжета), 2001 Ван Пис: Танцевальный марафон Джанго - OVA (1 эп.), дополнение, 2001 Ван Пис (фильм третий) - к/ф, sidestory (ответвление сюжета), 2002 Ван Пис: Футбольный король мечты - OVA (1 эп.), дополнение, 2002 Ван Пис (фильм четвертый) - п/ф, sidestory (ответвление сюжета), 2003 Ван Пис (фильм пятый) - п/ф, sidestory (ответвление сюжета), 2004 Ван Пис: Пиратские короли бейсбола - OVA (1 эп.), дополнение, 2004 Ван Пис (фильм шестой) - п/ф, sidestory (ответвление сюжета), 2005 Ван Пис (фильм седьмой) - п/ф, sidestory (ответвление сюжета), 2006 Ван Пис (фильм восьмой) - п/ф, sidestory (ответвление сюжета), 2007 Ван Пис (фильм девятый) - п/ф, sidestory (ответвление сюжета), 2008 Ван Пис: Романтическая Фантазия - к/ф, адаптация манги, 2008 Ван Пис (фильм десятый) - п/ф, sidestory (ответвление сюжета), 2009 Ван Пис ОВА - OVA (1 эп.), адаптация манги, 2010 Ван Пис 3D Погоня за Соломенной Шляпой - к/ф, sidestory (ответвление сюжета), 2011 Ван Пис (фильм одиннадцатый) - п/ф, sidestory (ответвление сюжета), 2012 Ван Пис (Спецвыпуск 2) - (1 эп.), sidestory (ответвление сюжета), 2014 Ван Пис (Спецвыпуск 3) - (1 эп.), sidestory (ответвление сюжета), 2015 Ван Пис (Спецвыпуск 4) - (1 эп.), sidestory (ответвление сюжета), 2015 Ван Пис: Золото - п/ф, sidestory (ответвление сюжета), 2016 Ван Пис: Бегство - п/ф, sidestory (ответвление сюжета), 2019 Информация Посетители, находящиеся в группе Гости, не могут оставлять комментарии к данной публикации.\n\nЮный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь.",
+      "genres": [
+        "приключения",
+        "комедия",
+        "фэнтези",
+        "сёнэн"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "originalName": "One Piece",
+      "description": "Юный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь.",
+      "russianName": "Ван Пис",
+      "availableEpisodeCount": 1180,
+      "year": 1999,
+      "type": "tv",
+      "durationMinutes": 25,
+      "directors": [
+        "Уда Коносукэ"
+      ]
+    }
+  },
+  {
+    "lang": "ru",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Чёрный клевер / Black Clover [1-170 из 170] [OVA 1 из 1]",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": null,
+      "description": "Год: 2017\nТип: ТВ Количество серий: 170 (25 мин.) Режиссёр: Ёсихара Тацуя Описание: Юный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь. Это аниме состоит из: Чёрный клевер - ТВ (170 эп.), адаптация манги, 2017 Чёрный клевер: Меч Короля Магов - п/ф, адаптация манги, 2023 Чёрный клевер (второй сезон) - ТВ (12+ эп.), продолжение, 2026 Информация Посетители, находящиеся в группе Гости, не могут оставлять комментарии к данной публикации.\n\nЮный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь.",
+      "genres": [
+        "комедия",
+        "фэнтези",
+        "сёнэн",
+        "приключения"
+      ],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {
+      "originalName": "Black Clover",
+      "description": "Юный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь.",
+      "russianName": "Чёрный клевер",
+      "availableEpisodeCount": 170,
+      "episodeCount": 170,
+      "year": 2017,
+      "type": "tv",
+      "durationMinutes": 25,
+      "directors": [
+        "Ёсихара Тацуя"
+      ]
+    }
+  },
+  {
+    "lang": "ru",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Тетрадь смерти",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": "completed",
+      "description": "Юный картограф находит карту, на которой отмечен ещё не построенный город: так начинается его путь.",
+      "genres": [
+        "Фэнтези",
+        "Драма",
+        "Сверхъестественное",
+        "Мистика",
+        "Триллер",
+        "Детектив",
+        "Психологическое"
+      ],
+      "backdropUrl": null,
+      "studios": [
+        "Madhouse"
+      ],
+      "similarAnime": []
+    },
+    "read": {
+      "status": "released"
+    }
+  },
+  {
+    "lang": "uk",
+    "raw": {
+      "id": "1",
+      "sourceId": "apk:sample",
+      "originalName": "Віднесені привидами / Сен та Чіхіро в полоні у духів",
+      "posterUrl": null,
+      "pageUrl": null,
+      "status": null,
+      "description": "Юна картографка знаходить мапу міста, якого ще немає: так починається її шлях.",
+      "genres": [],
+      "backdropUrl": null,
+      "studios": [],
+      "similarAnime": []
+    },
+    "read": {}
+  }
+]

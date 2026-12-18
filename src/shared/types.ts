@@ -37,6 +37,13 @@ export interface PosterVariant {
   width: number;
 }
 
+export type AnimeOrigin = "manga" | "web_manga" | "light_novel" | "web_novel" | "novel" | "visual_novel" | "game" | "original" | "other";
+
+export interface AiringSeason {
+  name: "winter" | "spring" | "summer" | "fall";
+  year: number;
+}
+
 export interface AnimeTitle {
   /** Explicit MAL identity when carried by the source or an imported library title. */
   malId?: number | null;
@@ -70,6 +77,13 @@ export interface AnimeTitle {
   genres?: string[];
   ratings?: TitleRating[];
   ageRating?: string | null;
+  directors?: string[];
+  /** One episode's length (a film's whole). */
+  durationMinutes?: number | null;
+  /** What it was made from. */
+  source?: AnimeOrigin | null;
+  /** The season it started airing in. */
+  season?: AiringSeason | null;
   relatedAnime?: RelatedAnimeTitle[];
   franchiseAnime?: RelatedAnimeTitle[];
   similarAnime?: RelatedAnimeTitle[];
