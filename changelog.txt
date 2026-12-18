@@ -1,3 +1,49 @@
+## hibiki 4.0.0
+
+**A new look**
+- A slim sidebar with the titles you watched last, search and your watch streak in the title bar, a taller home screen with thumbnails for its slides, and a new icon.
+- The title page is rebuilt: wide art, the logo and the facts on top, the description folded into it, the franchise as a timeline by year. A film has no episode list, only Watch, its dubs and its download.
+- The catalog has a row of genres and cards that say the type, year, rating and genres without hovering. Its filters on the desktop are one row each, with what is picked on top; on the phone, a short sheet with the genres on a screen of their own.
+- Settings open as a window over the app on the desktop, with a search that finds any setting. The release notes are in About.
+- A new first launch: language, theme, sources and lists, step by step.
+- The library, profile, downloads, notifications and dialogs are tidied up in the same style.
+
+**Languages**
+- The interface is now in Spanish, Brazilian Portuguese, Indonesian and French too, seven languages in all.
+
+**Trackers**
+- MyAnimeList and Shikimori join AniList: sign in, and finished episodes and library changes go there on their own. Each service can be switched off.
+- A Trackers screen with your lists: status, episodes and score are changed right there, and "Watch" opens the title on your source.
+- Any title can be put on a list or edited from its own page.
+- Your library can be filled from any of the three services or from an exported list file.
+
+**Sources**
+- YummyAnime is built in: notifications, watch history from the site, comments you can edit and delete, and filters by season, rating, episode count, age rating and dub.
+- Sources are one screen: what is installed, what is available in your language, and repositories in a window.
+- Aniyomi sources show more: episode dates, previews, fillers, studios and backdrops; seasons inside seasons open too.
+- More sites' checks (Anubis, Cloudflare) are recognised and can be passed in the app. When a source answers with something else, the app offers to open the site.
+- The old JS sources no longer work. The app offers to move their titles to Aniyomi sources, with progress, ratings, trackers and downloads.
+
+**Player**
+- The phone's player has its buttons in a row under the seek bar, and its menus open as a window.
+- Speed is picked on a slider, with presets.
+- A dead server is left after 15 seconds, and players not tried yet come before the ones that failed.
+- A downloaded episode starts almost at once and takes far less memory.
+
+**Downloads**
+- Episodes are picked right on the title page: click them, drag over them or use Shift; on the phone, hold one for a range. The quality you picked last is remembered.
+
+**New episodes**
+- The bell is now on the desktop too, and keeps the new episodes the app found for a month.
+
+**Phone**
+- The bottom bar can be arranged: pick its tabs and their order, or leave only the icons.
+- Search is a tab of its own, and the download indicator is in sight on every screen.
+
+**Speed and traffic**
+- Smoother scrolling, opening of titles and switching between tabs, above all on the phone.
+- Less traffic: art is loaded at the size it is shown, and what the app already looked up is kept.
+
 ## hibiki 3.4.0
 
 **Title pages**
