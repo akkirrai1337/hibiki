@@ -7,9 +7,12 @@ import { isMobile } from "@/lib/mobile";
 import type { AnimeTitle } from "@shared/types";
 
 /** How many genres show before "+N": what fits about one line beside the facts above them. */
-const GENRES_SHOWN = isMobile ? 4 : 6;
+const GENRES_SHOWN = isMobile ? 3 : 6;
 
-/** The genres as one quiet line of links, each to the catalog filtered by it; a long tail waits behind "+N". */
+/** A genre's chip: quiet beside the buttons below, but no longer taken for one more line of facts. */
+const CHIP = "inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold transition-colors mobile:h-8";
+
+/** The genres as chips, each opening the catalog filtered by it; a long tail waits behind "+N". */
 export function TitleGenres({ genres, sourceId, className }: { genres: string[]; sourceId: string; className?: string }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -17,9 +20,9 @@ export function TitleGenres({ genres, sourceId, className }: { genres: string[];
   // A tail of one would take as much room as its own "+1".
   const shown = all || genres.length <= GENRES_SHOWN + 1 ? genres : genres.slice(0, GENRES_SHOWN);
   const rest = genres.length - shown.length;
-  return <div className={cn("flex flex-wrap items-center gap-x-3 text-[13px] font-medium leading-5 text-text/70", className)}>
-    {shown.map((genre) => <GenreChip key={genre} genre={genre} sourceId={sourceId} className="underline-offset-4 hover:text-text hover:underline mobile:py-1.5" />)}
-    {rest > 0 && <button type="button" onClick={() => setAll(true)} aria-label={t("detail.relatedShowMore", { count: rest })} className="rounded-full bg-text/8 px-2 text-xs font-semibold leading-5 text-text/80 transition-colors hover:bg-text/[.14] hover:text-text mobile:leading-6">+{rest}</button>}
+  return <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+    {shown.map((genre) => <GenreChip key={genre} genre={genre} sourceId={sourceId} className={cn(CHIP, "border-text/10 bg-text/[.07] text-text/80 [button&]:hover:border-text/20 [button&]:hover:bg-text/[.14] [button&]:hover:text-text")} />)}
+    {rest > 0 && <button type="button" onClick={() => setAll(true)} aria-label={t("detail.relatedShowMore", { count: rest })} className={cn(CHIP, "border-transparent text-text/60 hover:bg-text/[.07] hover:text-text")}>+{rest}</button>}
   </div>;
 }
 
