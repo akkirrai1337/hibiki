@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { VirtualPosterGrid } from "@/components/VirtualPosterGrid";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
@@ -29,38 +29,84 @@ import { TrackerEntryControls } from "@/components/TrackerEntryControls";
  */
 export function TrackersPage() {
   const { t } = useTranslation();
-  const [tracker, setTracker] = useState<TrackerId>("anilist");
+  const accounts = useQueries({
+    queries: TRACKERS.map(({ id }) => ({ queryKey: [TRACKING_KEY, id, "account"], queryFn: () => hibiki.tracking.account(id) })),
+  });
+  const saved = useUiStore((s) => s.trackersTab);
+  const setSaved = useUiStore((s) => s.setTrackersTab);
+  const [picked, setPicked] = useState<TrackerId | null>(null);
+  // The service last looked at, as long as it is signed in to; else the first one that is.
+  const signedIn = TRACKERS.filter((_, index) => accounts[index].data?.user).map(({ id }) => id);
+  const ready = picked !== null || accounts.every((account) => !account.isPending);
+  const tracker = picked ?? signedIn.find((id) => id === saved) ?? signedIn[0] ?? "anilist";
+  const pick = (id: TrackerId) => {
+    setPicked(id);
+    setSaved(id);
+  };
+  // Desktop: one row, as the catalog's - the statuses on the left, the services and the refresh on the right.
+  const services = isMobile ? null : <ServiceSwitch tracker={tracker} onPick={pick} />;
   return (
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
-      {isMobile ? <LibrarySegments active="/trackers" /> : <h1 className="mb-4 text-xl font-bold tracking-[-.02em] text-text">{t("trackers.title")}</h1>}
-      <div className="mb-5 flex border-b border-border mobile:mb-4">
-        {TRACKERS.map((item) => (
-          <TabButton key={item.id} active={tracker === item.id} onClick={() => setTracker(item.id)} layoutId="trackers-tab">
-            <span className="flex items-center justify-center gap-2">
-              <TrackerMark tracker={item.id} className="h-4 w-4" />
-              {item.name}
-            </span>
-          </TabButton>
-        ))}
-      </div>
+      {isMobile ? <>
+        <LibrarySegments active="/trackers" />
+        <div className="mb-4 flex border-b border-border">
+          {TRACKERS.map((item) => (
+            <TabButton key={item.id} active={ready && tracker === item.id} onClick={() => pick(item.id)} layoutId="trackers-tab">
+              <span className="flex items-center justify-center gap-2">
+                <TrackerMark tracker={item.id} className="h-4 w-4" />
+                {item.name}
+              </span>
+            </TabButton>
+          ))}
+        </div>
+      </> : <h1 className="sr-only">{t("trackers.title")}</h1>}
       {/* Keyed: each service's filter starts from "all". */}
-      <TrackerTab key={tracker} tracker={tracker} />
+      {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
     </div>
   );
 }
 
-function TrackerTab({ tracker }: { tracker: TrackerId }) {
+/** The three services in one control: the open one by its name, the others by their marks. */
+function ServiceSwitch({ tracker, onPick }: { tracker: TrackerId; onPick: (id: TrackerId) => void }) {
+  return (
+    <div role="group" className="ml-auto flex h-9 shrink-0 items-center rounded-full bg-text/6 p-0.5">
+      {TRACKERS.map((item) => {
+        const active = item.id === tracker;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            title={item.name}
+            aria-label={item.name}
+            aria-pressed={active}
+            onClick={() => onPick(item.id)}
+            className={cn("flex h-8 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors", active ? "bg-text/12 px-3.5 text-text" : "w-11 text-muted hover:text-text")}
+          >
+            <TrackerMark tracker={item.id} className="h-4" />
+            {active && item.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TrackerTab({ tracker, services }: { tracker: TrackerId; services: ReactNode }) {
   const { t } = useTranslation();
   const account = useTrackerAccount(tracker);
   const data = account.data;
-  const signedIn = Boolean(data?.user);
-  if (!data) return <GridSkeleton />;
-  if (!data.configured) return <EmptyState icon={ListChecks} text={t("trackers.notConfigured", { name: trackerName(tracker) })} />;
-  if (!signedIn) return <SignInPanel tracker={tracker} />;
-  return (
+  if (data?.user && data.configured) return (
     <>
       {data.needsSignIn && <SignInAgainBanner tracker={tracker} />}
-      <TrackerList key={data.user!.id} accountId={data.user!.id} tracker={tracker} />
+      <TrackerList key={data.user.id} accountId={data.user.id} tracker={tracker} services={services} />
+    </>
+  );
+  return (
+    <>
+      {services && <div className="mb-7 flex">{services}</div>}
+      {!data ? <GridSkeleton />
+        : !data.configured ? <EmptyState icon={ListChecks} text={t("trackers.notConfigured", { name: trackerName(tracker) })} />
+        : <SignInPanel tracker={tracker} />}
     </>
   );
 }
@@ -128,7 +174,7 @@ function listKey(tracker: TrackerId, accountId: number) {
   return [TRACKING_KEY, tracker, "list", accountId];
 }
 
-function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: number }) {
+function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; accountId: number; services: ReactNode }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: listKey(tracker, accountId), queryFn: () => hibiki.tracking.list(tracker) });
@@ -151,26 +197,27 @@ function TrackerList({ tracker, accountId }: { tracker: TrackerId; accountId: nu
 
   return (
     <>
-      <div className="mb-6 flex items-start gap-2 mobile:mb-4">
+      <div className="mb-7 flex items-start gap-3 mobile:mb-4 mobile:gap-2">
         <div className="flex flex-1 flex-wrap gap-2 mobile:scrollbar-none mobile:-ml-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:pl-4">
           <StatusChip active={filter === "all"} onClick={() => setFilter("all")} label={t("trackers.all")} count={entries.length} />
-          {TRACKER_STATUSES.map((status) => (
+          {TRACKER_STATUSES.filter((status) => counts.has(status) || status === filter).map((status) => (
             <StatusChip
               key={status}
               active={filter === status}
               onClick={() => setFilter(status)}
               label={t(TRACKER_STATUS_LABEL_KEYS[status])}
               count={counts.get(status) ?? 0}
-              icon={TRACKER_STATUS_ICONS[status]}
+              icon={isMobile ? TRACKER_STATUS_ICONS[status] : undefined}
             />
           ))}
         </div>
+        {services}
         <button
           onClick={() => refresh.mutate()}
           disabled={refresh.isPending || list.isFetching}
           title={t("trackers.refresh")}
           aria-label={t("trackers.refresh")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-text/6 hover:text-text disabled:opacity-60 mobile:h-9 mobile:w-9 mobile:rounded-full"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-text/6 text-muted transition-colors hover:bg-text/10 hover:text-text disabled:opacity-60 mobile:bg-transparent"
         >
           <RefreshCw className={cn("h-4 w-4", (refresh.isPending || list.isFetching) && "animate-spin")} strokeWidth={2} />
         </button>
@@ -195,8 +242,8 @@ function StatusChip({ active, onClick, label, count, icon: Icon }: { active: boo
     <button
       onClick={onClick}
       className={cn(
-        "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors mobile:shrink-0 mobile:rounded-full mobile:px-3.5 mobile:py-2",
-        active ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
+        "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors mobile:px-3.5 mobile:text-sm mobile:font-medium",
+        active ? "bg-accent text-accent-fg" : "bg-text/6 text-text/80 hover:bg-text/10 hover:text-text mobile:bg-text/5 mobile:text-muted",
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} />}
@@ -222,8 +269,10 @@ const EntryGrid = memo(function EntryGrid({ entries, onOpen }: { entries: Tracke
 function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => void }) {
   const { t } = useTranslation();
   const meta = [progressText(entry, t), entry.score != null && `★ ${entry.score}`].filter(Boolean).join(" · ");
+  // A column from the top: a plain button centres its content, and a card beside one with a longer name
+  // stood lower than it.
   return (
-    <button onClick={onOpen} className={cn("group block w-full text-left", CARD_OFFSCREEN)}>
+    <button onClick={onOpen} className={cn("group flex w-full flex-col items-stretch justify-start text-left", CARD_OFFSCREEN)}>
       <PosterCard
         title={entry.title}
         posterUrl={entry.coverUrl}
