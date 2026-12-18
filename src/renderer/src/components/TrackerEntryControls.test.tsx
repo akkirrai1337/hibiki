@@ -68,3 +68,30 @@ it("keeps a failure on an open card to the card itself", async () => {
   expect(slot.textContent).toBe("trackers.saveFailed");
   expect(useTrackerSaveErrorStore.getState().queue).toEqual([]);
 });
+
+it("sends a dragged slider once, after it is let go", async () => {
+  const save = vi.fn(async () => {});
+  controls(save);
+  const slider = screen.getByRole("slider");
+  fireEvent.pointerDown(slider);
+  fireEvent.change(slider, { target: { value: "9" } });
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  fireEvent.change(slider, { target: { value: "15" } });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.pointerUp(slider);
+  await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledWith({ progressDelta: 12 });
+});
+
+it("sends nothing for a slider brought back to where it was", async () => {
+  const save = vi.fn(async () => {});
+  controls(save);
+  const slider = screen.getByRole("slider");
+  fireEvent.pointerDown(slider);
+  fireEvent.change(slider, { target: { value: "9" } });
+  fireEvent.change(slider, { target: { value: "3" } });
+  fireEvent.pointerUp(slider);
+  await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+  expect(save).not.toHaveBeenCalled();
+});
