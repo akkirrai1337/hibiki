@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp, Languages } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -14,6 +14,10 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
 }) {
   const [open, setOpen] = useState(false);
   useBackHandler(open, () => setOpen(false));
+  // A finger on the button of an open list: the list closes as "pressed outside" during that very tap,
+  // whose click then reached the button and opened it again. That one click is let go.
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closedByTap = useRef(false);
 
   return (
     <Select.Root
@@ -26,7 +30,12 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
       }}
     >
       <Select.Trigger
+        ref={triggerRef}
         id={id}
+        onClick={(event) => {
+          if (closedByTap.current) event.preventDefault();
+          closedByTap.current = false;
+        }}
         aria-label={label}
         className={cn(
           "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 text-left text-sm font-semibold text-text outline-hidden transition-colors hover:border-text/25 focus-visible:border-accent data-[state=open]:border-accent/60",
@@ -43,6 +52,14 @@ export function LanguageSelect<T extends string>({ label, value, options, onChan
           align="start"
           sideOffset={6}
           collisionPadding={12}
+          onPointerDownOutside={({ detail: { originalEvent } }) => {
+            const button = triggerRef.current?.getBoundingClientRect();
+            if (!button || originalEvent.pointerType === "mouse") return;
+            const { clientX: x, clientY: y } = originalEvent;
+            if (x < button.left || x > button.right || y < button.top || y > button.bottom) return;
+            closedByTap.current = true;
+            setTimeout(() => { closedByTap.current = false; });
+          }}
           className="z-100 max-h-[min(19rem,var(--radix-select-content-available-height))] w-(--radix-select-trigger-width) min-w-[min(12rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-surface text-text shadow-xl"
         >
           <Select.ScrollUpButton className="flex justify-center py-1 text-muted"><ChevronUp className="h-4 w-4" /></Select.ScrollUpButton>
