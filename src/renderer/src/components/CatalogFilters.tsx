@@ -89,7 +89,7 @@ export function CatalogFilters({
   filters: SearchFilters;
   onChange: (filters: SearchFilters) => void;
   loading: boolean;
-  /** What fills the left of the row. */
+  /** What fills the left of the row - desktop only. */
   lead?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -110,12 +110,10 @@ export function CatalogFilters({
   const count = pickedCount(defs, filters);
 
   if (isMobile) {
-    // Phone: the toolbar starts at the left edge, and the filters rise as a sheet instead of a side drawer.
+    // Phone: the buttons keep to the right edge, under the thumb, and the filters rise as a sheet instead of a side drawer.
     return (
       <div className="mb-4">
-        <div className="flex items-center gap-2">
-          {/* Short of room, the sort order's name gives way, not the page's. */}
-          <div className="mr-auto max-w-[45%] shrink-0">{lead}</div>
+        <div className="flex items-center justify-end gap-2">
           {defs.length > 0 && <FiltersControl compact count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
           {children}
         </div>

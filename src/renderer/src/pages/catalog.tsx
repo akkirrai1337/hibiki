@@ -135,10 +135,7 @@ export function CatalogBrowsePage() {
     filters={filters}
     onChange={setFilters}
     loading={settings.isLoading}
-    lead={isMobile ? <p className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-text/75">
-      {source.iconUrl && <img src={source.iconUrl} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />}
-      <span className="truncate">{source.name}</span>
-    </p> : genres}
+    lead={!isMobile && genres}
   >
     {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
   </CatalogFilters>;
