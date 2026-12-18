@@ -4,7 +4,7 @@
 
   # hibiki
 
-  [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md) · **Español** · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md)
+  [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md) · **Español** · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md) · [Français](README_FR.md)
 
   **hibiki es un cliente de anime para explorar títulos, llevar una biblioteca personal y ver episodios guardando el progreso. Las fuentes se conectan mediante repositorios externos; la aplicación no aloja ni distribuye contenido.**
 
@@ -26,7 +26,7 @@
 * Descarga episodios para verlos sin conexión
 * Sincroniza la biblioteca y el progreso entre dispositivos de la misma red
 * Personaliza el aspecto y activa, si quieres, Discord Rich Presence
-* Interfaz en español, inglés, ruso, ucraniano, portugués de Brasil e indonesio
+* Interfaz en español, inglés, ruso, ucraniano, portugués de Brasil, indonesio y francés
 
 ### 🖼️ Capturas de pantalla
 
@@ -45,6 +45,9 @@ Las capturas muestran la interfaz en inglés.
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Catálogo — Escritorio" width="400"/></td>
     <td><img src="./docs/screenshots/desktop-library.jpg" alt="Biblioteca — Escritorio" width="400"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Perfil — Escritorio" width="400"/></td>
+  </tr>
 </table>
 
 <h4>Android</h4>
@@ -53,13 +56,6 @@ Las capturas muestran la interfaz en inglés.
   <tr>
     <td><img src="./docs/screenshots/android-home.jpg" alt="Inicio — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Página del título — Android" width="250"/></td>
-    <td><img src="./docs/screenshots/android-library.jpg" alt="Biblioteca — Android" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Catálogo — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-profile.jpg" alt="Perfil — Android" width="250"/></td>
   </tr>
 </table>

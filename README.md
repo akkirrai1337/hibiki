@@ -4,7 +4,7 @@
 
   # hibiki
 
-  **English** · [Русский](README_RU.md) · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md)
+  **English** · [Русский](README_RU.md) · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md) · [Français](README_FR.md)
 
   **hibiki is an anime client for browsing titles, managing a personal library, and watching episodes with saved progress. Sources are connected through external repositories; the app does not host or distribute content.**
 
@@ -26,7 +26,7 @@
 * Download episodes for offline viewing
 * Sync your library and progress between devices on the same network
 * Customize the appearance, and optionally enable Discord Rich Presence
-* Interface in English, Russian, Ukrainian, Spanish, Brazilian Portuguese, and Indonesian
+* Interface in English, Russian, Ukrainian, Spanish, Brazilian Portuguese, Indonesian, and French
 
 ### 🖼️ Screenshots
 
@@ -43,6 +43,9 @@
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Catalog — Desktop" width="400"/></td>
     <td><img src="./docs/screenshots/desktop-library.jpg" alt="Library — Desktop" width="400"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Profile — Desktop" width="400"/></td>
+  </tr>
 </table>
 
 <h4>Android</h4>
@@ -51,13 +54,6 @@
   <tr>
     <td><img src="./docs/screenshots/android-home.jpg" alt="Home screen — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Title page — Android" width="250"/></td>
-    <td><img src="./docs/screenshots/android-library.jpg" alt="Library — Android" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Catalog — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-profile.jpg" alt="Profile — Android" width="250"/></td>
   </tr>
 </table>

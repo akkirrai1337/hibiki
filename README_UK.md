@@ -4,7 +4,7 @@
 
   # hibiki
 
-  [English](README.md) · [Русский](README_RU.md) · **Українська** · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md)
+  [English](README.md) · [Русский](README_RU.md) · **Українська** · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md) · [Français](README_FR.md)
 
   **hibiki — аніме-клієнт для пошуку тайтлів, ведення особистої бібліотеки та перегляду серій зі збереженням прогресу. Джерела підключаються через зовнішні репозиторії; застосунок не зберігає і не розповсюджує контент.**
 
@@ -26,7 +26,7 @@
 * Завантаження серій для перегляду офлайн
 * Синхронізація бібліотеки та прогресу між пристроями в одній мережі
 * Налаштування оформлення, опціональний Discord Rich Presence
-* Інтерфейс українською, англійською, російською, іспанською, бразильською португальською та індонезійською
+* Інтерфейс українською, англійською, російською, іспанською, бразильською португальською, індонезійською та французькою
 
 ### 🖼️ Скріншоти
 
@@ -45,6 +45,9 @@
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Каталог — ПК" width="400"/></td>
     <td><img src="./docs/screenshots/desktop-library.jpg" alt="Бібліотека — ПК" width="400"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Профіль — ПК" width="400"/></td>
+  </tr>
 </table>
 
 <h4>Android</h4>
@@ -53,13 +56,6 @@
   <tr>
     <td><img src="./docs/screenshots/android-home.jpg" alt="Головна — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Сторінка тайтла — Android" width="250"/></td>
-    <td><img src="./docs/screenshots/android-library.jpg" alt="Бібліотека — Android" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Каталог — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-profile.jpg" alt="Профіль — Android" width="250"/></td>
   </tr>
 </table>

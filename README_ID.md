@@ -4,7 +4,7 @@
 
   # hibiki
 
-  [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · **Bahasa Indonesia**
+  [English](README.md) · [Русский](README_RU.md) · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · **Bahasa Indonesia** · [Français](README_FR.md)
 
   **hibiki adalah klien anime untuk menjelajahi judul, mengelola pustaka pribadi, dan menonton episode dengan progres yang tersimpan. Sumber dihubungkan melalui repositori eksternal; aplikasi ini tidak menghosting atau mendistribusikan konten.**
 
@@ -26,7 +26,7 @@
 * Unduh episode untuk ditonton offline
 * Sinkronkan pustaka dan progres antarperangkat di jaringan yang sama
 * Sesuaikan tampilan, dan aktifkan Discord Rich Presence bila mau
-* Antarmuka dalam bahasa Indonesia, Inggris, Rusia, Ukraina, Spanyol, dan Portugis Brasil
+* Antarmuka dalam bahasa Indonesia, Inggris, Rusia, Ukraina, Spanyol, Portugis Brasil, dan Prancis
 
 ### 🖼️ Tangkapan layar
 
@@ -45,6 +45,9 @@ Tangkapan layar menampilkan antarmuka berbahasa Inggris.
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Katalog — Desktop" width="400"/></td>
     <td><img src="./docs/screenshots/desktop-library.jpg" alt="Pustaka — Desktop" width="400"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Profil — Desktop" width="400"/></td>
+  </tr>
 </table>
 
 <h4>Android</h4>
@@ -53,13 +56,6 @@ Tangkapan layar menampilkan antarmuka berbahasa Inggris.
   <tr>
     <td><img src="./docs/screenshots/android-home.jpg" alt="Beranda — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Halaman judul — Android" width="250"/></td>
-    <td><img src="./docs/screenshots/android-library.jpg" alt="Pustaka — Android" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Katalog — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-profile.jpg" alt="Profil — Android" width="250"/></td>
   </tr>
 </table>

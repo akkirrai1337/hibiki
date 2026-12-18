@@ -4,7 +4,7 @@
 
   # hibiki
 
-  [English](README.md) · **Русский** · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md)
+  [English](README.md) · **Русский** · [Українська](README_UK.md) · [Español](README_ES.md) · [Português (Brasil)](README_PT.md) · [Bahasa Indonesia](README_ID.md) · [Français](README_FR.md)
 
   **hibiki — аниме-клиент для поиска тайтлов, ведения личной библиотеки и просмотра серий с сохранением прогресса. Источники подключаются через внешние репозитории; приложение не хранит и не распространяет контент.**
 
@@ -26,7 +26,7 @@
 * Загрузка серий для офлайн-просмотра
 * Синхронизация библиотеки и прогресса между устройствами в одной сети
 * Настройка оформления, опциональный Discord Rich Presence
-* Интерфейс на русском, английском, украинском, испанском, бразильском португальском и индонезийском
+* Интерфейс на русском, английском, украинском, испанском, бразильском португальском, индонезийском и французском
 
 ### 🖼️ Скриншоты
 
@@ -45,6 +45,9 @@
     <td><img src="./docs/screenshots/desktop-catalog.jpg" alt="Каталог — ПК" width="400"/></td>
     <td><img src="./docs/screenshots/desktop-library.jpg" alt="Библиотека — ПК" width="400"/></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./docs/screenshots/desktop-profile.jpg" alt="Профиль — ПК" width="400"/></td>
+  </tr>
 </table>
 
 <h4>Android</h4>
@@ -53,13 +56,6 @@
   <tr>
     <td><img src="./docs/screenshots/android-home.jpg" alt="Главная — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-details.jpg" alt="Страница тайтла — Android" width="250"/></td>
-    <td><img src="./docs/screenshots/android-library.jpg" alt="Библиотека — Android" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./docs/screenshots/android-catalog.jpg" alt="Каталог — Android" width="250"/></td>
     <td><img src="./docs/screenshots/android-profile.jpg" alt="Профиль — Android" width="250"/></td>
   </tr>
 </table>
