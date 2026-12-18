@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SmoothImage } from "@/components/SmoothImage";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
@@ -19,6 +20,10 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
     if (!scroller || !current) return;
     scroller.scrollLeft = current.offsetLeft - (scroller.clientWidth - current.clientWidth) / 2;
     updateEdges();
+    // A wider window may leave nothing to scroll to, a narrower one something.
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(scroller);
+    return () => observer.disconnect();
   }, [animeId, related.length]);
   // Desktop: a side with more covers past it fades out, so a cover cut by the edge reads as "more this
   // way" rather than as a cover cut off.
@@ -30,14 +35,18 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
     const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2;
     setEdges((previous) => (previous.start === start && previous.end === end ? previous : { start, end }));
   };
+  const scrollByPage = (direction: 1 | -1) => {
+    const scroller = scrollerRef.current;
+    scroller?.scrollBy({ left: direction * scroller.clientWidth * 0.8, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   if (!hasOthers) return null;
   const edgeMask = `linear-gradient(90deg, ${edges.start ? "transparent, #000 4rem" : "#000"}, ${edges.end ? "#000 calc(100% - 4rem), transparent" : "#000"})`;
 
-  return <div
+  const strip = <div
     ref={scrollerRef}
     onScroll={updateEdges}
     style={isMobile ? undefined : { maskImage: edgeMask, WebkitMaskImage: edgeMask }}
-    className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "px-8", className)}
+    className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "px-8", isMobile && className)}
   >
     <div className="flex w-max gap-2 pb-1">
       {related.map((item) => {
@@ -60,4 +69,24 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
       })}
     </div>
   </div>;
+  if (isMobile) return strip;
+  return <div className={cn("relative", className)}>
+    {strip}
+    <ScrollArrow side="left" shown={edges.start} onClick={() => scrollByPage(-1)} />
+    <ScrollArrow side="right" shown={edges.end} onClick={() => scrollByPage(1)} />
+  </div>;
+}
+
+/** For a mouse; a thumb scrolls the row itself. The look is HorizontalScrollRow's. */
+function ScrollArrow({ side, shown, onClick }: { side: "left" | "right"; shown: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return <button
+    type="button"
+    onClick={onClick}
+    aria-label={t(side === "left" ? "common.scrollLeft" : "common.scrollRight")}
+    aria-hidden={!shown}
+    tabIndex={shown ? 0 : -1}
+    className={cn("absolute top-1/2 z-10 -mt-5 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white shadow-lg transition duration-300 hover:scale-105", side === "left" ? "left-3" : "right-3", !shown && "pointer-events-none opacity-0")}
+  ><Icon className="h-5 w-5" strokeWidth={2.5} /></button>;
 }
