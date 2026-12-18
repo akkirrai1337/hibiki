@@ -255,10 +255,10 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      <div className={cn("flex-1 px-8 pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-3", embedded && "mobile:pt-0")}>
+      <div className={cn("flex-1 px-8 pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-0")}>
         <div className="mx-auto flex max-w-[1100px] flex-col gap-8 mobile:gap-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+          <div className={cn("flex items-center gap-2", !headerActions && "flex-wrap")}>
+            <div className={cn("relative min-w-0 flex-1 sm:max-w-md", !headerActions && "basis-56")}>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={2} />
               <input
                 ref={searchRef}
@@ -266,7 +266,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t("sources.searchPlaceholder")}
                 placeholder={t("sources.searchPlaceholder")}
-                className="select-text h-10 w-full rounded-xl border border-border bg-surface pl-9 pr-10 text-sm text-text outline-hidden transition-colors placeholder:text-muted hover:border-text/25 focus:border-accent"
+                className={cn("select-text h-10 w-full rounded-xl border border-border bg-surface pl-9 text-sm text-text outline-hidden transition-colors placeholder:text-muted hover:border-text/25 focus:border-accent", query ? "pr-10" : "pr-3")}
               />
               {query && (
                 <button
@@ -284,7 +284,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
                 options={language.options}
                 value={language.language}
                 onChange={language.setLanguage}
-                className="h-10 w-48 flex-none mobile:w-40"
+                className={cn("h-10 flex-none", headerActions ? "w-auto max-w-[45%]" : "w-48 mobile:w-40")}
               />
             )}
             {!headerActions && (
