@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Loader2, Minus, Plus } from "lucide-react";
@@ -27,13 +28,15 @@ export interface TrackerEntryValues {
  * wait for that - a service needs a status to file an entry under, and guessing one for the person
  * would put the title somewhere they did not choose.
  */
-export function TrackerEntryControls({ tracker, entry, episodes, version, save }: {
+export function TrackerEntryControls({ tracker, entry, episodes, version, save, stateSlot }: {
   tracker: TrackerId;
   entry: TrackerEntryValues | null;
   episodes: number | null;
   /** Changes when the service's answer is in (the entry's update time): what is drawn resets to it. */
   version?: unknown;
   save: (change: TrackerEntryChange) => Promise<unknown>;
+  /** Where "Saving", "Saved" and a failure are said: a place in the heading, so no empty line is kept for them here. */
+  stateSlot: HTMLElement | null;
 }) {
   const { t } = useTranslation();
   // What was changed here and is not yet in what the service sent back.
@@ -96,58 +99,68 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save }
 
   const onList = status !== null;
 
+  const state = mutation.isPending || queuedProgress.current !== null ? (
+    <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.5} />{t("trackers.saving")}</span>
+  ) : mutation.isError ? (
+    <span className="select-text break-words text-rose-500">{t("trackers.saveFailed", { error: (mutation.error as Error).message })}</span>
+  ) : mutation.isSuccess ? (
+    t("trackers.saved", { name: trackerName(tracker) })
+  ) : null;
+
   return (
-    <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.statusLabel")}</p>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="space-y-2">
+      <div role="group" aria-label={t("trackers.statusLabel")} className="grid grid-cols-3 gap-1.5">
         {TRACKER_STATUSES.map((value) => {
           const Icon = TRACKER_STATUS_ICONS[value];
+          const selected = value === status;
           return (
             <button
               key={value}
-              onClick={() => value !== status && send({ status: value })}
+              onClick={() => !selected && send({ status: value })}
+              aria-pressed={selected}
               className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors mobile:rounded-full mobile:px-3 mobile:py-2",
-                value === status ? "bg-accent text-accent-fg" : "bg-text/5 text-muted hover:bg-text/8 hover:text-text",
+                "flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-xs ring-1 ring-inset transition-colors",
+                selected ? "bg-accent/10 font-semibold text-text ring-accent/70" : "bg-text/5 font-medium text-muted ring-transparent hover:bg-text/8 hover:text-text",
               )}
             >
-              <Icon className="h-3.5 w-3.5" strokeWidth={2} />
-              {t(TRACKER_STATUS_LABEL_KEYS[value])}
+              <Icon className={cn("h-[18px] w-[18px]", selected && "text-accent-text")} strokeWidth={2} />
+              <span className="max-w-full truncate">{t(TRACKER_STATUS_LABEL_KEYS[value])}</span>
             </button>
           );
         })}
       </div>
 
       {onList ? (
-        <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("trackers.episodesLabel")}</p>
-            <div className="flex items-center gap-1">
-              <StepButton label={t("trackers.episodeLess")} disabled={progress <= 0} onClick={() => changeProgress(-1)}><Minus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
-              <span className="min-w-18 text-center text-base font-bold tabular-nums text-text">
-                {progress}<span className="font-medium text-muted"> / {episodes ?? "?"}</span>
-              </span>
-              <StepButton label={t("trackers.episodeMore")} disabled={episodes != null && progress >= episodes} onClick={() => changeProgress(1)}><Plus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
+        <>
+          <div className={PLATE}>
+            <div className="flex items-center justify-between gap-3">
+              <span className={PLATE_LABEL}>{t("trackers.episodesLabel")}</span>
+              <div className="flex items-center gap-1">
+                <StepButton label={t("trackers.episodeLess")} disabled={progress <= 0} onClick={() => changeProgress(-1)}><Minus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
+                <span className="min-w-16 text-center text-sm font-bold tabular-nums text-text">
+                  {progress}<span className="font-medium text-muted"> / {episodes ?? "?"}</span>
+                </span>
+                <StepButton label={t("trackers.episodeMore")} disabled={episodes != null && progress >= episodes} onClick={() => changeProgress(1)}><Plus className="h-4 w-4" strokeWidth={2.5} /></StepButton>
+              </div>
             </div>
+            {!!episodes && (
+              <div aria-hidden="true" className="mt-2.5 h-1 overflow-hidden rounded-full bg-text/10">
+                <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.min(100, (progress / episodes) * 100)}%` }} />
+              </div>
+            )}
           </div>
           <ScorePicker score={score} onPick={(value) => send({ score: value === score ? 0 : value })} />
-        </div>
+        </>
       ) : (
-        <p className="mt-2.5 text-xs leading-relaxed text-muted">{t("trackers.pickStatusToAdd", { name: trackerName(tracker) })}</p>
+        <p className="pt-1 text-xs leading-relaxed text-muted">{t("trackers.pickStatusToAdd", { name: trackerName(tracker) })}</p>
       )}
-
-      <div className="mt-2 h-4 text-[11px] text-muted">
-        {mutation.isPending || queuedProgress.current !== null ? (
-          <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.5} />{t("trackers.saving")}</span>
-        ) : mutation.isError ? (
-          <span className="select-text text-rose-500">{t("trackers.saveFailed", { error: (mutation.error as Error).message })}</span>
-        ) : mutation.isSuccess ? (
-          t("trackers.saved", { name: trackerName(tracker) })
-        ) : null}
-      </div>
+      {stateSlot && createPortal(state, stateSlot)}
     </div>
   );
 }
+
+const PLATE = "rounded-xl bg-text/5 px-3 py-2.5";
+const PLATE_LABEL = "text-[13px] font-semibold text-text";
 
 function StepButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -167,20 +180,21 @@ function ScorePicker({ score, onPick }: { score: number | null; onPick: (value: 
   const [hovered, setHovered] = useState<number | null>(null);
   const shown = hovered ?? score;
   return (
-    <div className="min-w-0 mobile:w-full">
-      <p className="mb-2 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-        {t("trackers.scoreLabel")}
-        <span className={cn("text-sm font-bold normal-case tracking-normal tabular-nums", shown == null ? "text-muted/60" : scoreTone(shown))}>{shown ?? "–"}</span>
-        <span className="truncate text-[11px] font-medium normal-case tracking-normal">{shown == null ? t("trackers.noScore") : t(`detail.rating.labels.${shown}`)}</span>
+    <div className={PLATE}>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className={PLATE_LABEL}>{t("trackers.scoreLabel")}</span>
+        {shown == null
+          ? <span className="text-xs text-muted">{t("trackers.noScore")}</span>
+          : <span className="min-w-0 truncate text-xs text-muted"><span className={cn("text-sm font-bold tabular-nums", scoreTone(shown))}>{shown}</span> · {t(`detail.rating.labels.${shown}`)}</span>}
       </p>
-      <div className="flex gap-0.5" onMouseLeave={() => setHovered(null)}>
+      <div className="-mx-1.5 mt-1 flex" onMouseLeave={() => setHovered(null)}>
         {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
           <button
             key={value}
             onMouseEnter={() => setHovered(value)}
             onClick={() => onPick(value)}
             aria-label={String(value)}
-            className="group/star flex h-8 w-7 items-center justify-center rounded-md transition-colors hover:bg-text/6 mobile:h-11 mobile:w-auto mobile:flex-1"
+            className="group/star flex h-8 min-w-0 flex-1 items-center justify-center rounded-md transition-colors hover:bg-text/6 mobile:h-11"
           >
             <ScoreStar filled={shown != null && value <= shown} tone={shown != null ? scoreTone(shown) : ""} />
           </button>

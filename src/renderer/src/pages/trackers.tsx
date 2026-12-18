@@ -306,6 +306,7 @@ function WatchButton({ entry, onClose }: { entry: TrackerListEntry; onClose: () 
 function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: TrackerListEntry; onClose: () => void }) {
   const { t } = useTranslation();
   const tracker = entry.tracker;
+  const [stateSlot, setStateSlot] = useState<HTMLElement | null>(null);
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
 
   const site = TRACKERS.find((item) => item.id === tracker)?.site ?? "";
@@ -331,6 +332,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
             {t("trackers.openOn", { site })}
             <ExternalLink className="h-3 w-3" strokeWidth={2.25} />
           </a>
+          <span ref={setStateSlot} aria-live="polite" className="min-w-0 text-xs" />
         </div>
         <WatchButton entry={entry} onClose={onClose} />
 
@@ -340,6 +342,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
             entry={entry}
             episodes={entry.episodes}
             version={entry.updatedAt}
+            stateSlot={stateSlot}
             save={(change) => hibiki.tracking.saveEntry(tracker, entry.mediaId, { ...change, expectedUserId: accountId })}
           />
         </div>

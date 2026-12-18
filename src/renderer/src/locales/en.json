@@ -1059,8 +1059,6 @@
       "chipUnlinked": "Trackers",
       "notOnList": "Not on your list",
       "dialogTitle": "Trackers",
-      "linkedAuto": "Matched automatically",
-      "linkedUser": "Picked by you",
       "search": "Search {{name}}",
       "noResults": "Nothing found",
       "open": "Open on {{name}}",
@@ -1076,14 +1074,6 @@
       "pick": "Pick the title",
       "syncOff": "syncing is off",
       "finding": "Looking on {{name}}…"
-    },
-    "status": {
-      "watching": "Watching",
-      "planned": "Planning",
-      "completed": "Completed",
-      "dropped": "Dropped",
-      "on_hold": "Paused",
-      "rewatching": "Rewatching"
     },
     "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
     "signedOutHint": "Sign in to see and change your {{name}} list on the Trackers screen and import it into the library.",
@@ -1241,7 +1231,7 @@
     "episodeLess": "One episode less",
     "episodeMore": "One episode more",
     "scoreLabel": "Score",
-    "noScore": "not rated",
+    "noScore": "Not rated",
     "saving": "Saving…",
     "saveFailed": "Not saved: {{error}}",
     "notSavedTo": "Not saved to {{name}}",

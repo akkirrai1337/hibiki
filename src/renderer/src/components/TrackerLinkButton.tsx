@@ -7,7 +7,8 @@ import type { TrackerId, TrackerLink, TrackerMedia } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
 import { TRACKING_KEY, isTracking } from "@/lib/tracking";
-import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
+import { prettifyTypeLabel } from "@/lib/searchFilters";
+import { TRACKERS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, trackerName } from "@/lib/trackers";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
@@ -16,11 +17,11 @@ import { TrackerEntryControls } from "@/components/TrackerEntryControls";
 /**
  * Where this title stands on the trackers the person is signed in to, next to the rating: one chip
  * with the marks of the services it is linked to and the first one's status and progress, opening a
- * dialog with a section per service. Shown on every title while signed in somewhere - a button for
+ * dialog with a tab per service. Shown on every title while signed in somewhere - a button for
  * a sync that cannot run would only be noise.
  *
  * The links are made in the background (core/tracking) for anything in the library; opening the
- * dialog looks for any other title too, since it is where a title is put on a list. Each section
+ * dialog looks for any other title too, since it is where a title is put on a list. Each tab
  * edits the entry (status, episodes, score - picking a status adds the title to that list), shows
  * what it was matched to, and picks another when the match was not sure enough to make, or was wrong.
  */
@@ -28,6 +29,8 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<TrackerId | null>(null);
+  const [stateSlot, setStateSlot] = useState<HTMLElement | null>(null);
   const accounts = useQueries({
     queries: TRACKERS.map((tracker) => ({ queryKey: [TRACKING_KEY, tracker.id, "account"], queryFn: () => hibiki.tracking.account(tracker.id) })),
   });
@@ -56,22 +59,42 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
   }, [open, queryClient, sourceId, animeId]);
 
   if (active.length === 0 || links.every((link) => link.isPending)) return null;
-  const body = (
-    <div className="space-y-5">
-      {linked.map(({ tracker, link, searching }, index) => (
-        <section key={tracker} className={cn(index > 0 && "border-t border-border pt-5")}>
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-text/[.07] text-text"><TrackerMark tracker={tracker} className="h-3.5 w-3.5" /></span>
-            <h3 className="text-sm font-bold text-text">{trackerName(tracker)}</h3>
-            {accounts[TRACKERS.findIndex((item) => item.id === tracker)].data?.sync === false && (
-              <span className="text-xs text-muted">· {t("tracking.link.syncOff")}</span>
-            )}
-          </div>
-          <TrackerLinkPanel key={userId(tracker)} accountId={userId(tracker)} tracker={tracker} link={link} searching={searching} sourceId={sourceId} animeId={animeId} searchName={searchName} />
-        </section>
-      ))}
+  // Opens on the service the chip speaks for.
+  const shown = linked.find(({ tracker }) => tracker === picked) ?? withLink[0] ?? linked[0];
+  const syncOff = accounts[TRACKERS.findIndex((item) => item.id === shown.tracker)].data?.sync === false;
+  const several = linked.length > 1;
+  // A saved note fits beside the name; an error takes the line under it.
+  const heading = (
+    <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
+      <h2 className="text-base font-bold text-text">{several ? t("tracking.link.dialogTitle") : trackerName(shown.tracker)}</h2>
+      {syncOff && <span className="text-xs font-normal text-muted">{t("tracking.link.syncOff")}</span>}
+      <span ref={setStateSlot} aria-live="polite" className="min-w-0 text-xs font-normal text-muted" />
     </div>
   );
+  const body = (
+    <>
+      {several && (
+        <div role="tablist" aria-label={t("tracking.link.dialogTitle")} className="mb-4 flex gap-1 rounded-xl bg-text/5 p-1">
+          {linked.map(({ tracker }) => {
+            const selected = tracker === shown.tracker;
+            return (
+              <button
+                key={tracker}
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setPicked(tracker)}
+                className={cn("min-w-0 flex-1 truncate rounded-lg px-1 py-1.5 text-xs transition-colors mobile:py-2", selected ? "bg-text/10 font-semibold text-text" : "font-medium text-muted hover:text-text")}
+              >
+                {trackerName(tracker)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <TrackerLinkPanel key={`${shown.tracker}:${userId(shown.tracker)}`} accountId={userId(shown.tracker)} tracker={shown.tracker} link={shown.link} searching={shown.searching} sourceId={sourceId} animeId={animeId} searchName={searchName} stateSlot={stateSlot} />
+    </>
+  );
+  const close = () => { setOpen(false); setPicked(null); };
 
   return (
     <>
@@ -93,14 +116,14 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
         <span className="max-w-[16rem] truncate">{label}</span>
       </button>
       {isMobile ? (
-        <BottomSheet open={open} onClose={() => setOpen(false)} title={t("tracking.link.dialogTitle")}>
-          <div className="px-5 pb-4">{open && body}</div>
+        <BottomSheet open={open} onClose={close} title={heading}>
+          <div className="px-3 pb-3 pt-2">{open && body}</div>
         </BottomSheet>
       ) : (
         <AnimatePresence>
           {open && (
-            <Modal onDismiss={() => setOpen(false)}>
-              <h2 className="mb-4 text-base font-bold text-text">{t("tracking.link.dialogTitle")}</h2>
+            <Modal onDismiss={close}>
+              <div className="-mt-1 mb-3.5">{heading}</div>
               {body}
             </Modal>
           )}
@@ -113,7 +136,7 @@ export function TrackerLinkButton({ sourceId, animeId, searchName, inLibrary }: 
 /** What the account has for it: the status and progress, a favourite (with or without a status),
  * or nothing at all. A favourite on no list is still very much "on" AniList. */
 function entryLabel(link: TrackerLink, t: (key: string) => string): string {
-  const parts = link.entry?.status ? [t(`tracking.status.${link.entry.status}`), progressLabel(link)] : [];
+  const parts = link.entry?.status ? [t(TRACKER_STATUS_LABEL_KEYS[link.entry.status]), progressLabel(link)] : [];
   if (link.entry?.favourite) parts.push(t("tracking.link.favourite"));
   const label = parts.filter(Boolean).join(" · ");
   return label || t("tracking.link.notOnList");
@@ -125,7 +148,7 @@ function progressLabel(link: TrackerLink): string | null {
   return link.media.episodes ? `${progress}/${link.media.episodes}` : String(progress);
 }
 
-function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, animeId, searchName }: {
+function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, animeId, searchName, stateSlot }: {
   accountId: number;
   tracker: TrackerId;
   link: TrackerLink | null;
@@ -134,6 +157,7 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
   sourceId: string;
   animeId: string;
   searchName: string;
+  stateSlot: HTMLElement | null;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -165,21 +189,34 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
     <div>
       {link && !choosing && (
         <>
-          <MediaCard media={link.media} caption={link.linkedBy === "user" ? t("tracking.link.linkedUser") : t("tracking.link.linkedAuto")} />
-          <div className="mt-4">
-            <TrackerEntryControls
-              key={link.media.id}
-              tracker={tracker}
-              entry={link.entry?.status ? link.entry : null}
-              episodes={link.media.episodes ?? null}
-              save={async (change) => {
-                const result = await hibiki.tracking.editLinked(tracker, sourceId, animeId, { ...change, expectedUserId: accountId, expectedMediaId: link.media.id });
-                queryClient.setQueryData(linkKey, result);
-              }}
-            />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              {/* A wrong match is the one thing here only a person can fix - small, beside what it
+                  corrects: most of the time the match is right and this is not what anyone came for. */}
+              <MediaCard media={link.media} compact>
+                <button onClick={() => setChoosing(true)} className="mt-0.5 text-xs font-medium text-muted underline decoration-text/25 underline-offset-2 transition-colors hover:text-text mobile:py-1">
+                  {t("tracking.link.wrongTitle")}
+                </button>
+              </MediaCard>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              {isAniList && (
+                <button onClick={() => favourite.mutate(!isFavourite)} disabled={favourite.isPending} aria-pressed={isFavourite} title={t(isFavourite ? "tracking.link.removeFavourite" : "tracking.link.addFavourite")} aria-label={t(isFavourite ? "tracking.link.removeFavourite" : "tracking.link.addFavourite")} className={cn(ICON_BUTTON, isFavourite && "text-accent-text hover:text-accent-text")}>
+                  <Heart className={cn("h-4 w-4", isFavourite && "fill-current")} strokeWidth={2} />
+                </button>
+              )}
+              {isAniList && link.entry?.status && (
+                <button onClick={() => setConfirmingRemove(true)} title={t("tracking.link.remove")} aria-label={t("tracking.link.remove")} className={cn(ICON_BUTTON, "hover:text-rose-500")}>
+                  <Trash2 className="h-4 w-4" strokeWidth={2} />
+                </button>
+              )}
+              <a href={link.media.url} target="_blank" rel="noreferrer" title={t("tracking.link.open", { name })} aria-label={t("tracking.link.open", { name })} className={ICON_BUTTON}>
+                <ExternalLink className="h-4 w-4" strokeWidth={2} />
+              </a>
+            </div>
           </div>
-          {confirmingRemove ? (
-            <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 dark:border-rose-400/20 dark:bg-rose-400/5">
+          {confirmingRemove && (
+            <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 dark:border-rose-400/20 dark:bg-rose-400/5">
               <p className="text-xs leading-relaxed text-rose-700 dark:text-rose-200">{t("tracking.link.removeConfirm", { title: link.media.title })}</p>
               <div className="mt-2.5 flex gap-2">
                 <button onClick={() => remove.mutate()} disabled={remove.isPending} className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2">
@@ -190,31 +227,20 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <a href={link.media.url} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON}>
-                <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
-                {t("tracking.link.open", { name })}
-              </a>
-              {isAniList && <button onClick={() => favourite.mutate(!isFavourite)} disabled={favourite.isPending} className={SECONDARY_BUTTON}>
-                <Heart className={cn("h-3.5 w-3.5", isFavourite && "fill-current")} strokeWidth={2} />
-                {isFavourite ? t("tracking.link.removeFavourite") : t("tracking.link.addFavourite")}
-              </button>}
-              {isAniList && link.entry?.status && (
-                <button onClick={() => setConfirmingRemove(true)} className={cn(SECONDARY_BUTTON, "text-rose-500 hover:text-rose-500")}>
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                  {t("tracking.link.remove")}
-                </button>
-              )}
-            </div>
           )}
-          {/* A wrong automatic match is the one thing here only a person can fix - kept, but small:
-              most of the time the match is right and this is not what anyone came for. */}
-          {!confirmingRemove && (
-            <button onClick={() => setChoosing(true)} className="mt-4 text-xs font-medium text-muted underline-offset-2 transition-colors hover:text-text hover:underline">
-              {t("tracking.link.wrongTitle")}
-            </button>
-          )}
+          <div className="mt-3.5">
+            <TrackerEntryControls
+              key={link.media.id}
+              tracker={tracker}
+              entry={link.entry?.status ? link.entry : null}
+              episodes={link.media.episodes ?? null}
+              stateSlot={stateSlot}
+              save={async (change) => {
+                const result = await hibiki.tracking.editLinked(tracker, sourceId, animeId, { ...change, expectedUserId: accountId, expectedMediaId: link.media.id });
+                queryClient.setQueryData(linkKey, result);
+              }}
+            />
+          </div>
         </>
       )}
       {!link && !choosing && searching && (
@@ -252,18 +278,21 @@ function TrackerLinkPanel({ accountId, tracker, link, searching, sourceId, anime
 
 const SECONDARY_BUTTON = "inline-flex items-center gap-1.5 rounded-lg bg-text/[.07] px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-text/12 disabled:opacity-50 mobile:rounded-full mobile:px-3.5 mobile:py-2";
 
-function MediaCard({ media, caption }: { media: TrackerMedia; caption?: string }) {
+const ICON_BUTTON = "flex h-8 w-8 items-center justify-center rounded-lg bg-text/6 text-muted transition-colors hover:bg-text/10 hover:text-text disabled:opacity-50 mobile:h-10 mobile:w-10 mobile:rounded-full";
+
+function MediaCard({ media, compact, children }: { media: TrackerMedia; /** Without the second name: it stays in the tooltip. */ compact?: boolean; children?: React.ReactNode }) {
   const { t } = useTranslation();
-  const facts = [media.year, media.format?.replace("_", " "), media.episodes ? t("tracking.link.episodes", { count: media.episodes }) : null].filter(Boolean);
+  const facts = [media.year, media.format && prettifyTypeLabel(media.format, media.format.replace("_", " "), t), media.episodes ? t("tracking.link.episodes", { count: media.episodes }) : null].filter(Boolean);
   return (
     <div className="flex min-w-0 items-center gap-3">
       <div className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-md bg-text/10">
         {media.coverUrl && <img src={media.coverUrl} alt="" className="h-full w-full object-cover" />}
       </div>
       <div className="min-w-0">
-        <p className="line-clamp-2 text-sm font-semibold leading-snug text-text">{media.title}</p>
-        {media.altTitle && <p className="truncate text-xs text-muted">{media.altTitle}</p>}
-        <p className="mt-0.5 truncate text-xs text-muted">{[...facts, caption].filter(Boolean).join(" · ")}</p>
+        <p title={[media.title, media.altTitle].filter(Boolean).join("\n")} className="line-clamp-2 text-sm font-semibold leading-snug text-text">{media.title}</p>
+        {!compact && media.altTitle && <p className="truncate text-xs text-muted">{media.altTitle}</p>}
+        <p className="mt-0.5 truncate text-xs text-muted">{facts.join(" · ")}</p>
+        {children}
       </div>
     </div>
   );
