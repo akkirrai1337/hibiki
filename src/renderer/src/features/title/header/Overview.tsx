@@ -120,7 +120,6 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
           {download}
           {bell}
           {rating}
-          {tracker}
           {/* This title's own page when the source supplied one, else the source's homepage (its
               manifest) - opens in the browser, see the window-open handler in main/index.ts. */}
           {(anime.pageUrl || source?.website) && (
@@ -128,6 +127,8 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
               <ExternalLink className="h-[18px] w-[18px]" strokeWidth={2} />
             </a>
           )}
+          {/* Last: a chip with words, after the round buttons rather than between them. */}
+          {tracker}
         </div>
       </div>
     </div>
