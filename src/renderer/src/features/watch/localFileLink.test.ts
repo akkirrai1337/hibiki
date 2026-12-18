@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DownloadedEpisodeFile } from "@shared/types";
-import { localFileLink } from "./localFileLink";
+import { localFileLink, openLocalFile } from "./localFileLink";
 
 vi.mock("@/lib/hibiki", () => ({ downloadFileUrl: (path: string) => `file:${path}` }));
+vi.mock("@/lib/log", () => ({ log: { info: vi.fn() } }));
+const find = vi.hoisted(() => vi.fn());
+vi.mock("./localSegments", () => ({ findLocalSegments: find }));
 
 const file = (overrides: Partial<DownloadedEpisodeFile>): DownloadedEpisodeFile => ({
   filePath: "ep.mp4", durationMs: 90_500, quality: "720p", subtitles: [], parts: {}, ...overrides,
@@ -34,5 +37,33 @@ describe("localFileLink", () => {
     expect(video).toContain('#EXT-X-MAP:URI="file:v-init.mp4"');
     expect(video).toContain("#EXT-X-TARGETDURATION:100000");
     expect(playlistText(link.audioUrl!)).toContain('#EXT-X-MAP:URI="file:a-init.mp4"\n#EXTINF:100000,\nfile:a.m4s');
+  });
+});
+
+describe("openLocalFile", () => {
+  beforeEach(() => { find.mockReset(); });
+
+  it("lists the pieces found in a TS file as byte ranges of it", async () => {
+    find.mockResolvedValue([{ offset: 0, length: 1000, durationSeconds: 20.02 }, { offset: 1000, length: 500, durationSeconds: 9.5 }]);
+    const text = playlistText((await openLocalFile(file({ filePath: "ep.ts" }))).url);
+    expect(find).toHaveBeenCalledWith("file:ep.ts", 90_500);
+    expect(text).toContain("#EXT-X-VERSION:4");
+    expect(text).toContain("#EXT-X-TARGETDURATION:21");
+    expect(text).toContain("#EXTINF:20.02000,\n#EXT-X-BYTERANGE:1000@0\nfile:ep.ts\n#EXTINF:9.50000,\n#EXT-X-BYTERANGE:500@1000\nfile:ep.ts\n#EXT-X-ENDLIST");
+  });
+
+  it("plays the file whole when it can't be split", async () => {
+    const whole = localFileLink(file({ filePath: "ep.ts" }));
+    find.mockResolvedValue(null);
+    expect(await openLocalFile(file({ filePath: "ep.ts" }))).toEqual(whole);
+    find.mockRejectedValue(new Error("no byte ranges"));
+    expect(await openLocalFile(file({ filePath: "ep.ts" }))).toEqual(whole);
+  });
+
+  it("doesn't look into other files, or one of unknown length", async () => {
+    await openLocalFile(file({}));
+    await openLocalFile(file({ filePath: "v.m4s" }));
+    await openLocalFile(file({ filePath: "ep.ts", durationMs: null }));
+    expect(find).not.toHaveBeenCalled();
   });
 });

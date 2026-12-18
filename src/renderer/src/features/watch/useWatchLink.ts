@@ -1,7 +1,7 @@
 // Which link plays: a downloaded copy, else the player selection's pick (features/player/playerSelection.ts),
 // plus remembering hand picks, the fallback on a failure and the passing notices about it.
-import { useCallback, useEffect, useMemo } from "react";
-import type { UseQueryResult } from "@tanstack/react-query";
+import { useCallback, useEffect } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { DownloadedEpisodeFile, PlayerLink, WatchProgress } from "@shared/types";
 import { qualityVariant } from "@/lib/playerLinks";
 import { log } from "@/lib/log";
@@ -9,7 +9,7 @@ import { rememberPlaybackOrigins } from "@/lib/preconnect";
 import { usePlayerSelectionStore } from "@/stores/playerSelectionStore";
 import { usePlayerSelection } from "@/features/player/usePlayerSelection";
 import { useCloudflareText } from "@/components/CloudflareCheck";
-import { localFileLink } from "./localFileLink";
+import { openLocalFile } from "./localFileLink";
 
 // Longer than the streak toast's hold - this one carries two link labels worth of actual reading,
 // not just a number ticking up.
@@ -92,15 +92,23 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
     return () => clearTimeout(timer);
   }, [playerSwitchToast, clearSwitchToast]);
 
-  // Memoized, not recomputed inline - pickDefaultLink() builds a fresh array/object every call,
+  // A downloaded copy is looked through for its pieces first (localSegments.ts). Keyed by when its row
+  // was read too: the same path may hold another download by the next visit.
+  const localLinkQuery = useQuery({
+    queryKey: ["localEpisodeLink", downloadedQuery.data?.filePath, downloadedQuery.dataUpdatedAt],
+    queryFn: () => openLocalFile(downloadedQuery.data!),
+    enabled: !!downloadedQuery.data,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  // Both are kept by whoever made them, not recomputed inline - pickDefaultLink() builds a fresh array/object every call,
   // so without this `link` (and the onPrevEpisode/onNextEpisode callbacks below) got a new
   // identity on *every* WatchPage render regardless of whether the underlying data actually
   // changed, which - through VideoPlayer's effects keying off them - reset/reloaded the player on
   // basically any unrelated re-render, not just background refetches (see the queries above).
-  const link = useMemo((): PlayerLink | undefined => {
-    if (downloadedQuery.data) return localFileLink(downloadedQuery.data);
-    return selection.link;
-  }, [downloadedQuery.data, selection.link]);
+  const link = downloadedQuery.data ? localLinkQuery.data : selection.link;
   // Why this link: the engine's own trace (VideoPlayer) says what it is, not where it came from.
   useEffect(() => {
     if (!link) return;
