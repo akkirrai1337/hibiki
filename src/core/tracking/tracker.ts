@@ -18,6 +18,7 @@ import { IPC } from "@shared/ipc";
 import type { AnimeTitle, LibraryCategory, TrackerAccount, TrackerEntryChange, TrackerId, TrackerImportReport, TrackerLink, TrackerListEntry, TrackerMedia, TrackerMediaDetails } from "@shared/types";
 import { cachedAnime, library, trackerLinks, watchProgress } from "../db/schema";
 import { logger } from "../logger";
+import { parseCachedTitle } from "../offlineCache";
 import { getPlatform } from "../platform";
 import {
   ANILIST_REDIRECT,
@@ -209,7 +210,7 @@ async function knownAnime(sourceId: string, animeId: string): Promise<AnimeTitle
   for (const json of [cached?.animeJson, fromLibrary?.animeJson]) {
     if (!json) continue;
     try {
-      const anime = JSON.parse(json) as AnimeTitle;
+      const anime = parseCachedTitle(sourceId, json);
       if (trackerNamesOf(anime).length > 0) return anime;
     } catch {
       // A damaged row is as good as none.

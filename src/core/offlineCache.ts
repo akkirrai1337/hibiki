@@ -2,9 +2,21 @@ import { eq, and, or } from "drizzle-orm";
 import type { AnimeTitle, CachedAnimeEntry, CachedPlaybackGroupsEntry, DownloadedEpisode, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, PlaybackGroup } from "@shared/types";
 import { getPlatform } from "./platform";
 import { cachedAnime, cachedPlaybackGroups, downloadedEpisodes } from "./db/schema";
+import { isApkSource } from "./extensions/apkIds";
 import { chronologicalGroups } from "./extensions/episodeOrder";
+import { sourceAnswer, withTitleFacts } from "./extensions/titleFacts";
 
 const getDb = () => getPlatform().db.get();
+
+/**
+ * A stored title as the app uses it. An APK source's is kept the way the source answered, so the facts
+ * in its text are read here, each time: what titleFacts.ts learns to read later reaches the titles
+ * stored before. Rows from before this were stored already read, and reading them again changes nothing.
+ */
+export function parseCachedTitle(sourceId: string, animeJson: string): AnimeTitle {
+  const anime = JSON.parse(animeJson) as AnimeTitle;
+  return isApkSource(sourceId) ? withTitleFacts(anime) : anime;
+}
 
 /**
  * Everything already on disk for the given titles, keyed "sourceId:animeId".
@@ -38,26 +50,27 @@ export async function getCachedAnimeMany(
     // good enough" without a round trip. Without it the only options are to trust the cache
     // forever or to refetch every time, and this data sits squarely between the two.
     for (const row of rows) {
-      result[`${row.sourceId}:${row.animeId}`] = { title: JSON.parse(row.animeJson) as AnimeTitle, cachedAt: row.cachedAt };
+      result[`${row.sourceId}:${row.animeId}`] = { title: parseCachedTitle(row.sourceId, row.animeJson), cachedAt: row.cachedAt };
     }
   }
   return result;
 }
 
 export async function cacheAnime(sourceId: string, animeId: string, anime: AnimeTitle): Promise<void> {
+  const animeJson = JSON.stringify(sourceAnswer(anime));
   await getDb()
     .insert(cachedAnime)
-    .values({ sourceId, animeId, animeJson: JSON.stringify(anime), cachedAt: Date.now() })
+    .values({ sourceId, animeId, animeJson, cachedAt: Date.now() })
     .onConflictDoUpdate({
       target: [cachedAnime.sourceId, cachedAnime.animeId],
-      set: { animeJson: JSON.stringify(anime), cachedAt: Date.now() },
+      set: { animeJson, cachedAt: Date.now() },
     })
     .run();
 }
 
 export async function getCachedAnime(sourceId: string, animeId: string): Promise<AnimeTitle | null> {
   const row = await getDb().select().from(cachedAnime).where(and(eq(cachedAnime.sourceId, sourceId), eq(cachedAnime.animeId, animeId))).get();
-  return row ? (JSON.parse(row.animeJson) as AnimeTitle) : null;
+  return row ? parseCachedTitle(sourceId, row.animeJson) : null;
 }
 
 export async function cachePlaybackGroups(sourceId: string, animeId: string, groups: PlaybackGroup[]): Promise<void> {

@@ -16,6 +16,7 @@ import { and, eq, ne } from "drizzle-orm";
 import type { AnimeTitle, LibraryCategory, TrackerId, TrackerLink, TrackerMediaDetails } from "@shared/types";
 import { library, trackerLinks, watchProgress, cachedAnime } from "../db/schema";
 import { logger } from "../logger";
+import { parseCachedTitle } from "../offlineCache";
 import { getPlatform } from "../platform";
 import { aniListNames, aniListYear, malIdOfAniList, searchMedia } from "./anilist";
 import { allNamesOf, anilistFormatToType, pickConfident, searchQueriesFor, type Comparable } from "./matching";
@@ -72,7 +73,7 @@ async function knownAnime(sourceId: string, animeId: string): Promise<AnimeTitle
   for (const json of [cached?.animeJson, fromLibrary?.animeJson]) {
     if (!json) continue;
     try {
-      const anime = JSON.parse(json) as AnimeTitle;
+      const anime = parseCachedTitle(sourceId, json);
       if (allNamesOf(anime).length > 0) return anime;
     } catch {
       // A damaged row is as good as none.
