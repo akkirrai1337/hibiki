@@ -12,17 +12,18 @@ const GENRES_SHOWN = isMobile ? 3 : 6;
 /** A genre's chip: quiet beside the buttons below, but no longer taken for one more line of facts. */
 const CHIP = "inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold transition-colors mobile:h-8";
 
-/** The genres as chips, each opening the catalog filtered by it; a long tail waits behind "+N". */
+/** The genres as chips, each opening the catalog filtered by it; a long tail waits behind "+N" and folds back. */
 export function TitleGenres({ genres, sourceId, className }: { genres: string[]; sourceId: string; className?: string }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   if (genres.length === 0) return null;
   // A tail of one would take as much room as its own "+1".
-  const shown = all || genres.length <= GENRES_SHOWN + 1 ? genres : genres.slice(0, GENRES_SHOWN);
+  const folds = genres.length > GENRES_SHOWN + 1;
+  const shown = all || !folds ? genres : genres.slice(0, GENRES_SHOWN);
   const rest = genres.length - shown.length;
   return <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
     {shown.map((genre) => <GenreChip key={genre} genre={genre} sourceId={sourceId} className={cn(CHIP, "border-text/10 bg-text/[.07] text-text/80 [button&]:hover:border-text/20 [button&]:hover:bg-text/[.14] [button&]:hover:text-text")} />)}
-    {rest > 0 && <button type="button" onClick={() => setAll(true)} aria-label={t("detail.relatedShowMore", { count: rest })} className={cn(CHIP, "border-transparent text-text/60 hover:bg-text/[.07] hover:text-text")}>+{rest}</button>}
+    {folds && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} aria-label={all ? undefined : t("detail.relatedShowMore", { count: rest })} className={cn(CHIP, "border-transparent text-text/60 hover:bg-text/[.07] hover:text-text")}>{all ? t("detail.relatedShowLess") : `+${rest}`}</button>}
   </div>;
 }
 
