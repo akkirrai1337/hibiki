@@ -38,6 +38,7 @@ import { enabledByDefault, readBuiltInState, updateBuiltInState } from "../built
 import { dropVideoPackage, keepVideoPackage, type VideoPackageHost } from "../builtin/videoPackage";
 import { resolveWithVideoPackage } from "../builtin/resolve";
 import { ExtensionStorage } from "./extensionStorage";
+import { isApkSource } from "./apkIds";
 import { withPlainStory, withTitleFacts } from "./titleFacts";
 import { chronologicalGroups } from "./episodeOrder";
 import { forgetSnapshot, type TitleSnapshot } from "./titleSnapshots";
@@ -57,10 +58,7 @@ function replaceMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
 
 const isEmptyResult = (result: unknown) => result === null || result === undefined || (Array.isArray(result) && result.length === 0);
 
-/** Ids of the platform's native sources (ApkSourcesPort) - never a JS source's. */
-export function isApkSource(sourceId: string): boolean {
-  return sourceId.startsWith("apk:");
-}
+export { isApkSource };
 
 export class ExtensionRuntime {
   /** The platform's own sources (APK sources on Android), as of the last reload. */

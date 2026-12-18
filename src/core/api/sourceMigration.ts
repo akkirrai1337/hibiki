@@ -12,6 +12,7 @@ import { builtInAsExtension } from "@shared/builtInSources";
 import type { AnimeTitle, LegacySource, LibraryCategory, MarketplaceExtension, MigrationFind, MigrationPair, MigrationReport, MigrationTarget, MigrationTitle, PlaybackGroup, SourceInfo } from "@shared/types";
 import { cachedAnime, cachedPlaybackGroups, downloadedEpisodes, episodeWatch, library, titleRatings, trackerLinks, watchProgress } from "../db/schema";
 import { isApkSource, type ExtensionRuntime } from "../extensions/runtime";
+import { cacheAnime, parseCachedTitle } from "../offlineCache";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { requestSync } from "../sync/client";
@@ -150,7 +151,7 @@ export function createSourceMigrationApi(runtime: ExtensionRuntime) {
         const json = entry?.animeJson ?? cached?.animeJson;
         let anime: AnimeTitle | null = null;
         try {
-          anime = json ? (JSON.parse(json) as AnimeTitle) : null;
+          anime = json ? parseCachedTitle(sourceId, json) : null;
         } catch {
           anime = null;
         }
@@ -225,7 +226,8 @@ function groupFor(groups: PlaybackGroup[], number: number, translation: string |
 async function moveTitle(runtime: ExtensionRuntime, fromId: string, oldId: string, toId: string, target: AnimeTitle): Promise<number> {
   const db = getDb();
   const newId = target.id;
-  const anime = await runtime.getById(toId, newId).then((full) => ({ ...target, ...full })).catch(() => target);
+  const full = await runtime.getById(toId, newId).catch(() => null);
+  const anime: AnimeTitle = { ...target, ...full };
   const progress = await db.select().from(watchProgress).where(and(eq(watchProgress.sourceId, fromId), eq(watchProgress.titleId, oldId))).all();
   const downloads = await db.select().from(downloadedEpisodes).where(and(eq(downloadedEpisodes.sourceId, fromId), eq(downloadedEpisodes.animeId, oldId))).all();
   const oldGroups = await db.select().from(cachedPlaybackGroups).where(and(eq(cachedPlaybackGroups.sourceId, fromId), eq(cachedPlaybackGroups.animeId, oldId))).get();
@@ -305,7 +307,7 @@ async function moveTitle(runtime: ExtensionRuntime, fromId: string, oldId: strin
   if (downloads.length > 0) {
     // The new title's offline copy, so its downloads show offline like the old ones did.
     const now = Date.now();
-    await db.insert(cachedAnime).values({ sourceId: toId, animeId: newId, animeJson: JSON.stringify(anime), cachedAt: now }).onConflictDoUpdate({ target: [cachedAnime.sourceId, cachedAnime.animeId], set: { animeJson: JSON.stringify(anime), cachedAt: now } }).run();
+    await cacheAnime(toId, newId, full ?? target);
     await db.insert(cachedPlaybackGroups).values({ sourceId: toId, animeId: newId, groupsJson: JSON.stringify(groups), cachedAt: now }).onConflictDoUpdate({ target: [cachedPlaybackGroups.sourceId, cachedPlaybackGroups.animeId], set: { groupsJson: JSON.stringify(groups), cachedAt: now } }).run();
   }
   if (keptDownloads === 0) {
