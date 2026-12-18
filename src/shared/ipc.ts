@@ -15,6 +15,7 @@ export const IPC = {
   sourceResolvePlayerLink: "source:resolvePlayerLink",
   sourceSkipTimes: "source:skipTimes",
   sourceTitleLogo: "source:titleLogo",
+  sourceTitleSupplements: "source:titleSupplements",
   sourceFilterCatalog: "source:filterCatalog",
   sourceRecommendations: "source:recommendations",
 

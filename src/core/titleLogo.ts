@@ -9,6 +9,7 @@
 // keeps its text heading, which is also what a title without a logo gets.
 import type { AnimeTitle, AnimeType, TitleLogo } from "@shared/types";
 import { clearMetadata, DAY, readMetadata, writeMetadata } from "./metadata";
+import { rememberKitsu } from "./titleSupplements";
 import { cacheHit } from "./traffic";
 import { getPlatform } from "./platform";
 import { anilistFormatToType, normalizeTitleForMatch, pickConfident, searchQueriesFor, trackerNamesOf } from "./tracking/matching";
@@ -30,6 +31,11 @@ interface Meta {
   imdb_id?: string;
   logo?: string;
   background?: string;
+  // Facts, of the Kitsu addon's entries only (titleSupplements.ts).
+  description?: string;
+  runtime?: string;
+  imdbRating?: string | number;
+  genres?: string[];
 }
 
 /** The four-digit year a catalog entry came out ("2023", "2023–", "2023-2024"), or null. */
@@ -150,17 +156,22 @@ async function details(ref: Reference, match?: Meta): Promise<Art> {
   return { logo: art.logo ?? logo, background: art.background ?? background };
 }
 
-async function lookup(title: AnimeTitle, key: string, catalog: Reference["catalog"]): Promise<Art | null> {
+async function lookup(title: AnimeTitle, key: string, catalog: Reference["catalog"], found?: (metas: Meta[]) => Promise<void>): Promise<Art | null> {
   const refKey = JSON.stringify([key, catalog]);
   const saved = await readMetadata<Reference>("art-id", refKey);
   if (saved) return details(saved.value);
   const names = [...trackerNamesOf(title), ...(title.russianName ? [title.russianName] : [])];
   const kitsu = catalog === "kitsu";
+  const seen: Meta[] = [];
   const kinds: Reference["kind"][] = kitsu ? ["series"] : kindsFor(title.type);
   for (const query of searchQueriesFor(names, 2)) {
     for (const kind of kinds) {
       const path = kitsu ? `${KITSU_ADDON}/catalog/anime/kitsu-anime-list` : `${CINEMETA}/catalog/${kind}/top`;
       const metas = parseMetas(await getJson(`${path}/search=${encode(query)}.json`));
+      if (found) {
+        seen.push(...metas);
+        await found(seen);
+      }
       const match = kitsu ? pickKitsuMatch(title, metas) : pickCinemetaMatch(title, metas, kind);
       const id = kitsu ? match?.id : match?.imdb_id;
       if (!match || !id) continue;
@@ -172,7 +183,7 @@ async function lookup(title: AnimeTitle, key: string, catalog: Reference["catalo
   return null;
 }
 
-async function loadArt(key: string, title: AnimeTitle): Promise<TitleLogo | null> {
+async function loadArt(key: string, title: AnimeTitle, sourceId: string, animeId: string): Promise<TitleLogo | null> {
   const cached = await readMetadata<SavedArt>("art", key);
   if (cached) {
     if (cached.value.failed) throw new Error("Artwork lookup cooling down");
@@ -180,7 +191,7 @@ async function loadArt(key: string, title: AnimeTitle): Promise<TitleLogo | null
     return cached.value.logo;
   }
   try {
-    const kitsu = await lookup(title, key, "kitsu");
+    const kitsu = await lookup(title, key, "kitsu", (metas) => rememberKitsu(sourceId, animeId, title, metas));
     const art = kitsu?.logo || kitsu?.background ? kitsu : await lookup(title, key, "cinemeta");
     const logo = art?.logo || art?.background ? { url: art.logo, aspect: null, background: art.background } : null;
     await writeMetadata("art", key, { logo }, (logo ? 30 : 7) * DAY);
@@ -199,7 +210,7 @@ export function titleLogoFor(sourceId: string, animeId: string, anime: () => Pro
     if (!title) return null;
     // Source ids can be reused. Never reuse a match across releases or seasons.
     const key = JSON.stringify([id, title.year, title.type, title.englishName, title.originalName, title.russianName]);
-    return loadArt(key, title);
+    return loadArt(key, title, sourceId, animeId);
   }).finally(() => pending.delete(id));
   pending.set(id, task);
   return task;

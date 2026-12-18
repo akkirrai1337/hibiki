@@ -1,6 +1,7 @@
 // The contract of `window.hibiki`: what the renderer may ask of the backend. Shared so the
 // Electron preload (src/preload/index.ts) is checked against it, and so another platform can
 // implement the same surface without going through Electron IPC.
+import type { TitleSupplement } from "./mergeTitle";
 import type {
   LegacySource,
   MigrationFind,
@@ -136,6 +137,8 @@ export interface HibikiApi {
     skipTimes(sourceId: string, animeId: string, episodeNumber: number, durationMs: number, knownMalId?: number | null): Promise<SkipTimesResult>;
     /** The logo of the title from the public Stremio catalogs (Kitsu anime addon, Cinemeta), or null: none known, or the catalogs unreachable. */
     titleLogo(sourceId: string, animeId: string): Promise<TitleLogo | null>;
+    /** What trackers and Kitsu already told the app about the title, for the gaps in its card (mergeTitle); asks no one. */
+    titleSupplements(sourceId: string, animeId: string): Promise<TitleSupplement[]>;
     filterCatalog(sourceId: string): Promise<SearchFilterCatalog>;
     /** What to watch next on this source, from what was watched on it. `sort` is the order its genre
      * searches use - the home screen's own. */
