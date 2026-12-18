@@ -5,7 +5,8 @@ import { persist } from "zustand/middleware";
 // has no login). Name and avatar are just cosmetic and persisted the same way as the rest of the
 // app's UI prefs (localStorage), not the SQLite DB - nothing else needs to read them.
 /** The nicknames a profile without a name of its own can get (`profile.nicknames` in the locales). */
-export const NICKNAMES = ["sleepyCat", "nightSamurai", "quietRonin"] as const;
+export const NICKNAMES = ["sleepySenpai", "nightOtaku", "isekaiHero"] as const;
+const drawNickname = () => NICKNAMES[Math.floor(Math.random() * NICKNAMES.length)];
 
 interface ProfileState {
   name: string | null;
@@ -25,7 +26,7 @@ export const useProfileStore = create<ProfileState>()(
   persist(
     (set) => ({
       name: null,
-      nickname: NICKNAMES[Math.floor(Math.random() * NICKNAMES.length)],
+      nickname: drawNickname(),
       avatarDataUrl: null,
       bannerFilename: null,
       setName: (name) => set({ name }),
@@ -36,4 +37,5 @@ export const useProfileStore = create<ProfileState>()(
   ),
 );
 // Nothing is stored until something is set, and an unstored nickname would be drawn again next time.
-useProfileStore.setState({});
+// One that is no longer on the list is drawn anew.
+useProfileStore.setState(({ nickname }) => ({ nickname: NICKNAMES.includes(nickname) ? nickname : drawNickname() }));
