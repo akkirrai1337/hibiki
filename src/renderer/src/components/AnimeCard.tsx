@@ -216,6 +216,12 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
   </>;
 }
 
+/**
+ * Skips rendering a grid's off-screen cards. content-visibility also clips a card to its own box, which
+ * cut the hover's lift and shadow off in a straight line: the clip margin leaves them room.
+ */
+export const CARD_OFFSCREEN = "[contain-intrinsic-size:auto_440px] [content-visibility:auto] [overflow-clip-margin:64px] mobile:[content-visibility:visible]";
+
 export const AnimeCard = memo(function AnimeCard({ anime, progress, source, compact, detailed }: { anime: AnimeTitle; progress?: number; source?: AnimeCardSource; compact?: boolean; detailed?: boolean }) {
   const title = animeTitle(anime);
   return <Link
@@ -223,7 +229,7 @@ export const AnimeCard = memo(function AnimeCard({ anime, progress, source, comp
     params={{ sourceId: anime.sourceId, animeId: anime.id }}
     // content-visibility stays off on the phone: there cards sit in sideways rows, and an off-screen
     // card's 440px placeholder height stretched the whole row to it.
-    className="group block w-full [contain-intrinsic-size:auto_440px] [content-visibility:auto] mobile:[content-visibility:visible]"
+    className={cn("group block w-full", CARD_OFFSCREEN)}
   >
     <PosterCard
       title={title}

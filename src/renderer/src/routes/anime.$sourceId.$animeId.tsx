@@ -302,5 +302,7 @@ function AnimeDetailPage() {
 function TitleMore({ restoreScroll, children }: { restoreScroll: boolean; children: ReactNode }) {
   const [ref, near] = useNearViewport<HTMLDivElement>();
   // On back/forward the scroll box needs its real content as soon as it mounts.
-  return <div ref={ref} className="min-h-px">{(restoreScroll || near) && children}</div>;
+  // `relative` for the same reason as EpisodesSection: painted after the header's layer, whose dark wash
+  // reaches down here when there are few episodes.
+  return <div ref={ref} className="relative min-h-px">{(restoreScroll || near) && children}</div>;
 }

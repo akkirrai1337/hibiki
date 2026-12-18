@@ -14,7 +14,7 @@ import { isMobile } from "@/lib/mobile";
 import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, trackerName } from "@/lib/trackers";
 import { LibrarySegments } from "@/components/MobilePageHeader";
-import { PosterCard, SkeletonCard } from "@/components/AnimeCard";
+import { CARD_OFFSCREEN, PosterCard, SkeletonCard } from "@/components/AnimeCard";
 import { EmptyState } from "@/components/EmptyState";
 import { TabButton } from "@/components/TabButton";
 import { Modal } from "@/components/Modal";
@@ -223,7 +223,7 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
   const { t } = useTranslation();
   const meta = [progressText(entry, t), entry.score != null && `★ ${entry.score}`].filter(Boolean).join(" · ");
   return (
-    <button onClick={onOpen} className="group block w-full text-left [contain-intrinsic-size:auto_440px] [content-visibility:auto] mobile:[content-visibility:visible]">
+    <button onClick={onOpen} className={cn("group block w-full text-left", CARD_OFFSCREEN)}>
       <PosterCard
         title={entry.title}
         posterUrl={entry.coverUrl}
