@@ -32,11 +32,12 @@ const CONTINUE_LIMIT = 4;
 // constant - same query key, so react-query serves both from one shared cache entry rather than
 // fetching it twice.
 const LIFETIME_ACTIVITY_DAYS = 3650;
-const DEFAULT_NAME = "Hibiki";
 
 export function ProfilePage() {
   const { t, i18n } = useTranslation();
-  const name = useProfileStore((s) => s.name);
+  const ownName = useProfileStore((s) => s.name);
+  const nickname = useProfileStore((s) => s.nickname);
+  const name = ownName ?? t(`profile.nicknames.${nickname}`);
   const setName = useProfileStore((s) => s.setName);
   const avatarDataUrl = useProfileStore((s) => s.avatarDataUrl);
   const setAvatarDataUrl = useProfileStore((s) => s.setAvatarDataUrl);
@@ -122,7 +123,7 @@ export function ProfilePage() {
           header={
             <div className="flex items-end gap-3.5">
               <AvatarPicker avatarDataUrl={avatarDataUrl} onChange={setAvatarDataUrl} />
-              <div className="min-w-0 flex-1 pb-1.5"><NameEditor name={name ?? DEFAULT_NAME} onChange={setName} streak={{ current: currentStreak, best: bestStreak, atRisk: streakAtRisk }} playStreakOnMount={playStreakOnMount} /></div>
+              <div className="min-w-0 flex-1 pb-1.5"><NameEditor name={name} onChange={setName} streak={{ current: currentStreak, best: bestStreak, atRisk: streakAtRisk }} playStreakOnMount={playStreakOnMount} /></div>
             </div>
           }
           bannerFilename={bannerFilename}
@@ -150,7 +151,7 @@ export function ProfilePage() {
   return (
     <div className="min-h-full bg-app-bg pb-16">
       <ProfileHeader
-        name={name ?? DEFAULT_NAME}
+        name={name}
         onNameChange={setName}
         avatarDataUrl={avatarDataUrl}
         onAvatarChange={setAvatarDataUrl}

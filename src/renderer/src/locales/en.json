@@ -592,6 +592,11 @@
     "unlockedToast": "Achievement unlocked"
   },
   "profile": {
+    "nicknames": {
+      "sleepyCat": "Sleepy Cat",
+      "nightSamurai": "Night Samurai",
+      "quietRonin": "Quiet Ronin"
+    },
     "editAvatar": "Change avatar",
     "cropTitle": "Edit image",
     "cropZoom": "Zoom",

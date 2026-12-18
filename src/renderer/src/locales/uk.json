@@ -606,6 +606,11 @@
     "unlockedToast": "Досягнення відкрито"
   },
   "profile": {
+    "nicknames": {
+      "sleepyCat": "Сонний Кіт",
+      "nightSamurai": "Нічний Самурай",
+      "quietRonin": "Тихий Ронін"
+    },
     "editAvatar": "Змінити аватар",
     "cropTitle": "Редагувати зображення",
     "cropZoom": "Масштаб",
