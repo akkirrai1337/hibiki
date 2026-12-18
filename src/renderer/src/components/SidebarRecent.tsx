@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Play } from "lucide-react";
+import { Info, Play } from "lucide-react";
 import { animeTitle } from "@/components/AnimeCard";
 import { PosterImage } from "@/components/PosterImage";
 import { useContinueWatching, type ContinueWatchingSlot } from "@/lib/continueWatching";
@@ -135,7 +135,8 @@ function RecentPoster({ slot }: { slot: ContinueWatchingSlot }) {
                 <Play className="h-3.5 w-3.5 shrink-0 fill-current" strokeWidth={0} />
                 {t("nav.continue")}
               </Link>
-              <Link to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: titleId }} onClick={() => setAnchor(null)} className="app-no-drag inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full border border-text/15 bg-text/[.07] px-2 text-xs font-semibold text-text/85 transition-colors hover:bg-text/[.14] hover:text-text">
+              <Link to="/anime/$sourceId/$animeId" params={{ sourceId, animeId: titleId }} onClick={() => setAnchor(null)} className="app-no-drag inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-text/15 bg-text/[.07] px-2 text-xs font-semibold text-text/85 transition-colors hover:bg-text/[.14] hover:text-text">
+                <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
                 {t("catalog.openTitle")}
               </Link>
             </div>
