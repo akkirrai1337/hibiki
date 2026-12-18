@@ -28,7 +28,7 @@ const ART_MASK: React.CSSProperties = {
   WebkitMaskComposite: "source-in",
 };
 
-export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell }: { anime: AnimeTitle; logo: TitleLogo | null; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode }) {
+export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell, download }: { anime: AnimeTitle; logo: TitleLogo | null; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode; /** A film's download button. */ download?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const title = animeTitle(anime);
   // "announcement" and "announced" both show up across sources for the same status - see
@@ -114,6 +114,7 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
           {continueTarget ? <Link to="/watch/$sourceId/$animeId/$groupId/$episodeId" params={{ sourceId, animeId, groupId: continueTarget.groupId, episodeId: continueTarget.episodeId }} className="inline-flex h-12 items-center gap-2.5 rounded-full bg-text px-7 text-[15px] font-bold text-bg shadow-[0_10px_30px_rgba(0,0,0,.25)] transition-opacity hover:opacity-90"><Play className="h-4 w-4 fill-current" strokeWidth={0} />{continueTarget.label}</Link>
             : <span className="inline-flex h-12 items-center gap-2 rounded-full bg-text/10 px-7 text-sm font-bold text-text/70">{episodesLoading && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}{episodesLoading ? t("detail.loadingEpisodes") : t("detail.noEpisodes")}</span>}
           <LibraryButton category={libraryCategory} onSelect={onSetLibraryCategory} onRemove={onRemoveFromLibrary} />
+          {download}
           {bell}
           {rating}
           {tracker}

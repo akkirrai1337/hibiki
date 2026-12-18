@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,7 @@ import type { LibraryCategory, LibraryEntry, PlaybackGroup } from "@shared/types
 import type { ContinueTarget } from "./continue";
 import { LibraryButton } from "./header/LibraryButton";
 
-export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCategory, removeFromLibrary, continueTarget, activeGroup, episodesLoading, hidden = false }: {
+export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCategory, removeFromLibrary, continueTarget, activeGroup, episodesLoading, hidden = false, download }: {
   sourceId: string;
   animeId: string;
   libraryEntry: LibraryEntry | undefined;
@@ -18,6 +19,8 @@ export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCat
   episodesLoading: boolean;
   /** Down at the comments, their field takes this place (CommentBar). */
   hidden?: boolean;
+  /** A film's download button. */
+  download?: ReactNode;
 }) {
   const { t } = useTranslation();
   return createPortal(<>
@@ -35,6 +38,7 @@ export function MobileActionBar({ sourceId, animeId, libraryEntry, setLibraryCat
       style={{ bottom: "calc(0.75rem + var(--safe-bottom))" }}
     >
       <LibraryButton category={libraryEntry?.category ?? null} onSelect={setLibraryCategory} onRemove={removeFromLibrary} />
+      {download}
       {continueTarget && activeGroup ? (
         <Link
           to="/watch/$sourceId/$animeId/$groupId/$episodeId"

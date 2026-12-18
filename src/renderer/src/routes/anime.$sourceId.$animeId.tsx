@@ -25,7 +25,8 @@ import { useTitleDownloads } from "@/features/title/download/useTitleDownloads";
 import { orderEpisodes } from "@/features/title/episodes/episodeOrder";
 import { EpisodesSection } from "@/features/title/episodes/EpisodesSection";
 import { isSingleFilm } from "@/features/title/episodes/film";
-import { FilmBar } from "@/features/title/episodes/FilmBar";
+import { GroupDropdown } from "@/components/GroupDropdown";
+import { FilmDownloadButton } from "@/features/title/episodes/FilmDownloadButton";
 import { MobilePickerBar } from "@/features/title/episodes/PickerBars";
 import { useEpisodePicking } from "@/features/title/episodes/useEpisodePicking";
 import { ErrorBanner } from "@/features/title/ErrorBanner";
@@ -179,6 +180,18 @@ function AnimeDetailPage() {
     />
   );
 
+  const filmEpisode = film ? activeGroup?.episodes[0] : undefined;
+  const filmDownload = filmEpisode && (
+    <FilmDownloadButton
+      sourceId={sourceId}
+      animeId={animeId}
+      film={filmEpisode}
+      download={downloads[filmEpisode.id]}
+      downloaded={downloadedEpisodeIds.has(filmEpisode.id)}
+      onDownload={() => setDownloadEpisode(filmEpisode)}
+    />
+  );
+
   // `isolate` forces this page to establish its own CSS stacking context - without it,
   // `position: relative` alone does NOT create one (only position+z-index, opacity<1, transform,
   // isolation, etc. do), so the backdrop's `-z-10` below would fall through to the nearest
@@ -230,8 +243,10 @@ function AnimeDetailPage() {
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
-      <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
-      {film ? activeGroup && <FilmBar sourceId={sourceId} animeId={animeId} groups={groups} activeGroup={activeGroup} setActiveGroupId={setActiveGroupId} downloads={downloads} downloadedEpisodeIds={downloadedEpisodeIds} onDownload={() => setDownloadEpisode(activeGroup.episodes[0])} /> : <EpisodesSection
+      <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} download={filmDownload} />
+      {/* A film has no episode list: only its dubs, when there is a choice. `relative`, as the list is: painted
+          after the header's layer, not under its dark wash. */}
+      {film ? activeGroup && groups.length > 1 && <div className="relative px-8 pt-6 mobile:px-4 mobile:pt-5"><GroupDropdown groups={groups} activeGroupId={activeGroup.id} onSelect={setActiveGroupId} align="left" /></div> : <EpisodesSection
         restoreScroll={!deferComments}
         sourceId={sourceId}
         animeId={animeId}
@@ -275,7 +290,7 @@ function AnimeDetailPage() {
           transition moves the page's box, which carries fixed children along with it - they blinked
           out and back on every switch between titles. */}
       {isMobile && selecting && activeGroup && <MobilePickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
-      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} hidden={atComments} />}
+      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} hidden={atComments} download={filmDownload} />}
       <AnimatePresence>
         {downloadEpisode && (
           <DownloadDialog
