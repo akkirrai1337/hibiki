@@ -61,6 +61,8 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save, 
   const progressTimer = useRef<number | null>(null);
   const queuedDelta = useRef(0);
   const queuedProgress = useRef<number | null>(null);
+  // The slider is held: what it passes on the way is not what was chosen, so nothing goes out yet.
+  const dragging = useRef(false);
 
   // The service's answer arrived: it is what shows now - apart from episodes still gathering here,
   // which it has not been sent yet.
@@ -81,7 +83,12 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save, 
     shownProgress.current = next;
     setDraft((current) => ({ ...current, progress: next }));
     queuedProgress.current = next;
+    settleProgress();
+  };
+  const settleProgress = () => {
     if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
+    progressTimer.current = null;
+    if (dragging.current) return;
     progressTimer.current = window.setTimeout(() => {
       progressTimer.current = null;
       queuedProgress.current = null;
@@ -90,6 +97,11 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save, 
       if (progressDelta) mutation.mutate({ progressDelta });
       else setDraft(({ progress: _, ...rest }) => rest);
     }, PROGRESS_SETTLE_MS);
+  };
+  const release = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    if (queuedProgress.current !== null) settleProgress();
   };
   // Closed with presses still gathering: they go out anyway.
   useEffect(() => () => {
@@ -144,9 +156,23 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save, 
               </div>
             </div>
             {!!episodes && (
-              <div aria-hidden="true" className="mt-2.5 h-1 overflow-hidden rounded-full bg-text/10">
-                <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.min(100, (progress / episodes) * 100)}%` }} />
-              </div>
+              <input
+                type="range"
+                min={0}
+                max={episodes}
+                step={1}
+                value={Math.min(progress, episodes)}
+                aria-label={t("trackers.episodesLabel")}
+                onPointerDown={() => { dragging.current = true; }}
+                onPointerUp={release}
+                onPointerCancel={release}
+                onLostPointerCapture={release}
+                onBlur={release}
+                onChange={(event) => changeProgress(Number(event.target.value) - shownProgress.current)}
+                // The app's own slider look (see .range-slider in globals.css), filled up to the episode.
+                className="range-slider mt-2 w-full"
+                style={{ "--fill": `${Math.min(100, (progress / episodes) * 100)}%` } as React.CSSProperties}
+              />
             )}
           </div>
           <ScorePicker score={score} onPick={(value) => send({ score: value === score ? 0 : value })} />
