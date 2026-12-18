@@ -6,7 +6,7 @@ import { genreFilterDef, genreRow, genresByUse, toggleGenre } from "@/lib/catalo
 import { tristateOf, withFilterValue, type SearchFilters } from "@/lib/searchFilters";
 import type { AnimeTitle, SearchFilterDef, SearchFilterOption } from "@shared/types";
 
-// The phone's row scrolls sideways; the desktop's is one line beside the filters, and what does not fit
+// The phone's row scrolls sideways, fading out under the buttons at its end; the desktop's is one line beside the filters, and what does not fit
 // is left out of it (the filters window has them all).
 const SHOWN = isMobile ? 20 : 12;
 
@@ -36,7 +36,7 @@ export function CatalogGenres({ sourceId, defs, filters, titles, settled, onChan
   if (!def) return null;
   const value = filters[def.id];
   return (
-    <div role="group" aria-label={t("search.filters.genres", { defaultValue: def.title })} className="no-scrollbar flex h-9 min-w-0 flex-1 flex-wrap gap-2 overflow-hidden mobile:-mx-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:overscroll-x-contain mobile:px-4">
+    <div role="group" aria-label={t("search.filters.genres", { defaultValue: def.title })} className="no-scrollbar flex h-9 min-w-0 flex-1 flex-wrap gap-2 overflow-hidden mobile:-ml-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:overscroll-x-contain mobile:pl-4 mobile:pr-6 mobile:mask-[linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
       {!decided && Array.from({ length: isMobile ? 5 : SHOWN }).map((_, index) => <div key={index} className={cn("skeleton h-9 shrink-0 rounded-full", index % 3 === 1 ? "w-28" : "w-20")} />)}
       {decided && genreRow(decided, value, SHOWN).map((option) => {
         const state = tristateOf(value, option.id);

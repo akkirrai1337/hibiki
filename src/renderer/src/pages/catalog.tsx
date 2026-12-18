@@ -11,7 +11,6 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
-import { isMobile } from "@/lib/mobile";
 import { RevealOnScrollUp } from "@/components/RevealOnScrollUp";
 import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
@@ -135,7 +134,7 @@ export function CatalogBrowsePage() {
     filters={filters}
     onChange={setFilters}
     loading={settings.isLoading}
-    lead={!isMobile && genres}
+    lead={genres}
   >
     {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
   </CatalogFilters>;
@@ -149,11 +148,7 @@ export function CatalogBrowsePage() {
       {source && (
         <>
           <h1 className="sr-only">{t("nav.catalog")}</h1>
-          {/* The phone has no room for one row: its genres scroll sideways in a row of their own. */}
-          {isMobile && toolbar}
-          {(hasGenres || !isMobile) && <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">
-            {isMobile ? genres : toolbar}
-          </RevealOnScrollUp>}
+          <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
 
           {isLoading ? (
             <PosterGridSkeleton detailed count={15} />
@@ -189,7 +184,7 @@ export function CatalogBrowsePage() {
 }
 
 function SortMenu({ mode, modes, onChange }: { mode: string | undefined; modes: Array<{ value: string; label: string }>; onChange: (mode: string) => void }) {
-  return <CatalogModeMenu value={mode ?? ""} options={modes} onChange={onChange} />;
+  return <CatalogModeMenu value={mode ?? ""} options={modes} onChange={onChange} iconOnPhone />;
 }
 
 function EmptyState({ text }: { text: string }) { return <div className="py-16 text-center text-sm text-muted">{text}</div>; }

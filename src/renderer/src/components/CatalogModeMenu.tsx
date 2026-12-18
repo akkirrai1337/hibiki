@@ -19,6 +19,7 @@ export function CatalogModeMenu<T extends string>({
   onChange,
   label,
   besideTitle = false,
+  iconOnPhone = false,
 }: {
   value: T;
   options: CatalogModeOption<T>[];
@@ -27,6 +28,8 @@ export function CatalogModeMenu<T extends string>({
   label?: string;
   /** Right after a section's title: a smaller button, and on the phone, too, the choices open at it. */
   besideTitle?: boolean;
+  /** The phone's button is the icon alone, where its row is short of room. */
+  iconOnPhone?: boolean;
 }) {
   const popoverTheme = usePopoverTheme();
   const [open, setOpen] = useState(false);
@@ -60,9 +63,9 @@ export function CatalogModeMenu<T extends string>({
   if (inSheet) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} aria-label={label && `${label}: ${selected.label}`} aria-expanded={open} className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-text/[.07] px-3.5 text-[13px] font-semibold text-text/85 active:bg-text/12">
+        <button type="button" onClick={() => setOpen(true)} aria-label={label ? `${label}: ${selected.label}` : iconOnPhone ? selected.label : undefined} aria-expanded={open} className={cn("flex min-w-0 items-center gap-2 rounded-full bg-text/[.07] text-[13px] font-semibold text-text/85 active:bg-text/12", iconOnPhone ? "h-9 w-10 shrink-0 justify-center" : "h-10 px-3.5")}>
           <ArrowUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
-          <span className="truncate">{selected.label}</span>
+          {!iconOnPhone && <span className="truncate">{selected.label}</span>}
         </button>
         <BottomSheet open={open} onClose={() => setOpen(false)}>
           {options.map((option) => (

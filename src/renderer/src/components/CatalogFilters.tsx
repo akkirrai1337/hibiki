@@ -23,7 +23,8 @@ export function FiltersControl({ count, open, compact, onToggle, onClear }: { co
         aria-expanded={open}
         aria-label={compact ? t("search.filters.button") : undefined}
         className={cn(
-          "flex items-center gap-2 rounded-l-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,border-radius] duration-200 mobile:h-10 mobile:rounded-l-full mobile:text-[13px]",
+          "flex items-center gap-2 rounded-l-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,border-radius] duration-200 mobile:rounded-l-full mobile:text-[13px]",
+          compact ? "mobile:h-9 mobile:px-3" : "mobile:h-10",
           count > 0 ? "rounded-r" : "rounded-r-lg mobile:rounded-r-full",
           open ? "bg-text/12 text-text" : "bg-text/6 text-text/80 hover:bg-text/10",
         )}
@@ -89,7 +90,7 @@ export function CatalogFilters({
   filters: SearchFilters;
   onChange: (filters: SearchFilters) => void;
   loading: boolean;
-  /** What fills the left of the row - desktop only. */
+  /** What fills the left of the row. */
   lead?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -110,10 +111,11 @@ export function CatalogFilters({
   const count = pickedCount(defs, filters);
 
   if (isMobile) {
-    // Phone: the buttons keep to the right edge, under the thumb, and the filters rise as a sheet instead of a side drawer.
+    // Phone: icons alone, so the row has room for the genres, and the filters rise as a sheet instead of a side drawer.
     return (
-      <div className="mb-4">
+      <div>
         <div className="flex items-center justify-end gap-2">
+          <div className="min-w-0 flex-1">{lead}</div>
           {defs.length > 0 && <FiltersControl compact count={count} open={open} onToggle={() => setOpen((v) => !v)} onClear={() => onChange({})} />}
           {children}
         </div>
