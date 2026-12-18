@@ -30,7 +30,7 @@
 
 ### 🖼️ Tangkapan layar
 
-Beberapa tangkapan layar menampilkan antarmuka berbahasa Rusia.
+Tangkapan layar menampilkan antarmuka berbahasa Inggris.
 
 <div align="center">
 

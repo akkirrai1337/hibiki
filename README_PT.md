@@ -30,7 +30,7 @@
 
 ### 🖼️ Capturas de tela
 
-Algumas capturas mostram a interface em russo.
+As capturas mostram a interface em inglês.
 
 <div align="center">
 

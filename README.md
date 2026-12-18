@@ -30,8 +30,6 @@
 
 ### 🖼️ Screenshots
 
-Some of the screenshots show the Russian interface.
-
 <div align="center">
 
 <h4>Desktop</h4>
