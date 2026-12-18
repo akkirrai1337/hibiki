@@ -14,6 +14,8 @@ class FakeVideo extends EventTarget {
   isConnected = true;
   readyState = 4;
   seeking = false;
+  paused = false;
+  currentTime = 0;
   rect = { x: 10, y: 20, width: 640, height: 360 };
   getBoundingClientRect() { return this.rect; }
   count = 0;
@@ -186,5 +188,32 @@ describe("lifecycle", () => {
     video!.dispatchEvent(new Event("pause"));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(player.captureFrame).not.toHaveBeenCalled();
+  });
+});
+
+describe("a paused picture", () => {
+  it("is taken once, and again only after it has changed", async () => {
+    const { video, onCaptureThumbnail } = setup();
+    video!.paused = true;
+    video!.currentTime = 12;
+    video!.dispatchEvent(new Event("pause"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(player.captureFrame).toHaveBeenCalledTimes(1);
+    expect(onCaptureThumbnail).toHaveBeenCalledTimes(1);
+
+    video!.currentTime = 40;
+    video!.dispatchEvent(new Event("seeked"));
+    await flush();
+    expect(player.captureFrame).toHaveBeenCalledTimes(2);
+  });
+
+  it("is tried again when the frame could not be had", async () => {
+    player.captureFrame.mockResolvedValueOnce(null);
+    const { video, onCaptureThumbnail } = setup();
+    video!.paused = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(player.captureFrame).toHaveBeenCalledTimes(2);
+    expect(onCaptureThumbnail).toHaveBeenCalledTimes(1);
   });
 });

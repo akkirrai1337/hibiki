@@ -65,15 +65,29 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   // effect (rebinding every <video> listener) on every unrelated render, the exact class of bug
   // this file's other memoized callbacks above were already written to avoid.
   const thumbnailCache = useMemo(() => ({ dataUrl: null as string | null }), [sourceId, animeId, episodeId]);
+  const thumbnailSavedRef = useRef(false);
+  const leftRef = useRef(false);
+  useEffect(() => {
+    leftRef.current = false;
+    return () => {
+      leftRef.current = true;
+      if (!thumbnailSavedRef.current) return;
+      thumbnailSavedRef.current = false;
+      void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
+    };
+  }, [queryClient]);
   const onCaptureThumbnail = useCallback(
     (dataUrl: string) => {
       thumbnailCache.dataUrl = dataUrl;
       // The history page's own query (["recent-progress", limit]) has a 60s staleTime (see
       // main.tsx's QueryClient) and, being one of PERSISTED_PAGES, never actually remounts on a
-      // later visit to re-trigger a fetch on its own - without this, a thumbnail saved just now
-      // wouldn't show up there until that 60s window happened to lapse on its own.
+      // later visit to re-trigger a fetch on its own - so it is told, but once, when the episode is
+      // left: nothing showing the history is on screen before that, and telling it after every frame
+      // read the whole history with its pictures again every five seconds of playback.
+      thumbnailSavedRef.current = true;
       hibiki.progress.saveThumbnail(sourceId, animeId, episodeId, dataUrl).then(() => {
-        queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
+        // Still on its way when the episode was left: the refetch done then may have missed it.
+        if (leftRef.current) void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
       }).catch((error) => log.warn("player", "thumbnail save failed:", error));
     },
     [sourceId, animeId, episodeId, queryClient, thumbnailCache],
