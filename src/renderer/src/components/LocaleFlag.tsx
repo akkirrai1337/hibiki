@@ -22,6 +22,7 @@ const FLAGS: Record<Locale, ReactNode> = {
     <path stroke="#fff" strokeWidth=".9" fill="none" d="M8.3 8.1c2.7-.4 5.3.3 7.3 2.1" />
   </>,
   id: <><path fill="#ce1126" d="M0 0h24v9H0z" /><path fill="#fff" d="M0 9h24v9H0z" /></>,
+  fr: <><path fill="#fff" d="M0 0h24v18H0z" /><path fill="#000091" d="M0 0h8v18H0z" /><path fill="#e1000f" d="M16 0h8v18h-8z" /></>,
 };
 
 /** The flag a language of the interface is recognised by; its name always stands beside it. */

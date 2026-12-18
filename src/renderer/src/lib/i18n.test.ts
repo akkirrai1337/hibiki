@@ -13,6 +13,6 @@ it("finds a language by its own name, its name in the current language, in Engli
 
 it("does not ask for accents, and lists everything for an empty query", () => {
   expect(found("espanol")).toEqual(["es"]);
-  expect(found("  ")).toEqual(["ru", "en", "uk", "es", "pt", "id"]);
+  expect(found("  ")).toEqual(["ru", "en", "uk", "es", "pt", "id", "fr"]);
   expect(found("qqq")).toEqual([]);
 });

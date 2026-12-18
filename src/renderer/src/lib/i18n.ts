@@ -6,6 +6,7 @@ import uk from "@/locales/uk.json";
 import es from "@/locales/es.json";
 import pt from "@/locales/pt.json";
 import id from "@/locales/id.json";
+import fr from "@/locales/fr.json";
 
 /**
  * Every language of the interface, in the order the settings list them. Adding one is its JSON file
@@ -18,6 +19,7 @@ export const LOCALES = [
   { code: "es", nativeName: "Español", messages: es },
   { code: "pt", nativeName: "Português (Brasil)", messages: pt },
   { code: "id", nativeName: "Bahasa Indonesia", messages: id },
+  { code: "fr", nativeName: "Français", messages: fr },
 ] as const;
 export type Locale = (typeof LOCALES)[number]["code"];
 
