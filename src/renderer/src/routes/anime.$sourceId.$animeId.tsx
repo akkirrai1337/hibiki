@@ -24,6 +24,8 @@ import { DownloadDialog } from "@/features/title/download/DownloadDialog";
 import { useTitleDownloads } from "@/features/title/download/useTitleDownloads";
 import { orderEpisodes } from "@/features/title/episodes/episodeOrder";
 import { EpisodesSection } from "@/features/title/episodes/EpisodesSection";
+import { isSingleFilm } from "@/features/title/episodes/film";
+import { FilmBar } from "@/features/title/episodes/FilmBar";
 import { MobilePickerBar } from "@/features/title/episodes/PickerBars";
 import { useEpisodePicking } from "@/features/title/episodes/useEpisodePicking";
 import { ErrorBanner } from "@/features/title/ErrorBanner";
@@ -115,6 +117,8 @@ function AnimeDetailPage() {
   const activeGroup = openGroup.group;
   const setActiveGroupId = (id: string) => navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, search: { group: id }, replace: true });
   const continueTarget = resolveContinue(activeGroup, progressByEpisode, t);
+  // Nothing to list for a film; while its dubs are asked for, the Watch button says so.
+  const film = !groupsQuery.isError && !openGroup.error && (groups.length > 0 || groupsQuery.isLoading) && isSingleFilm(shown, animeId, groups);
   const episodesNewestFirst = useUiStore((s) => s.episodesNewestFirst);
   const setEpisodesNewestFirst = useUiStore((s) => s.setEpisodesNewestFirst);
   // A view that no longer exists (a saved "compact") reads as the default.
@@ -227,7 +231,7 @@ function AnimeDetailPage() {
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
     {anime && <>
       <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} />
-      <EpisodesSection
+      {film ? activeGroup && <FilmBar sourceId={sourceId} animeId={animeId} groups={groups} activeGroup={activeGroup} setActiveGroupId={setActiveGroupId} downloads={downloads} downloadedEpisodeIds={downloadedEpisodeIds} onDownload={() => setDownloadEpisode(activeGroup.episodes[0])} /> : <EpisodesSection
         restoreScroll={!deferComments}
         sourceId={sourceId}
         animeId={animeId}
@@ -253,7 +257,7 @@ function AnimeDetailPage() {
         setDownloadEpisode={setDownloadEpisode}
         animeTitle={animeTitle(anime)}
         posterUrl={anime.posterUrl ?? null}
-      />
+      />}
       <TitleMore key={titleKey} restoreScroll={!deferComments}>
         {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
         {similar.length > 0 && <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
