@@ -11,6 +11,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
+import { isMobile } from "@/lib/mobile";
 import { RevealOnScrollUp } from "@/components/RevealOnScrollUp";
 import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
@@ -128,6 +129,23 @@ export function CatalogBrowsePage() {
     return () => observer.disconnect();
   }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  const genres = source && hasGenres && <CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={pickGenre} />;
+  const toolbar = source && <CatalogFilters
+    defs={filterDefs}
+    filters={filters}
+    onChange={setFilters}
+    loading={settings.isLoading}
+    lead={<div className="flex min-w-0 items-center gap-5">
+      <p className="flex min-w-0 max-w-40 shrink-0 items-center gap-1.5 text-[13px] font-semibold text-text/75 mobile:max-w-full mobile:shrink">
+        {source.iconUrl && <img src={source.iconUrl} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />}
+        <span className="truncate">{source.name}</span>
+      </p>
+      {!isMobile && genres}
+    </div>}
+  >
+    {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
+  </CatalogFilters>;
+
   return (
     <div ref={page} className="relative min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
@@ -136,23 +154,11 @@ export function CatalogBrowsePage() {
       {sources.data?.length === 0 && <EmptySources />}
       {source && (
         <>
-          <CatalogFilters
-            defs={filterDefs}
-            filters={filters}
-            onChange={setFilters}
-            loading={settings.isLoading}
-            lead={<div className="min-w-0">
-              <h1 className="sr-only">{t("nav.catalog")}</h1>
-              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-text/75">
-                {source.iconUrl && <img src={source.iconUrl} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />}
-                <span className="truncate">{source.name}</span>
-              </p>
-            </div>}
-          >
-            {modes.length > 1 && <SortMenu mode={mode} modes={modes} onChange={setRequestedMode} />}
-          </CatalogFilters>
-          {hasGenres && <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">
-            <CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={pickGenre} />
+          <h1 className="sr-only">{t("nav.catalog")}</h1>
+          {/* The phone has no room for one row: its genres scroll sideways in a row of their own. */}
+          {isMobile && toolbar}
+          {(hasGenres || !isMobile) && <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">
+            {isMobile ? genres : toolbar}
           </RevealOnScrollUp>}
 
           {isLoading ? (

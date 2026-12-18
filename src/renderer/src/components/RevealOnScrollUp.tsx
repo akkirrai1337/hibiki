@@ -45,6 +45,8 @@ export function RevealOnScrollUp({ className, barClassName, children }: {
       else if (Math.abs(top - turned) >= TURN_PX) {
         // Out of its place it goes by itself, with the page; only then is it ready to be called back.
         if (!down) setState("shown");
+        // A menu open in the row hangs from it: the row stays while it does.
+        else if (bar.current.querySelector('[aria-expanded="true"]')) return;
         else setState((now) => (now === "rest" && top < start + bar.current!.offsetHeight ? now : "hidden"));
       }
     };
