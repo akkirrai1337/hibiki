@@ -8,17 +8,19 @@ import { isMobile, useBackHandler } from "@/lib/mobile";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
 import { builtInSectionId } from "@/features/settings/BuiltInSourceSection";
+import { useMobileTabs } from "@/lib/mobileTabs";
 import { SettingsCategoryContent, useSettingsCategories, type SettingsCategoryId } from "@/features/settings/categories";
 import { MobileSettingsList } from "@/features/settings/mobile";
 
 // The phone's list keeps its own order; the desktop rail groups them instead.
-const MOBILE_ORDER: SettingsCategoryId[] = ["appearance", "general", "language", "player", "network", "tracking", "home", "data", "diagnostics", "about"];
+const MOBILE_ORDER: SettingsCategoryId[] = ["appearance", "navbar", "general", "language", "player", "network", "tracking", "home", "data", "diagnostics", "about"];
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const categories = [...useSettingsCategories()].sort((a, b) => MOBILE_ORDER.indexOf(a.id) - MOBILE_ORDER.indexOf(b.id));
   const [mobileCategory, setMobileCategory] = useState<SettingsCategoryId | null>(null);
   const mobileOpen = categories.find((c) => c.id === mobileCategory) ?? null;
+  const hasOwnTab = useMobileTabs().includes("/settings");
   const router = useRouter();
   // Sent here to sign in: Back leads to where that was asked, not to the list of sections.
   const [sentHere, setSentHere] = useState(false);
@@ -30,7 +32,7 @@ export function SettingsPage() {
   const leaveMobileCategory = () => {
     if (sentHere) router.history.back();
     setSentHere(false);
-    openMobileCategory(null);
+    openMobileCategory(mobileOpen?.parent ?? null);
   };
   useBackHandler(mobileOpen !== null, leaveMobileCategory);
   const accountOf = useSettingsIntentStore((s) => s.accountOf);
@@ -49,9 +51,9 @@ export function SettingsPage() {
 
   return <div className="flex min-h-full flex-col bg-app-bg">
     <div className="px-4 pt-2">
-      <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent="/profile" onBack={mobileOpen ? leaveMobileCategory : undefined} />
+      <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent={hasOwnTab ? undefined : "/profile"} onBack={mobileOpen ? leaveMobileCategory : undefined} />
     </div>
-    {!mobileOpen && <MobileSettingsList categories={categories} onOpen={openMobileCategory} />}
+    {!mobileOpen && <MobileSettingsList categories={categories.filter((category) => !category.parent)} onOpen={openMobileCategory} />}
     {mobileOpen && <motion.div
       // A section slides in over where the list was, as a screen of its own.
       key={mobileOpen.id}
@@ -60,7 +62,7 @@ export function SettingsPage() {
       transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
       className="min-w-0 flex-1 px-4 pb-6 pt-1"
     >
-      <SettingsCategoryContent id={mobileOpen.id} />
+      <SettingsCategoryContent id={mobileOpen.id} onOpen={openMobileCategory} />
     </motion.div>}
   </div>;
 }

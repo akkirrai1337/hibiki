@@ -823,6 +823,17 @@
   },
   "settings": {
     "subtitle": "Ajusta cómo se ve y se reproduce hibiki",
+    "navBar": {
+      "title": "Barra inferior",
+      "rowHint": "Qué pestañas tiene y en qué orden",
+      "hint": "Arrastra una pestaña por el tirador para moverla. La barra tiene de {{min}} a {{max}} pestañas, y el perfil o los ajustes siempre se quedan en ella.",
+      "shown": "En la barra",
+      "available": "Se pueden añadir",
+      "add": "Añadir",
+      "remove": "Quitar",
+      "full": "La barra está llena: quita una pestaña para añadir otra.",
+      "reset": "Restablecer"
+    },
     "appearance": {
       "title": "Apariencia",
       "theme": "Tema",

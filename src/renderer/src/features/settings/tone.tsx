@@ -7,9 +7,11 @@ import type { SettingsCategoryId } from "./categories";
 
 // Full class names (Tailwind only sees whole strings): a faint fill and the icon in the hue, a
 // darker shade on the light theme so the icon keeps its contrast.
-const TONES: Record<SettingsCategoryId | "sources", string> = {
+const TONES: Record<SettingsCategoryId | "sources" | "profile", string> = {
+  profile: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
   sources: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
   appearance: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
+  navbar: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
   language: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   home: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
   player: "bg-red-500/15 text-red-600 dark:text-red-400",
@@ -23,7 +25,7 @@ const TONES: Record<SettingsCategoryId | "sources", string> = {
 
 const NEUTRAL = "bg-text/6 text-muted";
 
-export function categoryTone(id: SettingsCategoryId | "sources"): string {
+export function categoryTone(id: SettingsCategoryId | "sources" | "profile"): string {
   return TONES[id];
 }
 

@@ -810,6 +810,17 @@
   },
   "settings": {
     "subtitle": "Fine-tune how hibiki looks and plays",
+    "navBar": {
+      "title": "Bottom bar",
+      "rowHint": "Which tabs it holds and in what order",
+      "hint": "Drag a tab by its handle to move it. The bar holds {{min}} to {{max}} tabs, and the profile or the settings always stay in it.",
+      "shown": "In the bar",
+      "available": "Can be added",
+      "add": "Add",
+      "remove": "Remove",
+      "full": "The bar is full: remove a tab to add another.",
+      "reset": "Restore the default"
+    },
     "appearance": {
       "title": "Appearance",
       "theme": "Theme",

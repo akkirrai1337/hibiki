@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMobile } from "@/lib/mobile";
+import { useMobileTabs } from "@/lib/mobileTabs";
 import { MobilePageHeader } from "@/components/MobilePageHeader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -32,6 +33,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
   // source is identified by id so it survives the list refreshing underneath it.
   const [settingsSourceId, setSettingsSourceId] = useState<string | null>(null);
   const { t } = useTranslation();
+  const hasOwnTab = useMobileTabs().includes("/sources");
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -242,7 +244,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="px-4 pt-2">
           <MobilePageHeader
             title={t("nav.sources")}
-            parent="/profile"
+            parent={hasOwnTab ? undefined : "/profile"}
             actions={<>
               <ToolbarButton onClick={() => setRepositoryDialog("list")} label={repositoriesLabel}>
                 <Boxes className="h-5 w-5" strokeWidth={2} />

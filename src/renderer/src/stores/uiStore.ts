@@ -10,6 +10,8 @@ interface UiState {
   // Sidebar entries the user hid from its context menu, by route. Settings can never be in here: it is
   // the way back to everything else.
   hiddenNav: string[];
+  // The phone's bottom bar, by route and in order; null is the default one. Read through lib/mobileTabs.ts.
+  mobileTabs: string[] | null;
   // The episode list on a title page: newest first instead of oldest first.
   episodesNewestFirst: boolean;
   // How the episodes are drawn: big tiles or a list of wide rows.
@@ -70,6 +72,7 @@ interface UiState {
   setActiveSourceId: (id: string | null) => void;
   setSidebarWidth: (width: number) => void;
   setNavHidden: (to: string, hidden: boolean) => void;
+  setMobileTabs: (tabs: string[] | null) => void;
   setEpisodesNewestFirst: (newestFirst: boolean) => void;
   setEpisodesView: (view: "tiles" | "list") => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
@@ -92,6 +95,7 @@ export const useUiStore = create<UiState>()(
       activeSourceId: null,
       sidebarWidth: 236,
       hiddenNav: [],
+      mobileTabs: null,
       episodesNewestFirst: false,
       // A fresh install only - zustand's persist middleware only ever falls back to this default
       // for a key that was never actually written to localStorage, so anyone with an existing
@@ -122,6 +126,7 @@ export const useUiStore = create<UiState>()(
           return { activeSourceId };
         }),
       setSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
+      setMobileTabs: (mobileTabs) => set({ mobileTabs }),
       setEpisodesNewestFirst: (episodesNewestFirst) => set({ episodesNewestFirst }),
       setEpisodesView: (episodesView) => set({ episodesView }),
       setNavHidden: (to, hidden) =>

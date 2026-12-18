@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronRight, Film, Clock, LayoutGrid, Radar, Radio, Settings, Sparkles } from "lucide-react";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { cn } from "@/lib/cn";
+import { MOBILE_TABS, useMobileTabs } from "@/lib/mobileTabs";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AchievementGrid } from "@/components/AchievementCards";
@@ -13,6 +14,8 @@ import { MOBILE_CORNER_BUTTON, BannerMedia, BannerActions } from "./banner";
 import { LevelBar } from "./LevelBar";
 import { RecentRow, XpHistoryRow, formatHours } from "./rows";
 import { MobileActivityBars } from "./activity";
+
+const MAIN_SCREENS = ["/", "/catalog", "/search", "/library"] as const;
 
 /**
  * The phone's profile - its own layout, not the desktop page squeezed: a banner header with the
@@ -59,6 +62,9 @@ export function MobileProfileLayout({
   const fresh = watchedMs === 0 && episodes === 0;
   const unlocked = achievements.filter((a) => a.unlocked).length;
   const sourceUpdateCount = useSourceUpdateCount();
+  // The main screens taken out of the bottom bar: nothing else leads to them.
+  const tabs = useMobileTabs();
+  const unpinned = MAIN_SCREENS.filter((path) => !tabs.includes(path));
   // Earned first, then the nearest to done - the same order as the full list.
   const badges = useMemo(() => [...achievements].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.current / b.target - a.current / a.target), [achievements]);
 
@@ -145,6 +151,12 @@ export function MobileProfileLayout({
           </div>
         </section>
 
+        {unpinned.length > 0 && (
+          <div className="overflow-hidden rounded-2xl border border-border bg-text/3">
+            {unpinned.map((path) => <MobileMenuRow key={path} icon={MOBILE_TABS[path].icon} label={t(MOBILE_TABS[path].labelKey)} to={path} />)}
+          </div>
+        )}
+
         <div className="overflow-hidden rounded-2xl border border-border bg-text/3">
           {!fresh && <MobileMenuRow icon={Radar} label={t("profile.style.title")} onClick={() => setSheet("style")} />}
           <MobileMenuRow icon={Sparkles} label={t("profile.xpHistoryTitle")} detail={xpEvents.length || undefined} onClick={() => setSheet("xp")} />
@@ -182,7 +194,7 @@ function MobileStat({ value, label }: { value: string | number; label: string })
   );
 }
 
-function MobileMenuRow({ icon: Icon, label, detail, badge, to, onClick }: { icon: typeof Film; label: string; detail?: number; badge?: number; to?: "/settings" | "/sources"; onClick?: () => void }) {
+function MobileMenuRow({ icon: Icon, label, detail, badge, to, onClick }: { icon: typeof Film; label: string; detail?: number; badge?: number; to?: (typeof MAIN_SCREENS)[number]; onClick?: () => void }) {
   const body = (
     <>
       <Icon className="h-[19px] w-[19px] shrink-0 text-accent-text" strokeWidth={2} />

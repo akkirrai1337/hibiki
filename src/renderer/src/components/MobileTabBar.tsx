@@ -1,31 +1,15 @@
 import { useRef } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Bookmark, Home, LayoutGrid, Search, User } from "lucide-react";
 import { mobileSearchMemory } from "@/lib/mobile";
+import { MOBILE_TABS, tabFor, useMobileTabs, type MobileTabPath } from "@/lib/mobileTabs";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { cn } from "@/lib/cn";
 import { AvatarNavIcon } from "@/components/AvatarNavIcon";
 
-// The phone's whole navigation: five places, each owning the screens reached from it. History and
-// downloads live under the library, settings under the profile - the desktop sidebar's other
-// entries, one level down. Sources are a button in the profile's corner beside the settings: six tabs
-// were too many. Search is a tab - an icon in the corner of two screens was hard to find - and opens
-// with what was last searched.
-const tabs = [
-  { to: "/", labelKey: "nav.home", icon: Home, owns: ["/", "/notifications"] },
-  { to: "/catalog", labelKey: "nav.catalog", icon: LayoutGrid, owns: ["/catalog"] },
-  { to: "/search", labelKey: "nav.search", icon: Search, owns: ["/search"] },
-  { to: "/library", labelKey: "library.title", icon: Bookmark, owns: ["/library", "/history", "/downloads", "/trackers"] },
-  { to: "/profile", labelKey: "nav.profile", icon: User, owns: ["/profile", "/settings", "/sources"] },
-] as const;
-
-type TabPath = (typeof tabs)[number]["to"];
-
-function tabFor(pathname: string): TabPath | null {
-  return tabs.find((tab) => (tab.owns as readonly string[]).includes(pathname))?.to ?? null;
-}
-
+// The phone's whole navigation: up to five places, picked and ordered in Settings > Appearance (see
+// lib/mobileTabs.ts). A screen without a tab of its own lights the one it is reached from: history and
+// downloads the library, settings and sources the profile. Search opens with what was last searched.
 /** Floating bar at the bottom of every screen except the player and a title page (it pins its watch button there). */
 export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
   const { t } = useTranslation();
@@ -33,10 +17,13 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
   const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
   const sourceUpdateCount = useSourceUpdateCount();
   // A title page belongs to whichever tab it was opened from, so that tab stays lit under it.
-  const lastTab = useRef<TabPath>("/");
-  const owner = tabFor(pathname);
+  const tabs = useMobileTabs();
+  const lastTab = useRef<MobileTabPath>("/");
+  const owner = tabFor(pathname, tabs);
   if (owner) lastTab.current = owner;
-  const active = owner ?? lastTab.current;
+  const active = owner ?? tabFor(lastTab.current, tabs);
+  // Source updates are told on the sources' own tab, else on the one they are behind.
+  const updatesTab = tabFor("/sources", tabs);
 
   return (
     <nav
@@ -45,8 +32,9 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
       className={cn("mobile-tabbar fixed inset-x-3 z-40 flex h-14 items-stretch rounded-[1.75rem] border border-border bg-app-popover shadow-[0_8px_28px_rgba(0,0,0,0.45)]", hidden && "invisible")}
       style={{ bottom: "calc(0.625rem + var(--safe-bottom))" }}
     >
-      {tabs.map((tab) => {
-        const isActive = tab.to === active;
+      {tabs.map((to) => {
+        const tab = { to, ...MOBILE_TABS[to] };
+        const isActive = to === active;
         return (
           <button
             key={tab.to}
@@ -61,7 +49,7 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
               if (tab.to === "/search") void navigate({ to: "/search", search: { q: mobileSearchMemory.query } });
               else void navigate({ to: tab.to });
             }}
-            className={cn("flex flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors", isActive ? "text-accent-text" : "text-muted active:text-text")}
+            className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors", isActive ? "text-accent-text" : "text-muted active:text-text")}
           >
             <span className="relative">
               {tab.to === "/profile" ? (
@@ -73,12 +61,11 @@ export function MobileTabBar({ hidden = false }: { hidden?: boolean }) {
               ) : (
                 <tab.icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2.3 : 1.9} />
               )}
-              {/* Source updates wait behind the profile's sources button. */}
-              {tab.to === "/profile" && sourceUpdateCount > 0 && (
+              {to === updatesTab && sourceUpdateCount > 0 && (
                 <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">{sourceUpdateCount > 9 ? "9+" : sourceUpdateCount}</span>
               )}
             </span>
-            <span className="leading-none">{t(tab.labelKey)}</span>
+            <span className="max-w-full truncate px-0.5 leading-tight">{t(tab.labelKey)}</span>
           </button>
         );
       })}

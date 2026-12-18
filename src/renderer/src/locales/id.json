@@ -797,6 +797,17 @@
   },
   "settings": {
     "subtitle": "Atur tampilan dan pemutaran hibiki",
+    "navBar": {
+      "title": "Bilah bawah",
+      "rowHint": "Tab apa saja yang ada dan urutannya",
+      "hint": "Seret tab pada gagangnya untuk memindahkannya. Bilah memuat {{min}} sampai {{max}} tab, dan profil atau pengaturan selalu ada di dalamnya.",
+      "shown": "Di bilah",
+      "available": "Bisa ditambahkan",
+      "add": "Tambah",
+      "remove": "Hapus",
+      "full": "Bilah sudah penuh: hapus satu tab untuk menambah yang lain.",
+      "reset": "Kembalikan ke bawaan"
+    },
     "appearance": {
       "title": "Tampilan",
       "theme": "Tema",

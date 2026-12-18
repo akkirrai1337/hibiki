@@ -823,6 +823,17 @@
   },
   "settings": {
     "subtitle": "Ajuste a aparência e a reprodução do hibiki",
+    "navBar": {
+      "title": "Barra inferior",
+      "rowHint": "Quais abas ela tem e em que ordem",
+      "hint": "Arraste uma aba pela alça para movê-la. A barra tem de {{min}} a {{max}} abas, e o perfil ou as configurações sempre ficam nela.",
+      "shown": "Na barra",
+      "available": "Podem ser adicionadas",
+      "add": "Adicionar",
+      "remove": "Remover",
+      "full": "A barra está cheia: remova uma aba para adicionar outra.",
+      "reset": "Restaurar o padrão"
+    },
     "appearance": {
       "title": "Aparência",
       "theme": "Tema",

@@ -2,7 +2,7 @@
 // (pages/settings.tsx): the categories, how they are grouped, what search can find, and each one's content.
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, Bell, CheckCircle2, Eye, FastForward, ImageUp, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
+import { ArrowDownToLine, Bell, CheckCircle2, ChevronRight, Eye, FastForward, ImageUp, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, PanelBottom, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
 import { isMobile } from "@/lib/mobile";
 import { hibiki } from "@/lib/hibiki";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -16,13 +16,14 @@ import { DiagnosticsSection } from "./DiagnosticsSection";
 import { BackupSection } from "./BackupSection";
 import { TrackingSection } from "./TrackingSection";
 import { BuiltInSourceSections } from "./BuiltInSourceSection";
+import { NavBarSection } from "./NavBarSection";
 import { HomeSortSection } from "./HomeSortSection";
 import { UpscaleRow } from "./UpscaleRow";
 import { LanguageSection } from "./LanguageSection";
 import { AboutSection } from "./AboutSection";
 import { NetworkSection } from "./NetworkSection";
 
-export type SettingsCategoryId = "appearance" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
+export type SettingsCategoryId = "appearance" | "navbar" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
 export type SettingsGroupId = "interface" | "watching" | "accounts" | "system";
 
 export interface SettingsCategory {
@@ -30,6 +31,8 @@ export interface SettingsCategory {
   label: string;
   icon: typeof Palette;
   group: SettingsGroupId;
+  /** Opened from inside another category (phone), not listed on its own. */
+  parent?: SettingsCategoryId;
 }
 
 export const SETTINGS_GROUPS: SettingsGroupId[] = ["interface", "watching", "accounts", "system"];
@@ -43,6 +46,7 @@ export function useSettingsCategories(): SettingsCategory[] {
   const hasSource = (sourcesQuery.data?.length ?? 0) > 0;
   return [
     { id: "appearance", label: t("settings.appearance.title"), icon: Palette, group: "interface" },
+    ...(isMobile ? [{ id: "navbar" as const, label: t("settings.navBar.title"), icon: PanelBottom, group: "interface" as const, parent: "appearance" as const }] : []),
     { id: "language", label: t("settings.language"), icon: Languages, group: "interface" },
     ...(hasSource ? [{ id: "home" as const, label: t("settings.home.title"), icon: Home, group: "interface" as const }] : []),
     { id: "player", label: t("settings.player.title"), icon: MonitorPlay, group: "watching" },
@@ -62,6 +66,7 @@ export function useSettingsCategories(): SettingsCategory[] {
  */
 export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[]; terms?: string[] }> = {
   appearance: { keys: ["settings.appearance.theme", "settings.appearance.accentColor", "settings.appearance.backgroundTheme"] },
+  navbar: { keys: ["settings.navBar.title"] },
   language: { keys: ["settings.language"] },
   home: { keys: ["settings.home.sort"] },
   player: { keys: ["settings.player.autoSkipDelay", "settings.player.skipButtonTimeout", "settings.player.watchedThreshold", "settings.player.upscale"], terms: ["Anime4K"] },
@@ -77,9 +82,10 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
 };
 
 /** One category's settings. */
-export function SettingsCategoryContent({ id }: { id: SettingsCategoryId }) {
+export function SettingsCategoryContent({ id, onOpen }: { id: SettingsCategoryId; onOpen?: (id: SettingsCategoryId) => void }) {
   switch (id) {
-    case "appearance": return <AppearanceSettings />;
+    case "appearance": return <AppearanceSettings onOpenNavBar={isMobile && onOpen ? () => onOpen("navbar") : undefined} />;
+    case "navbar": return <NavBarSection />;
     case "general": return <GeneralSettings />;
     case "language": return <LanguageSection />;
     case "player": return <PlayerSettings />;
@@ -92,7 +98,7 @@ export function SettingsCategoryContent({ id }: { id: SettingsCategoryId }) {
   }
 }
 
-function AppearanceSettings() {
+function AppearanceSettings({ onOpenNavBar }: { onOpenNavBar?: () => void }) {
   const { t } = useTranslation();
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
@@ -192,6 +198,20 @@ function AppearanceSettings() {
           )}
         </div>
       </SettingsRow>
+
+      {onOpenNavBar && (
+        <button type="button" onClick={onOpenNavBar} className="block w-full text-left active:opacity-70">
+          <SettingsRow icon={<PanelBottom className="h-[18px] w-[18px]" strokeWidth={2} />}>
+            <span className="flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-text">{t("settings.navBar.title")}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">{t("settings.navBar.rowHint")}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted" strokeWidth={2} />
+            </span>
+          </SettingsRow>
+        </button>
+      )}
     </SettingsSection>
   );
 }
