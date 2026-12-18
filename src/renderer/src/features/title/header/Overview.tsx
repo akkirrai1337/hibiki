@@ -78,7 +78,10 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
   // and over its faded bottom the name, the facts, the scores with one's own beside them, the genres and the
   // description. The name is always text: it is known at once, while the logo has to be looked up and
   // downloaded. Watching and the library are the pinned buttons at the bottom of the page.
-  if (isMobile) return <section className="px-4 pb-1 pt-46">
+  if (isMobile) return <section className="relative px-4 pb-1 pt-46">
+    {/* The art itself lies behind the page, under this section: the clear part of it, above the name, opens
+        the full poster. */}
+    {anime.posterUrl && <button type="button" onClick={onPosterClick} aria-label={title} className="absolute inset-x-0 top-0 h-46" />}
     <h1 className="select-text text-balance text-[28px] font-extrabold leading-[1.08] tracking-[-.03em] text-text">{title}</h1>
     {factsLine}
     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold text-text/70 empty:hidden">
