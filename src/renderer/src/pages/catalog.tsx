@@ -12,7 +12,6 @@ import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
 import { RevealOnScrollUp } from "@/components/RevealOnScrollUp";
-import { PosterBackdrop } from "@/components/PosterBackdrop";
 import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
 import { useCatalogIntentStore } from "@/stores/catalogIntentStore";
@@ -130,8 +129,7 @@ export function CatalogBrowsePage() {
   }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <div ref={page} className="relative isolate min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
-      {source && <div className="absolute inset-0 -z-10 overflow-hidden mobile:-top-(--safe-top)"><PosterBackdrop posterUrl={items[0]?.posterUrl ?? null} /></div>}
+    <div ref={page} className="relative min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
       {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
       {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}

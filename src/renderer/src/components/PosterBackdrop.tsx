@@ -50,7 +50,7 @@ function backdropFor(url: string): Promise<HTMLCanvasElement | null> {
 
 /**
  * A poster, blurred and faded out down the page: the top of home takes on the colours of the slide on
- * screen, and the catalog's those of the title it starts with, instead of a flat background.
+ * screen instead of a flat background.
  */
 export function PosterBackdrop({ posterUrl }: { posterUrl: string | null }) {
   const reduced = useReducedMotion();
