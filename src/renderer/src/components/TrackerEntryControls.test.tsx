@@ -8,13 +8,14 @@ import { TrackerSaveErrorToast } from "./TrackerSaveErrorToast";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => (values?.name ? `${key}:${values.name}` : key) }) }));
 
+const slot = document.createElement("span");
 const entry = { status: "watching" as const, progress: 3, score: null };
 
 function controls(save: () => Promise<unknown>) {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <TrackerEntryControls tracker="mal" entry={entry} episodes={26} save={save} />
+      <TrackerEntryControls tracker="mal" entry={entry} episodes={26} save={save} stateSlot={slot} />
     </QueryClientProvider>,
   );
 }
@@ -64,5 +65,6 @@ it("keeps a failure on an open card to the card itself", async () => {
   fireEvent.click(screen.getByText("trackers.status.completed"));
   await act(async () => { await vi.runAllTimersAsync(); });
   expect(save).toHaveBeenCalled();
+  expect(slot.textContent).toBe("trackers.saveFailed");
   expect(useTrackerSaveErrorStore.getState().queue).toEqual([]);
 });
