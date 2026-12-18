@@ -208,7 +208,9 @@ export function CatalogPage() {
     queryClient.invalidateQueries({ queryKey: ["recent-progress"] }),
     queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
   ]);
-  return <div className="relative min-h-full bg-app-bg pb-12">
+  // flow-root: the hero reaches up under the status bar with a negative margin, which otherwise collapsed
+  // through this box and took all of it up there, the bell included.
+  return <div className="relative min-h-full bg-app-bg pb-12 mobile:flow-root">
     <HomeTitleWarmup candidate={settingsReady && !loadingHome ? warmCandidate : undefined} />
     <PullToRefresh onRefresh={refreshHome} />
     {isMobile && <NotificationsButton variant="floating" className="absolute right-3 top-1.5 z-30" />}

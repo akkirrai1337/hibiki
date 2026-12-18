@@ -142,8 +142,8 @@ export function CatalogBrowsePage() {
             onChange={setFilters}
             loading={settings.isLoading}
             lead={<div className="min-w-0">
-              <h1 className="truncate text-[2rem] font-extrabold leading-none tracking-[-.03em] text-text mobile:text-[1.75rem]">{t("nav.catalog")}</h1>
-              <p className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-text/75">
+              <h1 className="sr-only">{t("nav.catalog")}</h1>
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-text/75">
                 {source.iconUrl && <img src={source.iconUrl} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />}
                 <span className="truncate">{source.name}</span>
               </p>
