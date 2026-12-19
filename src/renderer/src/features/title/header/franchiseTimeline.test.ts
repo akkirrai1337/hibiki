@@ -3,7 +3,7 @@ import { franchiseTimeline, timelineNames } from "./franchiseTimeline";
 
 const label = (titles: string[]) => timelineNames(titles).map(({ name, part }) => (part ? `${name} / ${part}` : name));
 
-it("keeps what tells the titles apart, and the name beside a number", () => {
+it("keeps the whole name, and what tells the titles apart, and the name beside a number", () => {
   expect(label([
     "Re:Zero. Жизнь с нуля в альтернативном мире",
     "Re:Zero. Перерыв с нуля",
@@ -12,12 +12,12 @@ it("keeps what tells the titles apart, and the name beside a number", () => {
     "Re:Zero. Перерыв с нуля 2",
     "Re:Zero. Жизнь с нуля в альтернативном мире 2 | Часть 2",
   ])).toEqual([
-    "Жизнь с нуля в альтернативном мире",
-    "Перерыв с нуля",
+    "Re:Zero. Жизнь с нуля в альтернативном мире",
+    "Re:Zero. Перерыв с нуля",
     "Замороженные узы",
-    "Жизнь с нуля в альтернативном мире / 2",
-    "Перерыв с нуля / 2",
-    "Жизнь с нуля в альтернативном мире / 2 | Часть 2",
+    "Re:Zero. Жизнь с нуля в альтернативном мире / 2",
+    "Re:Zero. Перерыв с нуля / 2",
+    "Re:Zero. Жизнь с нуля в альтернативном мире / 2 | Часть 2",
   ]);
 });
 
@@ -33,7 +33,7 @@ it("leaves whole the names that would come out the same", () => {
 
 it("handles one title, the same title twice and an empty one", () => {
   expect(label(["A: B"])).toEqual(["A: B"]);
-  expect(label(["A: B", "A: B"])).toEqual(["B", "B"]);
+  expect(label(["A: B", "A: B"])).toEqual(["A: B", "A: B"]);
   expect(label(["", "A"])).toEqual(["", "A"]);
   expect(label([])).toEqual([]);
 });

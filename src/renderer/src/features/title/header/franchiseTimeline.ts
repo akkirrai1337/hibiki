@@ -10,16 +10,10 @@ const SEPARATOR = /^\s*[:.|–—-]\s+/;
 /** "Name 2", "Name 2: part" - a number means nothing without the name before it. */
 const NUMBERED = /^\s+\d+(?=$|[\s:.|–—-])/;
 
-/** What every title starts with, up to a separator ("Re:Zero. "): the page's own heading already says it. */
-function sharedStart(titles: string[]): string {
-  let shared = titles[0] ?? "";
-  for (const title of titles) while (!title.startsWith(shared)) shared = shared.slice(0, -1);
-  return /^.*[:.|–—-]\s+/.exec(shared)?.[0] ?? "";
-}
-
 export function timelineNames(fullTitles: string[]): TimelineName[] {
-  const start = fullTitles.length > 1 ? sharedStart(fullTitles).length : 0;
-  const titles = fullTitles.map((title) => title.slice(start).trim() || title);
+  // The shared start of the names ("Re:Zero. ", "Президент студсовета — ") stays: cut off, a card read
+  // just "Горничная!", which is a different title.
+  const titles = fullTitles.map((title) => title.trim() || title);
   const byLength = [...new Set(titles)].filter(Boolean).sort((a, b) => a.length - b.length);
   const names = titles.map((title): TimelineName => {
     for (const root of byLength) {
