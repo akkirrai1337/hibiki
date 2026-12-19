@@ -12,13 +12,15 @@ export interface SkipPromptProps {
   activeSegment: VideoSegment | null;
   dismissedSegmentKey: string | null;
   controlsVisible: boolean;
+  // The bottom controls bar's measured height (0 until measured): the prompt sits on top of the bar.
+  bottomBarHeight: number;
   autoSkipSegments: boolean;
   dismissSegmentPrompt: () => void;
   skipSegmentNow: () => void;
   skipCountdown: number;
 }
 
-export function SkipPrompt({ link, sourceSwitching, switchingSource, buffering, activeSegment, dismissedSegmentKey, controlsVisible, autoSkipSegments, dismissSegmentPrompt, skipSegmentNow, skipCountdown }: SkipPromptProps) {
+export function SkipPrompt({ link, sourceSwitching, switchingSource, buffering, activeSegment, dismissedSegmentKey, controlsVisible, bottomBarHeight, autoSkipSegments, dismissSegmentPrompt, skipSegmentNow, skipCountdown }: SkipPromptProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -31,7 +33,13 @@ export function SkipPrompt({ link, sourceSwitching, switchingSource, buffering, 
             // Phone: just above the seek bar while the controls are up, low on the screen otherwise.
             isMobile && (controlsVisible ? "mobile:bottom-16" : "mobile:bottom-6"),
           )}
-          style={isMobile ? { right: "max(1.25rem, var(--safe-right))" } : undefined}
+          style={{
+            ...(isMobile ? { right: "max(1.25rem, var(--safe-right))" } : null),
+            // Riding on the bar's real height: the bar's size changes (safe areas, the quick actions row,
+            // the window), and a fixed offset let the prompt sit over the seek bar and the time. The bar
+            // starts 40px (its fade) below its top.
+            ...(controlsVisible && bottomBarHeight > 0 ? { bottom: bottomBarHeight - 32 } : null),
+          }}
         >
           {autoSkipSegments && (
             <button onClick={dismissSegmentPrompt} className="rounded-full bg-black/60 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-black/75">

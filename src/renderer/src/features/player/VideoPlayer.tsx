@@ -561,7 +561,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
 
       <SkipPrompt
         link={link} sourceSwitching={sourceSwitching} switchingSource={switchingSource} buffering={buffering} activeSegment={activeSegment}
-        dismissedSegmentKey={dismissedSegmentKey} controlsVisible={controlsVisible} autoSkipSegments={autoSkipSegments}
+        dismissedSegmentKey={dismissedSegmentKey} controlsVisible={controlsVisible} bottomBarHeight={bottomBarHeight} autoSkipSegments={autoSkipSegments}
         dismissSegmentPrompt={dismissSegmentPrompt} skipSegmentNow={skipSegmentNow} skipCountdown={skipCountdown}
       />
 
