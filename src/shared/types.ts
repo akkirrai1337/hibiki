@@ -703,6 +703,8 @@ export interface SourceRecommendations {
   /** How many such titles recommendations need; `picks` stays empty below it. */
   neededSeeds: number;
   picks: RecommendedTitle[];
+  /** The genres of what was watched and kept in the library, the most shared first (the home page's genre row follows them). */
+  topGenres: string[];
   /** Later entries of watched titles' franchises: the next season, a sequel. */
   continuations: RecommendedTitle[];
   /** "Because you watched X" - from a single liked title on, unlike `picks`. */

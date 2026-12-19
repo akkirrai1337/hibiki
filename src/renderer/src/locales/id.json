@@ -85,6 +85,7 @@
   "catalog": {
     "searchPlaceholder": "Cari anime",
     "trendingOnPrefix": "Sedang tren di",
+    "forYouOnPrefix": "Untukmu di",
     "heroFallbackDescription": "Salah satu judul yang sedang banyak ditonton.",
     "openTitle": "Buka",
     "continueWatching": "Lanjut menonton",
@@ -884,6 +885,8 @@
     },
     "home": {
       "title": "Beranda",
+      "personalized": "Beranda sesuai tontonan saya",
+      "personalizedHint": "Sorotan, «Untukmu» dan baris genre mengikuti apa yang Anda tonton dan simpan di pustaka. Nonaktif: hanya pilihan umum sumber.",
       "sort": "Urutan beranda",
       "sortHint": "Urutan bawaan {{source}} yang mengisi sorotan dan baris “Populer”",
       "sortAuto": "Otomatis"

@@ -73,6 +73,10 @@ interface UiState {
   // a source's sort ids aren't a fixed vocabulary the host can rely on, so this is the way to pick
   // something more specific than that per source.
   homeSortBySource: Record<string, string>;
+  /** Whether the home page is built from what was watched and kept in the library (the hero, the
+   * "for you" rows, the genre row) rather than the source's general picks only. */
+  homePersonalized: boolean;
+  setHomePersonalized: (value: boolean) => void;
   setTheme: (theme: "light" | "dark") => void;
   setActiveSourceId: (id: string | null) => void;
   setSidebarWidth: (width: number) => void;
@@ -122,6 +126,8 @@ export const useUiStore = create<UiState>()(
       zoomFactor: 1,
       autoUpdate: false,
       homeSortBySource: {},
+      homePersonalized: true,
+      setHomePersonalized: (homePersonalized) => set({ homePersonalized }),
       setTheme: (theme) => set({ theme }),
       setActiveSourceId: (activeSourceId) =>
         set((state) => {

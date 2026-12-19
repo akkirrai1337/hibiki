@@ -19,6 +19,8 @@ const MAX_DETAIL_FETCHES = 6;
 const GENRE_SEARCHES = 2;
 const GENRE_SEARCH_SIZE = 24;
 const PICK_COUNT = 18;
+/** How many of the person's strongest genres the home page may choose its genre row from. */
+const TOP_GENRE_COUNT = 4;
 const CONTINUATION_COUNT = 12;
 /** "Because you watched X": this many rows, from the most recent seeds that fill one. */
 const ROWS = { rows: 2, minTitles: 5, maxTitles: 12, lookAt: 6 };
@@ -69,13 +71,16 @@ async function watchedTitles(sourceId: string): Promise<WatchedTitle[]> {
 async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string | undefined, watched: WatchedTitle[]): Promise<SourceRecommendations> {
   const startedAt = Date.now();
   const seedTitles = watched.filter((title) => title.episodes >= MIN_WATCHED_EPISODES).slice(0, MAX_SEEDS);
-  const empty: SourceRecommendations = { seedCount: seedTitles.length, neededSeeds: MIN_SEEDS, picks: [], continuations: [], becauseYouWatched: [] };
+  const listed = await getPlatform().db.get().select({ animeId: library.animeId }).from(library).where(eq(library.sourceId, sourceId)).all();
+  // The genres of the library's titles (as far as their details are cached) count as taste as much as what was watched.
+  const libraryCards = Object.values(await getCachedAnimeMany(listed.map((row) => ({ sourceId, animeId: row.animeId })))).map((entry) => ({ anime: entry.title, watchedEpisodes: 0 }));
+  const empty: SourceRecommendations = { seedCount: seedTitles.length, neededSeeds: MIN_SEEDS, picks: [], topGenres: topGenres(genreProfile(libraryCards), TOP_GENRE_COUNT), continuations: [], becauseYouWatched: [] };
   if (seedTitles.length === 0) return empty;
 
   const seeds = await seedDetails(runtime, sourceId, seedTitles);
+  const tasteGenres = topGenres(genreProfile([...seeds, ...libraryCards]), TOP_GENRE_COUNT);
   // Anything started, and anything already in the library, is not news to the person.
   const exclude = new Set<string>(watched.map((title) => title.titleId));
-  const listed = await getPlatform().db.get().select({ animeId: library.animeId }).from(library).where(eq(library.sourceId, sourceId)).all();
   for (const row of listed) exclude.add(row.animeId);
 
   const continuations = findContinuations(seeds, exclude, CONTINUATION_COUNT);
@@ -86,7 +91,7 @@ async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string
     for (const entry of [...(seed.anime.relatedAnime ?? []), ...(seed.anime.franchiseAnime ?? [])]) recommendExclude.add(entry.id);
   }
   const rows = becauseYouWatched(seeds, recommendExclude, ROWS);
-  if (seeds.length < MIN_SEEDS) return { ...empty, seedCount: seeds.length, continuations, becauseYouWatched: rows };
+  if (seeds.length < MIN_SEEDS) return { ...empty, seedCount: seeds.length, topGenres: tasteGenres, continuations, becauseYouWatched: rows };
 
   const candidates = new Map<string, Candidate>();
   const add = (anime: AnimeTitle, similarTo?: string) => {
@@ -119,7 +124,7 @@ async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string
     "recommend",
     `${sourceId}: ${picks.length} pick(s), ${rows.length} "because you watched" row(s), ${continuations.length} continuation(s) from ${seeds.length} seed(s) and ${candidates.size} candidate(s) in ${Date.now() - startedAt}ms`,
   );
-  return { seedCount: seeds.length, neededSeeds: MIN_SEEDS, picks, continuations, becauseYouWatched: rows };
+  return { seedCount: seeds.length, neededSeeds: MIN_SEEDS, picks, topGenres: tasteGenres, continuations, becauseYouWatched: rows };
 }
 
 /** Each seed's full details: from the cache, or - for a few - from the source. */

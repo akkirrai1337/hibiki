@@ -37,6 +37,8 @@ const HERO_SLIDE_COUNT = 5;
 // A genre row only earns its place if enough of the pool actually shares a genre - otherwise
 // it'd just be a near-duplicate of "you might like" with 2-3 items.
 const MIN_GENRE_MATCHES = 4;
+/** How many of the hero's slides are the person's own picks, when there are that many. */
+const HERO_PERSONAL_COUNT = 3;
 
 const HOUR_MS = 60 * 60 * 1000;
 /** How long the home rows saved on disk stand in for the source without asking it again, per the
@@ -162,21 +164,30 @@ export function CatalogPage() {
   // The row drops titles it could not resolve (no source here, no cached card); with none left its
   // heading alone would sit over nothing.
   const hasContinueCards = continueSlots.some((slot) => slot.anime !== null);
+  const personalized = useUiStore((s) => s.homePersonalized);
   const recommendations = useQuery({
     queryKey: ["recommendations", source?.id, sortMode ?? ""],
-    enabled: !!source && settingsReady && hasHistory,
+    enabled: !!source && settingsReady && hasHistory && personalized,
     queryFn: () => hibiki.sources.recommendations(source!.id, sortMode),
     staleTime: 5 * 60 * 1000,
   });
-  const picks = recommendations.data?.picks ?? [];
+  const picks = useMemo(() => recommendations.data?.picks ?? [], [recommendations.data]);
   const continuations = recommendations.data?.continuations ?? [];
   const becauseRows = recommendations.data?.becauseYouWatched ?? [];
   // Shared with the profile page's own "continue watching" row - see useContinueWatching, which
   // caches per-title lookups under query keys both pages agree on so whichever loads first does
   // the actual work.
-  const heroSlides = useMemo(() => hero.data ?? [], [hero.data]);
+  // The hero: up to HERO_PERSONAL_COUNT of the person's own picks first, then the source's trends
+  // (none twice) - the trends alone for someone with no history, or with the setting off.
+  const heroSlides = useMemo(() => {
+    const trends = hero.data ?? [];
+    if (!personalized) return trends.map((anime) => ({ anime, personal: false }));
+    const own = picks.map((pick) => pick.anime).filter((anime) => anime.posterUrl).slice(0, HERO_PERSONAL_COUNT);
+    const ids = new Set(own.map((anime) => anime.id));
+    return [...own.map((anime) => ({ anime, personal: true })), ...trends.filter((anime) => !ids.has(anime.id)).map((anime) => ({ anime, personal: false }))].slice(0, HERO_SLIDE_COUNT);
+  }, [hero.data, personalized, picks]);
   const sourceIcon = source?.iconUrl;
-  const slides = useMemo(() => heroSlides.map((slide) => toHeroSlide(slide, t("catalog.openTitle"), sourceIcon)), [heroSlides, sourceIcon, t]);
+  const slides = useMemo(() => heroSlides.map(({ anime, personal }) => toHeroSlide(anime, t("catalog.openTitle"), sourceIcon, personal ? t("catalog.forYouOnPrefix") : undefined)), [heroSlides, sourceIcon, t]);
   const poolTitles = useMemo(() => pool.data ?? [], [pool.data]);
   const isNew = !hasHistory;
   const sourceById = useMemo(() => new Map((sources.data ?? []).map((s) => [s.id, s])), [sources.data]);
@@ -185,18 +196,26 @@ export function CatalogPage() {
   const recommended = useMemo(() => shuffled(poolTitles).slice(0, RECOMMENDED_COUNT), [poolTitles]);
   // Most common genre in the current pool, with at least MIN_GENRE_MATCHES titles sharing it -
   // gives a themed row using only data we already fetched, no extra request.
+  const topGenres = recommendations.data?.topGenres;
   const genreSection = useMemo(() => {
     const items = poolTitles;
+    // The person's own strongest genre the pool has enough titles of comes first.
+    if (personalized) {
+      for (const genre of topGenres ?? []) {
+        const matching = items.filter((item) => item.genres?.includes(genre));
+        if (matching.length >= MIN_GENRE_MATCHES) return { genre, items: matching };
+      }
+    }
     const counts = new Map<string, number>();
     for (const item of items) for (const genre of item.genres ?? []) counts.set(genre, (counts.get(genre) ?? 0) + 1);
     let topGenre: string | null = null; let topCount = 0;
     for (const [genre, count] of counts) if (count > topCount) { topGenre = genre; topCount = count; }
     if (!topGenre || topCount < MIN_GENRE_MATCHES) return null;
     return { genre: topGenre, items: items.filter((item) => item.genres?.includes(topGenre!)) };
-  }, [poolTitles]);
+  }, [poolTitles, personalized, topGenres]);
   const queryClient = useQueryClient();
   const recentTitle = continueSlots.find((slot) => slot.anime && sourceById.has(slot.progress.sourceId))?.anime;
-  const warmCandidate = recentTitle ?? (hero.isSuccess ? heroSlides[0] : undefined);
+  const warmCandidate = recentTitle ?? (hero.isSuccess ? heroSlides[0]?.anime : undefined);
   const loadingHome = hero.isFetching || pool.isFetching || latest.isFetching;
   // The poster of the hero slide on screen, painted blurred behind the top of the page.
   const [backdropPoster, setBackdropPoster] = useState<string | null>(null);
@@ -282,8 +301,9 @@ function HomeTitleWarmup({ candidate }: { candidate: AnimeTitle | undefined }) {
 }
 /** A source title as the shared carousel wants it - see HeroSlide for why this mapping exists at
  * all rather than the carousel taking an AnimeTitle. */
-function toHeroSlide(anime: AnimeTitle, openLabel: string, sourceIconUrl?: string | null): HeroSlide {
+function toHeroSlide(anime: AnimeTitle, openLabel: string, sourceIconUrl?: string | null, label?: string): HeroSlide {
   return {
+    label,
     key: `${anime.sourceId}:${anime.id}`,
     sourceId: anime.sourceId,
     animeId: anime.id,

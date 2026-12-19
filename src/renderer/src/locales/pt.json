@@ -85,6 +85,7 @@
   "catalog": {
     "searchPlaceholder": "Buscar anime",
     "trendingOnPrefix": "Em alta em",
+    "forYouOnPrefix": "Para você em",
     "heroFallbackDescription": "Um dos títulos mais assistidos agora.",
     "openTitle": "Abrir",
     "continueWatching": "Continuar assistindo",
@@ -910,6 +911,8 @@
     },
     "home": {
       "title": "Início",
+      "personalized": "Início conforme o que assisto",
+      "personalizedHint": "O destaque, «Para você» e a linha de gênero seguem o que você assistiu e guardou na biblioteca. Desligado: só as seleções gerais da fonte.",
       "sort": "Ordem da página inicial",
       "sortHint": "Qual ordem da própria fonte {{source}} preenche o destaque e a fila “Popular”",
       "sortAuto": "Automático"

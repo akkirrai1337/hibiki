@@ -39,6 +39,8 @@ export interface HeroSlide {
   /** Shown next to the trending-on label - falls back to a plain icon when the source has none. */
   sourceIconUrl?: string | null;
   title: string;
+  /** Over the carousel's own label, for a slide that is there for another reason (a personal pick). */
+  label?: string;
   description?: string | null;
   posterUrl?: string | null;
   type?: string | null;
@@ -247,7 +249,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
     <TitleLogoImage url={art.logo?.url} className="absolute bottom-[212px] right-8 z-10 flex h-24 w-80 items-end justify-end" imageClassName="max-h-24 max-w-80 object-contain object-right-bottom" />
     <div className="max-w-[min(42rem,calc(100%-440px))]">
       <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-3 text-[11px] font-bold uppercase tracking-[.14em] text-accent-text">
-        {label}
+        {slide.label ?? label}
         <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15">
           {slide.sourceIconUrl ? <img src={slide.sourceIconUrl} alt="" className="h-full w-full object-cover" /> : <Radio className="h-2.5 w-2.5 text-zinc-300" strokeWidth={2} />}
         </span>

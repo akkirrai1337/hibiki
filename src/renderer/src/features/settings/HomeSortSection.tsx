@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpDown } from "lucide-react";
+import { ArrowUpDown, Sparkles } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { sortLabel } from "@/lib/catalogSort";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { hibiki } from "@/lib/hibiki";
 import { useFilterCatalog } from "@/lib/persistedQuery";
-import { SettingsSection, SettingsRow } from "./primitives";
+import { SettingsGroup, SettingsSection, SettingsRow, SettingsToggleRow } from "./primitives";
 
 // Which of the active source's own catalog sort orders fills the home page's hero and "popular"
 // row - "Auto" (see pickRelevanceSort, in home.tsx) sends the source's own relevance ordering, or
@@ -21,10 +21,21 @@ export function HomeSortSection() {
   const catalogQuery = useFilterCatalog(source?.id);
   const homeSortBySource = useUiStore((s) => s.homeSortBySource);
   const setHomeSort = useUiStore((s) => s.setHomeSort);
+  const homePersonalized = useUiStore((s) => s.homePersonalized);
+  const setHomePersonalized = useUiStore((s) => s.setHomePersonalized);
   if (!source) return null;
   const options = catalogQuery.data?.sortOptions ?? [];
   return (
     <SettingsSection>
+      <SettingsGroup>
+        <SettingsToggleRow
+          icon={<Sparkles className="h-[18px] w-[18px]" strokeWidth={2} />}
+          title={t("settings.home.personalized")}
+          hint={t("settings.home.personalizedHint")}
+          checked={homePersonalized}
+          onChange={setHomePersonalized}
+        />
+      </SettingsGroup>
       <SettingsRow icon={<ArrowUpDown className="h-[18px] w-[18px]" strokeWidth={2} />}>
         <p className="text-sm font-semibold text-text">{t("settings.home.sort")}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("settings.home.sortHint", { source: source.name })}</p>

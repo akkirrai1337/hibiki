@@ -85,6 +85,7 @@
   "catalog": {
     "searchPlaceholder": "Search anime",
     "trendingOnPrefix": "Trending on",
+    "forYouOnPrefix": "For you on",
     "heroFallbackDescription": "One of the titles people are watching right now.",
     "openTitle": "Open",
     "continueWatching": "Continue watching",
@@ -897,6 +898,8 @@
     },
     "home": {
       "title": "Home",
+      "personalized": "Home based on what I watch",
+      "personalizedHint": "The hero, “For you” and the genre row follow what you watched and kept in your library. Off — only the source's general picks.",
       "sort": "Home page sort",
       "sortHint": "Which of {{source}}'s own orderings fills the hero and \"Popular\" row",
       "sortAuto": "Auto"

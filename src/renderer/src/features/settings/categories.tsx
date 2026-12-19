@@ -68,7 +68,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
   appearance: { keys: ["settings.appearance.theme", "settings.appearance.accentColor", "settings.appearance.backgroundTheme"] },
   navbar: { keys: ["settings.navBar.title"] },
   language: { keys: ["settings.language"] },
-  home: { keys: ["settings.home.sort"] },
+  home: { keys: ["settings.home.sort", "settings.home.personalized"] },
   player: { keys: ["settings.player.autoSkipDelay", "settings.player.skipButtonTimeout", "settings.player.watchedThreshold", "settings.player.upscale"], terms: ["Anime4K"] },
   network: {
     keys: ["settings.player.dataSaver", "settings.network.buffer", "settings.network.timeout", "settings.network.homeRefresh", "settings.network.maxDownloads", "settings.network.doh", "settings.network.cache", "settings.network.proxy", "settings.network.trafficTitle", "settings.network.cloudflareReset"],

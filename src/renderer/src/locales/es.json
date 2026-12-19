@@ -85,6 +85,7 @@
   "catalog": {
     "searchPlaceholder": "Buscar anime",
     "trendingOnPrefix": "Tendencias en",
+    "forYouOnPrefix": "Para ti en",
     "heroFallbackDescription": "Uno de los títulos que más se están viendo ahora.",
     "openTitle": "Abrir",
     "continueWatching": "Seguir viendo",
@@ -910,6 +911,8 @@
     },
     "home": {
       "title": "Inicio",
+      "personalized": "Inicio según lo que veo",
+      "personalizedHint": "La cabecera, «Para ti» y la fila de género siguen lo que has visto y guardado en la biblioteca. Desactivado: solo las selecciones generales de la fuente.",
       "sort": "Orden de la página de inicio",
       "sortHint": "Qué orden propio de {{source}} llena la portada y la fila «Popular»",
       "sortAuto": "Automático"
