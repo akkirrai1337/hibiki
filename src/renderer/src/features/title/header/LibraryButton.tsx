@@ -1,16 +1,37 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, Check, X } from "lucide-react";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
+import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { ASSIGNABLE_LIBRARY_CATEGORIES, LIBRARY_CATEGORY_ICONS, LIBRARY_CATEGORY_LABEL_KEYS } from "@/lib/libraryCategories";
 import type { LibraryCategory } from "@shared/types";
 
 export function LibraryButton({ category, onSelect, onRemove }: { category: LibraryCategory | null; onSelect: (category: LibraryCategory) => void; onRemove: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const popoverTheme = usePopoverTheme();
+  // The menu is portaled to the body and pinned by coordinates: the page's header is an isolated
+  // stacking context, so a menu inside it went under the episodes below (and its backdrop did not
+  // cover them, leaving them clickable through it).
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  const toggle = () => {
+    if (open) return setOpen(false);
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) setAnchor({ top: rect.bottom + 6, left: rect.left });
+    setOpen(true);
+  };
+  // Pinned coordinates would leave the menu behind once the page scrolls: close it instead.
+  useEffect(() => {
+    if (!open || isMobile) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [open]);
   const Icon = category ? LIBRARY_CATEGORY_ICONS[category] : Bookmark;
   if (isMobile) {
     return (
@@ -37,16 +58,18 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen((v) => !v)}
+        ref={buttonRef}
+        onClick={toggle}
         className={cn("inline-flex h-12 w-12 items-center justify-center rounded-full border backdrop-blur-md transition-colors", category ? "border-accent/40 bg-accent/20 text-accent-text" : "border-text/15 bg-text/[.07] text-text/85 hover:bg-text/[.14] hover:text-text")}
         aria-label={category ? t("detail.removeFromLibrary") : t("detail.addToLibrary")}
       >
         <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
       </button>
+      {createPortal(
       <AnimatePresence>
-        {open && (
+        {open && anchor && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <div className="fixed inset-0 z-100" onClick={() => setOpen(false)} />
             {/* No `scale` here - animating a transform:scale() on a block full of small bold text
                 makes Chromium re-rasterize the glyphs at a slightly different subpixel size every
                 frame, which reads as the text (and icons next to it) faintly shimmering/shifting
@@ -57,7 +80,8 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ type: "spring", stiffness: 500, damping: 45 }}
-              className="absolute left-0 top-[54px] z-50 w-56 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
+              className="fixed z-100 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
+              style={{ ...popoverTheme, top: anchor.top, left: anchor.left }}
             >
               {ASSIGNABLE_LIBRARY_CATEGORIES.map((option) => {
                 const OptionIcon = LIBRARY_CATEGORY_ICONS[option];
@@ -85,7 +109,9 @@ export function LibraryButton({ category, onSelect, onRemove }: { category: Libr
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </div>
   );
 }
