@@ -105,6 +105,8 @@
   },
   "detail": {
     "back": "Back",
+    "previousImage": "Previous",
+    "nextImage": "Next",
     "episodes": "Episodes",
     "loadingEpisodes": "Loading episodes…",
     "noEpisodesYet": "This title has no episodes yet.",

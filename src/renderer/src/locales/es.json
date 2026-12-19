@@ -105,6 +105,8 @@
   },
   "detail": {
     "back": "Atrás",
+    "previousImage": "Anterior",
+    "nextImage": "Siguiente",
     "episodes": "Episodios",
     "loadingEpisodes": "Cargando episodios…",
     "noEpisodesYet": "Este título todavía no tiene episodios.",

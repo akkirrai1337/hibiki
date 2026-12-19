@@ -105,6 +105,8 @@
   },
   "detail": {
     "back": "Kembali",
+    "previousImage": "Sebelumnya",
+    "nextImage": "Berikutnya",
     "episodes": "Episode",
     "loadingEpisodes": "Memuat episode…",
     "noEpisodesYet": "Judul ini belum punya episode.",

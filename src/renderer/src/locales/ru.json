@@ -105,6 +105,8 @@
   },
   "detail": {
     "back": "Назад",
+    "previousImage": "Предыдущее",
+    "nextImage": "Следующее",
     "episodes": "Эпизоды",
     "loadingEpisodes": "Загрузка эпизодов…",
     "noEpisodesYet": "Для этого тайтла пока нет эпизодов.",

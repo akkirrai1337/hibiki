@@ -156,6 +156,7 @@ function AnimeDetailPage() {
     () => [...new Set((anime?.screenshots ?? []).filter((url) => typeof url === "string" && url && !failedScreenshots.has(url)))],
     [anime?.screenshots, failedScreenshots],
   );
+  const screenshotIndex = screenshotPreview ? screenshots.indexOf(screenshotPreview) : -1;
   const similar = anime ? dedupeById(anime.similarAnime ?? []).filter((r) => r.id !== animeId && !relatedIds.has(r.id)) : [];
 
   const libraryEntry = libraryQuery.data?.find((e) => e.sourceId === sourceId && e.animeId === animeId);
@@ -311,7 +312,7 @@ function AnimeDetailPage() {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {screenshotPreview && <PosterPreview key={screenshotPreview} posterUrl={screenshotPreview} title={animeTitle(anime)} onClose={() => setScreenshotPreview(null)} />}
+        {screenshotPreview && <PosterPreview key="screenshot" posterUrl={screenshotPreview} title={animeTitle(anime)} onClose={() => setScreenshotPreview(null)} onPrev={screenshotIndex > 0 ? () => setScreenshotPreview(screenshots[screenshotIndex - 1]) : undefined} onNext={screenshotIndex >= 0 && screenshotIndex < screenshots.length - 1 ? () => setScreenshotPreview(screenshots[screenshotIndex + 1]) : undefined} />}
         {posterPreviewOpen && anime.posterUrl && <PosterPreview key={`${sourceId}:${animeId}`} posterUrl={anime.posterUrl} title={animeTitle(anime)} onClose={() => setPosterPreviewOpen(false)} />}
       </AnimatePresence>
     </>}
