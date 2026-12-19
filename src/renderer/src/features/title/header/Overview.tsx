@@ -21,6 +21,7 @@ import { TitleDescription, TitleGenres } from "./TitleStory";
 // The desktop header's art: in from the left, where the text is, and out into the page at the bottom. The
 // two are intersected on one element (a mask inside another masked element was composited past the outer one).
 const ART_FADE = "linear-gradient(90deg, transparent 0%, #000 45%), linear-gradient(180deg, #000 50%, transparent 100%)";
+const BOTTOM_FADE = "linear-gradient(180deg, #000 50%, transparent 100%)";
 const ART_MASK: React.CSSProperties = {
   maskImage: ART_FADE,
   WebkitMaskImage: ART_FADE,
@@ -150,7 +151,8 @@ function DesktopArt({ posterUrl, backdropUrl, label, onClick }: { posterUrl: str
       {art.src && <img key={art.src} decoding="async" src={art.src} alt="" onLoad={art.onLoad} onError={art.onError} className="h-full w-full object-cover object-[center_22%]" />}
     </span>}
     {/* As wide as the text whatever the window is, so on a narrow one the words that reach the art still read. */}
-    <span className="absolute inset-y-0 left-0 w-232 max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" />
+    {/* Out at the bottom like the art: with the dimming running to the box's edge it ended in a hard line across the page. */}
+    <span className="absolute inset-y-0 left-0 w-232 max-w-full bg-[linear-gradient(90deg,rgb(var(--color-bg)/.85)_0%,rgb(var(--color-bg)/.72)_55%,transparent_100%)]" style={{ maskImage: BOTTOM_FADE, WebkitMaskImage: BOTTOM_FADE }} />
   </button>;
 }
 
