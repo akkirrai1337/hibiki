@@ -26,7 +26,7 @@ export function TopBar({ controlsVisible, stopOnControl, onBack, title, episodeL
           <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
         <div className="min-w-0">
-          <p className="select-text truncate text-base font-bold text-white">{title}</p>
+          <p className="select-text line-clamp-2 text-base font-bold leading-tight text-white">{title}</p>
           <p className="select-text truncate text-xs text-zinc-300">{episodeLabel}</p>
         </div>
         {isMobile && actions}
