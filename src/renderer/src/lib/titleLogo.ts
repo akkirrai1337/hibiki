@@ -1,5 +1,5 @@
 import { type SyntheticEvent, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import type { TitleLogo } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { isCellular, isDataSaverActive, subscribeConnection } from "@/lib/connectionQuality";
@@ -62,15 +62,27 @@ export function useArtSource(url: string | null | undefined, kind: "banner" | "l
   return { ref, src, onLoad, onError, visible: !!src && loaded?.src === src };
 }
 
+// One query for a title's art wherever it is wanted - the home carousel, the title page: the lookup
+// runs once (and core keeps its answer on disk for a month), every other place reads it from here.
+const titleLogoQuery = (sourceId: string, animeId: string) => ({
+  queryKey: ["title-logo", sourceId, animeId],
+  staleTime: 10 * 60_000,
+  retry: false,
+  queryFn: () => hibiki.sources.titleLogo(sourceId, animeId),
+});
+
 /** The logo for a title's heading (null when there is none) and whether it is still being looked for. */
 export function useTitleLogo(sourceId: string, animeId: string, enabled: boolean): { logo: TitleLogo | null; pending: boolean } {
   const cacheOnly = useCacheOnly();
   const query = useQuery({
-    queryKey: ["title-logo", sourceId, animeId],
+    ...titleLogoQuery(sourceId, animeId),
     enabled: enabled && !!hibiki.sources.titleLogo && !cacheOnly,
-    staleTime: 10 * 60_000,
-    retry: false,
-    queryFn: () => hibiki.sources.titleLogo(sourceId, animeId),
   });
   return { logo: query.data ?? null, pending: query.isLoading };
+}
+
+/** Starts a title's art lookup ahead of the page that shows it (the carousel's next slide); not while saving data. */
+export function prefetchTitleLogo(queryClient: QueryClient, sourceId: string, animeId: string): void {
+  if (!hibiki.sources.titleLogo || isDataSaverActive() || isCellular()) return;
+  void queryClient.prefetchQuery(titleLogoQuery(sourceId, animeId));
 }

@@ -2,24 +2,28 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PageActiveContext } from "./mobile";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MobileHero } from "@/components/MobileHero";
 import { BannerMedia } from "@/features/profile/banner";
 
-vi.mock("@/lib/hibiki", () => ({ hibiki: {}, profileBannerUrl: (path: string) => path }));
+vi.mock("@/lib/hibiki", () => ({ hibiki: { sources: {} }, profileBannerUrl: (path: string) => path }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("pauses the carousel on hidden pages and resumes without skipping slides", () => {
   vi.useFakeTimers();
-  const slides = ["A", "B"].map(title => ({ key: title, sourceId: "s", title, action: null }));
-  const screen = (active: boolean) => <PageActiveContext.Provider value={active}>
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const slides = ["A", "B"].map(title => ({ key: title, sourceId: "s", animeId: title, title, action: null }));
+  const client = new QueryClient();
+  const screen = (active: boolean) => <QueryClientProvider client={client}><PageActiveContext.Provider value={active}>
     <MobileHero slides={slides} label="label" sourceName="source" />
-  </PageActiveContext.Provider>;
+  </PageActiveContext.Provider></QueryClientProvider>;
   const view = render(screen(true));
   view.rerender(screen(false));
   act(() => { vi.advanceTimersByTime(21000); });

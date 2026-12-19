@@ -286,6 +286,7 @@ function toHeroSlide(anime: AnimeTitle, openLabel: string, sourceIconUrl?: strin
   return {
     key: `${anime.sourceId}:${anime.id}`,
     sourceId: anime.sourceId,
+    animeId: anime.id,
     sourceIconUrl,
     title: animeTitle(anime),
     description: anime.description,

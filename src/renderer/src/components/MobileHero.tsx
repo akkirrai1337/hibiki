@@ -3,7 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio, Star } from "lucide-react";
 import type { HeroSlide } from "@/components/Hero";
+import { useQueryClient } from "@tanstack/react-query";
 import { PosterImage, useResizeProxyFallback } from "@/components/PosterImage";
+import { TitleLogoImage } from "@/features/title/header/TitleLogoImage";
+import { prefetchTitleLogo, useArtSource, useTitleLogo } from "@/lib/titleLogo";
 import { cn } from "@/lib/cn";
 
 const INTERVAL_MS = 7000;
@@ -75,6 +78,13 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
   }, [index]);
 
   const current = slides[Math.min(index, slides.length - 1)];
+  // The wide cover and the logo of the slide on screen and of the next one, asked for ahead of time.
+  const queryClient = useQueryClient();
+  const next = slides.length > 1 ? slides[(Math.min(index, slides.length - 1) + 1) % slides.length] : undefined;
+  useEffect(() => {
+    if (current) prefetchTitleLogo(queryClient, current.sourceId, current.animeId);
+    if (next) prefetchTitleLogo(queryClient, next.sourceId, next.animeId);
+  }, [queryClient, current?.sourceId, current?.animeId, next?.sourceId, next?.animeId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Lets the page tint itself after the slide on screen (the home page's backdrop), as on desktop.
   useEffect(() => { if (current) onSlideChange?.(current); }, [current, onSlideChange]);
   if (!current) return null;
@@ -151,7 +161,7 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
         <div ref={track} className={cn("flex h-full", inView && "will-change-transform")}>
           {slides.map((slide, i) => (
             <div key={slide.key} className="relative h-full w-full shrink-0">
-              {slide.posterUrl && (nearCurrent(i) || shownKeys.has(slide.key)) && <PosterImage src={slide.posterUrl} alt="" draggable={false} fetchPriority={i === index ? "high" : "low"} className="absolute inset-0 h-full w-full object-cover object-[center_18%]" />}
+              {(nearCurrent(i) || shownKeys.has(slide.key)) && <MobileSlideArt slide={slide} priority={i === index} />}
             </div>
           ))}
         </div>
@@ -169,6 +179,8 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
           </span>
           <span className="truncate">{sourceName}</span>
         </div>
+        {/* The logo of the slide on screen, low on the picture's right - above the title block and the little posters. */}
+        <MobileSlideLogo key={current.key} slide={current} />
         <h1 className="line-clamp-2 text-[28px] font-bold leading-[1.08] tracking-[-.03em] text-text">{current.title}</h1>
         <div className="mt-2 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[13px] text-text/75">
           {current.rating && <span className="flex shrink-0 items-center gap-1 font-semibold text-amber-400"><Star className="h-3 w-3 fill-current" strokeWidth={0} />{formatRating(current.rating.value)}</span>}
@@ -191,6 +203,23 @@ export function MobileHero({ slides, label, sourceName, onSlideChange }: { slide
       </div>
     </div>
   );
+}
+
+/** A slide's picture: the poster, and over it the title's wide cover once that has loaded (the lookup the title page uses too). */
+function MobileSlideArt({ slide, priority }: { slide: HeroSlide; priority: boolean }) {
+  const art = useTitleLogo(slide.sourceId, slide.animeId, true);
+  const wide = useArtSource(art.logo?.background, "banner");
+  return (
+    <div ref={wide.ref} className="absolute inset-0">
+      {slide.posterUrl && <PosterImage src={slide.posterUrl} alt="" draggable={false} fetchPriority={priority ? "high" : "low"} className={cn("absolute inset-0 h-full w-full object-cover object-[center_18%] transition-opacity duration-500 motion-reduce:transition-none", wide.visible && "opacity-0")} />}
+      {wide.src && <img key={wide.src} src={wide.src} onLoad={wide.onLoad} onError={wide.onError} decoding="async" alt="" draggable={false} className={cn("absolute inset-0 h-full w-full object-cover object-[center_30%] transition-opacity duration-500 motion-reduce:transition-none", wide.visible ? "opacity-100" : "opacity-0")} />}
+    </div>
+  );
+}
+
+function MobileSlideLogo({ slide }: { slide: HeroSlide }) {
+  const art = useTitleLogo(slide.sourceId, slide.animeId, true);
+  return <TitleLogoImage url={art.logo?.url} className="absolute bottom-full right-4 mb-3 flex h-14 w-[55%] items-end justify-end" imageClassName="max-h-14 max-w-full object-contain object-right-bottom" />;
 }
 
 function MobileHeroThumb({ slide, active, index, running, onClick, label }: { slide: HeroSlide; active: boolean; index: number; running: boolean; onClick: () => void; label: string }) {

@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Radio, Star } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { GenreChip } from "@/components/GenreChip";
+import { TitleLogoImage } from "@/features/title/header/TitleLogoImage";
+import { prefetchTitleLogo, useArtSource, useTitleLogo } from "@/lib/titleLogo";
 import { useResizeProxyFallback } from "@/components/PosterImage";
 import { cn } from "@/lib/cn";
 
@@ -31,6 +34,8 @@ export interface HeroSlide {
   key: string;
   /** Which source this slide's own genre chips should open the catalog against. */
   sourceId: string;
+  /** The title's id in that source: its wide cover and logo are looked up by it (and shared with the title page). */
+  animeId: string;
   /** Shown next to the trending-on label - falls back to a plain icon when the source has none. */
   sourceIconUrl?: string | null;
   title: string;
@@ -89,6 +94,13 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
     return () => clearTimeout(id);
   }, [paused, index, slides.length, slideKey]);
   const current = slides[Math.min(index, slides.length - 1)];
+  // The wide cover and the logo of the slide on screen and of the next one, asked for ahead of time.
+  const queryClient = useQueryClient();
+  const nextSlide = slides.length > 1 ? slides[(Math.min(index, slides.length - 1) + 1) % slides.length] : undefined;
+  useEffect(() => {
+    if (current) prefetchTitleLogo(queryClient, current.sourceId, current.animeId);
+    if (nextSlide) prefetchTitleLogo(queryClient, nextSlide.sourceId, nextSlide.animeId);
+  }, [queryClient, current?.sourceId, current?.animeId, nextSlide?.sourceId, nextSlide?.animeId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Lets the page tint itself after the slide on screen (see the home page's backdrop).
   useEffect(() => { if (current) onSlideChange?.(current); }, [current, onSlideChange]);
   // A title with a one-line title/description needs less room than one with two - real, wanted
@@ -192,10 +204,27 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
   const description = slide.description || t("catalog.heroFallbackDescription");
   const genres = (slide.genres ?? []).slice(0, 3);
   const [posterSrc, onPosterError] = useResizeProxyFallback(slide.posterUrl ?? undefined);
+  // The title's wide cover and logo (the same lookup the title page uses): until the wide cover has
+  // loaded the poster fills the slide as before, and stays when the title has none.
+  const art = useTitleLogo(slide.sourceId, slide.animeId, true);
+  const wide = useArtSource(art.logo?.background, "banner");
   return <section ref={sectionRef} className="relative isolate flex min-h-[clamp(540px,72vh,720px)] flex-col justify-end overflow-hidden px-10 pb-16 pt-24">
     {/* The picture dissolves at the bottom (a mask) into the page's tinted backdrop under it: fading it to a
         flat colour left a hard band where that colour met the tint. */}
-    <div className="absolute inset-0 -z-10 overflow-hidden opacity-75" style={HERO_BOTTOM_FADE}>
+    <div ref={wide.ref} className="absolute inset-0 -z-10 overflow-hidden opacity-75" style={HERO_BOTTOM_FADE}>
+      {wide.src && (
+        <img
+          key={wide.src}
+          src={wide.src}
+          onLoad={wide.onLoad}
+          onError={wide.onError}
+          fetchPriority="high"
+          alt=""
+          decoding="async"
+          style={{ animationDuration: `${HERO_INTERVAL_MS + 1000}ms`, animationPlayState: paused ? "paused" : "running" }}
+          className={cn("absolute inset-0 h-full w-full animate-[hero-zoom_ease-out_forwards] object-cover object-[center_25%] transition-opacity duration-500 motion-reduce:animate-none motion-reduce:transition-none", wide.visible ? "opacity-100" : "opacity-0")}
+        />
+      )}
       {posterSrc && (
         <img
           src={posterSrc}
@@ -205,7 +234,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
           alt=""
           decoding="async"
           style={{ animationDuration: `${HERO_INTERVAL_MS + 1000}ms`, animationPlayState: paused ? "paused" : "running" }}
-          className="h-full w-full animate-[hero-zoom_ease-out_forwards] object-cover object-[center_25%] motion-reduce:animate-none"
+          className={cn("h-full w-full animate-[hero-zoom_ease-out_forwards] object-cover object-[center_25%] transition-opacity duration-500 motion-reduce:animate-none motion-reduce:transition-none", wide.visible && "opacity-0")}
         />
       )}
       <div className="absolute inset-0" style={{ backgroundImage: [
@@ -214,6 +243,8 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
         "linear-gradient(0deg, rgba(23,22,27,.55) 0%, transparent 55%)",
       ].join(", ") }} />
     </div>
+    {/* Low on the picture's right, above the little posters that turn the slides. */}
+    <TitleLogoImage url={art.logo?.url} className="absolute bottom-[212px] right-8 z-10 flex h-24 w-80 items-end justify-end" imageClassName="max-h-24 max-w-80 object-contain object-right-bottom" />
     <div className="max-w-[min(42rem,calc(100%-440px))]">
       <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-3 text-[11px] font-bold uppercase tracking-[.14em] text-accent-text">
         {label}
