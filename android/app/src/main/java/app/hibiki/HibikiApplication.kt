@@ -19,6 +19,7 @@ import uy.kohesive.injekt.api.hasFactory
 class HibikiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ProxyConfig.install()
         if (!Injekt.hasFactory<Application>()) Injekt.addSingleton<Application>(this)
         if (!Injekt.hasFactory<Json>()) {
             Injekt.addSingleton(Json {

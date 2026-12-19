@@ -17,6 +17,8 @@ export interface HibikiNetPlugin {
   registerStream(options: { headers: Record<string, string> }): Promise<{ sid: string }>;
   unregisterStream(options: { sid: string }): Promise<void>;
   preconnect(options: { origins: string[] }): Promise<void>;
+  /** Settings > Network's proxy address ("" for none). */
+  setProxy(options: { proxy: string }): Promise<void>;
   imageStats(): Promise<{ network: number; networkBytes: number; revalidated: number; cached: number; failed: number; breakdown: TrafficBucket[] }>;
 }
 

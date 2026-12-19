@@ -4,11 +4,13 @@
 // (every request an extension makes, through platform/electron/http.ts).
 import { app, session, type Session } from "electron";
 import dns from "node:dns";
-import { Agent, ProxyAgent, type Dispatcher } from "undici";
+import { Agent, ProxyAgent, Socks5ProxyAgent, type Dispatcher } from "undici";
 import type { DohProvider, NetworkConfig } from "@shared/types";
 import { isClearanceCookie } from "@shared/cloudflare";
+import { parseProxy, proxyAddress } from "@shared/proxy";
 import { logger } from "../core/logger";
 import { setHttpDispatcher } from "../platform/electron/http";
+import { getApkHost } from "../platform/electron/apkHost";
 
 const DOH_SERVERS: Record<Exclude<DohProvider, "off">, { template: string; json: string }> = {
   cloudflare: { template: "https://cloudflare-dns.com/dns-query", json: "https://cloudflare-dns.com/dns-query" },
@@ -26,9 +28,19 @@ app.on("session-created", (created) => {
   void applyProxyTo(created);
 });
 
+// A proxy that asks for a login: Chromium reports it as a login request, answered here from the settings.
+app.on("login", (event, _contents, _details, authInfo, callback) => {
+  if (!authInfo.isProxy) return;
+  const proxy = parseProxy(applied.proxy);
+  if (!proxy?.username) return;
+  event.preventDefault();
+  callback(proxy.username, proxy.password);
+});
+
 async function applyProxyTo(target: Session): Promise<void> {
   try {
-    await target.setProxy(applied.proxy ? { proxyRules: applied.proxy } : { mode: "direct" });
+    const proxy = parseProxy(applied.proxy);
+    await target.setProxy(proxy ? { proxyRules: proxyAddress(proxy) } : { mode: "direct" });
   } catch (error) {
     logger.warn("network", `could not set the proxy on a session: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -85,8 +97,12 @@ function dohLookup(provider: Exclude<DohProvider, "off">) {
 }
 
 function dispatcherFor(config: NetworkConfig): Dispatcher | null {
-  // SOCKS can't be spoken by undici; Chromium still uses it, and Node goes direct.
-  if (config.proxy && /^https?:\/\//i.test(config.proxy)) return new ProxyAgent(config.proxy);
+  const proxy = parseProxy(config.proxy);
+  if (proxy?.scheme === "socks5") return new Socks5ProxyAgent(proxyAddress(proxy), { username: proxy.username, password: proxy.password });
+  if (proxy) {
+    const token = proxy.username ? `Basic ${Buffer.from(`${proxy.username}:${proxy.password}`).toString("base64")}` : undefined;
+    return new ProxyAgent({ uri: proxyAddress(proxy), token });
+  }
   if (config.doh !== "off") return new Agent({ connect: { lookup: dohLookup(config.doh) } });
   return null;
 }
@@ -109,6 +125,8 @@ export async function applyNetworkConfig(config: NetworkConfig): Promise<void> {
     logger.warn("network", `could not configure DNS-over-HTTPS: ${error instanceof Error ? error.message : String(error)}`);
   }
   setHttpDispatcher(dispatcherFor({ ...config, proxy }));
+  // The APK sources' JVM host makes its own requests (the players' pages, the catalogs).
+  getApkHost()?.setProxy(proxy);
   logger.info("network", `proxy ${proxy ? "on" : "off"}, DNS-over-HTTPS ${config.doh}`);
 }
 

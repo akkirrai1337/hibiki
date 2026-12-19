@@ -194,10 +194,14 @@ export async function installAndroidHibiki(): Promise<void> {
         return () => void watchListeners.delete(callback);
       },
     },
-    // Proxy and DNS-over-HTTPS are desktop-only (the WebView has no API for either): only the parts
-    // core applies itself take effect here.
+    // The proxy reaches every OkHttp client and, where the WebView allows, the WebView itself;
+    // DNS-over-HTTPS is desktop-only (the sources' client falls back to it by itself when the
+    // network's resolver refuses a host).
     network: {
-      configure: async (config) => setNetworkConfig(config),
+      configure: async (config) => {
+        setNetworkConfig(config);
+        await HibikiNet.setProxy({ proxy: config.proxy.trim() }).catch(() => undefined);
+      },
       resetCloudflare: async () => forgetAllClearances(),
       traffic: async () => {
         const images = await HibikiNet.imageStats();

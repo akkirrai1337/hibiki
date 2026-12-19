@@ -968,7 +968,7 @@
         "adguard": "AdGuard"
       },
       "proxy": "Proxy",
-      "proxyHint": "Misalnya http://127.0.0.1:8080. Kosongkan untuk koneksi langsung. SOCKS hanya berfungsi untuk pemutar dan gambar; permintaan ke sumber tetap langsung.",
+      "proxyHint": "Misalnya http://127.0.0.1:8080 atau socks5://pengguna:sandi@host:1080. Berlaku untuk semua lalu lintas aplikasi. Kosongkan untuk koneksi langsung.",
       "proxyInvalid": "Harus berupa http://host:port, https://, atau socks5://",
       "cloudflareReset": "Atur ulang Cloudflare",
       "cloudflareResetHint": "Melupakan pemeriksaan Cloudflare yang sudah lolos. Pakai jika sumber terus meminta pemeriksaan atau gagal setelahnya.",

@@ -136,6 +136,44 @@ public class HibikiNetPlugin extends Plugin {
         }
     }
 
+    /**
+     * Settings > Network's proxy ("" for none): every OkHttp client here reads it per connection
+     * (ProxyConfig), connections already open are dropped so the next ones use it, and the WebView's
+     * own traffic follows through its proxy override where the WebView offers one.
+     */
+    @PluginMethod
+    public void setProxy(PluginCall call) {
+        ProxyConfig.INSTANCE.set(call.getString("proxy", ""));
+        Http.io.execute(() -> {
+            Http.client.connectionPool().evictAll();
+            try {
+                eu.kanade.tachiyomi.network.NetworkHelper network = eu.kanade.tachiyomi.network.NetworkHelper.Companion.instance();
+                network.getClient().connectionPool().evictAll();
+                network.getNonCloudflareClient().connectionPool().evictAll();
+                network.getImageClient().connectionPool().evictAll();
+            } catch (RuntimeException ignored) {
+                // Not initialised yet: nothing is open.
+            }
+        });
+        applyWebViewProxy();
+        call.resolve();
+    }
+
+    private void applyWebViewProxy() {
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE)) return;
+        String rule = ProxyConfig.INSTANCE.webViewRule();
+        androidx.webkit.ProxyController controller = androidx.webkit.ProxyController.getInstance();
+        java.util.concurrent.Executor direct = Runnable::run;
+        if (rule == null) {
+            controller.clearProxyOverride(direct, () -> {});
+        } else {
+            controller.setProxyOverride(
+                new androidx.webkit.ProxyConfig.Builder().addProxyRule(rule).addBypassRule("localhost").addBypassRule("127.0.0.1").build(),
+                direct,
+                () -> {});
+        }
+    }
+
     /** What the page's pictures cost this session - see ImageStats. */
     @PluginMethod
     public void imageStats(PluginCall call) {

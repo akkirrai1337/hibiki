@@ -69,6 +69,7 @@ export class ApkHostError extends Error {}
  */
 export class ApkHostProcess {
   private child: ChildProcess | null = null;
+  private proxy = "";
   private starting: Promise<{ port: number; token: string }> | null = null;
   private readonly startedListeners: Array<() => void> = [];
   private readonly stoppedListeners: Array<() => void> = [];
@@ -84,7 +85,7 @@ export class ApkHostProcess {
       fs.mkdirSync(this.dataDir, { recursive: true });
       const child = spawn(
         this.location.java,
-        ["-Xmx768m", "-Dfile.encoding=UTF-8", "-cp", path.join(this.location.libDir, "*"), "app.hibiki.apkhost.MainKt", "--data", this.dataDir, "--token", token, "--image-base", IMAGE_BASE],
+        ["-Xmx768m", "-Dfile.encoding=UTF-8", "-cp", path.join(this.location.libDir, "*"), "app.hibiki.apkhost.MainKt", "--data", this.dataDir, "--token", token, "--image-base", IMAGE_BASE, "--proxy", this.proxy],
         { stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
       );
       this.child = child;
@@ -124,6 +125,13 @@ export class ApkHostProcess {
       });
     });
     return this.starting;
+  }
+
+  /** The proxy the host's own requests go through ("" for none): given at start, and sent to a running host. */
+  setProxy(proxy: string) {
+    if (proxy === this.proxy) return;
+    this.proxy = proxy;
+    if (this.child) void this.request("POST", "/network", { proxy }).catch((error) => logger.warn("apk-host", `could not hand over the proxy: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   /** Called each time the host process has started and is ready for requests. */

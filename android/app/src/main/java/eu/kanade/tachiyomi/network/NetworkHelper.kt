@@ -44,6 +44,9 @@ class NetworkHelper(context: Context) {
         .dispatcher(dispatcher)
         .cookieJar(cookieJar)
         .dns(FallbackDns())
+        // Settings > Network's proxy, read per connection (see app.hibiki.ProxyConfig).
+        .proxySelector(app.hibiki.ProxyConfig.selector)
+        .proxyAuthenticator(app.hibiki.ProxyConfig.authenticator)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)

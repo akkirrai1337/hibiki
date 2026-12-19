@@ -994,7 +994,7 @@
         "adguard": "AdGuard"
       },
       "proxy": "Proxy",
-      "proxyHint": "Por exemplo, http://127.0.0.1:8080. Deixe vazio para conexão direta. SOCKS funciona só para o player e as imagens; os pedidos às fontes vão direto.",
+      "proxyHint": "Por exemplo, http://127.0.0.1:8080 ou socks5://usuario:senha@host:1080. Vale para todo o tráfego do app. Deixe vazio para conexão direta.",
       "proxyInvalid": "O esperado é http://host:porta, https:// ou socks5://",
       "cloudflareReset": "Redefinir Cloudflare",
       "cloudflareResetHint": "Esquece as verificações do Cloudflare já feitas. Use se uma fonte continuar pedindo a verificação ou falhar depois dela.",

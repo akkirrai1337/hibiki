@@ -14,6 +14,7 @@ import { videoCache } from "@/lib/videoCache";
 import { resetTrafficStats, useTrafficHistory } from "@/lib/trafficStats";
 import { TrafficChart, formatBytes } from "@/components/TrafficChart";
 import type { DohProvider } from "@shared/types";
+import { isValidProxy } from "@shared/proxy";
 import { SettingsSection, SettingsRow, SettingsGroup, SettingsToggleRow, ChoiceGroup, ChoiceRow } from "./primitives";
 
 const DATA_SAVER_MODES: DataSaverMode[] = ["auto", "on", "off"];
@@ -164,14 +165,14 @@ function CloudflareResetRow() {
   );
 }
 
-/** Desktop only: a proxy for both Chromium and the sources' requests, applied when the field is left. */
+/** A proxy for all the app's traffic, applied when the field is left. */
 function ProxyRow() {
   const { t } = useTranslation();
   const proxy = useNetworkPrefsStore((s) => s.proxy);
   const setProxy = useNetworkPrefsStore((s) => s.setProxy);
   const [draft, setDraft] = useState(proxy);
   useEffect(() => setDraft(proxy), [proxy]);
-  const valid = draft.trim() === "" || /^(https?|socks5?):\/\/[^\s/]+:\d+\/?$/i.test(draft.trim());
+  const valid = isValidProxy(draft);
   const commit = () => { if (valid) setProxy(draft); };
   return (
     <SettingsRow icon={<Globe className="h-[18px] w-[18px]" strokeWidth={2} />}>
@@ -277,7 +278,7 @@ export function NetworkSection() {
           />
         </SettingsGroup>
       )}
-      {!isMobile && <ProxyRow />}
+      <ProxyRow />
       <CloudflareResetRow />
       <TrafficRow />
       <CacheRow />

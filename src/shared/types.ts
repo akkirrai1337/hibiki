@@ -222,7 +222,7 @@ export interface NetworkConfig {
   maxDownloads: number;
   /** How long one source request may take before it counts as failed. */
   requestTimeoutMs: number;
-  /** Desktop only: "http://host:port" (or https://, socks5://); empty for a direct connection. */
+  /** "http://host:port" (or https://, socks5://), with an optional user:password@; empty for a direct connection. */
   proxy: string;
   /** Desktop only. */
   doh: DohProvider;
