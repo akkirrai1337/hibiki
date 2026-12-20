@@ -37,4 +37,19 @@ public class HibikiWebViewClient extends BridgeWebViewClient {
 
         return super.shouldInterceptRequest(view, request);
     }
+
+    /**
+     * The WebView asks here for a proxy's login as well as a site's: an HTTP(S) proxy from Settings > Network
+     * is answered with its own login (ProxyConfig.webViewLogin), only for the proxy's host and only once,
+     * so a wrong password ends in the proxy's error instead of a loop. Everything else is Capacitor's.
+     */
+    @Override
+    public void onReceivedHttpAuthRequest(WebView view, android.webkit.HttpAuthHandler handler, String host, String realm) {
+        String[] login = ProxyConfig.INSTANCE.webViewLogin(host);
+        if (login != null && handler.useHttpAuthUsernamePassword()) {
+            handler.proceed(login[0], login[1]);
+            return;
+        }
+        super.onReceivedHttpAuthRequest(view, handler, host, realm);
+    }
 }

@@ -973,6 +973,7 @@
       "proxy": "Proxy",
       "proxyHint": "Misalnya http://127.0.0.1:8080 atau socks5://pengguna:sandi@host:1080. Berlaku untuk semua lalu lintas aplikasi. Kosongkan untuk koneksi langsung.",
       "proxyInvalid": "Harus berupa http://host:port, https://, atau socks5://",
+      "proxySocksLogin": "Browser bawaan tidak bisa masuk ke proxy SOCKS5 dengan login: permintaannya sendiri akan langsung. Video dan poster tetap lewat proxy. Proxy http:// dengan login berfungsi penuh.",
       "cloudflareReset": "Atur ulang Cloudflare",
       "cloudflareResetHint": "Melupakan pemeriksaan Cloudflare yang sudah lolos. Pakai jika sumber terus meminta pemeriksaan atau gagal setelahnya.",
       "cloudflareResetDone": "Selesai: sumber akan meminta pemeriksaan lagi.",
@@ -1270,7 +1271,7 @@
     "stays_other": "{{count}} tetap di sumber lama",
     "apply_other": "Pindahkan {{count}}",
     "moved_other": "{{count}} judul dipindahkan.",
-    "episodesLeft_other": "{{count}} episode tidak punya episode bernomor sama di sumber baru: progresnya tidak dipindahkan, dan unduhannya tetap di judul lama.",
+    "episodesLeft_other": "{{count}} episode tidak punya episode bernomor sama di sumber baru: progresnya dihapus, dan unduhannya tetap di judul lama.",
     "failed_other": "{{count}} judul tidak bisa dipindahkan dan tetap di sumber lama.",
     "next": "Sumber berikutnya",
     "done": "Selesai"

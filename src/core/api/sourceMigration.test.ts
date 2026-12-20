@@ -76,6 +76,34 @@ it("moves a title's entry, progress, rating, links, bell and downloads, pairing 
   expect(await db.select().from(cachedPlaybackGroups).where(eq(cachedPlaybackGroups.sourceId, OLD)).get()).toBeTruthy();
 });
 
+it("leaves a title untouched when the new source lists no episodes for it", async () => {
+  const db = on(await openDevice());
+  await db.insert(library).values({ sourceId: OLD, animeId: "a", category: "watching", addedAt: 7, animeJson: "{}" }).run();
+  await db.insert(watchProgress).values({ sourceId: OLD, titleId: "a", episodeId: "o1", episodeNumber: 1, positionMs: 5, durationMs: 10, updatedAt: 1, watched: true }).run();
+  const runtime = { ...fakeRuntime(), getPlaybackGroups: async () => [] } as unknown as ExtensionRuntime;
+
+  const report = await createSourceMigrationApi(runtime).apply(OLD, NEW, [{ animeId: "a", target: { id: "n" } as AnimeTitle }]);
+  expect(report).toEqual({ moved: 0, failed: ["a"], episodesUnmatched: 0 });
+  expect(await db.select().from(library).all()).toEqual([expect.objectContaining({ sourceId: OLD, animeId: "a" })]);
+  expect(await db.select().from(watchProgress).all()).toEqual([expect.objectContaining({ sourceId: OLD, episodeId: "o1" })]);
+});
+
+it("keeps a download with the old title when the new title has that episode downloaded already", async () => {
+  const db = on(await openDevice());
+  const download = { episodeLabel: "x", fileSizeBytes: 1, downloadedAt: 1 };
+  await db.insert(cachedPlaybackGroups).values({ sourceId: OLD, animeId: "a", groupsJson: JSON.stringify([{ id: "old-lib", title: "AniLibria", episodes: [] }]), cachedAt: 1 }).run();
+  await db.insert(downloadedEpisodes).values([
+    { ...download, sourceId: OLD, animeId: "a", groupId: "old-lib", episodeId: "o2", episodeNumber: 2, filePath: "old" },
+    { ...download, sourceId: NEW, animeId: "n", groupId: "g-anilibria", episodeId: "e2", episodeNumber: 2, filePath: "new" },
+  ]).run();
+
+  await createSourceMigrationApi(fakeRuntime()).apply(OLD, NEW, [{ animeId: "a", target: { id: "n" } as AnimeTitle }]);
+  const rows = await db.select().from(downloadedEpisodes).all();
+  expect(rows.map((row) => [row.sourceId, row.filePath]).sort()).toEqual([[OLD, "old"], [NEW, "new"]]);
+  // The old title's offline copy stays for the download it still has.
+  expect(await db.select().from(cachedPlaybackGroups).where(eq(cachedPlaybackGroups.sourceId, OLD)).get()).toBeTruthy();
+});
+
 it("leaves an entry already on the new source as it is", async () => {
   const db = on(await openDevice());
   await db.insert(library).values([

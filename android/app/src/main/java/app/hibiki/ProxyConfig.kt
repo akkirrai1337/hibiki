@@ -27,13 +27,26 @@ object ProxyConfig {
         current = parse(address.trim())
     }
 
-    /** `scheme://host:port` for the WebView's own proxy override, or null when there is none or it needs a login (the WebView cannot give one). */
+    /**
+     * `scheme://host:port` for the WebView's own proxy override, or null when there is none or the WebView
+     * cannot use it: Chromium has no SOCKS5 login. An HTTP(S) proxy's login is answered in
+     * HibikiWebViewClient.onReceivedHttpAuthRequest, from [webViewLogin].
+     */
     fun webViewRule(): String? {
         val endpoint = current ?: return null
-        if (endpoint.username.isNotEmpty()) return null
+        if (endpoint.proxy.type() == Proxy.Type.SOCKS && endpoint.username.isNotEmpty()) return null
         val address = endpoint.proxy.address() as InetSocketAddress
         val scheme = if (endpoint.proxy.type() == Proxy.Type.SOCKS) "socks5" else if (endpoint.https) "https" else "http"
         return "$scheme://${address.hostString}:${address.port}"
+    }
+
+    /** The login for the WebView's proxy challenge from [host], or null when [host] is not the HTTP(S) proxy or it has none: never sent to any other site. */
+    fun webViewLogin(host: String?): Array<String>? {
+        val endpoint = current ?: return null
+        if (endpoint.proxy.type() != Proxy.Type.HTTP || endpoint.username.isEmpty()) return null
+        val address = endpoint.proxy.address() as InetSocketAddress
+        if (host == null || !host.removePrefix("[").removeSuffix("]").equals(address.hostString.removePrefix("[").removeSuffix("]"), ignoreCase = true)) return null
+        return arrayOf(endpoint.username, endpoint.password)
     }
 
     private fun parse(address: String): Endpoint? {

@@ -32,12 +32,13 @@ const cache = new Map<string, { key: string; at: number; result: Promise<SourceR
 export function recommendationsForSource(runtime: ExtensionRuntime, sourceId: string, sort?: string): Promise<SourceRecommendations> {
   return (async () => {
     const watched = await watchedTitles(sourceId);
-    // What was watched is the whole input: the same history gives the same answer, so a result is
-    // reused until it changes (or ages out - a source's catalog does move).
-    const key = `${sort ?? ""}|${watched.map((title) => `${title.titleId}:${title.episodes}`).join(",")}`;
+    const listed = (await getPlatform().db.get().select({ animeId: library.animeId }).from(library).where(eq(library.sourceId, sourceId)).all()).map((row) => row.animeId);
+    // What was watched and what is in the library are the whole input: the same pair gives the same
+    // answer, so a result is reused until either changes (or ages out - a source's catalog does move).
+    const key = `${sort ?? ""}|${watched.map((title) => `${title.titleId}:${title.episodes}`).join(",")}|${[...listed].sort().join(",")}`;
     const hit = cache.get(sourceId);
     if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.result;
-    const result = compute(runtime, sourceId, sort, watched);
+    const result = compute(runtime, sourceId, sort, watched, listed);
     cache.set(sourceId, { key, at: Date.now(), result });
     result.catch(() => cache.delete(sourceId));
     return result;
@@ -68,12 +69,11 @@ async function watchedTitles(sourceId: string): Promise<WatchedTitle[]> {
     .sort((a, b) => b.lastAt - a.lastAt);
 }
 
-async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string | undefined, watched: WatchedTitle[]): Promise<SourceRecommendations> {
+async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string | undefined, watched: WatchedTitle[], listed: string[]): Promise<SourceRecommendations> {
   const startedAt = Date.now();
   const seedTitles = watched.filter((title) => title.episodes >= MIN_WATCHED_EPISODES).slice(0, MAX_SEEDS);
-  const listed = await getPlatform().db.get().select({ animeId: library.animeId }).from(library).where(eq(library.sourceId, sourceId)).all();
   // The genres of the library's titles (as far as their details are cached) count as taste as much as what was watched.
-  const libraryCards = Object.values(await getCachedAnimeMany(listed.map((row) => ({ sourceId, animeId: row.animeId })))).map((entry) => ({ anime: entry.title, watchedEpisodes: 0 }));
+  const libraryCards = Object.values(await getCachedAnimeMany(listed.map((animeId) => ({ sourceId, animeId })))).map((entry) => ({ anime: entry.title, watchedEpisodes: 0 }));
   const empty: SourceRecommendations = { seedCount: seedTitles.length, neededSeeds: MIN_SEEDS, picks: [], topGenres: topGenres(genreProfile(libraryCards), TOP_GENRE_COUNT), continuations: [], becauseYouWatched: [] };
   if (seedTitles.length === 0) return empty;
 
@@ -81,7 +81,7 @@ async function compute(runtime: ExtensionRuntime, sourceId: string, sort: string
   const tasteGenres = topGenres(genreProfile([...seeds, ...libraryCards]), TOP_GENRE_COUNT);
   // Anything started, and anything already in the library, is not news to the person.
   const exclude = new Set<string>(watched.map((title) => title.titleId));
-  for (const row of listed) exclude.add(row.animeId);
+  for (const animeId of listed) exclude.add(animeId);
 
   const continuations = findContinuations(seeds, exclude, CONTINUATION_COUNT);
 

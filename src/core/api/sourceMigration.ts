@@ -239,18 +239,12 @@ async function moveTitle(runtime: ExtensionRuntime, fromId: string, oldId: strin
   }
   // Only fetched when there are episodes to place.
   const groups = progress.length + downloads.length > 0 ? await runtime.getPlaybackGroups(toId, newId) : [];
-  let unmatched = 0;
-
-  const entry = await db.select().from(library).where(and(eq(library.sourceId, fromId), eq(library.animeId, oldId))).get();
-  if (entry) {
-    // Already on the new source too (added there by hand): it keeps its own category.
-    await db
-      .insert(library)
-      .values({ sourceId: toId, animeId: newId, category: entry.category, addedAt: entry.addedAt, animeJson: JSON.stringify(anime) })
-      .onConflictDoNothing()
-      .run();
-    await db.delete(library).where(and(eq(library.sourceId, fromId), eq(library.animeId, oldId))).run();
+  // No episodes at all on the new title (not out yet there, or the source answered with nothing):
+  // placing none of them would drop all the progress. Nothing is touched; the title stays where it was.
+  if (progress.length + downloads.length > 0 && !groups.some((group) => group.episodes.length > 0)) {
+    throw new Error("the new source lists no episodes for this title");
   }
+  let unmatched = 0;
 
   for (const row of progress) {
     const placed = groupFor(groups, row.episodeNumber, row.translation, row.groupId ? oldGroupTitles.get(row.groupId) ?? null : null);
@@ -297,6 +291,13 @@ async function moveTitle(runtime: ExtensionRuntime, fromId: string, oldId: strin
       keptDownloads++;
       continue;
     }
+    // The new title has this episode downloaded already (a file of its own): the old one stays with
+    // the old title too, rather than losing its row while the file stays on disk.
+    const taken = await db.select({ episodeId: downloadedEpisodes.episodeId }).from(downloadedEpisodes).where(and(eq(downloadedEpisodes.sourceId, toId), eq(downloadedEpisodes.animeId, newId), eq(downloadedEpisodes.episodeId, placed.episodeId))).get();
+    if (taken) {
+      keptDownloads++;
+      continue;
+    }
     await db
       .insert(downloadedEpisodes)
       .values({ ...row, sourceId: toId, animeId: newId, groupId: placed.groupId, episodeId: placed.episodeId })
@@ -313,6 +314,20 @@ async function moveTitle(runtime: ExtensionRuntime, fromId: string, oldId: strin
   if (keptDownloads === 0) {
     await db.delete(cachedAnime).where(and(eq(cachedAnime.sourceId, fromId), eq(cachedAnime.animeId, oldId))).run();
     await db.delete(cachedPlaybackGroups).where(and(eq(cachedPlaybackGroups.sourceId, fromId), eq(cachedPlaybackGroups.animeId, oldId))).run();
+  }
+
+  // The library entry moves last: if anything above fails, the title is still in the library on the
+  // old source, as the report says, and moving it again picks up what is left (every insert above
+  // skips what is already there).
+  const entry = await db.select().from(library).where(and(eq(library.sourceId, fromId), eq(library.animeId, oldId))).get();
+  if (entry) {
+    // Already on the new source too (added there by hand): it keeps its own category.
+    await db
+      .insert(library)
+      .values({ sourceId: toId, animeId: newId, category: entry.category, addedAt: entry.addedAt, animeJson: JSON.stringify(anime) })
+      .onConflictDoNothing()
+      .run();
+    await db.delete(library).where(and(eq(library.sourceId, fromId), eq(library.animeId, oldId))).run();
   }
   return unmatched;
 }

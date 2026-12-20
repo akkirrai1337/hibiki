@@ -14,7 +14,7 @@ import { videoCache } from "@/lib/videoCache";
 import { resetTrafficStats, useTrafficHistory } from "@/lib/trafficStats";
 import { TrafficChart, formatBytes } from "@/components/TrafficChart";
 import type { DohProvider } from "@shared/types";
-import { isValidProxy } from "@shared/proxy";
+import { isValidProxy, parseProxy } from "@shared/proxy";
 import { SettingsSection, SettingsRow, SettingsGroup, SettingsToggleRow, ChoiceGroup, ChoiceRow } from "./primitives";
 
 const DATA_SAVER_MODES: DataSaverMode[] = ["auto", "on", "off"];
@@ -173,6 +173,8 @@ function ProxyRow() {
   const [draft, setDraft] = useState(proxy);
   useEffect(() => setDraft(proxy), [proxy]);
   const valid = isValidProxy(draft);
+  const applied = parseProxy(proxy);
+  const socksLogin = applied?.scheme === "socks5" && applied.username !== "";
   const commit = () => { if (valid) setProxy(draft); };
   return (
     <SettingsRow icon={<Globe className="h-[18px] w-[18px]" strokeWidth={2} />}>
@@ -191,6 +193,8 @@ function ProxyRow() {
         )}
       />
       {!valid && <p className="mt-1.5 text-xs text-red-400">{t("settings.network.proxyInvalid")}</p>}
+      {/* The phone's web view has no SOCKS5 login (Chromium lacks it): its own requests go direct. */}
+      {isMobile && socksLogin && <p className="mt-1.5 text-xs leading-relaxed text-amber-600 dark:text-amber-300">{t("settings.network.proxySocksLogin")}</p>}
     </SettingsRow>
   );
 }

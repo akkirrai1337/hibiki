@@ -3,19 +3,40 @@ import { useTranslation } from "react-i18next";
 import { DatabaseBackup, Info, RotateCcw, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
+import { proxyWithoutPassword } from "@shared/proxy";
 import { SettingsSection, SettingsRow } from "./primitives";
 
 // Everything zustand's persist middleware could have written for this origin - not a hardcoded
 // list of store names, so a future new persisted store is automatically included without anyone
 // having to remember to update this. Safe to dump wholesale: nothing else in the app uses
 // localStorage for anything but these persisted stores.
-function readAllLocalStorage(): Record<string, string> {
+// The one exception: the proxy's password stays on this machine (the login stays in it, so restoring asks
+// only for the password again) - a backup file is easily passed on.
+function readAllLocalStorageRaw(): Record<string, string> {
   const entries: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (key !== null) entries[key] = localStorage.getItem(key)!;
   }
   return entries;
+}
+
+function readAllLocalStorage(): Record<string, string> {
+  const entries = readAllLocalStorageRaw();
+  if (entries[NETWORK_PREFS_KEY]) entries[NETWORK_PREFS_KEY] = withoutProxyPassword(entries[NETWORK_PREFS_KEY]);
+  return entries;
+}
+
+const NETWORK_PREFS_KEY = "hibiki-network-prefs";
+
+function withoutProxyPassword(raw: string): string {
+  try {
+    const saved = JSON.parse(raw) as { state?: { proxy?: unknown } };
+    if (typeof saved.state?.proxy !== "string") return raw;
+    return JSON.stringify({ ...saved, state: { ...saved.state, proxy: proxyWithoutPassword(saved.state.proxy) } });
+  } catch {
+    return raw;
+  }
 }
 
 export type BackupStatus = { kind: "success" | "error"; message: string };
@@ -57,8 +78,17 @@ export function BackupSection() {
       // actually makes the restored data take effect - see the IPC handler for why a fresh start
       // is simpler and safer here than trying to hot-swap the live DB connection and re-read every
       // already-mounted store mid-session.
-      localStorage.clear();
-      for (const [key, value] of Object.entries(result.localStorage)) localStorage.setItem(key, value);
+      // The files are already in place (main/backup.ts checked the copy whole before), so a failure
+      // here (storage full) puts the settings back as they were rather than leaving them half-written.
+      const previous = readAllLocalStorageRaw();
+      try {
+        localStorage.clear();
+        for (const [key, value] of Object.entries(result.localStorage)) localStorage.setItem(key, value);
+      } catch (error) {
+        localStorage.clear();
+        for (const [key, value] of Object.entries(previous)) localStorage.setItem(key, value);
+        throw error;
+      }
       // A short delay, not an immediate relaunch - `localStorage.setItem` returns before Chromium's
       // storage backend has necessarily flushed those writes to disk, and app.exit() right after
       // would risk tearing the process down before that finishes, silently reverting some of what

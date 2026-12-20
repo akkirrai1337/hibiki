@@ -42,3 +42,10 @@ export function proxyAddress(proxy: ProxyEndpoint): string {
   const host = proxy.host.includes(":") && !proxy.host.startsWith("[") ? `[${proxy.host}]` : proxy.host;
   return `${proxy.scheme}://${host}:${proxy.port}`;
 }
+
+/** The address with its password taken out (the login stays), for what leaves the machine: a backup file. Unchanged when there is no password or it does not parse. */
+export function proxyWithoutPassword(value: string): string {
+  const proxy = parseProxy(value);
+  if (!proxy?.password) return value;
+  return proxyAddress(proxy).replace("://", `://${encodeURIComponent(proxy.username)}@`);
+}

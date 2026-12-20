@@ -158,22 +158,28 @@ export function CatalogPage() {
     staleTime: homeFreshFor("latest", homeRefresh),
     ...latestPersisted,
   });
-  // What was watched on this source, turned into what to watch next on it (core/recommendations).
-  // Only asked once there is history; the backend reuses its answer until the history changes.
+  // What was watched and kept in the library on this source, turned into what to watch next on it
+  // (core/recommendations). The backend reuses its answer until either changes; the library's titles
+  // are part of this key too, so adding one asks again instead of showing it among the picks.
   const { hasHistory, slots: continueSlots } = useContinueWatching(undefined, !!source);
+  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: () => hibiki.library.list() });
+  const libraryKey = useMemo(() => librarySignature((libraryQuery.data ?? []).filter((entry) => entry.sourceId === source?.id).map((entry) => entry.animeId)), [libraryQuery.data, source?.id]);
+  const hasLibrary = libraryKey !== "";
   // The row drops titles it could not resolve (no source here, no cached card); with none left its
   // heading alone would sit over nothing.
   const hasContinueCards = continueSlots.some((slot) => slot.anime !== null);
   const personalized = useUiStore((s) => s.homePersonalized);
   const recommendations = useQuery({
-    queryKey: ["recommendations", source?.id, sortMode ?? ""],
-    enabled: !!source && settingsReady && hasHistory && personalized,
+    queryKey: ["recommendations", source?.id, sortMode ?? "", libraryKey],
+    enabled: !!source && settingsReady && (hasHistory || hasLibrary) && personalized,
     queryFn: () => hibiki.sources.recommendations(source!.id, sortMode),
     staleTime: 5 * 60 * 1000,
   });
-  const picks = useMemo(() => recommendations.data?.picks ?? [], [recommendations.data]);
-  const continuations = recommendations.data?.continuations ?? [];
-  const becauseRows = recommendations.data?.becauseYouWatched ?? [];
+  // With the setting off nothing personal shows, even what an earlier answer left in the cache.
+  const personalData = personalized ? recommendations.data : undefined;
+  const picks = useMemo(() => personalData?.picks ?? [], [personalData]);
+  const continuations = personalData?.continuations ?? [];
+  const becauseRows = personalData?.becauseYouWatched ?? [];
   // Shared with the profile page's own "continue watching" row - see useContinueWatching, which
   // caches per-title lookups under query keys both pages agree on so whichever loads first does
   // the actual work.
@@ -196,7 +202,7 @@ export function CatalogPage() {
   const recommended = useMemo(() => shuffled(poolTitles).slice(0, RECOMMENDED_COUNT), [poolTitles]);
   // Most common genre in the current pool, with at least MIN_GENRE_MATCHES titles sharing it -
   // gives a themed row using only data we already fetched, no extra request.
-  const topGenres = recommendations.data?.topGenres;
+  const topGenres = personalData?.topGenres;
   const genreSection = useMemo(() => {
     const items = poolTitles;
     // The person's own strongest genre the pool has enough titles of comes first.
@@ -275,6 +281,17 @@ export function CatalogPage() {
       </div>
     </>}
   </div>;
+}
+
+/** A short stand-in for the library's titles on one source, for the recommendations' query key; "" for none. */
+function librarySignature(ids: string[]): string {
+  if (ids.length === 0) return "";
+  let hash = 5381;
+  for (const id of [...ids].sort()) {
+    for (let i = 0; i < id.length; i++) hash = ((hash << 5) + hash + id.charCodeAt(i)) | 0;
+    hash = ((hash << 5) + hash + 0) | 0;
+  }
+  return `${ids.length}:${(hash >>> 0).toString(36)}`;
 }
 
 /** Visibility changes should pause the warm-up without rendering every row on Home again. */
