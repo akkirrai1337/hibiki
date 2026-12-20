@@ -210,3 +210,9 @@ export async function deleteDownloadedEpisodeRow(sourceId: string, animeId: stri
     .run();
 }
 
+
+/** Whether any downloaded episode's row still points at this file - older downloads could share one. */
+export async function isDownloadFileInUse(filePath: string): Promise<boolean> {
+  const row = await getDb().select({ episodeId: downloadedEpisodes.episodeId }).from(downloadedEpisodes).where(eq(downloadedEpisodes.filePath, filePath)).get();
+  return !!row;
+}

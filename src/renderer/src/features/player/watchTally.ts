@@ -40,6 +40,11 @@ export class WatchTally {
     return played;
   }
 
+  /** Played time a save did not get through with: counted again in the next take. */
+  giveBackPlayedMs(ms: number): void {
+    this.playedMs += ms;
+  }
+
   /** The seconds played and not yet reported; they are gone until given back. */
   takeSeconds(): number[] {
     const seconds = [...this.seconds].sort((a, b) => a - b);

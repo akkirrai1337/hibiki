@@ -12,7 +12,8 @@ import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import type { DownloadProgress, PlayerLink } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
-import { createDownloadsApi } from "./downloads";
+import { createDownloadsApi, episodeFileTag } from "./downloads";
+import { recordDownloadedEpisode } from "../offlineCache";
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -22,11 +23,14 @@ const sqlByTag = Object.fromEntries(
   readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).map((name) => [name.replace(/\.sql$/, ""), readFileSync(`${migrationsDir}/${name}`, "utf-8")]),
 );
 
+/** The name a download's files share, before their extensions. */
+const stem = (r: { sourceId: string; animeId: string; episodeId: string; episodeLabel: string }) => `${r.episodeLabel} [${episodeFileTag(r)}]`;
+
 const request = { sourceId: "src", animeId: "a1", groupId: "g1", episodeId: "e1", episodeNumber: 1, episodeLabel: "Episode 1", animeTitle: "Title" };
 
 /** A downloads API over a fresh database whose links are all `link`, with `remote` answering every
  * URL (`gate`, when given, holds each segment fetch until it resolves); every event is collected. */
-async function setup(link: PlayerLink, remote: Record<string, string>, gate?: Promise<void>) {
+async function setup(link: PlayerLink, remote: Record<string, string>, gate?: Promise<void>, linksGate?: Promise<void>) {
   const sqlite = new DatabaseSync(":memory:");
   const values = (sql: string, params: unknown[]) => sqlite.prepare(sql).all(...(params as SQLInputValue[])).map((row) => Object.values(row));
   const db = drizzle(async (sql, params, method) => {
@@ -78,7 +82,10 @@ async function setup(link: PlayerLink, remote: Record<string, string>, gate?: Pr
   } as unknown as Platform);
 
   const runtime = {
-    getPlayerLinks: async () => [link],
+    getPlayerLinks: async () => {
+      await linksGate;
+      return [link];
+    },
     getById: async () => null,
     getPlaybackGroups: async () => [],
   } as unknown as ExtensionRuntime;
@@ -122,16 +129,16 @@ describe("HLS downloads with separate audio", () => {
       "https://cdn.test/a/a1.aac": "A1",
       "https://cdn.test/a/a2.aac": "A2",
     });
-    expect(result).toEqual({ sourceId: "src", animeId: "a1", episodeId: "e1", status: "done", filePath: "dl/Title/Episode 1.ts" });
-    expect(files.get("dl/Title/Episode 1.ts")).toBe("V1V2");
-    expect(files.get("dl/Title/Episode 1.audio.aac")).toBe("A1A2");
+    expect(result).toEqual({ sourceId: "src", animeId: "a1", episodeId: "e1", status: "done", filePath: `dl/Title/${stem(request)}.ts` });
+    expect(files.get(`dl/Title/${stem(request)}.ts`)).toBe("V1V2");
+    expect(files.get(`dl/Title/${stem(request)}.audio.aac`)).toBe("A1A2");
     expect(requested.find((r) => r.url.endsWith("a1.aac"))?.headers).toEqual({ Referer: "https://audio.test/" });
     expect(await api.getForEpisode("src", "a1", "e1")).toEqual({
-      filePath: "dl/Title/Episode 1.ts",
+      filePath: `dl/Title/${stem(request)}.ts`,
       durationMs: 7000,
       quality: null,
       subtitles: [],
-      parts: { audio: "dl/Title/Episode 1.audio.aac" },
+      parts: { audio: `dl/Title/${stem(request)}.audio.aac` },
     });
     expect((await api.list())[0].fileSizeBytes).toBe(8);
 
@@ -159,15 +166,15 @@ describe("HLS downloads with separate audio", () => {
     });
     expect(result.status).toBe("done");
     expect(Object.fromEntries(files)).toEqual({
-      "dl/Title/Episode 1.m4s": "V1V2",
-      "dl/Title/Episode 1.init.mp4": "VI",
-      "dl/Title/Episode 1.audio.m4s": "A1",
-      "dl/Title/Episode 1.audio.init.mp4": "AI",
+      [`dl/Title/${stem(request)}.m4s`]: "V1V2",
+      [`dl/Title/${stem(request)}.init.mp4`]: "VI",
+      [`dl/Title/${stem(request)}.audio.m4s`]: "A1",
+      [`dl/Title/${stem(request)}.audio.init.mp4`]: "AI",
     });
     expect((await api.getForEpisode("src", "a1", "e1"))?.parts).toEqual({
-      videoInit: "dl/Title/Episode 1.init.mp4",
-      audio: "dl/Title/Episode 1.audio.m4s",
-      audioInit: "dl/Title/Episode 1.audio.init.mp4",
+      videoInit: `dl/Title/${stem(request)}.init.mp4`,
+      audio: `dl/Title/${stem(request)}.audio.m4s`,
+      audioInit: `dl/Title/${stem(request)}.audio.init.mp4`,
     });
   });
 });
@@ -185,8 +192,8 @@ describe("downloads of two titles with the same episode id", () => {
     await api.start(first);
     await api.start(second);
     expect((await done).map((progress) => [progress.animeId, progress.status])).toEqual([["a1", "done"], ["a2", "done"]]);
-    expect(files.get("dl/First/Episode 1.ts")).toBe("V1");
-    expect(files.get("dl/Second/Episode 1.ts")).toBe("V1");
+    expect(files.get(`dl/First/${stem(first)}.ts`)).toBe("V1");
+    expect(files.get(`dl/Second/${stem(second)}.ts`)).toBe("V1");
     expect((await api.list()).map((row) => row.animeId).sort()).toEqual(["a1", "a2"]);
   });
 
@@ -205,8 +212,79 @@ describe("downloads of two titles with the same episode id", () => {
     await api.cancel(first.sourceId, first.animeId, first.episodeId);
     release();
     expect((await results).map((progress) => [progress.animeId, progress.status])).toEqual([["a1", "cancelled"], ["a2", "done"]]);
-    expect(files.has("dl/First/Episode 1.ts")).toBe(false);
-    expect(files.get("dl/Second/Episode 1.ts")).toBe("V1");
+    expect(files.has(`dl/First/${stem(first)}.ts`)).toBe(false);
+    expect(files.get(`dl/Second/${stem(second)}.ts`)).toBe("V1");
     expect(await api.active()).toEqual([]);
+  });
+});
+
+describe("download files and their cleanup", () => {
+  const link: PlayerLink = { url: "https://cdn.test/v.m3u8", type: "DIRECT_HLS" };
+  const remote = { "https://cdn.test/v.m3u8": "#EXTM3U\n#EXTINF:4,\n1.ts\n#EXTINF:4,\n2.ts\n#EXT-X-ENDLIST\n", "https://cdn.test/1.ts": "V1", "https://cdn.test/2.ts": "V2" };
+
+  it("gives the same episode in two dubs, labelled alike, files of their own", async () => {
+    const { api, files, settled } = await setup(link, remote);
+    const dubA = { ...request, groupId: "dub-a", episodeId: "a-1" };
+    const dubB = { ...request, groupId: "dub-b", episodeId: "b-1" };
+    const first = settled("a1");
+    await api.start(dubA);
+    expect((await first).status).toBe("done");
+    const second = settled("a1");
+    await api.start(dubB);
+    expect((await second).status).toBe("done");
+    expect(files.get(`dl/Title/${stem(dubA)}.ts`)).toBe("V1V2");
+    expect(files.get(`dl/Title/${stem(dubB)}.ts`)).toBe("V1V2");
+    await api.remove(dubA.sourceId, dubA.animeId, dubA.episodeId);
+    expect(files.has(`dl/Title/${stem(dubA)}.ts`)).toBe(false);
+    expect(files.get(`dl/Title/${stem(dubB)}.ts`)).toBe("V1V2");
+  });
+
+  it("keeps a file an older download shares with another episode when one of them is removed", async () => {
+    const { api, files } = await setup(link, remote);
+    files.set("dl/Title/Episode 1.ts", "OLD");
+    const row = { sourceId: "src", animeId: "a1", groupId: "g", episodeNumber: 1, episodeLabel: "Episode 1", filePath: "dl/Title/Episode 1.ts", fileSizeBytes: 3, durationMs: null, quality: null, subtitles: [], parts: {} };
+    await recordDownloadedEpisode({ ...row, episodeId: "x" });
+    await recordDownloadedEpisode({ ...row, episodeId: "y" });
+    await api.remove("src", "a1", "x");
+    expect(files.get("dl/Title/Episode 1.ts")).toBe("OLD");
+    await api.remove("src", "a1", "y");
+    expect(files.has("dl/Title/Episode 1.ts")).toBe(false);
+  });
+
+  it("removes what a failed download wrote", async () => {
+    const { api, files, settled } = await setup(link, { ...remote, "https://cdn.test/2.ts": undefined as unknown as string });
+    const result = settled("a1");
+    await api.start(request);
+    expect((await result).status).toBe("error");
+    expect([...files.keys()]).toEqual([]);
+    expect(await api.active()).toEqual([]);
+  });
+
+  it("drops a download cancelled while its links were on their way", async () => {
+    let release!: () => void;
+    const { api, files, events } = await setup(link, remote, undefined, new Promise<void>((resolve) => { release = resolve; }));
+    await api.start(request);
+    await vi.waitFor(async () => expect((await api.active()).map((entry) => entry.status)).toEqual(["downloading"]));
+    await api.start(request);
+    await api.cancel(request.sourceId, request.animeId, request.episodeId);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(events.map((event) => event.status)).toEqual(["queued", "cancelled"]);
+    expect([...files.keys()]).toEqual([]);
+    expect(await api.list()).toEqual([]);
+  });
+
+  it("keeps a download paused while its links were on their way, for a resume to start", async () => {
+    let release!: () => void;
+    const { api, files, settled } = await setup(link, remote, undefined, new Promise<void>((resolve) => { release = resolve; }));
+    await api.start(request);
+    await api.pause(request.sourceId, request.animeId, request.episodeId);
+    const paused = settled("a1", ["paused"]);
+    release();
+    expect((await paused).percent).toBe(0);
+    expect([...files.keys()]).toEqual([]);
+    const done = settled("a1");
+    await api.resume(request.sourceId, request.animeId, request.episodeId);
+    expect((await done).status).toBe("done");
   });
 });

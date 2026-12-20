@@ -29,6 +29,9 @@ interface PendingSave {
 // Matches Android's own DiscordRpcManager.MIN_PUBLISH_INTERVAL_MS - no need to hit the local
 // Discord IPC socket every progress tick, timestamps already convey a moving playhead on their own.
 const DISCORD_UPDATE_INTERVAL_MS = 16_000;
+/** A save that failed after the episode was left tries again this many times, this far apart. */
+const SAVE_RETRIES = 2;
+const SAVE_RETRY_MS = 2000;
 
 export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl }: {
   sourceId: string;
@@ -58,6 +61,11 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   const pendingSaveRef = useRef<PendingSave | null>(null);
   const lastDiscordUpdateRef = useRef(0);
   const lastPlaybackRef = useRef({ positionMs: 0, durationMs: 0 });
+  // The player's last play/pause edge, for every Discord update - a poster arriving while paused
+  // must not show the episode as playing.
+  const playingRef = useRef(false);
+  // Tries left for a save that failed after the episode was left, when no later save would come.
+  const saveRetriesRef = useRef(0);
   // What this visit actually watched: time played, the distinct seconds, watched or not (watchTally.ts).
   const tallyRef = useRef(new WatchTally());
   // A stable identity across renders (not an inline arrow prop) - VideoPlayer's own capture effect
@@ -113,7 +121,7 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
       episodeNumber: episodeNumber || null,
       positionMs: lastPlaybackRef.current.positionMs,
       durationMs: lastPlaybackRef.current.durationMs,
-      isPlaying: true,
+      isPlaying: playingRef.current,
       posterUrl: posterUrl ?? null,
       sourceId,
       animeId,
@@ -163,7 +171,8 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
           episodeNumber: episodeNumber || null,
           positionMs,
           durationMs,
-          isPlaying: true,
+          // A seek while paused ticks too.
+          isPlaying: playingRef.current,
           posterUrl: meta.posterUrl,
           sourceId,
           animeId,
@@ -222,14 +231,30 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
     }
     // Whatever shows progress is behind until these refetch - the title page and the continue-watching
     // row are usually the very next screen.
-    void upserted.catch((error: unknown) => log.error("player", `progress not saved for episode ${pending.episodeNumber}:`, error));
-    void upserted.then(() => {
-      void queryClient.invalidateQueries({ queryKey: ["dailyActivity", ACTIVITY_DAYS] });
-      void queryClient.invalidateQueries({ queryKey: ["progress-all", pending.sourceId, pending.titleId] });
-      void queryClient.invalidateQueries({ queryKey: ["progress", pending.sourceId, pending.titleId, pending.episodeId] });
-      void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
-    });
+    void upserted.then(
+      () => {
+        saveRetriesRef.current = 0;
+        void queryClient.invalidateQueries({ queryKey: ["dailyActivity", ACTIVITY_DAYS] });
+        void queryClient.invalidateQueries({ queryKey: ["progress-all", pending.sourceId, pending.titleId] });
+        void queryClient.invalidateQueries({ queryKey: ["progress", pending.sourceId, pending.titleId, pending.episodeId] });
+        void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
+      },
+      (error: unknown) => {
+        log.error("player", `progress not saved for episode ${pending.episodeNumber}:`, error);
+        // Kept for the next save, unless playback has moved on and a newer position is waiting; the
+        // time played goes back too, so it is counted once whichever save gets through.
+        if (!pendingSaveRef.current) pendingSaveRef.current = pending;
+        tallyRef.current.giveBackPlayedMs(watchedDeltaMs);
+        // Left already: no later save would come, so this one tries again by itself, a couple of times.
+        if (leftRef.current && saveRetriesRef.current < SAVE_RETRIES) {
+          saveRetriesRef.current++;
+          setTimeout(() => saveProgressRef.current("retry"), SAVE_RETRY_MS);
+        }
+      },
+    );
   }, [queryClient]);
+  const saveProgressRef = useRef(saveProgress);
+  saveProgressRef.current = saveProgress;
 
   useEffect(() => {
     const onHidden = () => {
@@ -251,6 +276,7 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   // play/pause edge directly instead of waiting for (or missing) the next throttled progress tick.
   const onPlayStateChange = useCallback(
     (playing: boolean) => {
+      playingRef.current = playing;
       const meta = discordMetaRef.current;
       if (!canShareDiscordPresenceRef.current || !meta.title) return;
       lastDiscordUpdateRef.current = Date.now();

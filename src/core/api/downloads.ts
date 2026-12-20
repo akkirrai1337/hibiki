@@ -9,6 +9,7 @@ import {
   cachePlaybackGroups,
   deleteDownloadedEpisodeRow,
   getDownloadedEpisode,
+  isDownloadFileInUse,
   listDownloadedEpisodes,
   recordDownloadedEpisode,
 } from "../offlineCache";
@@ -41,6 +42,20 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "untitled";
 }
 
+/**
+ * A short tag the same episode always gets and no other one does, put in its file name: two
+ * episodes with the same label ("Episode 1" in two dubs, two titles of the same name) used to be
+ * written into one file, the second over the first.
+ */
+export function episodeFileTag(request: Pick<DownloadRequest, "sourceId" | "animeId" | "episodeId">): string {
+  let hash = 0x811c9dc5;
+  for (const char of `${request.sourceId}\0${request.animeId}\0${request.episodeId}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36).padStart(7, "0");
+}
+
 function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
@@ -66,6 +81,8 @@ interface DownloadState {
   hlsTracks?: HlsTrack[];
   // The files saved beside `outFile` (separate audio, fMP4 init segments).
   parts: DownloadedParts;
+  // Subtitle files written so far, so a cancel or a failure removes them too.
+  subtitleFiles: string[];
   // Summed from the playlist's own #EXTINF values the moment it's resolved - the real total
   // duration, for the synthetic single-file HLS playlist the watch page wraps a downloaded .ts in
   // to play it back (see localFileLink in the watch route) instead of a made-up placeholder.
@@ -307,6 +324,7 @@ async function downloadSubtitles(state: DownloadState): Promise<DownloadedSubtit
       const vtt = subtitleTextToVtt(text);
       if (!vtt) throw new Error("not a subtitle file");
       const filePath = `${base}.${index + 1}.${subtitleTag(track)}.vtt`;
+      if (!state.subtitleFiles.includes(filePath)) state.subtitleFiles.push(filePath);
       await files.writeText(filePath, vtt);
       saved.push({ filePath, label: name, language: track.language ?? null });
     } catch (error) {
@@ -324,10 +342,21 @@ async function downloadSubtitles(state: DownloadState): Promise<DownloadedSubtit
  * itself isn't reachable later (see sources.ts's own fallback-to-cache). */
 async function cacheForOffline(state: DownloadState, subtitles: DownloadedSubtitle[]): Promise<void> {
   const { sourceId, animeId, groupId, episodeId, episodeNumber, episodeLabel } = state.request;
+  // The episode's own row is what makes it a download at all: without it the file is nowhere in the
+  // app. Tried a few times (the file is not fetched again), then the download fails.
+  const fileSizeBytes = await downloadedSize(state);
+  if (fileSizeBytes === null) throw new Error("downloaded file is missing");
+  const entry = { sourceId, animeId, groupId, episodeId, episodeNumber, episodeLabel, filePath: state.outFile, fileSizeBytes, durationMs: state.durationMs ?? null, quality: state.link.quality ?? null, subtitles, parts: state.parts };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await recordDownloadedEpisode(entry);
+      break;
+    } catch (error) {
+      if (attempt >= RECORD_RETRY_MS.length) throw new Error(`could not save the episode to the library: ${errorText(error)}`);
+      await new Promise((resolve) => setTimeout(resolve, RECORD_RETRY_MS[attempt]));
+    }
+  }
   try {
-    const fileSizeBytes = await downloadedSize(state);
-    if (fileSizeBytes === null) throw new Error("downloaded file is missing");
-    await recordDownloadedEpisode({ sourceId, animeId, groupId, episodeId, episodeNumber, episodeLabel, filePath: state.outFile, fileSizeBytes, durationMs: state.durationMs ?? null, quality: state.link.quality ?? null, subtitles, parts: state.parts });
     const [anime, groups] = await Promise.all([state.runtime.getById(sourceId, animeId), state.runtime.getPlaybackGroups(sourceId, animeId)]);
     await cacheAnime(sourceId, animeId, anime);
     await cachePlaybackGroups(sourceId, animeId, groups);
@@ -337,8 +366,11 @@ async function cacheForOffline(state: DownloadState, subtitles: DownloadedSubtit
   }
 }
 
+/** Waits before each further try at writing a finished episode's row. */
+const RECORD_RETRY_MS = [300, 1500];
+
 const removeQuietly = (filePath: string) => getPlatform().files.remove(filePath).catch(() => {});
-const removeDownloadFiles = (state: { outFile: string; parts: DownloadedParts }) => Promise.all(downloadFiles(state).map(removeQuietly));
+const removeDownloadFiles = (state: { outFile: string; parts: DownloadedParts; subtitleFiles?: string[] }) => Promise.all([...downloadFiles(state), ...(state.subtitleFiles ?? [])].map(removeQuietly));
 
 /** The bytes on disk across every file of a download; null when one of them is missing. */
 async function downloadedSize(state: { outFile: string; parts: DownloadedParts }): Promise<number | null> {
@@ -374,6 +406,9 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["downloads"], "onProgress"> {
   // By downloadKeyId.
   const downloads = new Map<string, DownloadState>();
+  // Dequeued and waiting for the source's links - no state of its own yet, but already this
+  // download's: a cancel or pause in this window is kept here and acted on once the links arrive.
+  const resolving = new Map<string, { request: DownloadRequest; cancelled: boolean; paused: boolean }>();
   let activeCount = 0;
   const jobQueue: QueuedJob[] = [];
   const send = (progress: DownloadProgress) => getPlatform().events.emit(IPC.downloadsProgress, progress);
@@ -405,6 +440,8 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       if (!isAbortError(err)) {
         logger.warn("download", `${label}: failed at ${state.lastPercent}%: ${errorText(err)}`);
         downloads.delete(key);
+        // Nothing can resume it now (its entry is gone): what it wrote is only litter.
+        await removeDownloadFiles(state);
         send({ ...at, status: "error", message: err instanceof Error ? err.message : String(err) });
         return;
       }
@@ -433,8 +470,18 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     // through consistently, and this now runs from inside pumpQueue's fire-and-forget dispatch,
     // where an uncaught rejection here would otherwise surface as an unhandled promise rejection
     // instead of a normal "error" status on the episode's own card.
+    const key = downloadKeyId(request);
+    const pending = { request, cancelled: false, paused: false };
+    resolving.set(key, pending);
     try {
-      const links = await runtime.getPlayerLinks(request.sourceId, request.animeId, request.groupId, request.episodeId);
+      const links = await runtime.getPlayerLinks(request.sourceId, request.animeId, request.groupId, request.episodeId).finally(() => {
+        if (resolving.get(key) === pending) resolving.delete(key);
+      });
+      // Already reported as cancelled, by cancel() itself.
+      if (pending.cancelled) {
+        logger.info("download", `${jobLabel(request)}: cancelled before it began`);
+        return;
+      }
       const link = selectPlayerLink(links, request.quality, request.playerName);
       if (!link || link.type === "EMBED" || link.type === "DIRECT_DASH" || (link.audioUrl && link.type !== "DIRECT_HLS")) {
         const why = !link ? `no link among ${links.length}` : link.audioUrl && link.type !== "DIRECT_HLS" ? `separate audio beside ${link.type}` : link.type;
@@ -447,12 +494,18 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const animeDir = files.join(paths.downloads, sanitizeFilename(request.animeTitle));
       await files.mkdir(animeDir);
       const ext = link.type === "DIRECT_MP4" ? "mp4" : "ts";
-      const outFile = files.join(animeDir, `${sanitizeFilename(request.episodeLabel)}.${ext}`);
+      const outFile = files.join(animeDir, `${sanitizeFilename(request.episodeLabel).slice(0, 100)} [${episodeFileTag(request)}].${ext}`);
 
-      const state: DownloadState = { request, runtime, link, outFile, controller: new AbortController(), cancelled: false, running: false, parts: {}, bytesReceived: 0, lastPercent: 0 };
-      downloads.set(downloadKeyId(request), state);
+      const state: DownloadState = { request, runtime, link, outFile, controller: new AbortController(), cancelled: false, running: false, parts: {}, subtitleFiles: [], bytesReceived: 0, lastPercent: 0 };
+      downloads.set(key, state);
+      // Paused while its links were on their way: kept, not begun, for a resume to start.
+      if (pending.paused) {
+        send({ ...downloadKeyOf(request), status: "paused", percent: 0 });
+        return;
+      }
       await runDownload(state);
     } catch (err) {
+      if (pending.cancelled) return;
       logger.warn("download", `${jobLabel(request)}: could not start: ${errorText(err)}`);
       send({ ...downloadKeyOf(request), status: "error", message: errorText(err) });
     }
@@ -488,7 +541,8 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     // on its completion.
     async start(request: DownloadRequest): Promise<void> {
       const key = downloadKeyId(request);
-      if (downloads.has(key) || jobQueue.some((j) => jobKey(j) === key)) return;
+      // One cancelled while its links were on their way may be asked for again at once.
+      if (downloads.has(key) || (resolving.has(key) && !resolving.get(key)!.cancelled) || jobQueue.some((j) => jobKey(j) === key)) return;
       jobQueue.push({ kind: "start", request });
       send({ ...downloadKeyOf(request), status: "queued" });
       pumpQueue();
@@ -499,7 +553,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       // that abort, notices `cancelled` is still false, and reports "paused" instead of tearing the
       // entry down, leaving it ready to resume into later. The freed slot (via the `.finally` in
       // pumpQueue, once the abort actually unwinds runDownload) lets the next queued job start.
-      downloads.get(downloadKeyId({ sourceId, animeId, episodeId }))?.controller.abort();
+      const key = downloadKeyId({ sourceId, animeId, episodeId });
+      const pending = resolving.get(key);
+      if (pending) {
+        pending.paused = true;
+        return;
+      }
+      downloads.get(key)?.controller.abort();
     },
 
     async resume(sourceId: string, animeId: string, episodeId: string): Promise<void> {
@@ -521,6 +581,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
         const state = downloads.get(key);
         downloads.delete(key);
         if (state) await removeDownloadFiles(state);
+        send({ sourceId, animeId, episodeId, status: "cancelled" });
+        return;
+      }
+      // Its links are still on their way: marked, and dropped the moment they arrive.
+      const pending = resolving.get(key);
+      if (pending) {
+        pending.cancelled = true;
         send({ sourceId, animeId, episodeId, status: "cancelled" });
         return;
       }
@@ -558,15 +625,18 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       // Started (running or paused) first, in the order they were asked for, then those not begun.
       const started = [...downloads].map(([key, state]) =>
         entry(state.request, state.running ? "downloading" : waiting.has(key) ? "queued" : "paused", state.lastPercent));
+      const gettingLinks = [...resolving.values()].filter((pending) => !pending.cancelled).map((pending) => entry(pending.request, pending.paused ? "paused" : "downloading", 0));
       const notBegun = jobQueue.flatMap((job) => (job.kind === "start" ? [entry(job.request, "queued", 0)] : []));
-      return [...started, ...notBegun];
+      return [...started, ...gettingLinks, ...notBegun];
     },
     getForEpisode: (sourceId: string, animeId: string, episodeId: string) => getDownloadedEpisode(sourceId, animeId, episodeId),
 
     async remove(sourceId: string, animeId: string, episodeId: string): Promise<void> {
       const row = await getDownloadedEpisode(sourceId, animeId, episodeId);
       await deleteDownloadedEpisodeRow(sourceId, animeId, episodeId);
-      if (row) {
+      // A download from before file names were unique can share its file with another episode's:
+      // that one keeps it.
+      if (row && !(await isDownloadFileInUse(row.filePath))) {
         await removeDownloadFiles({ outFile: row.filePath, parts: row.parts });
         await Promise.all(row.subtitles.map((subtitle) => removeQuietly(subtitle.filePath)));
       }
