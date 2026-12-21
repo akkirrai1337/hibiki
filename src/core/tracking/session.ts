@@ -38,9 +38,22 @@ function sessionFile(tracker: TrackerId): string {
   return files.join(paths.userData, "tracking", `${tracker}.json`);
 }
 
-export async function loadSession(tracker: TrackerId): Promise<TrackerSession> {
+// The read of a tracker's file in flight: callers at the same moment share it, so a change made
+// while it runs is not replaced by what the file held.
+const loading = new Map<TrackerId, Promise<TrackerSession>>();
+
+export function loadSession(tracker: TrackerId): Promise<TrackerSession> {
   const cached = sessions.get(tracker);
-  if (cached) return cached;
+  if (cached) return Promise.resolve(cached);
+  let pending = loading.get(tracker);
+  if (!pending) {
+    pending = readSession(tracker).finally(() => loading.delete(tracker));
+    loading.set(tracker, pending);
+  }
+  return pending;
+}
+
+async function readSession(tracker: TrackerId): Promise<TrackerSession> {
   const { files, secureStore } = getPlatform();
   let session: TrackerSession = {};
   try {
@@ -52,6 +65,9 @@ export async function loadSession(tracker: TrackerId): Promise<TrackerSession> {
   } catch (error) {
     logger.warn("tracking", `${tracker} session unreadable, signed out: ${String(error)}`);
   }
+  // A sign-in saved while the file was read is newer than the file.
+  const saved = sessions.get(tracker);
+  if (saved) return saved;
   sessions.set(tracker, session);
   return session;
 }

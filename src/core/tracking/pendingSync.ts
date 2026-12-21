@@ -29,7 +29,9 @@ const TICK_MS = 30_000;
 const GIVE_UP_AFTER = 50;
 
 const items = new Map<string, PendingPush>();
-let loaded = false;
+/** The one read of the file at start: every caller waits for the same one, so nothing written
+ * meanwhile is put on disk over what the file held. */
+let loading: Promise<void> | null = null;
 let writing: Promise<void> = Promise.resolve();
 
 const keyOf = (tracker: TrackerId, sourceId: string, animeId: string) => `${tracker}:${sourceId}/${animeId}`;
@@ -39,9 +41,12 @@ function pendingFile(): string {
   return files.join(paths.userData, "tracking", "pending.json");
 }
 
-async function load(): Promise<void> {
-  if (loaded) return;
-  loaded = true;
+function load(): Promise<void> {
+  loading ??= readFile();
+  return loading;
+}
+
+async function readFile(): Promise<void> {
   const { files } = getPlatform();
   try {
     if (!(await files.exists(pendingFile()))) return;
@@ -132,8 +137,8 @@ export function startPendingRetries(retry: (item: PendingPush) => void): void {
   (timer as { unref?: () => void }).unref?.();
 }
 
-/** For tests. */
-export function resetPendingForTests(): void {
+/** For tests: an empty list, or with `unread` one the file is still to be read into. */
+export function resetPendingForTests({ unread = false } = {}): void {
   items.clear();
-  loaded = true;
+  loading = unread ? null : Promise.resolve();
 }

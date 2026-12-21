@@ -60,4 +60,14 @@ describe("pending pushes", () => {
     await pushDone("mal", "src", "1", "watching");
     expect((await takeDue(LATER)).map((item) => item.tracker)).toEqual(["shikimori"]);
   });
+
+  it("keeps what the file held when a push fails while it is still being read", async () => {
+    files.set("data/tracking/pending.json", JSON.stringify([{ tracker: "mal", sourceId: "src", animeId: "old", category: null, failures: 1, nextAt: LATER * 2 }]));
+    resetPendingForTests({ unread: true });
+    // Nothing due, so this one writes nothing itself: only the failed push below writes the file.
+    const first = takeDue(Date.now());
+    await pushFailed("mal", "src", "new", null);
+    await first;
+    expect(JSON.parse(files.get("data/tracking/pending.json") ?? "[]").map((item: { animeId: string }) => item.animeId).sort()).toEqual(["new", "old"]);
+  });
 });

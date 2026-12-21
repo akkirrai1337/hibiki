@@ -5,7 +5,7 @@ import { IPC } from "@shared/ipc";
 import type { SyncPairingInfo } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, wipeSyncedData } from "./changes";
+import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, replaceSyncedData } from "./changes";
 import { checkProof, deriveSharedKey, keyProof, newPairingCode, newPairingKeys, open, seal, type Bytes } from "./crypto";
 import { getPeer, peerKey, removePeer, savePeer, updatePeer } from "./peers";
 import { DISCOVERY_PROBE, LOCATE_PROBE_PREFIX, PROTOCOL_VERSION, type DiscoveryAnswer, type SyncAnswer, type SyncPayload, type SyncRequest, type SyncResponse, type UnpairPayload } from "./protocol";
@@ -239,11 +239,9 @@ async function answer(request: SyncRequest, address: string, ownName: string): P
     // then the mark means nothing, and everything is sent - merging it again is harmless.
     const want = Number.isFinite(payload.want) && payload.want >= 0 && payload.want <= (await currentSeq()) ? payload.want : 0;
     // The other device chose, when pairing, that its data replaces this one's.
-    if (payload.replace) {
-      logger.info("sync", `"${peer.name}" replaces this device's data with its own`);
-      await wipeSyncedData();
-    }
-    const { changed } = await applyChanges(payload.changes);
+    if (payload.replace) logger.info("sync", `"${peer.name}" replaces this device's data with its own`);
+    // Cleared and refilled in one transaction: a failed write leaves this device's data as it was.
+    const { changed } = payload.replace ? await replaceSyncedData([payload.changes]) : await applyChanges(payload.changes);
     // What the other device has just sent is not sent back to it (see KnownVersions).
     const known = new KnownVersions();
     known.remember(payload.changes);

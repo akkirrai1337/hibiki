@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dailyActivity, library, syncPeers, syncState, syncTombstones, titleRatings, watchProgress, xpEvents } from "../db/schema";
-import { applyChanges, collectChanges, currentSeq, deviceId, type ChangeSet } from "./changes";
+import { applyChanges, collectChanges, currentSeq, deviceId, replaceSyncedData, type ChangeSet } from "./changes";
 import type { SyncPairMode } from "@shared/types";
 import { discover, forgetPeer, pair, syncNow } from "./client";
 import { seal } from "./crypto";
@@ -605,6 +605,49 @@ describe("a line that breaks", () => {
     await syncNow();
     expect(await libraryIds(phone)).toEqual(["mine"]);
     expect(await libraryIds(pc)).toEqual(["mine"]);
+  });
+
+  it("leaves this device's data as it was when taking the other's is cut short between batches", async () => {
+    const net = connect(pc, phone);
+    await phone.insert(library).values(libRow("mine", "watching", 1000)).run();
+    for (let i = 0; i < 450; i++) await pc.insert(library).values(libRow(`t${i}`, "planned", 1000)).run();
+    // pair-hello, pair-confirm and the first of the two batches get through; the second does not.
+    net.state.budget = 3;
+    await pairWith(net, "take-there");
+    expect(await libraryIds(phone)).toEqual(["mine"]);
+
+    net.state.budget = null;
+    net.asPhone();
+    await syncNow();
+    const ids = await libraryIds(phone);
+    expect(ids).toHaveLength(450);
+    expect(ids).not.toContain("mine");
+  });
+
+  it("sends nothing from here while taking the other device's data, edits made meanwhile included", async () => {
+    const net = connect(pc, phone);
+    await phone.insert(library).values(libRow("mine", "watching", 1000)).run();
+    await pc.insert(library).values(libRow("theirs", "planned", 1000)).run();
+    net.state.failType = "sync";
+    await pairWith(net, "take-there");
+    net.asPhone();
+    await phone.insert(library).values(libRow("late", "watching", 2000)).run();
+
+    net.state.failType = null;
+    await syncNow();
+    expect(await libraryIds(phone)).toEqual(["theirs"]);
+    expect(await libraryIds(pc)).toEqual(["theirs"]);
+  });
+
+  it("keeps the data that was here when a replacement fails to write", async () => {
+    on(phone);
+    await phone.insert(library).values(libRow("mine", "watching", 1000)).run();
+    const broken = { ...emptyChanges(), upTo: 2, library: [libRow("theirs", "planned", 1000), { ...libRow("broken"), category: null as unknown as string }] };
+    await expect(replaceSyncedData([broken])).rejects.toThrow();
+    expect(await libraryIds(phone)).toEqual(["mine"]);
+    // And the next replacement goes through.
+    await replaceSyncedData([{ ...emptyChanges(), upTo: 1, library: [libRow("theirs", "planned", 1000)] }]);
+    expect(await libraryIds(phone)).toEqual(["theirs"]);
   });
 
   it("takes a change made while a sync was running on the run after it", async () => {

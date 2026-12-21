@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { episodeNotice, library } from "../db/schema";
+import { episodeNotice, episodeWatch, library, watchProgress } from "../db/schema";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import { on, openDevice } from "../sync/syncDevices.testkit";
 import { checkDue, listNotices, markNoticesRead } from "./checker";
@@ -34,4 +34,44 @@ it("gives a notice found without a poster the title's own from the library", asy
   await db.insert(library).values({ sourceId: "s", animeId: "a", category: "watching", addedAt: 1, animeJson: JSON.stringify({ id: "a", posterUrl: "poster.jpg" }) }).run();
   await db.insert(episodeNotice).values([notice(NOW - DAY, "1")]).run();
   expect((await listNotices(NOW))[0].posterUrl).toBe("poster.jpg");
+});
+
+const HOUR = 60 * 60 * 1000;
+const episodes = (...numbers: number[]) => numbers.map((number) => ({ id: `e${number}`, number }));
+
+it("looks again for an episode that came out with no playable link yet, with no dub followed", async () => {
+  const db = on(await openDevice());
+  await db.insert(episodeWatch).values({ sourceId: "s", animeId: "a", bell: "on", knownCount: 1, knownMax: 1 }).run();
+  let playable = false;
+  const runtime = {
+    list: () => [{ id: "s" }],
+    getById: async () => ({ id: "a", sourceId: "s", availableEpisodeCount: 2, episodeCount: 10 }),
+    getPlaybackGroups: async () => [{ id: "g", title: "Dub", episodes: episodes(1, 2) }],
+    hasPlayableLink: vi.fn(async () => playable),
+  } as unknown as ExtensionRuntime;
+  expect(await checkDue(runtime, NOW)).toEqual([]);
+  playable = true;
+  // The count has not moved since, yet the episode is looked for again and announced.
+  expect((await checkDue(runtime, NOW + 7 * DAY)).map((notice) => notice.numbers)).toEqual([[2]]);
+});
+
+it("keeps waiting for the final episode in the followed dub after the title has finished", async () => {
+  const db = on(await openDevice());
+  await db.insert(library).values({ sourceId: "s", animeId: "a", category: "watching", addedAt: 1, animeJson: JSON.stringify({ id: "a", status: "ongoing" }) }).run();
+  await db.insert(watchProgress).values({
+    sourceId: "s", titleId: "a", episodeId: "e11", episodeNumber: 11, groupId: "mine", quality: null, translation: null, playerName: null,
+    positionMs: 1, durationMs: 2, watched: true, updatedAt: 1, thumbnailDataUrl: null,
+  }).run();
+  await db.insert(episodeWatch).values({ sourceId: "s", animeId: "a", knownCount: 11, knownMax: 11 }).run();
+  let mine = episodes(1, 11);
+  const runtime = {
+    list: () => [{ id: "s" }],
+    getById: async () => ({ id: "a", sourceId: "s", status: "released", availableEpisodeCount: 12, episodeCount: 12 }),
+    getPlaybackGroups: async () => [{ id: "other", title: "Other", episodes: episodes(1, 12) }, { id: "mine", title: "Mine", episodes: mine }],
+    hasPlayableLink: async () => true,
+  } as unknown as ExtensionRuntime;
+  // Out in another dub only: the title has finished, but the wait for the followed one goes on.
+  expect(await checkDue(runtime, NOW)).toEqual([]);
+  mine = episodes(1, 11, 12);
+  expect((await checkDue(runtime, NOW + 2 * HOUR)).map((notice) => [notice.groupId, notice.numbers])).toEqual([["mine", [12]]]);
 });

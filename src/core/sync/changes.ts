@@ -251,6 +251,36 @@ export async function wipeSyncedData(): Promise<void> {
   await db.delete(syncTombstones).run();
 }
 
+// Replacements run one at a time: SQLite has no transaction inside a transaction.
+let replacing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Clears the synced tables and folds in `batches` as one transaction: if a write fails, the data
+ * that was here stays as it was and the replacement is simply made again on the next sync.
+ */
+export function replaceSyncedData(batches: ChangeSet[]): Promise<ApplyResult> {
+  const run = replacing.catch(() => undefined).then(async () => {
+    const db = getDb();
+    await db.run(sql`BEGIN IMMEDIATE`);
+    try {
+      await wipeSyncedData();
+      let changed = 0;
+      for (const batch of batches) changed += (await applyChanges(batch)).changed;
+      await db.run(sql`COMMIT`);
+      return { changed };
+    } catch (error) {
+      try {
+        await db.run(sql`ROLLBACK`);
+      } catch {
+        // Already rolled back by SQLite itself.
+      }
+      throw error;
+    }
+  });
+  replacing = run;
+  return run;
+}
+
 /** A batch in a few words, for the log: "library 2, progress 14 (up to 913, more)". */
 export function describeChanges(changes: ChangeSet): string {
   const parts = ([

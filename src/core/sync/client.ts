@@ -4,7 +4,7 @@
 import type { SyncCandidate, SyncDevice, SyncPairMode } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, noChanges, wipeSyncedData } from "./changes";
+import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, noChanges, replaceSyncedData, type ChangeSet } from "./changes";
 import { checkProof, deriveSharedKey, keyProof, newPairingKeys, open, seal } from "./crypto";
 import { getPeer, listPeers, peerKey, removePeer, savePeer, toDevice, updatePeer, type PeerRow } from "./peers";
 import { LOCATE_PROBE_PREFIX, PROTOCOL_VERSION, SYNC_PORT, type SyncAnswer, type SyncErrorCode, type SyncPayload, type SyncRequest, type SyncResponse, type UnpairPayload } from "./protocol";
@@ -151,10 +151,16 @@ async function syncWith(peer: PeerRow): Promise<void> {
 
   // The other device has answered in this run, so its counter has been checked against what is known of it.
   let checked = false;
+  // Taking the other device's data: its batches are gathered here and put in place all at once when
+  // the last has come, so a sync cut short in between leaves this device's data as it was.
+  const taken: ChangeSet[] = [];
 
   const exchange = async (target: { host: string; port: number }) => {
-    for (let round = 0; round < 200; round++) {
-      const everything = await collectChanges(sentSeq);
+    // A replacement must come whole in one run (its batches are put in place together), so it is
+    // given far more rounds than an ordinary sync, which just carries on next time.
+    for (let round = 0; round < (pendingReplace === "take" ? 10_000 : 200); round++) {
+      // Taking the other device's data: nothing from here goes to it, edits made since pairing included.
+      const everything = pendingReplace === "take" ? noChanges(sentSeq) : await collectChanges(sentSeq);
       let outgoing = known.without(everything);
       // Rows are about to be left out as already sent by the other device. That holds only while its
       // database is still the one they came from, which its counter shows - so ask first, with
@@ -170,11 +176,21 @@ async function syncWith(peer: PeerRow): Promise<void> {
       });
       if (response.type !== "sync") throw new SyncError("bad-message");
       const { changes } = await open<SyncAnswer>(key, response.sealed);
-      // Taking the other device's data: cleared here only once it has answered, so an unreachable
-      // device never leaves this one empty.
       if (pendingReplace === "take") {
+        checked = true;
+        known.remember(changes);
+        taken.push(changes);
+        receivedRows += changeCount(changes);
+        receivedSeq = changes.upTo;
+        logger.debug("sync", `"${peer.name}" round ${round + 1}: received ${describeChanges(changes)} to replace this device's data`);
+        if (changes.more) continue;
         logger.info("sync", `replacing this device's data with "${peer.name}"'s`);
-        await wipeSyncedData();
+        const { changed } = await replaceSyncedData(taken);
+        taken.length = 0;
+        changedHere += changed + 1;
+        await updatePeer(peer.deviceId, { sentSeq, receivedSeq, lastAddress: `${target.host}:${target.port}`, lastSyncAt: Date.now(), pendingReplace: null });
+        pendingReplace = null;
+        return;
       }
       // The other device's counter is behind where it was: its database went back in time (restored
       // from an older copy), and what it was once sent may be gone from it. So nothing is taken as

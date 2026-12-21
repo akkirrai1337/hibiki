@@ -71,7 +71,9 @@ async function watchedTitles(runtime: Runtime, now: number): Promise<Array<{ row
     const existing = bySource.get(key);
     if (existing?.bell === "off") return;
     const anime = (await getCachedAnime(sourceId, animeId).catch(() => null)) ?? (libraryJson ? (JSON.parse(libraryJson) as AnimeTitle) : null);
-    if (existing?.bell !== "on" && !isOngoing(anime)) return;
+    // A title still waiting for its last episode to turn up playable stays watched even once its
+    // details say it has finished: the wait is what is left to do.
+    if (existing?.bell !== "on" && existing?.waitingSince == null && !isOngoing(anime)) return;
     let row = existing;
     if (!row) {
       await getDb().insert(episodeWatch).values({ sourceId, animeId, nextCheckAt: now }).onConflictDoNothing().run();
@@ -155,10 +157,13 @@ async function checkOne(runtime: Runtime, row: Row, now: number): Promise<NewEpi
     if (state.knownMax === null || !nothingNewByDetails(state, count)) {
       const groups: PlaybackGroup[] = await runtime.getPlaybackGroups(sourceId, animeId);
       const { max, found } = await findPlayableNew(runtime, sourceId, animeId, groups, state.groupId, state.knownMax, await watchedNumbers(sourceId, animeId));
+      const knownBefore = state.knownMax;
       if (state.knownMax === null || !found) {
         if (max !== null && (state.knownMax === null || max > state.knownMax)) state.knownMax = max;
-        // Out overall (the count rose) but not in the dub followed: wait for it on its own ladder.
-        if (!found && countRose && state.groupId !== null) {
+        // Out overall (the count rose) but not in the dub followed, or - with none followed - nowhere
+        // playable yet: wait for it on its own ladder. Without the wait the count, stored below, would
+        // say nothing is new and the episode list would not be asked again until the next episode.
+        if (!found && countRose && knownBefore !== null) {
           state.waitingSince ??= now;
           outcome = "waiting";
         }
