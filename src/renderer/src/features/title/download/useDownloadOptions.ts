@@ -50,9 +50,11 @@ export function useDownloadOptions({ sourceId, animeId, groupId, probe, enabled 
 }
 
 /** Queues `episodes` in `variant`'s quality and player (none: the best there is), oldest first. */
-export function startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes, variant, from, t }: {
+export function startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes, variant, from, anyNetwork, t }: {
   sourceId: string; animeId: string; groupId: string; animeTitle: string; posterUrl: string | null;
   episodes: Episode[]; variant: DownloadVariant | null; from: DOMRect; t: TFunction;
+  /** On mobile data right away, though downloads are set to wait for Wi-Fi. */
+  anyNetwork?: boolean;
 }) {
   flyToDownloads(from, posterUrl);
   if (variant?.link.quality) useDownloadQualityStore.getState().setQuality(variant.link.quality);
@@ -60,7 +62,7 @@ export function startDownloads({ sourceId, animeId, groupId, animeTitle, posterU
     void hibiki.downloads.start({
       sourceId, animeId, groupId, episodeId: ep.id, episodeNumber: ep.number, animeTitle,
       episodeLabel: ep.title || t("detail.episodeFallback", { number: ep.number }),
-      quality: variant?.link.quality ?? null, playerName: variant?.link.playerName ?? null,
+      quality: variant?.link.quality ?? null, playerName: variant?.link.playerName ?? null, ...(anyNetwork ? { anyNetwork } : {}),
     });
   }
 }

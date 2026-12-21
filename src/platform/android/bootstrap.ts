@@ -87,6 +87,7 @@ export async function installAndroidHibiki(): Promise<void> {
     if (watchListeners.size === 0) pendingWatch = target;
     for (const listener of watchListeners) listener(target);
   };
+  let appliedProxy: string | null = null;
   const api: HibikiApi = {
     ...core,
     newEpisodes: {
@@ -200,7 +201,11 @@ export async function installAndroidHibiki(): Promise<void> {
     network: {
       configure: async (config) => {
         setNetworkConfig(config);
-        await HibikiNet.setProxy({ proxy: config.proxy.trim() }).catch(() => undefined);
+        // Only a new proxy: setting it closes every open connection, and the rest changes often.
+        const proxy = config.proxy.trim();
+        if (proxy === appliedProxy) return;
+        appliedProxy = proxy;
+        await HibikiNet.setProxy({ proxy }).catch(() => undefined);
       },
       resetCloudflare: async () => forgetAllClearances(),
       traffic: async () => {

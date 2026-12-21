@@ -12,6 +12,8 @@ export const DEFAULT_NETWORK_CONFIG: NetworkConfig = {
   requestTimeoutMs: 25_000,
   proxy: "",
   doh: "off",
+  downloadsWaitForWifi: false,
+  downloadsYield: false,
 };
 
 let config: NetworkConfig = DEFAULT_NETWORK_CONFIG;

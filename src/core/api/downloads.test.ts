@@ -5,9 +5,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as schema from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
+import { setNetworkConfig } from "../networkConfig";
 import { installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import type { DownloadProgress, PlayerLink } from "@shared/types";
@@ -294,5 +295,96 @@ describe("download files and their cleanup", () => {
     const done = settled("a1");
     await api.resume(request.sourceId, request.animeId, request.episodeId);
     expect((await done).status).toBe("done");
+  });
+});
+
+describe("downloads that wait for something besides their turn", () => {
+  const hls = { url: "https://cdn.test/v.m3u8", type: "DIRECT_HLS" } as PlayerLink;
+  const remote = { "https://cdn.test/v.m3u8": "#EXTM3U\n#EXTINF:4,\n1.ts\n#EXTINF:4,\n2.ts\n#EXT-X-ENDLIST\n", "https://cdn.test/1.ts": "V1", "https://cdn.test/2.ts": "V2" };
+  const nowhere = { downloadsWaitForWifi: false, downloadsYield: false };
+  const hold = () => { let release!: () => void; const gate = new Promise<void>((resolve) => { release = resolve; }); return { gate, release }; };
+  const at = [request.sourceId, request.animeId, request.episodeId] as const;
+  afterEach(() => setNetworkConfig(nowhere));
+
+  it("begin once there is Wi-Fi", async () => {
+    setNetworkConfig({ downloadsWaitForWifi: true });
+    const { api, events, requested, settled } = await setup(hls, remote);
+    await api.start(request);
+    expect(events).toEqual([expect.objectContaining({ status: "queued", waiting: "wifi" })]);
+    expect(await api.active()).toMatchObject([{ status: "queued", waiting: "wifi" }]);
+    expect(requested).toEqual([]);
+    const done = settled("a1");
+    setNetworkConfig({ downloadsWaitForWifi: false });
+    expect((await done).status).toBe("done");
+  });
+
+  it("begin without it when told to, before or while waiting", async () => {
+    setNetworkConfig({ downloadsWaitForWifi: true });
+    const { api, settled } = await setup(hls, remote);
+    const first = settled("a1");
+    await api.start({ ...request, anyNetwork: true });
+    expect((await first).status).toBe("done");
+    await api.start({ ...request, animeId: "a2" });
+    const second = settled("a2");
+    await api.resume(request.sourceId, "a2", request.episodeId);
+    expect((await second).status).toBe("done");
+  });
+
+  it("stop when Wi-Fi goes and go on from there when it is back", async () => {
+    const { gate, release } = hold();
+    const { api, files, events, settled } = await setup(hls, remote, gate);
+    const downloading = settled("a1", ["downloading"]);
+    await api.start(request);
+    await downloading;
+    const queued = settled("a1", ["queued"]);
+    setNetworkConfig({ downloadsWaitForWifi: true });
+    expect(await queued).toMatchObject({ waiting: "wifi", percent: 0 });
+    expect(events.some((event) => event.status === "paused")).toBe(false);
+    release();
+    const done = settled("a1");
+    setNetworkConfig({ downloadsWaitForWifi: false });
+    expect((await done).status).toBe("done");
+    expect(files.get(`dl/Title/${stem(request)}.ts`)).toBe("V1V2");
+  });
+
+  it("step aside for the player, but not a file that would start over", async () => {
+    const { gate, release } = hold();
+    const stream = await setup(hls, remote, gate);
+    const begun = stream.settled("a1", ["downloading"]);
+    await stream.api.start(request);
+    await begun;
+    const queued = stream.settled("a1", ["queued"]);
+    setNetworkConfig({ downloadsYield: true });
+    expect((await queued).waiting).toBe("player");
+    release();
+    const done = stream.settled("a1");
+    setNetworkConfig({ downloadsYield: false });
+    expect((await done).status).toBe("done");
+
+    const second = hold();
+    const file = await setup({ url: "https://cdn.test/v.mp4", type: "DIRECT_MP4" }, { "https://cdn.test/v.mp4": "video" }, second.gate);
+    const started = file.settled("a1", ["downloading"]);
+    await file.api.start(request);
+    await started;
+    const fileDone = file.settled("a1");
+    setNetworkConfig({ downloadsYield: true });
+    second.release();
+    expect((await fileDone).status).toBe("done");
+    expect(file.requested).toHaveLength(1);
+  });
+
+  it("stay paused when paused by hand", async () => {
+    const { gate } = hold();
+    const { api, settled } = await setup(hls, remote, gate);
+    const downloading = settled("a1", ["downloading"]);
+    await api.start(request);
+    await downloading;
+    const paused = settled("a1", ["paused"]);
+    setNetworkConfig({ downloadsWaitForWifi: true });
+    await api.pause(...at);
+    await paused;
+    setNetworkConfig({ downloadsWaitForWifi: false });
+    expect(await api.active()).toMatchObject([{ status: "paused" }]);
+    await api.cancel(...at);
   });
 });

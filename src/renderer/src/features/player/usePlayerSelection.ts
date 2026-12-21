@@ -26,10 +26,10 @@ const RESOLVE_TIMEOUT_MS = 45_000;
 // Read at the moment of picking, never subscribed to: the verdict changing mid-episode must not
 // reload the stream that is playing. Picks of a named quality never come through here.
 function withDataSaver(links: PlayerLink[], picked: PlayerLink): PlayerLink {
-  const cap = autoQualityCap();
+  const cap = autoQualityCap(picked.url);
   if (cap === null) return picked;
   const lighter = pickDataSaverLink(links, picked, cap);
-  if (lighter !== picked) log.info("player", `auto quality: starting at ${lighter.quality ?? "?"} instead of ${picked.quality ?? "?"}, up to ${cap}p (${describeConnection()})`);
+  if (lighter !== picked) log.info("player", `auto quality: starting at ${lighter.quality ?? "?"} instead of ${picked.quality ?? "?"}, up to ${cap}p (${describeConnection(picked.url)})`);
   return lighter;
 }
 

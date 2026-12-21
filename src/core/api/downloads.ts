@@ -2,7 +2,7 @@ import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import { downloadKeyId, downloadKeyOf } from "@shared/downloadKey";
 import { subtitleTextToVtt } from "@shared/subtitles";
-import type { ActiveDownload, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadProgress, DownloadRequest, PlayerLink } from "@shared/types";
+import type { ActiveDownload, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadProgress, DownloadRequest, DownloadWaiting, PlayerLink } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import {
   cacheAnime,
@@ -16,6 +16,8 @@ import {
 import { logger } from "../logger";
 import { getNetworkConfig, onNetworkConfigChange } from "../networkConfig";
 import { getPlatform } from "../platform";
+import { fetchText, parseMediaPlaylist, resolveMediaPlaylist, type RequestHeaders } from "./hlsPlaylist";
+import { estimateStreamSize } from "./streamSize";
 
 // Same ordering as the watch page's own selectPlayerLink (see the route file) - a direct,
 // playable link over a third-party embed page, since only the former can actually be fetched and
@@ -89,24 +91,22 @@ interface DownloadState {
   durationMs?: number;
   // DIRECT_MP4 resume point.
   bytesReceived: number;
+  // The file's server continues it from where it stopped; without that a stop starts it over.
+  resumable: boolean;
+  // Stopped by the app itself (no Wi-Fi, the player needs the line), not by the person: back in the
+  // queue instead of paused.
+  heldBack: boolean;
   // The last percent reported to the renderer - carried over into a "paused" status so the chip
   // keeps showing where it actually left off instead of resetting to 0 until the next real
   // progress tick arrives after resuming.
   lastPercent: number;
 }
 
-async function fetchText(url: string, headers: Record<string, string> | null | undefined, signal: AbortSignal): Promise<string> {
-  const res = await getPlatform().http.request({ url, headers: headers ?? undefined, signal });
-  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
-  return res.body;
-}
-type Headers = Record<string, string> | null | undefined;
-
 /** One HLS stream being saved into its own file. */
 interface HlsTrack {
   kind: "video" | "audio";
   filePath: string;
-  headers: Headers;
+  headers: RequestHeaders;
   playlistUrl: string;
   /** The fMP4 init segment, saved first into a file of its own. */
   init?: { uri: string; filePath: string; done: boolean };
@@ -114,70 +114,9 @@ interface HlsTrack {
   nextIndex: number;
 }
 
-/** An attribute of an HLS tag line (`NAME="value"` or `NAME=value`), unquoted. */
-function tagAttribute(line: string, name: string): string | undefined {
-  const match = new RegExp(`[:,]${name}=("([^"]*)"|[^,]*)`).exec(line);
-  return match ? (match[2] ?? match[1]) : undefined;
-}
-
-/** Resolves a master playlist down to a single media playlist by taking its first listed variant
- * - a direct PlayerLink's own `quality` was already picked upstream, so this only exists to unwrap
- * the occasional source that still hands back a master playlist instead of the final media one.
- * When that variant's sound is a separate rendition, its URL comes back as `audioUrl`. */
-async function resolveMediaPlaylist(url: string, headers: Headers, signal: AbortSignal): Promise<{ url: string; text: string; audioUrl?: string }> {
-  let currentUrl = url;
-  let text = await fetchText(currentUrl, headers, signal);
-  let audioUrl: string | undefined;
-  if (text.includes("#EXT-X-STREAM-INF")) {
-    const lines = text.split("\n").map((l) => l.trim());
-    const infIndex = lines.findIndex((l) => l.startsWith("#EXT-X-STREAM-INF"));
-    const variantLine = lines.slice(infIndex + 1).find((l) => l && !l.startsWith("#"));
-    if (!variantLine) throw new Error("empty master playlist");
-    const group = tagAttribute(lines[infIndex], "AUDIO");
-    const renditions = group
-      ? lines.filter((l) => l.startsWith("#EXT-X-MEDIA:") && tagAttribute(l, "TYPE") === "AUDIO" && tagAttribute(l, "GROUP-ID") === group && tagAttribute(l, "URI"))
-      : [];
-    const rendition = renditions.find((l) => tagAttribute(l, "DEFAULT") === "YES") ?? renditions[0];
-    if (rendition) audioUrl = new URL(tagAttribute(rendition, "URI")!, currentUrl).toString();
-    currentUrl = new URL(variantLine, currentUrl).toString();
-    text = await fetchText(currentUrl, headers, signal);
-  }
-  return { url: currentUrl, text, audioUrl };
-}
-
-/** The segments of a media playlist, its fMP4 init segment and its total #EXTINF duration. */
-function parseMediaPlaylist(text: string): { segmentUris: string[]; initUri?: string; durationSeconds: number } {
-  if (/#EXT-X-KEY:METHOD=(?!NONE)/i.test(text)) throw new Error("an encrypted stream isn't supported");
-  if (/#EXT-X-BYTERANGE/i.test(text)) throw new Error("a byte-range playlist isn't supported");
-  const segmentUris: string[] = [];
-  let initUri: string | undefined;
-  let durationSeconds = 0;
-  let pendingExtinf = 0;
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.trim();
-    if (line.startsWith("#EXT-X-MAP:")) {
-      if (initUri !== undefined) throw new Error("a playlist with several init segments isn't supported");
-      if (tagAttribute(line, "BYTERANGE")) throw new Error("a byte-range playlist isn't supported");
-      initUri = tagAttribute(line, "URI");
-      continue;
-    }
-    const extinf = /^#EXTINF:([\d.]+)/.exec(line);
-    if (extinf) {
-      pendingExtinf = Number(extinf[1]);
-      continue;
-    }
-    if (!line || line.startsWith("#")) continue;
-    segmentUris.push(line);
-    durationSeconds += pendingExtinf;
-    pendingExtinf = 0;
-  }
-  if (segmentUris.length === 0) throw new Error("the playlist has no segments");
-  return { segmentUris, initUri, durationSeconds };
-}
-
 /** Resolves one stream and decides the files it lands in: `<base><suffix>.<ext>`, plus an
  * `.init.mp4` beside it for fMP4. */
-async function prepareHlsTrack(kind: HlsTrack["kind"], url: string, headers: Headers, base: string, signal: AbortSignal) {
+async function prepareHlsTrack(kind: HlsTrack["kind"], url: string, headers: RequestHeaders, base: string, signal: AbortSignal) {
   const resolved = await resolveMediaPlaylist(url, headers, signal);
   const media = parseMediaPlaylist(resolved.text);
   const suffix = kind === "audio" ? ".audio" : "";
@@ -285,6 +224,7 @@ async function downloadDirect(state: DownloadState, onProgress: (percent: number
     filePath: state.outFile,
     append: (response) => {
       rangeHonored = response.status === 206;
+      state.resumable = rangeHonored || /\bbytes\b/i.test(response.headers["accept-ranges"]?.join() ?? "");
       if (resuming && !rangeHonored) state.bytesReceived = 0;
       base = state.bytesReceived;
       return resuming && rangeHonored;
@@ -399,6 +339,13 @@ function jobLabel(request: DownloadRequest): string {
   return `${request.sourceId} "${request.animeTitle}" ${request.episodeLabel}`;
 }
 
+/** Why a download may not run right now, though it is its turn; null when it may. */
+function heldFor(request: DownloadRequest): DownloadWaiting | null {
+  const { downloadsWaitForWifi, downloadsYield } = getNetworkConfig();
+  if (downloadsWaitForWifi && !request.anyNetwork) return "wifi";
+  return downloadsYield ? "player" : null;
+}
+
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The episode-download part of `window.hibiki`. Progress (including the final
@@ -452,6 +399,9 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
         await removeDownloadFiles(state);
         logger.info("download", `${label}: cancelled at ${state.lastPercent}%`);
         send({ ...at, status: "cancelled" });
+      } else if (state.heldBack) {
+        logger.info("download", `${label}: held at ${state.lastPercent}% (${heldFor(state.request) ?? "no longer needed"})`);
+        requeue(key);
       } else {
         logger.info("download", `${label}: paused at ${state.lastPercent}%`);
         // Just paused - the entry (and the partial file on disk) stays put for resume to continue.
@@ -461,8 +411,24 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       }
     } finally {
       state.running = false;
+      state.heldBack = false;
     }
   }
+
+  /** A download stopped by the app goes back into the queue, ahead of those not begun. */
+  function requeue(key: string): void {
+    const at = jobQueue.findIndex((job) => job.kind === "start");
+    jobQueue.splice(at === -1 ? jobQueue.length : at, 0, { kind: "resume", key });
+    const state = downloads.get(key)!;
+    sendQueued(state.request, state.lastPercent);
+  }
+
+  function sendQueued(request: DownloadRequest, percent?: number): void {
+    const waiting = heldFor(request);
+    send({ ...downloadKeyOf(request), status: "queued", ...(percent !== undefined ? { percent } : {}), ...(waiting ? { waiting } : {}) });
+  }
+
+  const requestOf = (job: QueuedJob) => (job.kind === "start" ? job.request : downloads.get(job.key)?.request);
 
   async function resolveAndRunDownload(request: DownloadRequest): Promise<void> {
     // Wrapped in its own try/catch (distinct from runDownload's) since this part - resolving the
@@ -496,11 +462,16 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const ext = link.type === "DIRECT_MP4" ? "mp4" : "ts";
       const outFile = files.join(animeDir, `${sanitizeFilename(request.episodeLabel).slice(0, 100)} [${episodeFileTag(request)}].${ext}`);
 
-      const state: DownloadState = { request, runtime, link, outFile, controller: new AbortController(), cancelled: false, running: false, parts: {}, subtitleFiles: [], bytesReceived: 0, lastPercent: 0 };
+      const state: DownloadState = { request, runtime, link, outFile, controller: new AbortController(), cancelled: false, running: false, parts: {}, subtitleFiles: [], bytesReceived: 0, resumable: link.type === "DIRECT_HLS", heldBack: false, lastPercent: 0 };
       downloads.set(key, state);
       // Paused while its links were on their way: kept, not begun, for a resume to start.
       if (pending.paused) {
         send({ ...downloadKeyOf(request), status: "paused", percent: 0 });
+        return;
+      }
+      // Wi-Fi went, or the player ran short, meanwhile.
+      if (heldFor(request)) {
+        requeue(key);
         return;
       }
       await runDownload(state);
@@ -512,8 +483,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
   }
 
   function pumpQueue(): void {
-    while (activeCount < getNetworkConfig().maxDownloads && jobQueue.length > 0) {
-      const job = jobQueue.shift()!;
+    while (activeCount < getNetworkConfig().maxDownloads) {
+      const next = jobQueue.findIndex((job) => {
+        const request = requestOf(job);
+        return !request || heldFor(request) === null;
+      });
+      if (next === -1) return;
+      const [job] = jobQueue.splice(next, 1);
       activeCount++;
       const settle = () => {
         activeCount--;
@@ -532,8 +508,30 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       }
     }
   }
-  // A higher limit starts queued downloads right away instead of at the next finished one.
-  onNetworkConfigChange(() => pumpQueue());
+
+  let { downloadsWaitForWifi, downloadsYield } = getNetworkConfig();
+  onNetworkConfigChange((config) => {
+    if (config.downloadsWaitForWifi !== downloadsWaitForWifi || config.downloadsYield !== downloadsYield) {
+      ({ downloadsWaitForWifi, downloadsYield } = config);
+      for (const state of downloads.values()) {
+        // Its video all here, only the last touches are left: not worth a stop.
+        const reason = state.running && state.lastPercent < 100 && !state.controller.signal.aborted ? heldFor(state.request) : null;
+        // For the player only what can go on from where it stopped: a file started over each time the
+        // line is short would cost more than it gives.
+        if (reason === "wifi" || (reason === "player" && state.resumable)) {
+          state.heldBack = true;
+          state.controller.abort();
+        }
+      }
+      // What each queued one waits for has changed.
+      for (const job of jobQueue) {
+        const request = requestOf(job);
+        if (request) sendQueued(request, job.kind === "resume" ? downloads.get(job.key)?.lastPercent : undefined);
+      }
+    }
+    // A higher limit starts queued downloads right away instead of at the next finished one.
+    pumpQueue();
+  });
 
   return {
     // Resolves as soon as the job is queued - a download can run for a while (potentially hundreds
@@ -543,8 +541,8 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const key = downloadKeyId(request);
       // One cancelled while its links were on their way may be asked for again at once.
       if (downloads.has(key) || (resolving.has(key) && !resolving.get(key)!.cancelled) || jobQueue.some((j) => jobKey(j) === key)) return;
-      jobQueue.push({ kind: "start", request });
-      send({ ...downloadKeyOf(request), status: "queued" });
+      jobQueue.push({ kind: "start", request: { ...request } });
+      sendQueued(request);
       pumpQueue();
     },
 
@@ -559,15 +557,29 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
         pending.paused = true;
         return;
       }
-      downloads.get(key)?.controller.abort();
+      const state = downloads.get(key);
+      if (!state) return;
+      // Paused by hand after all, even if the app was just stopping it itself.
+      state.heldBack = false;
+      state.controller.abort();
     },
 
     async resume(sourceId: string, animeId: string, episodeId: string): Promise<void> {
       const key = downloadKeyId({ sourceId, animeId, episodeId });
       const state = downloads.get(key);
-      if (!state || state.running || jobQueue.some((j) => jobKey(j) === key)) return;
+      // Waiting for Wi-Fi: "download now" takes this one off that rule.
+      const queued = jobQueue.find((job) => jobKey(job) === key);
+      const waiting = queued && requestOf(queued);
+      if (waiting) {
+        if (heldFor(waiting) !== "wifi") return;
+        waiting.anyNetwork = true;
+        sendQueued(waiting, state?.lastPercent);
+        pumpQueue();
+        return;
+      }
+      if (!state || state.running) return;
       jobQueue.push({ kind: "resume", key });
-      send({ sourceId, animeId, episodeId, status: "queued", percent: state.lastPercent });
+      sendQueued(state.request, state.lastPercent);
       pumpQueue();
     },
 
@@ -620,6 +632,7 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
         playerName: request.playerName ?? null,
         status,
         percent,
+        ...(status === "queued" && heldFor(request) ? { waiting: heldFor(request)! } : {}),
       });
       const waiting = new Set(jobQueue.map(jobKey));
       // Started (running or paused) first, in the order they were asked for, then those not begun.
@@ -629,6 +642,8 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const notBegun = jobQueue.flatMap((job) => (job.kind === "start" ? [entry(job.request, "queued", 0)] : []));
       return [...started, ...gettingLinks, ...notBegun];
     },
+    estimateSize: estimateStreamSize,
+
     async getForEpisode(sourceId: string, animeId: string, episodeId: string): Promise<DownloadedEpisodeFile | null> {
       const row = await getDownloadedEpisode(sourceId, animeId, episodeId);
       if (!row) return null;

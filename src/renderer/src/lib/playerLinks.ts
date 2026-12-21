@@ -191,7 +191,7 @@ export function pickResolvedLink(playable: PlayerLink[], requested: PlayerLink):
  * rough stand-in for the registrable domain; where it is too rough, two genuinely distinct
  * providers merely stop being credited for the difference, which is the harmless direction.
  */
-function linkProvider(url: string): string | null {
+export function linkProvider(url: string): string | null {
   try {
     const labels = new URL(url).hostname.split(".");
     return labels.length <= 2 ? labels.join(".") : labels.slice(-2).join(".");
@@ -245,13 +245,31 @@ export const DATA_SAVER_MAX_HEIGHT = 480;
  * rendition, or qualities without a resolution in them, stays as it is.
  */
 export function pickDataSaverLink(links: PlayerLink[], chosen: PlayerLink, maxHeight = DATA_SAVER_MAX_HEIGHT): PlayerLink {
+  const renditions = renditionsOf(links, chosen);
+  if (renditions.length < 2 || !Number.isFinite(qualityValue(chosen.quality ?? ""))) return chosen;
+  return renditions.find((link) => qualityValue(link.quality ?? "") <= maxHeight) ?? renditions[renditions.length - 1];
+}
+
+/** The same stream one step lighter than `current`, or as light as `maxHeight` asks if that is
+ * lower still; undefined when there is nothing lighter. */
+export function pickLighterLink(links: PlayerLink[], current: PlayerLink, maxHeight: number | null): PlayerLink | undefined {
+  const height = qualityValue(current.quality ?? "");
+  const lighter = renditionsOf(links, current).filter((link) => qualityValue(link.quality ?? "") < height);
+  return lighter.find((link) => maxHeight === null || qualityValue(link.quality ?? "") <= maxHeight) ?? lighter[lighter.length - 1];
+}
+
+/** Whether a link's quality is known to be taller than `maxHeight`. */
+export function isTallerThan(link: PlayerLink, maxHeight: number): boolean {
+  return qualityValue(link.quality ?? "") > maxHeight;
+}
+
+/** The qualities of one stream, in the same sound, tallest first. */
+function renditionsOf(links: PlayerLink[], chosen: PlayerLink): PlayerLink[] {
   // Another label than the chosen one's besides the number is another sound ("Dub" for "Sub"), not
   // a lighter picture of the same thing.
   const variant = qualityVariant(chosen.quality, chosen.playerName);
-  const renditions = linksForCurrentStream(links, chosen)
+  return linksForCurrentStream(links, chosen)
     .filter((link) => qualityVariant(link.quality, link.playerName) === variant)
     .filter((link) => link.type !== "EMBED" && Number.isFinite(qualityValue(link.quality ?? "")))
     .sort((a, b) => qualityValue(b.quality ?? "") - qualityValue(a.quality ?? ""));
-  if (renditions.length < 2 || !Number.isFinite(qualityValue(chosen.quality ?? ""))) return chosen;
-  return renditions.find((link) => qualityValue(link.quality ?? "") <= maxHeight) ?? renditions[renditions.length - 1];
 }

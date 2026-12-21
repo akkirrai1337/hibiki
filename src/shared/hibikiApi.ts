@@ -442,6 +442,7 @@ export interface HibikiApi {
   downloads: {
     start(request: DownloadRequest): Promise<void>;
     pause(sourceId: string, animeId: string, episodeId: string): Promise<void>;
+    /** Goes on with a paused one; starts one that waits for Wi-Fi without it. */
     resume(sourceId: string, animeId: string, episodeId: string): Promise<void>;
     cancel(sourceId: string, animeId: string, episodeId: string): Promise<void>;
     list(): Promise<DownloadedEpisode[]>;
@@ -449,6 +450,8 @@ export interface HibikiApi {
     active(): Promise<ActiveDownload[]>;
     remove(sourceId: string, animeId: string, episodeId: string): Promise<void>;
     getForEpisode(sourceId: string, animeId: string, episodeId: string): Promise<DownloadedEpisodeFile | null>;
+    /** Roughly how many bytes an episode takes through this link; null when the stream does not tell. */
+    estimateSize(link: PlayerLink): Promise<number | null>;
     /** Where the page loads a downloaded file from, where that is not the desktop's
      * `hibiki-download:` scheme (Android: its local server). */
     fileUrl?(filePath: string): string;

@@ -13,10 +13,17 @@ export const BUFFER_SECONDS: Record<BufferMode, number> = { low: 20, normal: 40,
  * made for a shaky line, so it stays. */
 export const LIGHT_BUFFER_SECONDS: Record<BufferMode, number> = { low: 10, normal: 15, high: 90 };
 
+/** The tallest picture picked by itself on a kind of network; 0 for no limit. */
+export type QualityLimit = 0 | 1080 | 720 | 480 | 360;
+
 interface NetworkPrefsState {
   homeRefresh: HomeRefreshMode;
   bufferMode: BufferMode;
-  /** Phone only: on mobile data, ask before an episode download starts. */
+  /** On Wi-Fi - and on the desktop, which has no word on what its network is. */
+  wifiMaxHeight: QualityLimit;
+  /** Phone only. */
+  mobileMaxHeight: QualityLimit;
+  /** Phone only: on mobile data, episode downloads wait for Wi-Fi. */
   wifiOnlyDownloads: boolean;
   /** Phone only: on mobile data, don't start the next episode by itself. */
   wifiOnlyAutoplay: boolean;
@@ -34,6 +41,8 @@ interface NetworkPrefsState {
   setDoh: (doh: DohProvider) => void;
   setHomeRefresh: (mode: HomeRefreshMode) => void;
   setBufferMode: (mode: BufferMode) => void;
+  setWifiMaxHeight: (height: QualityLimit) => void;
+  setMobileMaxHeight: (height: QualityLimit) => void;
   setWifiOnlyDownloads: (enabled: boolean) => void;
   setWifiOnlyAutoplay: (enabled: boolean) => void;
 }
@@ -43,6 +52,8 @@ export const useNetworkPrefsStore = create<NetworkPrefsState>()(
     (set) => ({
       homeRefresh: "3days",
       bufferMode: "normal",
+      wifiMaxHeight: 0,
+      mobileMaxHeight: 720,
       wifiOnlyDownloads: false,
       wifiOnlyAutoplay: false,
       maxDownloads: 2,
@@ -55,6 +66,8 @@ export const useNetworkPrefsStore = create<NetworkPrefsState>()(
       setDoh: (doh) => set({ doh }),
       setHomeRefresh: (homeRefresh) => set({ homeRefresh }),
       setBufferMode: (bufferMode) => set({ bufferMode }),
+      setWifiMaxHeight: (wifiMaxHeight) => set({ wifiMaxHeight }),
+      setMobileMaxHeight: (mobileMaxHeight) => set({ mobileMaxHeight }),
       setWifiOnlyDownloads: (wifiOnlyDownloads) => set({ wifiOnlyDownloads }),
       setWifiOnlyAutoplay: (wifiOnlyAutoplay) => set({ wifiOnlyAutoplay }),
     }),

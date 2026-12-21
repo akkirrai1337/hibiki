@@ -415,6 +415,7 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.downloadsRemove, sourceId, animeId, episodeId),
     getForEpisode: (sourceId: string, animeId: string, episodeId: string): Promise<DownloadedEpisodeFile | null> =>
       ipcRenderer.invoke(IPC.downloadsGetForEpisode, sourceId, animeId, episodeId),
+    estimateSize: (link: PlayerLink): Promise<number | null> => ipcRenderer.invoke(IPC.downloadsEstimateSize, link),
     // Returns an unsubscribe function - the one listener-based API in this bridge (everything
     // else here is a one-shot invoke/response), since a download's progress has to keep reaching
     // the renderer over the whole transfer instead of resolving once like every other call does.

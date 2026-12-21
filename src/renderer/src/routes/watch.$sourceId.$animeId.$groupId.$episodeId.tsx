@@ -181,6 +181,7 @@ function WatchPage() {
           link={link}
           availableLinks={selection.links}
           offlinePlayback={!!downloadedQuery.data}
+          pickedByHand={selection.linkOwner === "hand"}
           dubOptions={playerGroups}
           selectedDubId={groupId}
           onSelectDub={selectDub}

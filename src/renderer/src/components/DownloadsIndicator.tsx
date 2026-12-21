@@ -379,7 +379,9 @@ function EpisodeRow({ item }: { item: ActiveDownload }) {
   const { t } = useTranslation();
   const downloading = item.status === "downloading";
   const paused = item.status === "paused";
-  const statusText = downloading ? `${item.percent}%` : paused ? t("downloadsPanel.paused") : t("detail.episodeMenu.queued");
+  const statusText = downloading ? `${item.percent}%` : paused ? t("downloadsPanel.paused")
+    : item.waiting === "wifi" ? t("downloadsPanel.waitingWifi")
+      : item.waiting === "player" ? t("downloadsPanel.waitingPlayer") : t("detail.episodeMenu.queued");
   const StatusIcon = downloading ? ArrowDown : paused ? Pause : Clock;
   return (
     <motion.div
@@ -402,11 +404,15 @@ function EpisodeRow({ item }: { item: ActiveDownload }) {
           <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-text/8">
             <div
               className={cn("h-full rounded-full transition-[width] duration-300", downloading ? "bg-accent" : "bg-text/30")}
-              style={{ width: `${item.status === "queued" ? 0 : Math.max(2, item.percent)}%` }}
+              style={{ width: `${item.status === "queued" ? item.percent : Math.max(2, item.percent)}%` }}
             />
           </div>
         </div>
-        {item.status === "queued" ? (
+        {item.waiting === "wifi" ? (
+          <RowButton label={t("detail.downloadDialog.downloadNow")} onClick={() => void hibiki.downloads.resume(item.sourceId, item.animeId, item.episodeId)}>
+            <Play className="ml-px h-3 w-3 fill-current" strokeWidth={0} />
+          </RowButton>
+        ) : item.status === "queued" ? (
           // Nothing to pause yet; the space stays so every row's bar ends at the same place.
           <span className="h-7 w-7 shrink-0" aria-hidden />
         ) : (

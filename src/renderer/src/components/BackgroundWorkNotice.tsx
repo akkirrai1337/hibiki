@@ -10,7 +10,8 @@ const UPDATE_INTERVAL_MS = 2000;
 /**
  * Phone: keeps episode downloads going when the app is in the background. While anything is queued
  * or downloading, the system's foreground service runs with a notification saying so (see
- * BackgroundWorkService.java); when the last one finishes, pauses or fails, it stops. Renders
+ * BackgroundWorkService.java); when the last one finishes, pauses, fails or has to wait for Wi-Fi - which
+ * may take hours - it stops. Renders
  * nothing. Desktop has no such thing to ask for.
  */
 export function BackgroundWorkNotice() {
@@ -21,7 +22,7 @@ export function BackgroundWorkNotice() {
 
   useEffect(() => {
     if (!setBackgroundWork) return;
-    const jobs = new Map<string, { status: DownloadProgress["status"]; percent: number }>();
+    const jobs = new Map<string, { status: DownloadProgress["status"]; percent: number; waiting: DownloadProgress["waiting"] }>();
     let running = false;
     let lastUpdate = 0;
     let timer: number | undefined;
@@ -29,7 +30,7 @@ export function BackgroundWorkNotice() {
     const publish = () => {
       timer = undefined;
       lastUpdate = Date.now();
-      const active = [...jobs.values()].filter((job) => job.status === "queued" || job.status === "downloading");
+      const active = [...jobs.values()].filter((job) => (job.status === "queued" && job.waiting !== "wifi") || job.status === "downloading");
       if (active.length === 0) {
         if (running) void setBackgroundWork(null);
         running = false;
@@ -49,12 +50,12 @@ export function BackgroundWorkNotice() {
       const previous = jobs.get(key);
       const status = progress.status;
       if (status === "queued" || status === "downloading" || status === "paused") {
-        jobs.set(key, { status, percent: progress.percent ?? previous?.percent ?? 0 });
+        jobs.set(key, { status, waiting: progress.waiting, percent: progress.percent ?? previous?.percent ?? 0 });
       } else {
         jobs.delete(key);
       }
       // A start or an end shows at once; progress in between is spaced out.
-      const changedShape = !previous || previous.status !== status || !jobs.has(key);
+      const changedShape = !previous || previous.status !== status || previous.waiting !== progress.waiting || !jobs.has(key);
       if (changedShape) {
         if (timer !== undefined) window.clearTimeout(timer);
         publish();

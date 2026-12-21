@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { FastForward, Gauge, HardDrive, BarChart3, Download, Globe, ShieldCheck, ShieldOff, Smartphone, Home, Timer } from "lucide-react";
+import { FastForward, Gauge, HardDrive, BarChart3, Download, Globe, ShieldCheck, ShieldOff, Smartphone, Home, Timer, Wifi } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { usePlayerPrefsStore, type DataSaverMode } from "@/stores/playerPrefsStore";
 import { useAutoQualityCap } from "@/lib/connectionQuality";
 import { hibiki } from "@/lib/hibiki";
 import { forgetAllPersisted, persistedSize } from "@/lib/persistedQuery";
-import { BUFFER_SECONDS, useNetworkPrefsStore, type BufferMode, type HomeRefreshMode } from "@/stores/networkPrefsStore";
+import { BUFFER_SECONDS, useNetworkPrefsStore, type BufferMode, type HomeRefreshMode, type QualityLimit } from "@/stores/networkPrefsStore";
 import { videoCache } from "@/lib/videoCache";
 import { resetTrafficStats, useTrafficHistory } from "@/lib/trafficStats";
 import { TrafficChart, formatBytes } from "@/components/TrafficChart";
@@ -21,6 +21,7 @@ const DATA_SAVER_MODES: DataSaverMode[] = ["auto", "on", "off"];
 
 const HOME_REFRESH_MODES: HomeRefreshMode[] = ["launch", "day", "3days", "manual"];
 const BUFFER_MODES: BufferMode[] = ["low", "normal", "high"];
+const QUALITY_LIMITS: QualityLimit[] = [0, 1080, 720, 480, 360];
 
 /** What is kept to avoid downloading it again: home rows and filter lists saved by the app, plus
  * (desktop) the web view's own HTTP cache, where posters live. */
@@ -219,6 +220,7 @@ export function NetworkSection() {
     <SettingsSection>
       <ChoiceGroup>
         <DataSaverRow />
+        <QualityLimitRows />
         <ChoiceRow
           icon={<FastForward className="h-[18px] w-[18px]" strokeWidth={2} />}
           title={t("settings.network.buffer")}
@@ -288,6 +290,41 @@ export function NetworkSection() {
       <CacheRow />
       <DownloadsStorageRow />
     </SettingsSection>
+  );
+}
+
+/** The tallest quality picked by itself, per kind of network. Nothing to limit with data saver off:
+ * then the source's own pick plays. */
+function QualityLimitRows() {
+  const { t } = useTranslation();
+  const mode = usePlayerPrefsStore((s) => s.dataSaver);
+  const wifi = useNetworkPrefsStore((s) => s.wifiMaxHeight);
+  const setWifi = useNetworkPrefsStore((s) => s.setWifiMaxHeight);
+  const mobile = useNetworkPrefsStore((s) => s.mobileMaxHeight);
+  const setMobile = useNetworkPrefsStore((s) => s.setMobileMaxHeight);
+  if (mode === "off") return null;
+  const options = QUALITY_LIMITS.map((height) => ({ id: String(height), label: height === 0 ? t("settings.network.qualityNoLimit") : `${height}p` }));
+  return (
+    <>
+      <ChoiceRow
+        icon={<Wifi className="h-[18px] w-[18px]" strokeWidth={2} />}
+        title={t(isMobile ? "settings.network.qualityWifi" : "settings.network.qualityMax")}
+        hint={t("settings.network.qualityHint")}
+        value={String(wifi)}
+        onChange={(id) => setWifi(Number(id) as QualityLimit)}
+        options={options}
+      />
+      {isMobile && (
+        <ChoiceRow
+          icon={<Smartphone className="h-[18px] w-[18px]" strokeWidth={2} />}
+          title={t("settings.network.qualityMobile")}
+          hint={t("settings.network.qualityHint")}
+          value={String(mobile)}
+          onChange={(id) => setMobile(Number(id) as QualityLimit)}
+          options={options}
+        />
+      )}
+    </>
   );
 }
 

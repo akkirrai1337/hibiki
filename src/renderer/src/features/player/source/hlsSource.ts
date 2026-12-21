@@ -13,6 +13,7 @@ import { countVideoBytes, countVideoCacheHit } from "@/lib/trafficStats";
 import { videoCache } from "@/lib/videoCache";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
+import { setLevelLimit } from "../renditionCap";
 import { MAX_NETWORK_RETRIES, StreamErrorPolicy, startPosition } from "../streamPolicy";
 import { playbackUrlLabel } from "../playerUtils";
 import type { HlsSourceContext } from "./types";
@@ -100,9 +101,11 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
       },
     )),
   });
-  // Wi-Fi to mobile data mid-episode (or back): the read-ahead follows.
+  // Wi-Fi to mobile data mid-episode (or back): the read-ahead and the quality limit follow.
   const playerHls = hls;
+  let applyHeightCap = () => {};
   stopBufferWatch = subscribeConnection(() => {
+    applyHeightCap();
     const seconds = playerBufferSeconds();
     if (playerHls.config.maxBufferLength === seconds) return;
     playerHls.config.maxBufferLength = seconds;
@@ -146,7 +149,7 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
     // decides the next episode's quality from (lib/connectionQuality.ts).
     const fromDisk = cachedFragments.has(data.frag);
     const loading = data.frag.stats?.loading;
-    if (loading && !fromDisk) recordThroughput(data.frag.stats.loaded, loading.end - loading.first);
+    if (loading && !fromDisk) recordThroughput(data.frag.stats.loaded, loading.end - loading.first, streamUrl);
     if (!fromDisk) countVideoBytes(data.frag.stats.loaded, data.frag.url);
     errors.fragmentLoaded();
     if (firstFragmentLoaded) return;
@@ -187,14 +190,24 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
     errors.manifestParsed();
     // A master playlist with several renditions picks its own; auto quality keeps that pick at
     // or under the same height a source's separate quality links are held to.
-    const heightCap = autoQualityCap();
-    const applyHeightCap = () => {
+    let appliedCap: string | null = null;
+    applyHeightCap = () => {
+      const heightCap = autoQualityCap(streamUrl);
       const levels = hls?.levels ?? [];
-      if (!hls || levels.length < 2 || heightCap === null) return;
+      if (!hls || isCancelled() || levels.length < 2) return;
+      // The same limit over the same renditions: nothing to do, whatever else changed.
+      const wanted = `${heightCap}/${levels.length}`;
+      if (wanted === appliedCap || (heightCap === null && appliedCap === null)) return;
+      appliedCap = wanted;
+      if (heightCap === null) {
+        setLevelLimit(hls, -1);
+        trace("auto quality: no limit any more");
+        return;
+      }
       let cap = -1;
       levels.forEach((level, index) => { if (level.height > 0 && level.height <= heightCap) cap = index; });
       // Every rendition taller: the lowest of them, as with separate quality links.
-      hls.autoLevelCapping = Math.max(cap, 0);
+      setLevelLimit(hls, Math.max(cap, 0));
       trace(`auto quality: renditions capped at ${levels[Math.max(cap, 0)].height}p (limit ${heightCap}p)`);
     };
     applyHeightCap();

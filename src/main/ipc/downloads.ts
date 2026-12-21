@@ -1,6 +1,6 @@
 import { ipcMain } from "electron";
 import { IPC } from "@shared/ipc";
-import type { DownloadRequest } from "@shared/types";
+import type { DownloadRequest, PlayerLink } from "@shared/types";
 import { createDownloadsApi } from "../../core/api/downloads";
 import type { ExtensionRuntime } from "../../core/extensions/runtime";
 
@@ -15,5 +15,6 @@ export function registerDownloadHandlers(runtime: ExtensionRuntime): void {
   ipcMain.handle(IPC.downloadsGetForEpisode, (_e, sourceId: string, animeId: string, episodeId: string) =>
     downloads.getForEpisode(sourceId, animeId, episodeId),
   );
+  ipcMain.handle(IPC.downloadsEstimateSize, (_e, link: PlayerLink) => downloads.estimateSize(link));
   ipcMain.handle(IPC.downloadsRemove, (_e, sourceId: string, animeId: string, episodeId: string) => downloads.remove(sourceId, animeId, episodeId));
 }

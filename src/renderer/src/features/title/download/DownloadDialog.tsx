@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { roughSize, streamSizeQuery } from "@/lib/streamSize";
 import { Captions, Download } from "lucide-react";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { GroupDropdown } from "@/components/GroupDropdown";
@@ -59,12 +61,18 @@ export function DownloadDialog({
   const subtitleNames = Array.from(new Set((selectedLink?.subtitles ?? []).map((track) => track.label ?? track.language ?? "?")));
   const labelOf = (ep: Episode) => ep.title || t("detail.episodeFallback", { number: ep.number });
 
-  // "Downloads only on Wi-Fi" (Settings > Network): on mobile data the download still starts, but
-  // only once the user has seen the warning and pressed the button that says so.
+  const size = useQuery(streamSizeQuery(linksQuery.isSuccess ? selectedLink : null)).data;
+  const sizeText = size ? [
+    roughSize(size),
+    ...(targets.length > 1 ? [t("detail.downloadDialog.sizeAll", { size: roughSize(size * targets.length), count: targets.length })] : []),
+  ].join(" · ") : null;
+
+  // "Downloads only on Wi-Fi" (Settings > Network): on mobile data they wait for it, unless started
+  // right away with the button beside.
   const onMobileData = useNetworkPrefsStore((s) => s.wifiOnlyDownloads) && isCellular();
 
-  const onConfirm = (event: React.MouseEvent<HTMLButtonElement>) => {
-    startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: targets, variant: selected, from: event.currentTarget.getBoundingClientRect(), t });
+  const onConfirm = (event: React.MouseEvent<HTMLButtonElement>, anyNetwork = false) => {
+    startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: targets, variant: selected, from: event.currentTarget.getBoundingClientRect(), anyNetwork, t });
     onStarted();
     onClose();
   };
@@ -134,6 +142,7 @@ export function DownloadDialog({
         ) : (
           <SelectDropdown options={variantOptions} value={selected?.id ?? ""} onChange={setVariantId} placeholder={t("detail.downloadDialog.quality")} />
         )}
+        {sizeText && <p className="mt-3 text-xs tabular-nums text-muted">{sizeText}</p>}
         {linksQuery.isSuccess && !unsupported && subtitleNames.length > 0 && (
           <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
             <Captions className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -146,15 +155,22 @@ export function DownloadDialog({
         <p className="mt-5 rounded-xl bg-white/5 px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
       )}
 
-      <div className="mt-6 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
         <button onClick={onClose} className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white">{t("common.cancel")}</button>
+        {probe && onMobileData && <button
+          onClick={(event) => onConfirm(event, true)}
+          disabled={!linksQuery.isSuccess || unsupported}
+          className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white disabled:opacity-40"
+        >
+          {t("detail.downloadDialog.downloadNow")}
+        </button>}
         {probe && <button
-          onClick={onConfirm}
+          onClick={(event) => onConfirm(event)}
           disabled={!linksQuery.isSuccess || unsupported}
           className="flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           <Download className="h-4 w-4" strokeWidth={2.25} />
-          {onMobileData ? t("detail.downloadDialog.downloadAnyway") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
+          {onMobileData ? t("detail.downloadDialog.waitForWifi") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
         </button>}
       </div>
     </Modal>

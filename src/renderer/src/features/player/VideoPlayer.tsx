@@ -28,6 +28,8 @@ import { useLinkSelection } from "./hooks/useLinkSelection";
 import { useAppliedVolumeAndSpeed } from "./hooks/useAppliedVolumeAndSpeed";
 import { useUpscaler } from "./hooks/useUpscaler";
 import { useLoadGate } from "./hooks/useLoadGate";
+import { useLowerQualityOffer } from "./hooks/useLowerQualityOffer";
+import { usePlayerPriority } from "./hooks/usePlayerPriority";
 import { useMenuDismiss } from "./hooks/useMenuDismiss";
 import { useMediaSession } from "./hooks/useMediaSession";
 import { useHiddenWindowRendition } from "./hooks/useHiddenWindowRendition";
@@ -42,10 +44,12 @@ import { SubtitleOverlay } from "./ui/SubtitleOverlay";
 import { PlayerFeedback } from "./ui/PlayerFeedback";
 import { PlaybackStatus } from "./ui/PlaybackStatus";
 import { SkipPrompt } from "./ui/SkipPrompt";
+import { LowerQualityPrompt } from "./ui/LowerQualityPrompt";
 import { TopBar } from "./ui/TopBar";
 import { DesktopControls } from "./ui/DesktopControls";
 import { MobileControls, MobileQuickActions, MobileTopActions } from "./ui/MobileControls";
 import { isGenericDubTitle } from "@/lib/dubTitle";
+import { pickLinkForQuality } from "@/lib/playerLinks";
 
 interface VideoPlayerProps {
   // Optional, and that is the point: while the parent is still working out *which* link to play
@@ -62,6 +66,8 @@ interface VideoPlayerProps {
   // (the file on disk is the file on disk), so the settings menu's quality row shows what it is
   // but doesn't let you tap into a picker for it (see PlayerSettingsMenu's `qualityLocked`).
   offlinePlayback?: boolean;
+  /** `link` is what the person picked in the menu: its quality is not second-guessed. */
+  pickedByHand?: boolean;
   // The title's other dubs (its PlaybackGroups), so the settings menu can switch dub without
   // leaving the player - the per-link "translation" row below only ever covers the alternatives
   // *inside* the current group, and most sources put each dub in a group of its own, which left
@@ -121,7 +127,7 @@ interface VideoPlayerProps {
 
 const NO_PROGRESS: ReadonlyMap<string, WatchProgress> = new Map();
 
-export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, episodeProgress, streakToast, playerSwitchToast }: VideoPlayerProps) {
+export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHand, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, episodeProgress, streakToast, playerSwitchToast }: VideoPlayerProps) {
   const { t } = useTranslation();
   // Held in a ref, deliberately not read as a prop from inside the effects below. Both the source
   // setup and the media-element wiring would otherwise have to list it as a dependency, and the
@@ -277,6 +283,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
   const { upscaleHostRef, upscaleState, upscaleNotice } = useUpscaler({ videoRef, link, t });
 
   useLoadGate({ videoRef, link, hlsInstanceRef, segmentsRef, autoSkipSegments, autoSkipDelaySeconds, dismissedSegmentKey });
+
+  usePlayerPriority({ videoRef, link, offline: !!offlinePlayback });
+  const lowerQuality = useLowerQualityOffer({
+    videoRef, hlsInstanceRef, link, links: availableLinks, pickedByHand: !!pickedByHand, offline: !!offlinePlayback, selectQuality,
+  });
 
   useMenuDismiss({ settingsOpen, setSettingsOpen, settingsRef, episodeListOpen, setEpisodeListOpen, episodeListRef, hideTimerRef });
 
@@ -435,6 +446,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
     selectedQuality={shownQuality}
     onSelectQuality={selectQuality}
     qualityLocked={!!offlinePlayback}
+    linkOfQuality={(quality) => (link ? pickLinkForQuality(availableLinks ?? [], link, quality) : undefined)}
     audioTrackOptions={offlinePlayback ? [] : hlsAudioInMenu ? hlsAudioInMenu.labels : audioTrackValues}
     selectedAudioTrack={hlsAudioInMenu ? hlsAudioInMenu.labels[hlsAudioInMenu.selected] : shownAudioTrack}
     onSelectAudioTrack={hlsAudioInMenu ? (label) => {
@@ -564,6 +576,13 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, dubOptions,
         dismissedSegmentKey={dismissedSegmentKey} controlsVisible={controlsVisible} bottomBarHeight={bottomBarHeight} autoSkipSegments={autoSkipSegments}
         dismissSegmentPrompt={dismissSegmentPrompt} skipSegmentNow={skipSegmentNow} skipCountdown={skipCountdown}
       />
+
+      {link && !sourceSwitching && !switchingSource && (
+        <LowerQualityPrompt
+          offer={lowerQuality.offer} onAccept={lowerQuality.accept} onDismiss={lowerQuality.dismiss}
+          controlsVisible={controlsVisible} bottomBarHeight={bottomBarHeight}
+        />
+      )}
 
       <TopBar
         controlsVisible={controlsVisible} stopOnControl={stopOnControl} onBack={onBack} title={title} episodeLabel={episodeLabel}

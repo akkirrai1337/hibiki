@@ -6,6 +6,7 @@ import type { PlayerLink } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { logPlayRequestFailure, pipLabels } from "../playerUtils";
+import { setPictureUnseen } from "../renditionCap";
 
 export function useDevicePip({
   videoRef, hlsInstanceRef, link, unplayable, playing, buffering, onPrevEpisode, onNextEpisode, t, setSettingsOpen, setEpisodeListOpen, setControlsVisible,
@@ -62,17 +63,17 @@ export function useDevicePip({
     let resumeOnReturn = false;
     // Audio only: nobody sees the picture, so the stream drops to its lightest rendition until
     // the app is back (streams with several renditions; see the desktop twin further down).
-    let cappingBeforeAudioOnly: number | null = null;
+    let unseen = false;
     const onVisibility = () => {
       const hls = hlsInstanceRef.current;
       if (hls && hls.levels.length > 1) {
-        if (document.hidden && audioOnlyRef.current && cappingBeforeAudioOnly === null) {
-          cappingBeforeAudioOnly = hls.autoLevelCapping;
-          hls.autoLevelCapping = 0;
+        if (document.hidden && audioOnlyRef.current && !unseen) {
+          unseen = true;
+          setPictureUnseen(hls, "audioOnly", true);
           log.info("player:power", "audio only: lightest rendition until the app is back");
-        } else if (!document.hidden && cappingBeforeAudioOnly !== null) {
-          hls.autoLevelCapping = cappingBeforeAudioOnly;
-          cappingBeforeAudioOnly = null;
+        } else if (!document.hidden && unseen) {
+          unseen = false;
+          setPictureUnseen(hls, "audioOnly", false);
         }
       }
       const video = videoRef.current;

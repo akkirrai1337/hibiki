@@ -1,4 +1,7 @@
 // The in-player settings menu: a drill-down of pages (speed, subtitles, player, quality, ...).
+import { useQueries } from "@tanstack/react-query";
+import { roughSize, streamSizeQuery } from "@/lib/streamSize";
+import type { PlayerLink } from "@shared/types";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -90,21 +93,30 @@ function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: s
   </button>;
 }
 
-function ListPage({ title, options, selected, onSelect, onBack }: { title: string; options: string[]; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
+/** The qualities, each with about how much the episode weighs in it, where its stream tells. */
+function QualityPage({ linkOf, ...page }: { linkOf: (quality: string) => PlayerLink | undefined } & Omit<Parameters<typeof ListPage>[0], "notes">) {
+  const sizes = useQueries({ queries: page.options.map((quality) => streamSizeQuery(linkOf(quality))) });
+  return <ListPage {...page} notes={sizes.map((size) => roughSize(size.data))} />;
+}
+
+function ListPage({ title, options, notes, selected, onSelect, onBack }: { title: string; options: string[]; /** A remark beside each option, in their order. */ notes?: Array<string | null>; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
   return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
     <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
       {title}
     </button>
     <div className="max-h-64 overflow-y-auto mobile:max-h-none">
-      {options.map((option) => (
+      {options.map((option, index) => (
         <button
           key={option}
           onClick={() => onSelect(option)}
           className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6"
         >
           <span className="truncate">{option}</span>
-          {selected === option && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
+          <span className="flex shrink-0 items-center gap-2">
+            {notes?.[index] && <span className="text-xs tabular-nums text-zinc-500">{notes[index]}</span>}
+            {selected === option && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
+          </span>
         </button>
       ))}
     </div>
@@ -379,7 +391,7 @@ export function PlayerSettingsMenu({
   dubOptions, selectedDubId, onSelectDub, onOpenDub, dubLoading, startPage = "main",
   translationOptions, selectedTranslation, onSelectTranslation,
   playerOptions, selectedPlayerName, onSelectPlayerName,
-  qualityOptions, selectedQuality, onSelectQuality, qualityLocked,
+  qualityOptions, selectedQuality, onSelectQuality, qualityLocked, linkOfQuality,
   audioTrackOptions, selectedAudioTrack, onSelectAudioTrack,
   subtitleOptions, selectedSubtitleId, onSelectSubtitle, onAddSubtitleFile,
   subtitleDelayMs, onChangeSubtitleDelay, onResetSubtitleDelay,
@@ -411,6 +423,8 @@ export function PlayerSettingsMenu({
   // plain (non-clickable) label reading whatever quality it was downloaded in, instead of the
   // usual "> tap to pick from other resolutions" row, since there's nothing else to switch to.
   qualityLocked: boolean;
+  /** The stream behind a quality of the list. */
+  linkOfQuality: (quality: string) => PlayerLink | undefined;
   // Streams of this dub that differ only in sound (Alloha serves some episodes so).
   audioTrackOptions: string[];
   selectedAudioTrack: string | undefined;
@@ -511,7 +525,7 @@ export function PlayerSettingsMenu({
     return <ListPage title={t("watch.settings.player")} options={playerOptions} selected={selectedPlayerName} onSelect={(v) => { onSelectPlayerName(v); setPage("main"); }} onBack={() => setPage("main")} />;
   }
   if (page === "quality") {
-    return <ListPage title={t("watch.settings.quality")} options={qualityOptions} selected={selectedQuality} onSelect={(v) => { onSelectQuality(v); setPage("main"); }} onBack={() => setPage("main")} />;
+    return <QualityPage linkOf={linkOfQuality} title={t("watch.settings.quality")} options={qualityOptions} selected={selectedQuality} onSelect={(v) => { onSelectQuality(v); setPage("main"); }} onBack={() => setPage("main")} />;
   }
   if (page === "audio") {
     return <ListPage title={t("watch.settings.audioTrack")} options={audioTrackOptions} selected={selectedAudioTrack} onSelect={(v) => { onSelectAudioTrack(v); setPage("main"); }} onBack={() => setPage("main")} />;

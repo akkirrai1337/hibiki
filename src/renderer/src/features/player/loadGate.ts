@@ -2,8 +2,8 @@
 // changes. Two reasons share one switch, so lifting one never restarts what the other still holds:
 //  - "skip": auto-skip is on and the buffer already reaches a few seconds into an opening/ending.
 //    The rest of it would be downloaded only to be jumped over.
-//  - "pause": the episode has been paused for a while. The buffer is full anyway, and a player left
-//    paused overnight shouldn't keep a connection busy.
+//  - "pause": the episode has been paused for a few seconds. What it would go on loading may never be
+//    watched, and a player left paused overnight shouldn't keep a connection busy.
 import type { VideoSegment } from "@shared/types";
 
 export type LoadHoldReason = "skip" | "pause";

@@ -109,6 +109,7 @@ export const IPC = {
   downloadsActive: "downloads:active",
   downloadsRemove: "downloads:remove",
   downloadsGetForEpisode: "downloads:getForEpisode",
+  downloadsEstimateSize: "downloads:estimateSize",
   // Pushed main -> renderer (not a request/response handle) - the only channel in the app that
   // works this way, since a download's progress needs to keep reaching the renderer over the
   // whole transfer instead of resolving once like every other IPC call here does.

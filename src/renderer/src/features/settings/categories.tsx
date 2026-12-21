@@ -71,7 +71,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
   home: { keys: ["settings.home.sort", "settings.home.personalized"] },
   player: { keys: ["settings.player.autoSkipDelay", "settings.player.skipButtonTimeout", "settings.player.watchedThreshold", "settings.player.upscale"], terms: ["Anime4K"] },
   network: {
-    keys: ["settings.player.dataSaver", "settings.network.buffer", "settings.network.timeout", "settings.network.homeRefresh", "settings.network.maxDownloads", "settings.network.doh", "settings.network.cache", "settings.network.proxy", "settings.network.trafficTitle", "settings.network.cloudflareReset"],
+    keys: ["settings.player.dataSaver", isMobile ? "settings.network.qualityWifi" : "settings.network.qualityMax", ...(isMobile ? ["settings.network.qualityMobile"] : []), "settings.network.buffer", "settings.network.timeout", "settings.network.homeRefresh", "settings.network.maxDownloads", "settings.network.doh", "settings.network.cache", "settings.network.proxy", "settings.network.trafficTitle", "settings.network.cloudflareReset"],
     terms: ["Cloudflare", "DNS"],
   },
   tracking: { keys: ["deviceSync.title", "tracking.import.title"], terms: ["AniList", "MyAnimeList", "Shikimori"] },

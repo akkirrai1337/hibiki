@@ -226,7 +226,14 @@ export interface NetworkConfig {
   proxy: string;
   /** Desktop only. */
   doh: DohProvider;
+  /** Episode downloads wait: only Wi-Fi is allowed, and there is none right now. */
+  downloadsWaitForWifi: boolean;
+  /** Episode downloads step aside: the player is running out of video. */
+  downloadsYield: boolean;
 }
+
+/** What a queued download waits for besides its turn. */
+export type DownloadWaiting = "wifi" | "player";
 
 /** Bytes downloaded since the app started, by what they were for; null where the host can't tell. */
 export interface TrafficBucket {
@@ -262,6 +269,8 @@ export interface DownloadRequest {
   // The link's player (an APK source's hoster, a site's mirror), matched together with `quality`:
   // two players can each offer a "1080p".
   playerName?: string | null;
+  /** Started on purpose without waiting for Wi-Fi, whatever the setting says. */
+  anyNetwork?: boolean;
 }
 
 /** A subtitle track saved beside a downloaded episode, already converted to WebVTT. */
@@ -328,11 +337,15 @@ export interface ActiveDownload extends DownloadKey {
   playerName: string | null;
   status: "queued" | "downloading" | "paused";
   percent: number;
+  /** Only while queued: what holds it besides its turn. */
+  waiting?: DownloadWaiting;
 }
 
 export interface DownloadProgress extends DownloadKey {
   status: "queued" | "downloading" | "paused" | "done" | "error" | "unsupported" | "cancelled";
   percent?: number;
+  /** Only while queued: what holds it besides its turn. */
+  waiting?: DownloadWaiting;
   filePath?: string;
   message?: string;
 }

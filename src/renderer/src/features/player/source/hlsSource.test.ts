@@ -2,6 +2,7 @@
 // Pins the hls.js path of the player: how the engine is configured, what the load timeline logs, the
 // startup watchdogs, quality / audio-track / codec choices on the parsed manifest, and what each
 // kind of error does (retry, renew the link mid-play, recover, give up).
+import { setPictureUnseen } from "../renditionCap";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerLink } from "@shared/types";
@@ -355,7 +356,7 @@ describe("traffic and speed measurement", () => {
   it("every network segment counts as traffic and as a speed sample", async () => {
     const { hls } = await start();
     hls.emit("fragLoaded", frag());
-    expect(net.recordThroughput).toHaveBeenCalledWith(5000, 100);
+    expect(net.recordThroughput).toHaveBeenCalledWith(5000, 100, expect.stringMatching(/^https?:/));
     expect(traffic.countVideoBytes).toHaveBeenCalledWith(5000, "https://cdn.example/seg1.ts");
   });
 
@@ -407,6 +408,24 @@ describe("the parsed manifest", () => {
     hls.emit("manifestParsed", parsed(hls.levels));
     expect(hls.autoLevelCapping).toBe(1);
     expect(trace).toHaveBeenCalledWith("auto quality: renditions capped at 720p (limit 720p)");
+  });
+
+  it("follows the limit while the episode plays, a hidden window aside", async () => {
+    const { hls } = await start();
+    hls.levels = [{ height: 360 }, { height: 720 }, { height: 1080 }];
+    hls.emit("manifestParsed", parsed(hls.levels));
+    expect(hls.autoLevelCapping).toBe(-1);
+    net.cap = 720;
+    net.listener!();
+    expect(hls.autoLevelCapping).toBe(1);
+    setPictureUnseen(hls, "hidden", true);
+    net.cap = 360;
+    net.listener!();
+    net.cap = null;
+    net.listener!();
+    expect(hls.autoLevelCapping).toBe(0);
+    setPictureUnseen(hls, "hidden", false);
+    expect(hls.autoLevelCapping).toBe(-1);
   });
 
   it("a rendition of unknown height is never the cap", async () => {
