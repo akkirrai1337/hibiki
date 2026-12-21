@@ -25,10 +25,10 @@ import { allNamesOf, anilistFormatToType, pickConfident, searchQueriesFor, type 
 import { TrackerSignedOutError, emitTrackingChanged, withToken } from "./oauth";
 import { withEntryLock } from "./entryLock";
 import { dropListCache, recordEntryWrite } from "./listCache";
-import { pushDone, pushFailed } from "./pendingSync";
+import { leavingFavourites, pushDone, pushFailed } from "./pendingSync";
 import { TrackerNotFoundError, type TrackerEntry, type TrackerService } from "./provider";
 import { favouriteChange, progressChange, syncChange } from "./rules";
-import { loadSession } from "./session";
+import { loadSession, sessionEpoch } from "./session";
 
 const getDb = () => getPlatform().db.get();
 
@@ -224,12 +224,21 @@ async function syncing(tracker: TrackerId): Promise<boolean> {
  * Sends what the app has for the title - the category just picked (if this push is for one, moved
  * from `previous`) and the episodes watched here - in one write, the favourite beside it, worked out
  * from one reading of the entry, inside the entry's lock (entryLock.ts). Checked again right before
- * writing: syncing still on, and the title still linked to that entry. True when something was written.
+ * each write: the same sign-in (`sameSignIn`), syncing still on, and the title still linked to that
+ * entry. True when something was written.
  */
-async function pushState(provider: TrackerService, token: string, viewerId: number, row: LinkRow, category: LibraryCategory | null, previous: LibraryCategory | null = null): Promise<boolean> {
+async function pushState(provider: TrackerService, token: string, viewerId: number, row: LinkRow, sameSignIn: () => boolean, category: LibraryCategory | null, previous: LibraryCategory | null = null): Promise<boolean> {
   if (row.remoteId == null) return false;
   const remoteId = row.remoteId;
   const key = `${row.sourceId}/${row.animeId}`;
+  const stillWanted = async () => {
+    const reason = !(await syncing(provider.id)) ? "syncing turned off"
+      : (await getLinkRow(provider.id, row.sourceId, row.animeId))?.remoteId !== remoteId ? "link changed"
+        // Last, with nothing awaited after it.
+        : !sameSignIn() ? "account changed" : null;
+    if (reason) logger.info("tracking", `${key}: ${provider.name} ${reason} meanwhile, nothing sent`);
+    return reason === null;
+  };
   return withEntryLock(provider.id, remoteId, async () => {
     const current = await getLinkRow(provider.id, row.sourceId, row.animeId);
     if (current?.remoteId !== remoteId) return false;
@@ -244,18 +253,17 @@ async function pushState(provider: TrackerService, token: string, viewerId: numb
       logger.debug("tracking", `${key}: ${provider.name} ${remoteId} left as it is (${entry?.status ?? "not listed"}, ep ${entry?.progress ?? 0}; watched here ${watched})`);
       return false;
     }
-    if (!(await syncing(provider.id))) {
-      logger.debug("tracking", `${key}: ${provider.name} syncing turned off meanwhile, nothing sent`);
-      return false;
-    }
+    if (!(await stillWanted())) return false;
     if (favouriteNext !== null) {
       await provider.toggleFavourite?.(token, remoteId);
       await dropListCache(provider.id);
       logger.info("tracking", `${key} -> ${provider.name} ${remoteId} favourite ${favouriteNext ? "on" : "off"}`);
     }
     if (!change) return true;
+    if (favouriteNext !== null && !(await stillWanted())) return true;
     await provider.save(token, viewerId, remoteId, change);
-    await recordEntryWrite(provider.id, remoteId, change);
+    // The stored list is the signed-in account's: a write that ended under another one is not in it.
+    if (sameSignIn()) await recordEntryWrite(provider.id, remoteId, change);
     logger.info("tracking", `${key} -> ${provider.name} ${remoteId}${change.status ? ` ${change.status}` : ""}${change.progress != null ? ` ep ${change.progress}` : ""}`);
     return true;
   });
@@ -265,24 +273,48 @@ async function pushState(provider: TrackerService, token: string, viewerId: numb
 const queues = new Map<string, Promise<void>>();
 
 // A push that failed is kept and made again later (pendingSync.ts); `category` is what it was to send.
-function serialize(provider: TrackerService, sourceId: string, animeId: string, category: LibraryCategory | null, work: (token: string, viewerId: number) => Promise<void>): void {
+// It belongs to the account signed in when it was asked for (`owner`, when a retry says whose it is):
+// if another one signs in before it is written, it waits for its own to come back.
+function serialize(
+  provider: TrackerService,
+  sourceId: string,
+  animeId: string,
+  category: LibraryCategory | null,
+  work: (token: string, viewerId: number, sameSignIn: () => boolean) => Promise<void>,
+  { owner, leftFavourites = false }: { owner?: number; leftFavourites?: boolean } = {},
+): void {
   const key = `${sourceId}/${animeId}`;
   const queueKey = `${provider.id}:${key}`;
-  const next = (queues.get(queueKey) ?? Promise.resolve())
-    .then(async () => {
-      if (await syncing(provider.id)) await withToken(provider.id, provider, work);
-      await pushDone(provider.id, sourceId, animeId, category);
-    })
-    .catch(async (error: unknown) => {
+  const epoch = sessionEpoch(provider.id);
+  const signedIn = loadSession(provider.id).then((session) => (session.accessToken && session.user ? session.user.id : null));
+  const push = async () => {
+    const userId = await signedIn;
+    if (userId === null || (owner !== undefined && owner !== userId)) return;
+    let sameAccount = true;
+    const sameSignIn = () => sameAccount && epoch === sessionEpoch(provider.id);
+    try {
+      if (sameSignIn() && (await syncing(provider.id))) {
+        await withToken(provider.id, provider, async (token, viewerId) => {
+          sameAccount = viewerId === userId;
+          if (sameSignIn()) await work(token, viewerId, sameSignIn);
+        });
+      }
+      if (sameSignIn()) {
+        await pushDone(provider.id, userId, sourceId, animeId, category);
+        return;
+      }
+      logger.info("tracking", `${key}: ${provider.name} account changed, the push waits for its own`);
+    } catch (error) {
       // Signed out or refused: not a push to make again - the account asks to sign in instead.
-      if (error instanceof TrackerSignedOutError) {
-        await pushDone(provider.id, sourceId, animeId, category);
+      if (error instanceof TrackerSignedOutError && sameSignIn()) {
+        await pushDone(provider.id, userId, sourceId, animeId, category);
         return;
       }
       logger.warn("tracking", `${key} not synced to ${provider.name}, will try again: ${error instanceof Error ? error.message : String(error)}`);
-      await pushFailed(provider.id, sourceId, animeId, category);
-    })
-    .catch(() => undefined);
+    }
+    await pushFailed(provider.id, userId, sourceId, animeId, category, leftFavourites);
+  };
+  const next = (queues.get(queueKey) ?? Promise.resolve()).then(push).catch(() => undefined);
   queues.set(queueKey, next);
   void next.finally(() => {
     if (queues.get(queueKey) === next) queues.delete(queueKey);
@@ -290,23 +322,25 @@ function serialize(provider: TrackerService, sourceId: string, animeId: string, 
 }
 
 /** The library changed: a changed category goes as a status, with progress made before the link. */
-export function onLibraryChanged(provider: TrackerService, change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }): void {
+export function onLibraryChanged(provider: TrackerService, change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }, owner?: number): void {
   if (change.category === null || change.category === change.previous) return;
   const category = change.category;
-  serialize(provider, change.sourceId, change.animeId, category, async (token, viewerId) => {
+  serialize(provider, change.sourceId, change.animeId, category, async (token, viewerId, sameSignIn) => {
     const row = await ensureLink(provider, token, change.sourceId, change.animeId, change.anime);
     if (!row) return;
-    if (await pushState(provider, token, viewerId, row, category, change.previous)) emitTrackingChanged(provider.id);
-  });
+    // Leaving favourites may still be owed from a push that did not get through.
+    const previous = (await leavingFavourites(provider.id, viewerId, change.sourceId, change.animeId)) ? "favorite" : change.previous;
+    if (await pushState(provider, token, viewerId, row, sameSignIn, category, previous)) emitTrackingChanged(provider.id);
+  }, { owner, leftFavourites: change.previous === "favorite" });
 }
 
 /** An episode was just watched to the end. */
-export function onEpisodeWatched(provider: TrackerService, sourceId: string, animeId: string): void {
-  serialize(provider, sourceId, animeId, null, async (token, viewerId) => {
+export function onEpisodeWatched(provider: TrackerService, sourceId: string, animeId: string, owner?: number): void {
+  serialize(provider, sourceId, animeId, null, async (token, viewerId, sameSignIn) => {
     const row = await getLinkRow(provider.id, sourceId, animeId);
     if (!row || !(await tracksProgress(row))) return;
-    if (await pushState(provider, token, viewerId, row, null)) emitTrackingChanged(provider.id);
-  });
+    if (await pushState(provider, token, viewerId, row, sameSignIn, null)) emitTrackingChanged(provider.id);
+  }, { owner });
 }
 
 export function linkView(provider: TrackerService, row: LinkRow, media: TrackerMediaDetails, entry: TrackerEntry | null, favourite = false): TrackerLink {
@@ -356,6 +390,7 @@ export function search(provider: TrackerService, query: string): Promise<Tracker
 /** A link picked by hand (or removed: null). The title's state goes there right away, unless
  * syncing is off. */
 export function setLink(provider: TrackerService, sourceId: string, animeId: string, mediaId: number | null): Promise<TrackerLink | null> {
+  const epoch = sessionEpoch(provider.id);
   return guarded(provider, async (token, viewerId) => {
     if (mediaId == null) {
       await writeLinkRow({ tracker: provider.id, sourceId, animeId, remoteId: null, remoteTitle: null, linkedBy: "user", checkedAt: Date.now() });
@@ -369,7 +404,7 @@ export function setLink(provider: TrackerService, sourceId: string, animeId: str
     logger.info("tracking", `${sourceId}/${animeId}: linked by hand to ${provider.name} ${media.id} "${media.title}"`);
     const local = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
     // pushState checks that syncing is on.
-    await pushState(provider, token, viewerId, row, local ? (local.category as LibraryCategory) : null);
+    await pushState(provider, token, viewerId, row, () => epoch === sessionEpoch(provider.id), local ? (local.category as LibraryCategory) : null);
     emitTrackingChanged(provider.id);
     const current = await provider.entry(token, viewerId, media.id);
     return linkView(provider, row, current.media, current.entry, current.favourite);

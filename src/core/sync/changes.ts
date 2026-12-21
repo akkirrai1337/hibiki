@@ -146,7 +146,7 @@ function hashText(text: string | null): string {
 
 const versionOf = {
   library: (r: LibraryRow) => `L${SEP}${libraryKey(r)}${SEP}${r.updatedAt}${SEP}${r.category}`,
-  progress: (r: ProgressRow) => `P${SEP}${progressKey(r)}${SEP}${r.updatedAt}${SEP}${r.watched ? 1 : 0}${SEP}${hashText(r.thumbnailDataUrl)}`,
+  progress: (r: ProgressRow) => `P${SEP}${progressKey(r)}${SEP}${r.updatedAt}${SEP}${r.watched ? 1 : 0}${SEP}${hashText(r.thumbnailDataUrl)}${SEP}${progressRank(r).join(SEP)}`,
   ratings: (r: RatingRow) => `R${SEP}${libraryKey({ sourceId: r.sourceId, animeId: r.animeId })}${SEP}${r.ratedAt}${SEP}${r.rating}`,
   xp: (r: XpRow) => `X${SEP}${r.uid}`,
   activity: (r: ActivityRow) => `A${SEP}${r.date}${SEP}${r.deviceId}${SEP}${r.watchedMs}${SEP}${r.completedCount}`,
@@ -199,24 +199,43 @@ export class KnownVersions {
 
 // --- Merge decisions (pure) -------------------------------------------------------------------------
 
-/** The later of two versions by their own change time; the local one on a tie. */
-export function newer<T>(local: T | undefined, incoming: T, time: (row: T) => number): boolean {
-  return !local || time(incoming) > time(local);
+/** The later of two versions by their own change time. On a tie the greater `value` wins: which one
+ * hardly matters, but both devices have to pick the same, or they would stay different for good. */
+export function newer<T, V extends string | number>(local: T | undefined, incoming: T, time: (row: T) => number, value: (row: T) => V): boolean {
+  if (!local || time(incoming) !== time(local)) return !local || time(incoming) > time(local);
+  return value(incoming) > value(local);
+}
+
+/** What tells two saves of one episode at the same moment apart: the further position first. */
+function progressRank(row: ProgressRow): [number, number, number, string] {
+  return [row.positionMs, row.durationMs, row.episodeNumber, JSON.stringify([row.groupId ?? null, row.quality ?? null, row.translation ?? null, row.playerName ?? null, row.imported ?? false])];
+}
+
+function laterProgress(local: ProgressRow, incoming: ProgressRow): ProgressRow {
+  if (incoming.updatedAt !== local.updatedAt) return incoming.updatedAt > local.updatedAt ? incoming : local;
+  const mine = progressRank(local);
+  const theirs = progressRank(incoming);
+  const at = theirs.findIndex((value, i) => value !== mine[i]);
+  return at >= 0 && theirs[at] > mine[at] ? incoming : local;
 }
 
 /** Progress from two devices: the later save's position and choices, "watched" if either says so,
  * and a frame from whichever has one (the later one's if both). */
 export function mergeProgress(local: ProgressRow | undefined, incoming: ProgressRow): ProgressRow | null {
   if (!local) return incoming;
-  const later = incoming.updatedAt > local.updatedAt ? incoming : local;
+  const later = laterProgress(local, incoming);
+  const other = later === incoming ? local : incoming;
+  // Two frames of the same moment: the same one on both devices, as above.
+  const frames = [later.thumbnailDataUrl, other.thumbnailDataUrl].filter((frame): frame is string => frame != null);
+  const frame = (local.updatedAt === incoming.updatedAt ? frames.sort().at(-1) : frames[0]) ?? null;
   const merged: ProgressRow = {
     ...later,
     watched: local.watched || incoming.watched,
     // Absent from devices that predate it: they only have what was watched in the app.
     imported: later.imported ?? false,
-    thumbnailDataUrl: later.thumbnailDataUrl ?? (later === incoming ? local.thumbnailDataUrl : incoming.thumbnailDataUrl),
+    thumbnailDataUrl: frame,
   };
-  const same = merged.updatedAt === local.updatedAt && merged.watched === local.watched && merged.thumbnailDataUrl === local.thumbnailDataUrl;
+  const same = later === local && merged.watched === local.watched && merged.thumbnailDataUrl === local.thumbnailDataUrl;
   return same ? null : merged;
 }
 
@@ -320,11 +339,15 @@ export async function applyChanges(changes: ChangeSet): Promise<ApplyResult> {
   for (const row of changes.library) {
     const local = await db.select().from(library).where(and(eq(library.sourceId, row.sourceId), eq(library.animeId, row.animeId))).get();
     if (deletedAfter(await tombstoneAt("library", libraryKey(row)), row.updatedAt)) continue;
-    if (!newer(local, row, (r) => r.updatedAt)) continue;
+    if (!newer(local, row, (r) => r.updatedAt, (r) => r.category)) continue;
     await db.insert(library).values(row).onConflictDoUpdate({
       target: [library.sourceId, library.animeId],
       set: { category: row.category, animeJson: row.animeJson, addedAt: row.addedAt, updatedAt: row.updatedAt },
     }).run();
+    // A category changed under the same time looks to the trigger like a change made here, dated now.
+    if (local && local.updatedAt === row.updatedAt) {
+      await db.update(library).set({ updatedAt: row.updatedAt }).where(and(eq(library.sourceId, row.sourceId), eq(library.animeId, row.animeId))).run();
+    }
     changed++;
   }
 
@@ -344,7 +367,7 @@ export async function applyChanges(changes: ChangeSet): Promise<ApplyResult> {
   for (const row of changes.ratings) {
     const local = await db.select().from(titleRatings).where(and(eq(titleRatings.sourceId, row.sourceId), eq(titleRatings.animeId, row.animeId))).get();
     if (deletedAfter(await tombstoneAt("title_ratings", libraryKey(row)), row.ratedAt)) continue;
-    if (!newer(local, row, (r) => r.ratedAt)) continue;
+    if (!newer(local, row, (r) => r.ratedAt, (r) => r.rating)) continue;
     await db.insert(titleRatings).values(row).onConflictDoUpdate({
       target: [titleRatings.sourceId, titleRatings.animeId],
       set: { rating: row.rating, ratedAt: row.ratedAt },
@@ -405,7 +428,14 @@ export async function applyChanges(changes: ChangeSet): Promise<ApplyResult> {
     if (deleted) {
       await keepDeletionTime(tomb.tbl, tomb.key, tomb.deletedAt);
       changed++;
-    } else if ((await tombstoneAt(tomb.tbl, tomb.key)) === undefined) {
+      continue;
+    }
+    const known = await tombstoneAt(tomb.tbl, tomb.key);
+    if (known !== undefined && known < tomb.deletedAt) {
+      // Deleted again later: that is the time an old copy has to beat, and other devices must hear it.
+      await keepDeletionTime(tomb.tbl, tomb.key, tomb.deletedAt);
+      await bumpTombstone(tomb.tbl, tomb.key);
+    } else if (known === undefined) {
       // Nothing here to delete (never synced, or already gone): remember the deletion anyway, so a
       // stale copy arriving later from somewhere else is not resurrected.
       await db.insert(syncTombstones).values({ tbl: tomb.tbl, key: tomb.key, deletedAt: tomb.deletedAt }).run();

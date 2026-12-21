@@ -20,6 +20,7 @@ import { knownAnime } from "./liveSync";
 import { emitTrackingChanged, withToken } from "./oauth";
 import type { TrackerService } from "./provider";
 import { shikimoriNamesByMalIds } from "./providers/shikimori";
+import { sessionEpoch } from "./session";
 import { importedCategory } from "./rules";
 
 const getDb = () => getPlatform().db.get();
@@ -208,6 +209,8 @@ async function importCandidates(
   candidates: ImportCandidate[],
   linked: Map<number, string>,
   onProgress: (done: number, total: number) => void,
+  /** The list no longer is the signed-in account's: nothing more of it is brought in. */
+  abandoned: () => boolean = () => false,
 ): Promise<TrackerImportReport> {
   const report: TrackerImportReport = { added: 0, updated: 0, unmatched: [], failed: 0 };
   // A file may list a title twice; it is one import.
@@ -230,7 +233,7 @@ async function importCandidates(
   const worker = async () => {
     for (;;) {
       const current = wanted[next++];
-      if (!current) return;
+      if (!current || abandoned()) return;
       const label = current.label ?? current.names[0] ?? "";
       try {
         const known = current.knownId;
@@ -247,14 +250,15 @@ async function importCandidates(
           logger.info("tracking", `import: "${label}" is the same ${sourceId}/${found.animeId} as "${claimant}"; left out`);
         } else {
           const existing = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId))).get();
-          if (!existing) {
-            const anime = found.anime ?? (await knownAnime(sourceId, found.animeId, namesOf)) ?? (await runtime.getById(sourceId, found.animeId));
+          const anime = existing ? null : found.anime ?? (await knownAnime(sourceId, found.animeId, namesOf)) ?? (await runtime.getById(sourceId, found.animeId));
+          if (abandoned()) return;
+          if (anime) {
             await getDb()
               .insert(library)
               .values({ sourceId, animeId: found.animeId, category: current.category, addedAt: Date.now(), animeJson: JSON.stringify(current.malId && !anime.malId ? { ...anime, malId: current.malId } : anime) })
               .run();
             report.added++;
-          } else if (existing.category !== current.category) {
+          } else if (existing && existing.category !== current.category) {
             await getDb()
               .update(library)
               .set({ category: current.category })
@@ -288,7 +292,15 @@ export async function importTracker(
   sourceId: string,
   onProgress: (done: number, total: number) => void,
 ): Promise<TrackerImportReport> {
+  // The sign-in this import is for: a list that arrives, or a title found, after another one is not
+  // that account's to bring in.
+  const epoch = sessionEpoch(provider.id);
+  const abandoned = () => epoch !== sessionEpoch(provider.id);
+  const stopIfAbandoned = () => {
+    if (abandoned()) throw new Error("Tracker account changed");
+  };
   const items = await withToken(provider.id, provider, (token, viewerId) => provider.library(token, viewerId));
+  stopIfAbandoned();
   const fromAniList = provider.id === "anilist";
   const candidates: ImportCandidate[] = [];
   for (const item of items) {
@@ -309,7 +321,9 @@ export async function importTracker(
   logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} list entries, ${candidates.length} to bring in, ${linked.size} already linked here`);
   const startedAt = Date.now();
   const wanted = await prepareCandidates(sourceId, candidates, linked);
-  const report = await importCandidates(runtime, sourceId, wanted, linked, onProgress);
+  const report = await importCandidates(runtime, sourceId, wanted, linked, onProgress, abandoned);
+  if (abandoned()) logger.warn("tracking", `${provider.name} import into ${sourceId} stopped, the account changed: +${report.added} added, ~${report.updated} recategorised before that`);
+  stopIfAbandoned();
   logger.info("tracking", `${provider.name} import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
   // New links change what the title page says of the tracker.
   emitTrackingChanged(provider.id);

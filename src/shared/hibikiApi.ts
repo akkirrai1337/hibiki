@@ -301,10 +301,12 @@ export interface HibikiApi {
     discover?(): Promise<SyncCandidate[]>;
     /** Pair with a found computer using its code. Rejects with a message ending in the error code ("bad-code"...). */
     pair?(candidate: SyncCandidate, code: string, mode: SyncPairMode): Promise<SyncDevice>;
-    /** Sync now with the computers this device reaches out to. */
-    syncNow?(): Promise<void>;
+    /** Sync now with the computers this device reaches out to. Rejects when `deviceId` could not be
+     * synced with; without one, only when none could. */
+    syncNow?(deviceId?: string): Promise<void>;
   };
   updates: {
+    /** The newer release to offer, or null when there is none. Rejects when that could not be found out. */
     check(): Promise<AppUpdate | null>;
     downloadAndInstall(update: AppUpdate): Promise<void>;
     /** The running version's release notes from GitHub; null when it has no release. Rejects when GitHub can't be reached. */

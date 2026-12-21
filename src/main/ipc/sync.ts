@@ -14,7 +14,7 @@ export function registerSyncHandlers(): void {
   ipcMain.handle(IPC.syncPairingInfo, () => sync.pairingInfo!());
   ipcMain.handle(IPC.syncDiscover, () => sync.discover!());
   ipcMain.handle(IPC.syncPair, (_e, candidate: SyncCandidate, code: string, mode: SyncPairMode) => sync.pair!(candidate, code, mode));
-  ipcMain.handle(IPC.syncNow, () => sync.syncNow!());
+  ipcMain.handle(IPC.syncNow, (_e, deviceId?: string) => sync.syncNow!(deviceId));
   startSyncServer();
   // Computers this one reaches out to: at start and every few minutes (the phone does the same).
   const quietly = () => void sync.syncNow!().catch(() => undefined);

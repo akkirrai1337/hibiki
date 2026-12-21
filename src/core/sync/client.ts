@@ -220,22 +220,26 @@ async function syncWith(peer: PeerRow): Promise<void> {
   };
 
   try {
-    if (!address) throw new SyncError("unreachable");
-    await exchange(address);
-  } catch (error) {
-    if (!(error instanceof SyncError) || error.code !== "unreachable") throw error;
-    // The other device's address changed (a new one from the router), or it was never known: look again.
-    logger.debug("sync", `"${peer.name}" not at ${peer.lastAddress ?? "an unknown address"} (${errorText(error)}), looking for it`);
-    const found = await locate(peer.deviceId);
-    if (!found) throw error;
-    logger.info("sync", `"${peer.name}" found at a new address ${found.host}:${found.port}`);
-    address = { host: found.host, port: found.port };
-    await exchange(address);
+    try {
+      if (!address) throw new SyncError("unreachable");
+      await exchange(address);
+    } catch (error) {
+      if (!(error instanceof SyncError) || error.code !== "unreachable") throw error;
+      // The other device's address changed (a new one from the router), or it was never known: look again.
+      logger.debug("sync", `"${peer.name}" not at ${peer.lastAddress ?? "an unknown address"} (${errorText(error)}), looking for it`);
+      const found = await locate(peer.deviceId);
+      if (!found) throw error;
+      logger.info("sync", `"${peer.name}" found at a new address ${found.host}:${found.port}`);
+      address = { host: found.host, port: found.port };
+      await exchange(address);
+    }
+  } finally {
+    // Cut short or not, what did arrive is in the database: the screens show it.
+    if (changedHere > 0) notifySyncChanged("data");
   }
   // A run with nothing either way happens every few minutes: kept out of the way.
   const quiet = sentRows === 0 && receivedRows === 0;
   logger[quiet ? "debug" : "info"]("sync", `synced with "${peer.name}" in ${Date.now() - startedAt}ms: ${sentRows} row(s) sent, ${receivedRows} received, ${changedHere} changed here`);
-  if (changedHere > 0) notifySyncChanged("data");
   notifySyncChanged("devices");
 }
 
@@ -245,7 +249,13 @@ async function locate(deviceId: string): Promise<SyncCandidate | null> {
   return found.find((candidate) => candidate.deviceId === deviceId) ?? null;
 }
 
-let running: Promise<void> | null = null;
+/** What a run came to: how many computers it tried, and what stopped each one it could not sync with. */
+interface SyncOutcome {
+  tried: number;
+  failures: Map<string, unknown>;
+}
+
+let running: Promise<SyncOutcome> | null = null;
 let again = false;
 /** Peers last found unreachable: the warning is written when that starts, not on every attempt. */
 const unreachable = new Set<string>();
@@ -274,18 +284,31 @@ export async function forgetPeer(peerId: string): Promise<void> {
   })().catch((error) => logger.info("sync", `"${peer.name}" not told of the unpairing (${errorText(error)}); it learns on its next sync`));
 }
 
-/** Syncs with every paired computer. Concurrent calls share the run in progress (and one more after it). */
-export function syncNow(): Promise<void> {
+/**
+ * Syncs with every paired computer; one that fails does not stop the others. Fails when `peerId`, if
+ * given, could not be synced with - otherwise only when none could.
+ */
+export async function syncNow(peerId?: string): Promise<void> {
+  const { tried, failures } = await syncAll();
+  if (peerId !== undefined ? failures.has(peerId) : tried > 0 && failures.size === tried) {
+    throw failures.get(peerId ?? [...failures.keys()][0]);
+  }
+}
+
+/** Concurrent calls share the run in progress (and one more after it). */
+function syncAll(): Promise<SyncOutcome> {
   if (running) {
     again = true;
     return running;
   }
   running = (async () => {
+    let outcome: SyncOutcome;
     try {
       do {
         again = false;
         // Only the ones this device reaches out to: the others sync with it themselves.
         const peers = (await listPeers()).filter((peer) => peer.connects);
+        outcome = { tried: peers.length, failures: new Map() };
         for (const peer of peers) {
           try {
             await syncWith(peer);
@@ -308,10 +331,11 @@ export function syncNow(): Promise<void> {
             } else {
               logger.debug("sync", `"${peer.name}": still not reachable`);
             }
-            if (peers.length === 1) throw error;
+            outcome.failures.set(peer.deviceId, error);
           }
         }
       } while (again);
+      return outcome;
     } finally {
       running = null;
     }

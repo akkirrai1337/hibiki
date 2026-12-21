@@ -28,17 +28,17 @@ async function retry(item: PendingPush): Promise<void> {
   const local = await getPlatform().db.get().select().from(library).where(and(eq(library.sourceId, item.sourceId), eq(library.animeId, item.animeId))).get();
   let category = item.category;
   if (category !== null && local?.category !== category) {
-    await pushDone(item.tracker, item.sourceId, item.animeId, category);
+    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, category);
     category = null;
   }
   const change = { sourceId: item.sourceId, animeId: item.animeId, anime: null, previous: null, category };
   const provider = SERVICES.find((candidate) => candidate.id === item.tracker);
   if (!provider?.configured()) {
-    await pushDone(item.tracker, item.sourceId, item.animeId, item.category);
+    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, item.category);
     return;
   }
-  if (category) live.onLibraryChanged(provider, change);
-  else live.onEpisodeWatched(provider, item.sourceId, item.animeId);
+  if (category) live.onLibraryChanged(provider, change, item.userId);
+  else live.onEpisodeWatched(provider, item.sourceId, item.animeId, item.userId);
 }
 
 /** Once per app run, from the host's tracking API. */

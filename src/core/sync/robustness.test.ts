@@ -661,6 +661,69 @@ describe("a line that breaks", () => {
   });
 });
 
+describe("two devices that disagree", () => {
+  it("come to the same data when both changed it at the same moment", async () => {
+    const row = (category: string) => libRow("t", category, 1000);
+    await phone.insert(library).values(row("planned")).run();
+    await pc.insert(library).values(row("watching")).run();
+    await phone.insert(titleRatings).values({ sourceId: "s", animeId: "t", rating: 2, ratedAt: 1000 }).run();
+    await pc.insert(titleRatings).values({ sourceId: "s", animeId: "t", rating: 1, ratedAt: 1000 }).run();
+    await phone.insert(watchProgress).values({ ...progressRow("t", "e", 1000, 1000, true), thumbnailDataUrl: "a" }).run();
+    await pc.insert(watchProgress).values({ ...progressRow("t", "e", 2000, 1000), thumbnailDataUrl: "b" }).run();
+    // Through the real exchange, which leaves out what the other device has just sent.
+    const net = await paired();
+    net.asPhone();
+    await syncNow();
+    const here = await snapshot(phone);
+    expect(here).toEqual(await snapshot(pc));
+    expect(here).toMatchObject({ library: ["s/t:watching@1000"], progress: ["t/e:2000w@1000"], ratings: ["t:2@1000"] });
+  });
+
+  it("do not bring back a title from a copy older than its last deletion", async () => {
+    on(phone);
+    const deletion = (deletedAt: number) => applyChanges({ ...emptyChanges(), tombstones: [{ tbl: "library", key: `s${SEP}t`, deletedAt }] });
+    await deletion(1000);
+    const before = await currentSeq();
+    await deletion(3000);
+    // The later time travels on to other devices; the same one again does not.
+    expect((await collectChanges(before)).tombstones).toMatchObject([{ deletedAt: 3000 }]);
+    const after = await currentSeq();
+    await deletion(3000);
+    await deletion(2000);
+    expect(await currentSeq()).toBe(after);
+    await applyChanges({ ...emptyChanges(), library: [libRow("t", "watching", 2000)] });
+    expect(await libraryIds(phone)).toEqual([]);
+  });
+});
+
+describe("what a sync says of itself", () => {
+  it("shows what arrived even when it is cut short", async () => {
+    const net = await paired();
+    for (let i = 0; i < 405; i++) await pc.insert(library).values(libRow(`t${i}`)).run();
+    net.events.length = 0;
+    net.state.budget = 1;
+    net.asPhone();
+    await expect(syncNow()).rejects.toThrow();
+    expect(await libraryIds(phone)).toHaveLength(400);
+    expect(net.events).toContain("data");
+  });
+
+  it("fails when no computer is reached, or not the one asked for", async () => {
+    await paired();
+    const second = await pairWith(connect(await openDevice(), phone));
+    second.asPhone();
+    const [one, two] = await listPeers();
+    second.state.reachable = false;
+    await expect(syncNow()).rejects.toMatchObject({ code: "unreachable" });
+    await expect(syncNow(one.deviceId)).rejects.toMatchObject({ code: "unreachable" });
+    // Back again, but only the second is there to answer.
+    second.state.reachable = true;
+    await expect(syncNow()).resolves.toBeUndefined();
+    const answers = await Promise.allSettled([one, two].map((peer) => syncNow(peer.deviceId)));
+    expect(answers.map((answer) => answer.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
 describe("a lot of data at once", () => {
   it("brings every table across when several overflow a batch together", async () => {
     await paired();

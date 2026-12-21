@@ -100,7 +100,7 @@ function DeviceRow({ device }: { device: SyncDevice }) {
   const queryClient = useQueryClient();
   const relative = useRelativeTime();
   const [confirming, setConfirming] = useState(false);
-  const sync = useMutation({ mutationFn: () => hibiki.sync.syncNow!() });
+  const sync = useMutation({ mutationFn: () => hibiki.sync.syncNow!(device.deviceId) });
   const remove = useMutation({
     mutationFn: () => hibiki.sync.remove(device.deviceId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
