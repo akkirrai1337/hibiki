@@ -179,9 +179,11 @@ export function clampToDuration(seconds: number, duration: number): number {
 /**
  * What a load timeout means once it fires. "wait" - bytes arrived in the window, the stream is slow,
  * not dead (seen on mobile data: a slowly downloading stream was switched away from as if it had hung);
- * "healthy" - a startup that outlived the timer but can already play; "fail" - nothing at all came.
+ * "healthy" - a startup that outlived the timer but can already play; "fail" - nothing at all came,
+ * or `starved`: something kept coming, but for so long that none of it became playable.
  */
-export function stallVerdict(stage: "startup" | "buffering", bytesArrived: boolean, canPlay: boolean): "wait" | "healthy" | "fail" {
+export function stallVerdict(stage: "startup" | "buffering", bytesArrived: boolean, canPlay: boolean, starved = false): "wait" | "healthy" | "fail" {
+  if (starved) return "fail";
   if (bytesArrived) return "wait";
   if (stage === "startup" && canPlay) return "healthy";
   return "fail";

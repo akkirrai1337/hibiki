@@ -1034,6 +1034,8 @@
     "badFileHint": "Paketnya tidak cocok dengan aplikasi ({{code}}). Halaman rilis menyediakan file untuk dipasang manual.",
     "openRelease": "Halaman rilis",
     "settingsVersion": "hibiki {{version}}",
+    "settingsChecking": "Memeriksa pembaruan…",
+    "settingsCheckFailed": "Gagal memeriksa pembaruan",
     "settingsLatest": "Sudah versi terbaru",
     "settingsAvailable": "Versi {{version}} tersedia",
     "installNow": "Pasang"

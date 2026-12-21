@@ -103,6 +103,18 @@ async function pushRating(
 }
 
 /** The ratings, library and watch-progress parts of `window.hibiki`. */
+const saves = new Map<string, Promise<void>>();
+
+function oneSaveAtATime({ sourceId, titleId, episodeId }: WatchProgress, save: () => Promise<void>): Promise<void> {
+  const key = JSON.stringify([sourceId, titleId, episodeId]);
+  const run = (saves.get(key) ?? Promise.resolve()).catch(() => undefined).then(save);
+  saves.set(key, run);
+  void run.catch(() => undefined).finally(() => {
+    if (saves.get(key) === run) saves.delete(key);
+  });
+  return run;
+}
+
 export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "ratings" | "library" | "progress"> {
   return {
     ratings: {
@@ -217,10 +229,10 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
         return row ?? null;
       },
 
-      // With better-sqlite3 every awaited statement below runs to completion before control returns,
-      // so the read of `previous` and the writes that depend on it cannot interleave with another save.
-      // An asynchronous driver loses that for free and needs a transaction here.
-      async upsert(incoming: WatchProgress): Promise<void> {
+      // One save of an episode at a time: the read of `previous` and the writes that depend on it must
+      // not interleave with another save, or on Android's asynchronous driver two of them both see the
+      // episode unwatched and count it twice.
+      upsert: (incoming: WatchProgress): Promise<void> => oneSaveAtATime(incoming, async () => {
         // Split off before the row is written: it describes this save, not the episode, and there is
         // no column for it.
         const { watchedDeltaMs: measuredWatchedMs, ...progress } = incoming;
@@ -291,7 +303,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
             .run();
         }
         requestSync();
-      },
+      }),
 
       async listHistory(limit) {
         return getDb()

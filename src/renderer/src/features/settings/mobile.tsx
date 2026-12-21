@@ -5,7 +5,7 @@ import { ChevronRight, Radio, User, type LucideIcon } from "lucide-react";
 import appIcon from "@/assets/app-icon.svg";
 import { cn } from "@/lib/cn";
 import { motion } from "motion/react";
-import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
+import { useUpdateFlow, useUpdateStatus } from "@/lib/appUpdate";
 import { useSourceUpdateCount } from "@/lib/sourceUpdates";
 import { useAppVersion } from "./AboutSection";
 import { useMobileTabs } from "@/lib/mobileTabs";
@@ -59,7 +59,7 @@ export function MobileSettingsList<Id extends SettingsCategoryId>({ categories, 
 /** Opens "About"; says the version right here, and in green that a newer one is out. */
 function MobileAboutRow({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
-  const update = useAppUpdate();
+  const { update, text } = useUpdateStatus();
   const downloading = useUpdateFlow((s) => s.phase.kind === "downloading");
   const version = useAppVersion();
   return (
@@ -68,9 +68,7 @@ function MobileAboutRow({ onOpen }: { onOpen: () => void }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium text-text">{t("settings.about.title")}</span>
         <span className={cn("block truncate text-[12.5px]", update ? "text-emerald-400" : "text-muted")}>
-          {update
-            ? t("update.settingsAvailable", { version: update.version })
-            : version ? `${t("update.settingsVersion", { version })} · ${t("update.settingsLatest")}` : "hibiki"}
+          {update ? text : version ? `${t("update.settingsVersion", { version })} · ${text}` : "hibiki"}
         </span>
       </span>
       {downloading && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />}

@@ -1076,6 +1076,8 @@
     "badFileHint": "Його пакет не підходить до застосунку ({{code}}). Файл для ручного встановлення — на сторінці релізу.",
     "openRelease": "Сторінка релізу",
     "settingsVersion": "hibiki {{version}}",
+    "settingsChecking": "Перевіряємо оновлення…",
+    "settingsCheckFailed": "Не вдалося перевірити оновлення",
     "settingsLatest": "Остання версія",
     "settingsAvailable": "Доступна версія {{version}}",
     "installNow": "Встановити"

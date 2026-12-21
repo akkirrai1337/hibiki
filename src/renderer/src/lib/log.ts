@@ -39,9 +39,14 @@ export const log = {
   error: (scope: string, ...parts: unknown[]) => { console.error(`[${scope}]`, ...parts); send("error", scope, format(parts)); },
 };
 
+let errorLoggingInstalled = false;
+
 /** Installed once from the app root: an uncaught renderer error or rejected promise is otherwise
  * invisible in an exported log, which makes a white-screen report unanswerable. */
 export function installGlobalErrorLogging(): void {
+  // The root may mount more than once (StrictMode does it on purpose): one error is one line.
+  if (errorLoggingInstalled) return;
+  errorLoggingInstalled = true;
   window.addEventListener("error", (event) => {
     log.error("window", event.message, event.filename ? `${event.filename}:${event.lineno}` : "");
   });

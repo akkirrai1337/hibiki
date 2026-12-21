@@ -71,7 +71,8 @@ export async function releaseNotes(): Promise<ReleaseNotes | null> {
   return found && { version: found.version, releaseUrl: found.release.html_url, notes: found.release.body ?? "" };
 }
 
-/** The release this build should be offered, or null - also when GitHub could not be reached. */
+/** The release this build should be offered, or null when it is the latest. Throws when that could not
+ * be found out, so the UI does not call a version it knows nothing about the latest. */
 export async function checkForUpdate(): Promise<AppUpdate | null> {
   const platform = getPlatform();
   const current = platform.app.version();
@@ -80,12 +81,12 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
   try {
     const response = await platform.http.request({ purpose: "updates", url: RELEASES_URL, headers, timeoutMs: CHECK_TIMEOUT_MS });
     if (response.status < 200 || response.status >= 300) {
-      logger.warn("update", `GitHub returned HTTP ${response.status} listing releases`);
-      return null;
+      throw new Error(`GitHub returned HTTP ${response.status} listing releases`);
     }
     const candidates = newerReleases(JSON.parse(response.body) as GitHubRelease[], current).slice(0, MAX_CANDIDATES);
     // Highest first, and the first one with a build for this platform wins: a newer release that
     // doesn't carry it yet (say, macOS finishing later than Windows) doesn't hide the older one that does.
+    let unread: string | null = null;
     for (const candidate of candidates) {
       const asset = manifestAssetOf(candidate.release);
       if (!asset) {
@@ -102,13 +103,13 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
           timeoutMs: CHECK_TIMEOUT_MS,
         });
         if (manifestResponse.status < 200 || manifestResponse.status >= 300) {
-          logger.warn("update", `manifest of ${candidate.version}: HTTP ${manifestResponse.status}`);
-          continue;
+          throw new Error(`HTTP ${manifestResponse.status}`);
         }
         const manifest = parseManifest(JSON.parse(manifestResponse.body));
         built = manifest ? buildUpdate(candidate, manifest, key) : null;
       } catch (error) {
         logger.warn("update", `manifest of ${candidate.version} unusable: ${error instanceof Error ? error.message : String(error)}`);
+        unread ??= candidate.version;
         continue;
       }
       if (!built) {
@@ -121,11 +122,13 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
       logger.info("update", `update available: ${current} -> ${update.version} (${update.fileName}, ${update.sizeBytes} bytes, ${update.kind})`);
       return update;
     }
+    // A newer release is there, but what it holds is not known.
+    if (unread) throw new Error(`could not read what ${unread} offers`);
     logger.info("update", `no update available (running ${current}, ${key})`);
     return null;
   } catch (error) {
     logger.warn("update", `could not check for updates: ${error instanceof Error ? error.message : String(error)}`);
-    return null;
+    throw error;
   }
 }
 

@@ -41,8 +41,17 @@ export function setLogLevel(level: LogLevel): void {
   minLevel = level;
 }
 
-export function log(level: LogLevel, scope: string, message: string): void {
+// Parameters of a link that open it to whoever holds it (a signed video link, a session): an exported
+// log is passed on. The rest of a query stays - it is what tells one request from another.
+const SECRET_PARAMS = /([?&#;](?:[\w.-]*(?:token|signature|sign|secret|auth|password|hash|session|expires?)|sig|key|api_?key|access_?key|code|md5|policy|key-pair-id)=)[^&#\s"'<>)]+/gi;
+
+export function withoutSecrets(message: string): string {
+  return message.includes("=") ? message.replace(SECRET_PARAMS, "$1***") : message;
+}
+
+export function log(level: LogLevel, scope: string, text: string): void {
   if (LEVEL_ORDER[level] < LEVEL_ORDER[minLevel]) return;
+  const message = withoutSecrets(text);
   const entry: LogEntry = { time: Date.now(), level, scope, message };
   entries.push(entry);
   if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);

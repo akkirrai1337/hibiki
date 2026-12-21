@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bug, ExternalLink, Scale, Sparkles } from "lucide-react";
 import appIcon from "@/assets/app-icon.svg";
 import { ReleaseNotes } from "@/components/ReleaseNotes";
-import { useAppUpdate, useUpdateFlow } from "@/lib/appUpdate";
+import { useUpdateFlow, useUpdateStatus } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { CARD, SettingsGroup, SettingsSection } from "./primitives";
@@ -37,7 +37,7 @@ export function AboutSection() {
 function VersionCard() {
   const { t } = useTranslation();
   const version = useAppVersion();
-  const update = useAppUpdate();
+  const { update, text, failed, retry } = useUpdateStatus();
   const openSheet = useUpdateFlow((s) => s.openSheet);
   return (
     <div className={cn(CARD, "flex items-center gap-4 px-5 py-4 mobile:px-4")}>
@@ -46,9 +46,14 @@ function VersionCard() {
         <p className="text-lg font-bold leading-tight tracking-[-.02em] text-text">hibiki</p>
         {version && <p className="mt-0.5 select-text text-sm tabular-nums text-muted">{t("settings.about.version", { version })}</p>}
         <p className={cn("mt-0.5 text-xs", update ? "text-emerald-600 dark:text-emerald-400" : "text-muted")}>
-          {update ? t("update.settingsAvailable", { version: update.version }) : t("update.settingsLatest")}
+          {text}
         </p>
       </div>
+      {failed && (
+        <button type="button" onClick={retry} className="shrink-0 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] mobile:rounded-full mobile:px-4 mobile:py-2">
+          {t("update.retry")}
+        </button>
+      )}
       {update && (
         <button type="button" onClick={openSheet} className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-400 mobile:rounded-full mobile:px-4 mobile:py-2">
           {t("update.button")}

@@ -188,13 +188,13 @@ describe("checkForUpdate", () => {
     expect((await checkForUpdate())?.version).toBe("3.0.5");
   });
 
-  it("answers null rather than throwing when GitHub fails or sends nonsense", async () => {
+  it("does not pass for the latest version when GitHub fails or sends nonsense", async () => {
     respond = () => ({ status: 403, body: "" });
-    expect(await checkForUpdate()).toBeNull();
+    await expect(checkForUpdate()).rejects.toThrow("403");
     respond = () => ({ status: 200, body: "<html>" });
-    expect(await checkForUpdate()).toBeNull();
+    await expect(checkForUpdate()).rejects.toThrow();
     serve([releaseOf("v3.1.0", [apkAsset, manifestAsset])], "<html>");
-    expect(await checkForUpdate()).toBeNull();
+    await expect(checkForUpdate()).rejects.toThrow("3.1.0");
   });
 });
 

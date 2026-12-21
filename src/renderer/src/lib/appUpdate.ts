@@ -1,6 +1,7 @@
 // The phone's update flow, kept outside any component: a download outlives the sheet that started it
 // (the sheet can be pulled away, the settings row reopens it on the same progress), and the sheet,
 // the settings row and the launch prompt all read one answer.
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import type { AppUpdate } from "@shared/types";
@@ -92,14 +93,29 @@ export const useUpdateFlow = create<UpdateFlowState>((set, get) => ({
   },
 }));
 
-/** Once per launch, never refetched: GitHub's unauthenticated API allows 60 requests an hour. */
-export function useAppUpdate(): AppUpdate | null {
-  const query = useQuery({
+/** Once per launch, refetched only by hand: GitHub's unauthenticated API allows 60 requests an hour. */
+function useUpdateQuery() {
+  return useQuery({
     queryKey: ["appUpdate"],
     queryFn: () => hibiki.updates.check(),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     retry: false,
   });
-  return query.data ?? null;
+}
+
+export function useAppUpdate(): AppUpdate | null {
+  return useUpdateQuery().data ?? null;
+}
+
+/** The update, and the line the settings say about it: "latest" only once GitHub has said so. */
+export function useUpdateStatus(): { update: AppUpdate | null; text: string; failed: boolean; retry: () => void } {
+  const { t } = useTranslation();
+  const { data, isError, isFetching, refetch } = useUpdateQuery();
+  const update = data ?? null;
+  const failed = isError && !isFetching;
+  const text = update ? t("update.settingsAvailable", { version: update.version })
+    : isFetching ? t("update.settingsChecking")
+      : failed ? t("update.settingsCheckFailed") : t("update.settingsLatest");
+  return { update, text, failed, retry: () => void refetch() };
 }

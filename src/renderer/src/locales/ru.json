@@ -1076,6 +1076,8 @@
     "badFileHint": "Его пакет не подходит к приложению ({{code}}). Файл для ручной установки — на странице релиза.",
     "openRelease": "Страница релиза",
     "settingsVersion": "hibiki {{version}}",
+    "settingsChecking": "Проверяем обновления…",
+    "settingsCheckFailed": "Не удалось проверить обновления",
     "settingsLatest": "Последняя версия",
     "settingsAvailable": "Доступна версия {{version}}",
     "installNow": "Установить"

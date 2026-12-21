@@ -1048,6 +1048,8 @@
     "badFileHint": "Its package doesn't match the app ({{code}}). The release page has the file to install by hand.",
     "openRelease": "Release page",
     "settingsVersion": "hibiki {{version}}",
+    "settingsChecking": "Checking for updates…",
+    "settingsCheckFailed": "Couldn't check for updates",
     "settingsLatest": "Up to date",
     "settingsAvailable": "Version {{version}} is available",
     "installNow": "Install"

@@ -18,7 +18,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   "video/mp4": "mp4",
 };
 
-async function clearExisting(): Promise<void> {
+async function clearExisting(except?: string): Promise<void> {
   const { files, paths } = getPlatform();
   let entries: string[];
   try {
@@ -27,7 +27,7 @@ async function clearExisting(): Promise<void> {
     return;
   }
   // "banner." is how older versions named it, "banner-<time>." how they are named now.
-  await Promise.all(entries.filter((name) => name.startsWith("banner.") || name.startsWith("banner-")).map((name) => files.remove(files.join(paths.profile, name))));
+  await Promise.all(entries.filter((name) => name !== except && (name.startsWith("banner.") || name.startsWith("banner-"))).map((name) => files.remove(files.join(paths.profile, name))));
 }
 
 /** The profile-banner part of `window.hibiki`. */
@@ -38,11 +38,18 @@ export function createProfileApi(): HibikiApi["profile"] {
       if (!extension) throw new Error(`Unsupported banner type: ${mimeType}`);
       const { files, paths } = getPlatform();
       await files.mkdir(paths.profile);
-      await clearExisting();
       // A new name every time: the same name for a new picture left the persisted filename (and so
       // the page) unchanged, and the image cached under its old URL - replacing a banner did nothing.
       const filename = `banner-${Date.now()}.${extension}`;
-      await files.writeBytes(files.join(paths.profile, filename), new Uint8Array(bytes));
+      const target = files.join(paths.profile, filename);
+      try {
+        await files.writeBytes(target, new Uint8Array(bytes));
+      } catch (error) {
+        // Half a file, if anything; the banner there was stays.
+        await files.remove(target).catch(() => undefined);
+        throw error;
+      }
+      await clearExisting(filename).catch(() => undefined);
       return filename;
     },
 

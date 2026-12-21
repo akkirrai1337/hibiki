@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowDownToLine, Search, Settings, X } from "lucide-react";
 import appIcon from "@/assets/app-icon.svg";
-import { useAppUpdate } from "@/lib/appUpdate";
+import { useUpdateStatus } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
@@ -261,9 +261,8 @@ function SearchResults({ query, categories, onPick }: { query: string; categorie
 
 /** The rail's foot: the app, its version and whether an update waits; opens "About". */
 function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void }) {
-  const { t } = useTranslation();
   const version = useAppVersion();
-  const update = useAppUpdate();
+  const { update, text } = useUpdateStatus();
   const platform = platformName();
   return (
     <div className="shrink-0 border-t border-border p-2">
@@ -278,7 +277,7 @@ function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void
             hibiki <span className="font-medium tabular-nums text-muted">{version ?? ""}</span>
           </span>
           <span className={cn("block truncate text-xs", update ? "text-emerald-400" : "text-muted")}>
-            {update ? t("update.settingsAvailable", { version: update.version }) : [t("update.settingsLatest"), platform].filter(Boolean).join(" · ")}
+            {update ? text : [text, platform].filter(Boolean).join(" · ")}
           </span>
         </span>
         {update && <ArrowDownToLine className="h-4 w-4 shrink-0 text-emerald-400" strokeWidth={2} />}

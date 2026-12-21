@@ -60,6 +60,31 @@ describe("usePlaybackRecovery: the load timeout", () => {
     expect(setPlaybackError).toHaveBeenCalledWith("common.playbackTimeout");
   });
 
+  it("gives up on a stream that trickles for a minute with nothing more to play, in mid-episode too", () => {
+    const onFailure = vi.fn(() => true);
+    const { result, video } = setup(onFailure);
+    vi.spyOn(video, "paused", "get").mockReturnValue(false);
+    let bytes = 0;
+    result.current.loadActivityRef.current = { bytes: () => (bytes += 1024) } as never;
+    act(() => result.current.armPlaybackTimeout("buffering"));
+    act(() => { vi.advanceTimersByTime(TIMEOUT_MS * 4 - 1); });
+    expect(onFailure).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onFailure).toHaveBeenCalledWith(link, "playback starved");
+  });
+
+  it("goes on waiting for a slow stream whose buffer still grows", () => {
+    const onFailure = vi.fn(() => true);
+    const { result, video } = setup(onFailure);
+    vi.spyOn(video, "paused", "get").mockReturnValue(false);
+    let bytes = 0;
+    result.current.loadActivityRef.current = { bytes: () => (bytes += 1024) } as never;
+    Object.defineProperty(video, "buffered", { get: () => ({ length: 1, end: () => Date.now() / 60_000 }) });
+    act(() => result.current.armPlaybackTimeout("buffering"));
+    act(() => { vi.advanceTimersByTime(TIMEOUT_MS * 10); });
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
   it("moves a stalled startup on to the parent's fallback instead of failing", () => {
     const onFailure = vi.fn(() => true);
     const { result, setPlaybackError, setSwitchingSource, pause, refs } = setup(onFailure);

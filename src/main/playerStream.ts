@@ -24,6 +24,15 @@ type CachedResolution = { url: string; expiresAt: number };
 const resolvedUrls = new Map<string, CachedResolution>();
 const resolvingUrls = new Map<string, Promise<string>>();
 
+/** What the log says of a stream's link: its server only, as the whole link may play for anyone. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "?";
+  }
+}
+
 function resolutionKey(url: string, headers?: Record<string, string> | null): string {
   const normalized = Object.entries(headers ?? {})
     .map(([name, value]) => [name.toLowerCase(), value] as const)
@@ -74,17 +83,17 @@ async function resolveFinalStreamUrlUncached(url: string, headers?: Record<strin
       void response.body?.cancel();
 
       if (response.status < 300 || response.status >= 400) {
-        if (current !== url) logger.info("player", `stream URL resolved through ${hop} redirect(s) to ${current}`);
+        if (current !== url) logger.info("player", `stream URL resolved through ${hop} redirect(s) to ${hostOf(current)}`);
         return current;
       }
       const location = response.headers.get("location");
       if (!location) return current;
       current = new URL(location, current).toString();
     }
-    logger.warn("player", `stream URL still redirecting after ${MAX_REDIRECT_HOPS} hops: ${url}`);
+    logger.warn("player", `stream URL still redirecting after ${MAX_REDIRECT_HOPS} hops, from ${hostOf(url)}`);
     return current;
   } catch (error) {
-    logger.warn("player", `could not pre-resolve stream URL ${url}: ${error instanceof Error ? error.message : String(error)}`);
+    logger.warn("player", `could not pre-resolve stream URL at ${hostOf(url)}: ${error instanceof Error ? error.message : String(error)}`);
     // The original URL, not the partially-walked one: a chain that failed midway is not evidence
     // that the hop before it is a better address than the one the resolver actually gave us.
     return url;

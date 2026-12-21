@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { watchProgress } from "../db/schema";
+import { dailyActivity, watchProgress } from "../db/schema";
 import { on, openDevice } from "../sync/syncDevices.testkit";
 import { createLibraryApi } from "./library";
 
@@ -66,4 +66,15 @@ it("keeps an episode's known number when it is saved without one", async () => {
   await progress.upsert(save);
   await progress.upsert({ ...save, episodeNumber: 0, positionMs: 50, updatedAt: 2 });
   expect(await db.select().from(watchProgress).get()).toMatchObject({ episodeNumber: 7, positionMs: 50 });
+});
+
+it("counts an episode finished twice at the same moment once", async () => {
+  const db = on(await openDevice(async () => { await Promise.resolve(); }));
+  const { progress } = createLibraryApi({
+    list: () => [], getAccount: async () => null, isLibrarySyncEnabled: async () => false,
+    listLibrary: async () => [], syncLibraryEntry: async () => {},
+  });
+  const save = { sourceId: "s", titleId: "a", episodeId: "e", episodeNumber: 1, groupId: "g", positionMs: 99, durationMs: 100, watched: true, updatedAt: 1, watchedDeltaMs: 0 };
+  await Promise.all([progress.upsert(save), progress.upsert(save)]);
+  expect((await db.select().from(dailyActivity).all()).map((row) => row.completedCount)).toEqual([1]);
 });

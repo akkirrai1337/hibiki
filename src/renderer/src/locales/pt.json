@@ -1062,6 +1062,8 @@
     "badFileHint": "O pacote dela não corresponde ao app ({{code}}). Na página da versão está o arquivo para instalar manualmente.",
     "openRelease": "Página da versão",
     "settingsVersion": "hibiki {{version}}",
+    "settingsChecking": "Procurando atualizações…",
+    "settingsCheckFailed": "Não foi possível verificar atualizações",
     "settingsLatest": "Atualizado",
     "settingsAvailable": "A versão {{version}} está disponível",
     "installNow": "Instalar"

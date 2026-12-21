@@ -9,7 +9,15 @@ import { stallVerdict } from "../streamPolicy";
 import type { PendingSourceSwitch, PlaybackTrace } from "../types";
 
 const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
-// What a CDN answers a request whose signed URL has expired.
+// A stream that trickles is waited for this many windows in a row without one more second to play - a
+// minute, several times what a segment lasts - before it counts as dead.
+const MAX_WINDOWS_WITHOUT_BUFFER = 4;
+
+/** How far the element could play, in seconds. */
+function bufferedUntil(video: HTMLVideoElement | null): number {
+  const ranges = video?.buffered;
+  return ranges?.length ? ranges.end(ranges.length - 1) : 0;
+}
 
 export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, playbackTraceRef, pendingSourceSwitchRef, frozenDisplayRef, setPlaybackError, setBuffering, setSwitchingSource }: {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -31,23 +39,29 @@ export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, pla
   const timeoutFallbackRef = useRef<((failedLink: PlayerLink, reason: string) => boolean) | null>(null);
   // Bytes the current stream has received, for telling a slow stream from a dead one below.
   const loadActivityRef = useRef<LoadActivity | null>(null);
-  const armPlaybackTimeout = useCallback((stage: "startup" | "buffering") => {
+  // `starvedWindows`: windows already waited through with bytes coming and nothing more to play.
+  const arm = useCallback((stage: "startup" | "buffering", starvedWindows: number) => {
     if (playbackTimeoutRef.current !== null) clearTimeout(playbackTimeoutRef.current);
     const activity = loadActivityRef.current;
     const bytesAtArm = activity?.bytes() ?? 0;
+    const bufferedAtArm = bufferedUntil(videoRef.current);
     playbackTimeoutRef.current = window.setTimeout(() => {
       playbackTimeoutRef.current = null;
       const video = videoRef.current;
       // Seen on mobile data: a stream still downloading, only slowly, was switched away from as if
       // it had hung - and the next quality/player then started from nothing on the same slow link.
       // Anything at all arriving in the last window means the stream is alive; keep waiting. Only
-      // a window with not a single byte counts as the stream having given nothing.
+      // a window with not a single byte counts as the stream having given nothing - or a minute of
+      // bytes that never add up to a piece that plays. Paused by the person, nothing is missing.
       const bytesArrived = !!activity && activity === loadActivityRef.current && activity.bytes() > bytesAtArm;
-      const verdict = stallVerdict(stage, bytesArrived, !!video && (!video.paused || video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA));
+      const canPlayNow = !!video && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+      const idle = bufferedUntil(video) > bufferedAtArm || canPlayNow || (stage === "buffering" && !!video?.paused) ? 0 : starvedWindows + 1;
+      const starved = bytesArrived && idle >= MAX_WINDOWS_WITHOUT_BUFFER;
+      const verdict = stallVerdict(stage, bytesArrived, !!video && (!video.paused || canPlayNow), starved);
       if (verdict === "wait") {
         const received = Math.round((activity!.bytes() - bytesAtArm) / 1024);
         playbackTraceRef.current?.write(`still loading slowly (${received} KB in the last ${PLAYBACK_LOAD_TIMEOUT_MS / 1000}s); waiting instead of a ${stage} timeout`);
-        armPlaybackTimeout(stage);
+        arm(stage, idle);
         return;
       }
       // Network startup can outlive the timeout even after the browser has enough data to play.
@@ -65,7 +79,7 @@ export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, pla
       // the request failing only half a minute later). Move on to the next quality / player the
       // same way an error does, and only say it failed when there is nothing left to try.
       const stalled = timeoutLinkRef.current;
-      if (stage === "startup" && stalled && timeoutFallbackRef.current?.(stalled, "playback startup timeout")) return;
+      if ((stage === "startup" || starved) && stalled && timeoutFallbackRef.current?.(stalled, starved ? "playback starved" : "playback startup timeout")) return;
       setPlaybackError(t("common.playbackTimeout"));
       setBuffering(false);
       // A switch that never finishes shouldn't leave the clock frozen at wherever it started
@@ -73,6 +87,7 @@ export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, pla
       frozenDisplayRef.current = null;
     }, PLAYBACK_LOAD_TIMEOUT_MS);
   }, [t]);
+  const armPlaybackTimeout = useCallback((stage: "startup" | "buffering") => arm(stage, 0), [arm]);
   // A stream failure (hls.js fatal error, dash.js error, the <video> element's own "error" event -
   // see the three call sites below) asking the parent for a fallback link used to skip straight to
   // that ask, with none of beginSourceSwitch's own bookkeeping: `link` still changed once the
