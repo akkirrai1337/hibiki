@@ -1120,7 +1120,7 @@
       "lastSent": "Terakhir dikirim: {{when}}",
       "nothing": "Belum ada yang perlu dikirim",
       "waiting": "Menunggu dikirim: {{count}}",
-      "next": "coba lagi dalam {{minutes}} mnt",
+      "next": "Coba lagi dalam {{minutes}} mnt",
       "retry": "Coba sekarang",
       "offline": "Tidak ada koneksi ke layanan.",
       "busy": "Layanan meminta menunggu: terlalu banyak permintaan."

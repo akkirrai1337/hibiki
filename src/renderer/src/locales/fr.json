@@ -1148,7 +1148,7 @@
       "lastSent": "Dernier envoi : {{when}}",
       "nothing": "Rien à envoyer pour l’instant",
       "waiting": "En attente d’envoi : {{count}}",
-      "next": "prochain essai dans {{minutes}} min",
+      "next": "Prochain essai dans {{minutes}} min",
       "retry": "Réessayer maintenant",
       "offline": "Pas de connexion au service.",
       "busy": "Le service demande de patienter : trop de requêtes."

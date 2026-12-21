@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronUp, Download, Loader2, TriangleAlert, X } from "lucide-react";
 import { CloudflareCheckButton, useCloudflareText } from "@/components/CloudflareCheck";
 import { cn } from "@/lib/cn";
-import { startDownloads, useDownloadOptions, type DownloadVariant } from "../download/useDownloadOptions";
+import { startDownloads, useDownloadOptions, useVariantSizes, type DownloadVariant } from "../download/useDownloadOptions";
 import type { Episode } from "@shared/types";
 import type { useEpisodePicking } from "./useEpisodePicking";
 
@@ -82,6 +82,7 @@ function QualityPicker({ query, unsupported, variants, value, onChange }: {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const cloudflareText = useCloudflareText(query.error);
+  const sizes = useVariantSizes(variants, open);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -126,7 +127,7 @@ function QualityPicker({ query, unsupported, variants, value, onChange }: {
             className="absolute bottom-full left-1/2 mb-3 max-h-72 min-w-44 -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-zinc-900/95 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.55)] backdrop-blur-xl"
           >
             <p className="px-3 pb-1.5 pt-1 text-xs font-medium text-white/45">{t("detail.downloadDialog.quality")}</p>
-            {variants.map((v) => (
+            {variants.map((v, index) => (
               <button
                 key={v.id}
                 role="option"
@@ -136,6 +137,7 @@ function QualityPicker({ query, unsupported, variants, value, onChange }: {
               >
                 <span className="flex-1 tabular-nums">{v.label}</span>
                 {v.badge && <span className="text-[11px] font-medium text-white/45">{v.badge}</span>}
+                {sizes[index] && <span className="whitespace-nowrap text-[11px] font-medium tabular-nums text-white/45">{sizes[index]}</span>}
                 <Check className={cn("h-4 w-4", v.id === current.id ? "text-white" : "invisible")} strokeWidth={2.5} />
               </button>
             ))}

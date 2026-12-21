@@ -262,7 +262,7 @@ function SearchResults({ query, categories, onPick }: { query: string; categorie
 /** The rail's foot: the app, its version and whether an update waits; opens "About". */
 function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void }) {
   const version = useAppVersion();
-  const { update, text } = useUpdateStatus();
+  const { update, text, failed } = useUpdateStatus();
   const platform = platformName();
   return (
     <div className="shrink-0 border-t border-border p-2">
@@ -277,7 +277,7 @@ function VersionFooter({ active, onOpen }: { active: boolean; onOpen: () => void
             hibiki <span className="font-medium tabular-nums text-muted">{version ?? ""}</span>
           </span>
           <span className={cn("block truncate text-xs", update ? "text-emerald-400" : "text-muted")}>
-            {update ? text : [text, platform].filter(Boolean).join(" · ")}
+            {update || failed ? text : [text, platform].filter(Boolean).join(" · ")}
           </span>
         </span>
         {update && <ArrowDownToLine className="h-4 w-4 shrink-0 text-emerald-400" strokeWidth={2} />}

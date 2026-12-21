@@ -11,7 +11,7 @@ import { formatDate } from "@/lib/dateFormat";
 import { isMobile } from "@/lib/mobile";
 import { episodeFavoriteKey, useEpisodeFavoritesStore } from "@/stores/episodeFavoritesStore";
 import type { DownloadProgress, Episode, WatchProgress } from "@shared/types";
-import { startDownloads, useDownloadOptions, type DownloadVariant } from "../download/useDownloadOptions";
+import { startDownloads, useDownloadOptions, useVariantSizes, type DownloadVariant } from "../download/useDownloadOptions";
 
 export const GENERIC_EPISODE_TITLE = /^(эпизод|серия|серія|episode|ep\.?)\s*\d+$/i;
 
@@ -327,6 +327,7 @@ function DownloadQualityItems({ sourceId, animeId, groupId, episode, animeTitle,
 }) {
   const { t } = useTranslation();
   const { linksQuery, variants, preferred, unsupported } = useDownloadOptions({ sourceId, animeId, groupId, probe: episode });
+  const sizes = useVariantSizes(variants);
   const item = "flex cursor-default items-center gap-2.5 px-3.5 py-2 text-sm outline-hidden transition-colors data-highlighted:bg-text/6";
   const start = (variant: DownloadVariant | null, target: Element) =>
     startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: [episode], variant, from: target.getBoundingClientRect(), t });
@@ -338,10 +339,11 @@ function DownloadQualityItems({ sourceId, animeId, groupId, episode, animeTitle,
   );
   return <>
     <p className="px-3.5 pb-1 pt-1.5 text-xs font-medium text-muted">{t("detail.downloadDialog.quality")}</p>
-    {variants.map((variant) => (
+    {variants.map((variant, index) => (
       <ContextMenu.Item key={variant.id} onSelect={(e) => start(variant, e.currentTarget as Element)} className={cn(item, "font-semibold text-text")}>
         <span className="flex-1 tabular-nums">{variant.label}</span>
         {variant.badge && <span className="text-[11px] font-medium text-muted">{variant.badge}</span>}
+        {sizes[index] && <span className="whitespace-nowrap text-[11px] font-medium tabular-nums text-muted">{sizes[index]}</span>}
         <Check className={cn("h-4 w-4 shrink-0", variant.id === preferred?.id ? "text-text" : "invisible")} strokeWidth={2.5} />
       </ContextMenu.Item>
     ))}

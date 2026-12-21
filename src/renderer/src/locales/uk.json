@@ -1091,7 +1091,7 @@
     "openRelease": "Сторінка релізу",
     "settingsVersion": "hibiki {{version}}",
     "settingsChecking": "Перевіряємо оновлення…",
-    "settingsCheckFailed": "Не вдалося перевірити оновлення",
+    "settingsCheckFailed": "Оновлення не перевірено",
     "settingsLatest": "Остання версія",
     "settingsAvailable": "Доступна версія {{version}}",
     "installNow": "Встановити"
@@ -1162,7 +1162,7 @@
       "lastSent": "Останнє надсилання: {{when}}",
       "nothing": "Надсилати поки нічого",
       "waiting": "Чекають надсилання: {{count}}",
-      "next": "наступна спроба за {{minutes}} хв",
+      "next": "Наступна спроба за {{minutes}} хв",
       "retry": "Повторити зараз",
       "offline": "Немає зв’язку із сервісом.",
       "busy": "Сервіс просить зачекати: забагато запитів."

@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { hibiki } from "@/lib/hibiki";
 import { flyToDownloads } from "@/lib/downloadFly";
+import { roughSize, streamSizeQuery } from "@/lib/streamSize";
 import { useDownloadQualityStore } from "@/stores/downloadQualityStore";
 import type { Episode, PlayerLink } from "@shared/types";
 
@@ -47,6 +48,12 @@ export function useDownloadOptions({ sourceId, animeId, groupId, probe, enabled 
     fallbackLink: downloadable[0] ?? null,
     unsupported: linksQuery.isSuccess && downloadable.length === 0,
   };
+}
+
+/** About how much the episode weighs in each variant, in their order; asked for while `shown`. */
+export function useVariantSizes(variants: DownloadVariant[], shown = true): Array<string | null> {
+  const sizes = useQueries({ queries: variants.map(({ link }) => streamSizeQuery(shown ? link : null)) });
+  return sizes.map((size) => roughSize(size.data));
 }
 
 /** Queues `episodes` in `variant`'s quality and player (none: the best there is), oldest first. */

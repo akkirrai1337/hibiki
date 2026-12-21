@@ -1134,7 +1134,7 @@
       "lastSent": "Last sent {{when}}",
       "nothing": "Nothing to send yet",
       "waiting": "Waiting to be sent: {{count}}",
-      "next": "next try in {{minutes}} min",
+      "next": "Next try in {{minutes}} min",
       "retry": "Try now",
       "offline": "No connection to the service.",
       "busy": "The service asks to slow down."

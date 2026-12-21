@@ -104,7 +104,7 @@ export function installPlayerHeaderInjector(): void {
     // player down - not a failure. hls.js has a dozen segments in flight at any moment, so one
     // switch used to write twenty ERROR lines about requests that were meant to stop.
     const level = details.error === "net::ERR_ABORTED" ? "debug" : "error";
-    logger[level]("player", `${details.resourceType} request failed: ${details.error} ${details.url}`);
+    logger[level]("player", `${details.resourceType} request failed: ${details.error} ${new URL(details.url).host}`);
   });
 
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

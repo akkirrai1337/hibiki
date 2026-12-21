@@ -1148,7 +1148,7 @@
       "lastSent": "Último envío: {{when}}",
       "nothing": "Aún no hay nada que enviar",
       "waiting": "Pendientes de envío: {{count}}",
-      "next": "próximo intento en {{minutes}} min",
+      "next": "Próximo intento en {{minutes}} min",
       "retry": "Reintentar ahora",
       "offline": "No hay conexión con el servicio.",
       "busy": "El servicio pide esperar: demasiadas solicitudes."
