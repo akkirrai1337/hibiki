@@ -17,7 +17,7 @@ import { IconTile } from "@/features/settings/tone";
 const DEVICES_KEY = ["syncDevices"];
 const PAIRING_KEY = ["syncPairing"];
 // What a sync can bring in: everything that shows the library, progress, ratings or xp.
-const DATA_KEYS = ["library", "recent-progress", "progress-all", "progress", "dailyActivity", "rating", "xpEvents", "recommendations", "missingSources"];
+const DATA_KEYS = ["library", "recent-progress", "progress-all", "progress", "dailyActivity", "rating", "ratings", "statsEpisodes", "xpEvents", "recommendations", "missingSources"];
 
 /**
  * Keeps the screens current when a sync brings data in, on either device - mounted once at the root.

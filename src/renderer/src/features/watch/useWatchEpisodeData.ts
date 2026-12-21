@@ -1,11 +1,13 @@
 // What the player page loads about the episode besides its links: a downloaded copy, the saved
 // progress (where to resume), the title, its groups (lazily) and the episode's place among them.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlaybackGroup } from "@shared/types";
 import { fetchSkipTimes } from "@/lib/skipTimes";
 import { usePendingGroup, usePlaybackGroups } from "@/lib/playbackGroups";
 import { hibiki } from "@/lib/hibiki";
+import { invalidateDownloads } from "@/lib/downloadQueries";
+import { log } from "@/lib/log";
 
 export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, groupsRequested }: {
   sourceId: string;
@@ -18,11 +20,23 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   // A downloaded copy always wins over resolving a live link - there's no network dependency to
   // fail while offline, no ads/embed page, and no reason to re-download bandwidth you already
   // spent once. `staleTime: Infinity` since a file that's already on disk doesn't need re-checking
-  // mid-episode any more than the queries above do.
+  // mid-episode any more than the queries above do. `gcTime: 0` so that it is read anew each time the
+  // player opens: the episode may have been downloaded or deleted since the last visit.
+  const [downloadMissing, setDownloadMissing] = useState(false);
   const downloadedQuery = useQuery({
     queryKey: ["downloadedEpisode", sourceId, animeId, episodeId],
-    queryFn: () => hibiki.downloads.getForEpisode(sourceId, animeId, episodeId),
+    queryFn: async () => {
+      const file = await hibiki.downloads.getForEpisode(sourceId, animeId, episodeId);
+      if (!file?.missing) return file;
+      // Its file is gone from the disk: the episode plays online, and stops counting as downloaded.
+      log.warn("player", `downloaded file is missing, playing online: ${file.filePath}`);
+      setDownloadMissing(true);
+      await hibiki.downloads.remove(sourceId, animeId, episodeId).catch((error) => log.error("player", "missing download not taken off the list:", error));
+      invalidateDownloads(queryClient);
+      return null;
+    },
     staleTime: Infinity,
+    gcTime: 0,
   });
 
   // Only ever read once, for the initial resume-seek (VideoPlayer's `startPositionMs`) and the
@@ -51,15 +65,14 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   const episode = episodeIndex >= 0 ? group!.episodes[episodeIndex] : undefined;
   const prevEpisode = episodeIndex > 0 ? group!.episodes[episodeIndex - 1] : undefined;
   const nextEpisode = episodeIndex >= 0 && episodeIndex < (group?.episodes.length ?? 0) - 1 ? group!.episodes[episodeIndex + 1] : undefined;
-  const episodeNumber = episode?.number ?? 0;
-  // AniSkip knows episodes by number: this source's own numbering of this one. The episode list is
-  // only loaded here on demand, so a player opened straight from "Continue watching" takes the
-  // number its saved progress has.
-  const skipEpisodeNumber = episodeNumber > 0 ? episodeNumber : (progressQuery.data?.episodeNumber ?? 0);
+  // The episode list is only loaded here on demand, so a player opened straight from "Continue
+  // watching" takes the number its saved progress has.
+  const episodeNumber = episode?.number ?? progressQuery.data?.episodeNumber ?? 0;
   const fetchEpisodeSkipTimes = useMemo(
-    () => (skipEpisodeNumber > 0 ? (durationMs: number) => fetchSkipTimes(sourceId, animeId, skipEpisodeNumber, durationMs) : undefined),
-    [sourceId, animeId, skipEpisodeNumber],
+    // AniSkip knows episodes by number: this source's own numbering of this one.
+    () => (episodeNumber > 0 ? (durationMs: number) => fetchSkipTimes(sourceId, animeId, episodeNumber, durationMs) : undefined),
+    [sourceId, animeId, episodeNumber],
   );
 
-  return { downloadedQuery, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes };
+  return { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes };
 }

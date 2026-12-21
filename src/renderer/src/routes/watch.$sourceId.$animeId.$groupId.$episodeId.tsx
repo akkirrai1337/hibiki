@@ -9,6 +9,7 @@ import { isGenericDubTitle } from "@/lib/dubTitle";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { usePlayerSelectionStore } from "@/stores/playerSelectionStore";
+import { MissingDownloadToast } from "@/features/player/overlays";
 import { VideoPlayer } from "@/features/player/VideoPlayer";
 import { CloudflareCheckButton } from "@/components/CloudflareCheck";
 import { animeTitle } from "@/components/AnimeCard";
@@ -17,6 +18,8 @@ import { useProgressAndPresence } from "@/features/watch/useProgressAndPresence"
 import { useStreakToast } from "@/features/watch/useStreakToast";
 import { useWatchEpisodeData } from "@/features/watch/useWatchEpisodeData";
 import { useWatchLink } from "@/features/watch/useWatchLink";
+
+const MISSING_DOWNLOAD_TOAST_MS = 6000;
 
 export const Route = createFileRoute("/watch/$sourceId/$animeId/$groupId/$episodeId")({
   component: WatchRoute,
@@ -82,9 +85,16 @@ function WatchPage() {
     queryClient.invalidateQueries({ queryKey: ["progress", sourceId, animeId, episodeId] });
   }, [queryClient, sourceId, animeId, episodeId]);
 
-  const { downloadedQuery, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes } = useWatchEpisodeData({
+  const { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes } = useWatchEpisodeData({
     sourceId, animeId, groupId, episodeId, groupsRequested,
   });
+  const [missingToast, setMissingToast] = useState(false);
+  useEffect(() => {
+    if (!downloadMissing) return;
+    setMissingToast(true);
+    const timer = setTimeout(() => setMissingToast(false), MISSING_DOWNLOAD_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [downloadMissing]);
   const { selection, linksQuery, linkCheckText, link, failure, selectLinkManually, rememberAudioTrack, handlePlaybackFailure, playerSwitchToast } = useWatchLink({
     sourceId, animeId, groupId, episodeId, downloadedQuery, progressQuery,
   });
@@ -200,9 +210,11 @@ function WatchPage() {
           onSelectEpisode={goToEpisode}
           episodeProgress={episodeProgress}
           streakToast={streakToast}
-          playerSwitchToast={playerSwitchToast}
+          playerSwitchToast={missingToast ? null : playerSwitchToast}
         />
       )}
+      {/* Out here, not in the player: with no network there may be no player to show it. */}
+      <MissingDownloadToast visible={missingToast} />
     </div>
   );
 }

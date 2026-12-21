@@ -16,6 +16,15 @@ import { hibiki } from "@/lib/hibiki";
 const MISSING_KEY = ["missingSources"];
 // Sources already offered in the window: it opens again only for one that was not.
 const OFFERED_STORAGE_KEY = "hibiki-missing-sources-offered";
+// Set by a backup restore, which ends in a restart: the window is owed at the next start.
+const AFTER_RESTORE_STORAGE_KEY = "hibiki-missing-sources-after-restore";
+
+/** A backup holds no sources: once the app is back with the restored data, the window offers the
+ * ones it uses - those offered before the backup was made included. */
+export function offerMissingSourcesAfterRestart(): void {
+  localStorage.removeItem(OFFERED_STORAGE_KEY);
+  localStorage.setItem(AFTER_RESTORE_STORAGE_KEY, "1");
+}
 
 const useMissingSourcesDialog = create<{ open: boolean; setOpen: (open: boolean) => void }>((set) => ({
   open: false,
@@ -42,14 +51,14 @@ function useMissingSources() {
   return useQuery({ queryKey: MISSING_KEY, queryFn: () => hibiki.sources.missingSources() });
 }
 
-/** Mounted once at the root: opens the window after a sync that brought in titles of uninstalled sources. */
+/** Mounted once at the root: opens the window after a sync or a backup restore that brought in titles of uninstalled sources. */
 export function MissingSourcesPrompt() {
   const queryClient = useQueryClient();
   const missing = useMissingSources();
   const open = useMissingSourcesDialog((s) => s.open);
   const setOpen = useMissingSourcesDialog((s) => s.setOpen);
   // Decided on each sync that brought data in, from a fresh answer - not from a change of the
-  // cached one, which a sync leaving the same gap does not make. Never at start: only a sync opens it.
+  // cached one, which a sync leaving the same gap does not make. Never at start, unless a restore asked for it (below).
   useEffect(() => hibiki.sync.onChanged((what) => {
     if (what !== "data") return;
     void queryClient.fetchQuery({ queryKey: MISSING_KEY, queryFn: () => hibiki.sources.missingSources(), staleTime: 0 }).then((answer) => {
@@ -57,6 +66,14 @@ export function MissingSourcesPrompt() {
       if (answer.available.some(({ extension }) => !offered.has(extension.id))) setOpen(true);
     }).catch(() => undefined);
   }), [queryClient, setOpen]);
+  // Found nowhere (no network, say): still owed, and tried again at the next start.
+  useEffect(() => {
+    if (!missing.data || !localStorage.getItem(AFTER_RESTORE_STORAGE_KEY)) return;
+    const { available, unavailable } = missing.data;
+    if (available.length === 0 && unavailable.length > 0) return;
+    localStorage.removeItem(AFTER_RESTORE_STORAGE_KEY);
+    if (available.length > 0) setOpen(true);
+  }, [missing.data, setOpen]);
 
   const close = () => {
     rememberOffered((missing.data?.available ?? []).map(({ extension }) => extension.id));

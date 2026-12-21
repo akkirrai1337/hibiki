@@ -288,6 +288,8 @@ export interface DownloadedEpisodeFile {
   quality: string | null;
   subtitles: DownloadedSubtitle[];
   parts: DownloadedParts;
+  /** The download is on record, but its video (or a part it cannot play without) is not on the disk. */
+  missing?: true;
 }
 
 // A finished download, as listed on the "Downloaded episodes" screen - `animeTitle`/`animePosterUrl`

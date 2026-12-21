@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { DatabaseBackup, Info, RotateCcw, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
+import { offerMissingSourcesAfterRestart } from "@/components/MissingSourcesPrompt";
 import { proxyWithoutPassword } from "@shared/proxy";
 import { SettingsSection, SettingsRow } from "./primitives";
 
@@ -41,8 +42,9 @@ function withoutProxyPassword(raw: string): string {
 
 export type BackupStatus = { kind: "success" | "error"; message: string };
 
-// Backs up hibiki.db, installed sources, and every persisted setting (see readAllLocalStorage) to
-// a single file the user picks the location for - and restores the same. Deliberately excludes
+// Backs up hibiki.db and every persisted setting (see readAllLocalStorage) to a single file the user
+// picks the location for - and restores the same. The sources themselves are not in it: after a
+// restore the app offers to install the ones the data uses (MissingSourcesPrompt). It also excludes
 // downloaded episodes (see main/backup.ts) - those can be many GB and are re-downloadable from the
 // source at any time, unlike a watch history or an installed-but-since-removed source's script.
 export function BackupSection() {
@@ -84,6 +86,7 @@ export function BackupSection() {
       try {
         localStorage.clear();
         for (const [key, value] of Object.entries(result.localStorage)) localStorage.setItem(key, value);
+        offerMissingSourcesAfterRestart();
       } catch (error) {
         localStorage.clear();
         for (const [key, value] of Object.entries(previous)) localStorage.setItem(key, value);

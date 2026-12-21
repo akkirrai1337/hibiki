@@ -55,3 +55,15 @@ it("keeps unfinished activity only for titles with a watched episode from the sa
   ]).run();
   expect((await progress.listForStats()).map(row => row.updatedAt).sort()).toEqual([1, 2]);
 });
+
+it("keeps an episode's known number when it is saved without one", async () => {
+  const db = on(await openDevice());
+  const { progress } = createLibraryApi({
+    list: () => [], getAccount: async () => null, isLibrarySyncEnabled: async () => false,
+    listLibrary: async () => [], syncLibraryEntry: async () => {},
+  });
+  const save = { sourceId: "s", titleId: "a", episodeId: "e", episodeNumber: 7, groupId: "g", positionMs: 1, durationMs: 100, watched: false, updatedAt: 1 };
+  await progress.upsert(save);
+  await progress.upsert({ ...save, episodeNumber: 0, positionMs: 50, updatedAt: 2 });
+  expect(await db.select().from(watchProgress).get()).toMatchObject({ episodeNumber: 7, positionMs: 50 });
+});

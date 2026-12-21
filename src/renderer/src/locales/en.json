@@ -271,6 +271,8 @@
     "unsupportedPlayer": "This player isn't supported. Pick another one in the player settings.",
     "playerUnavailable": "This player's site isn't responding right now. Try again, or pick another dub or player in the settings.",
     "noLinks": "This source has no playable link for this episode",
+    "downloadMissingTitle": "Downloaded file not found",
+    "downloadMissingText": "Playing online. The episode was removed from downloads.",
     "playerSwitchedToast": "Player switched automatically",
     "availableSources": "Available sources: {{count}}",
     "player": {
@@ -907,7 +909,7 @@
     "data": {
       "title": "Data",
       "backup": "Backup",
-      "backupHint": "Library, history, sources, and settings",
+      "backupHint": "Library, history, and settings. Sources aren't included: after restoring, the app will offer to install the ones you need",
       "backupAction": "Create backup",
       "backupCreated": "Backup saved: {{path}}",
       "restore": "Restore",
@@ -1167,7 +1169,7 @@
     },
     "missing": {
       "title": "Install sources",
-      "hint": "The synced data uses sources this device doesn't have. Without them some titles won't open.",
+      "hint": "Your library and history use sources this device doesn't have. Without them some titles won't open.",
       "install": "Install",
       "installAll": "Install all",
       "notFound_one": "{{count}} more is in none of your repositories.",

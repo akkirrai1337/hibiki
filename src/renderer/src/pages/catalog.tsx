@@ -28,6 +28,7 @@ function parseCatalogSearch(search: Record<string, unknown>): { sort: string | u
 // Three rows at the widest six-column layout. Smaller batches spread image decoding and DOM work
 // over time instead of producing a visible frame spike whenever 30 posters arrive together.
 const PAGE_SIZE = 18;
+const NO_FILTERS: SearchFilters = {};
 
 // A plain `Route.useSearch()` throws once this stays mounted while some other route is active (it
 // requires an active match for this exact route) - reading straight off the location instead keeps
@@ -62,16 +63,19 @@ export function CatalogBrowsePage() {
   );
   // The first order is the source's own default when nothing (or something no longer offered) was asked for.
   // The catalog's own filters, apart from the search box's: picking one here must not narrow a search.
-  const [filters, setFilters] = useState<SearchFilters>({});
-  // A different source has its own filter ids and options.
-  useEffect(() => setFilters((current) => Object.keys(current).length ? {} : current), [source?.id]);
-  // "More of this genre" from a title page: taken once the catalog is showing that source, after the
-  // reset above so it is not wiped by it.
+  // Kept with the source they were picked for: a different one has its own filter ids and options,
+  // and must not be asked with these even once.
+  const [picked, setPicked] = useState<{ sourceId: string | undefined; filters: SearchFilters }>({ sourceId: undefined, filters: NO_FILTERS });
+  const filters = picked.sourceId === source?.id ? picked.filters : NO_FILTERS;
+  const setFilters = (next: SearchFilters) => setPicked({ sourceId: source?.id, filters: next });
+  // Leaving a source drops its filters: coming back to it starts clean.
+  useEffect(() => setPicked((current) => (current.sourceId === source?.id ? current : { sourceId: source?.id, filters: NO_FILTERS })), [source?.id]);
+  // "More of this genre" from a title page: taken once the catalog is showing that source.
   const intent = useCatalogIntentStore((s) => s.intent);
   const clearIntent = useCatalogIntentStore((s) => s.clear);
   useEffect(() => {
     if (!intent || source?.id !== intent.sourceId) return;
-    setFilters(intent.filters);
+    setPicked({ sourceId: intent.sourceId, filters: intent.filters });
     clearIntent();
   }, [intent, source?.id, clearIntent]);
   const filterDefs = settings.data?.filters ?? [];
@@ -110,14 +114,15 @@ export function CatalogBrowsePage() {
   const error = browse.error;
 
   const catalogAutoLoad = useUiStore((s) => s.catalogAutoLoad);
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = browse;
+  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = browse;
   const loadMoreRef = useRef<HTMLDivElement>(null);
   // Fires fetchNextPage itself once the sentinel below the grid scrolls into view, instead of
   // waiting for a click on the manual button - see the Settings toggle this is gated behind.
   // rootMargin gives it a head start (starts loading a bit before the sentinel is actually on
   // screen) so the next page is usually already there by the time scrolling reaches the bottom.
+  // Not after a page that failed: it would fail and be asked for again without end. Retrying is a click.
   useEffect(() => {
-    if (!catalogAutoLoad) return;
+    if (!catalogAutoLoad || isFetchNextPageError) return;
     const el = loadMoreRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -126,7 +131,7 @@ export function CatalogBrowsePage() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   const genres = source && hasGenres && <CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={pickGenre} />;
   const toolbar = source && <CatalogFilters
@@ -161,7 +166,9 @@ export function CatalogBrowsePage() {
               </VirtualPosterGrid>
               {hasNextPage && (
                 <div ref={loadMoreRef} className="mt-8 flex justify-center">
-                  {catalogAutoLoad ? (
+                  {isFetchNextPageError && !isFetchingNextPage ? (
+                    <ErrorBanner message={(error as Error).message} error={error} onRetry={() => void fetchNextPage()} />
+                  ) : catalogAutoLoad ? (
                     isFetchingNextPage && <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
                   ) : (
                     <button
@@ -176,7 +183,7 @@ export function CatalogBrowsePage() {
               )}
             </>
           )}
-          {isError && <ErrorBanner message={(error as Error).message} error={error} className="mt-6" />}
+          {isError && !isFetchNextPageError && <ErrorBanner message={(error as Error).message} error={error} className="mt-6" />}
         </>
       )}
     </div>

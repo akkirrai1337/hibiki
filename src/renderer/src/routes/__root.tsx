@@ -30,6 +30,7 @@ import { AchievementToast } from "@/components/AchievementToast";
 import { TrackerSaveErrorToast } from "@/components/TrackerSaveErrorToast";
 import { useAchievementUnlocks } from "@/lib/achievementUnlocks";
 import { hibiki } from "@/lib/hibiki";
+import { invalidateDownloads } from "@/lib/downloadQueries";
 import { installGlobalErrorLogging } from "@/lib/log";
 import { useAppZoom } from "@/lib/useAppZoom";
 import { cn } from "@/lib/cn";
@@ -136,6 +137,10 @@ function RootLayout() {
     void queryClient.invalidateQueries({ queryKey: ["sources"] });
     void queryClient.invalidateQueries({ queryKey: ["installedVersions"] });
     void queryClient.invalidateQueries({ queryKey: ["missingSources"] });
+  }), [queryClient]);
+  // A download that finishes or is cancelled changes what is on the disk, whichever screen is open.
+  useEffect(() => hibiki.downloads.onProgress((progress) => {
+    if (progress.status === "done" || progress.status === "cancelled") invalidateDownloads(queryClient);
   }), [queryClient]);
   return (
     <SignInPromptProvider>

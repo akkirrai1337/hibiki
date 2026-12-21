@@ -39,6 +39,30 @@ export function PlayerSwitchToast({ toast }: { toast: { fromLabel: string; toLab
   );
 }
 
+/** The episode was downloaded once, but its file is gone: said once, as it starts online instead. */
+export function MissingDownloadToast({ visible }: { visible: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 12, transition: { duration: 0.2, ease: "easeIn" } }}
+          transition={{ type: "spring", stiffness: 380, damping: 34 }}
+          className="pointer-events-none absolute bottom-20 right-5 z-10 flex max-w-xs items-center gap-2.5 rounded-xl border border-white/10 bg-black/80 px-3.5 py-2.5 shadow-2xl backdrop-blur-xs"
+        >
+          <TriangleAlert className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={2} />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-white">{t("watch.downloadMissingTitle")}</p>
+            <p className="text-[11px] text-zinc-400">{t("watch.downloadMissingText")}</p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function StreakToast({ streak }: { streak: { current: number; best: number } | null | undefined }) {
   return (
     <AnimatePresence>

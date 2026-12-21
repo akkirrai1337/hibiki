@@ -146,6 +146,14 @@ describe("HLS downloads with separate audio", () => {
     expect(files.size).toBe(0);
   });
 
+  it("say so when a file the episode needs is gone from the disk, without dropping the record", async () => {
+    const { files, api } = await download({ url: "https://cdn.test/ep.mp4", type: "DIRECT_MP4" }, { "https://cdn.test/ep.mp4": "video" });
+    expect((await api.getForEpisode("src", "a1", "e1"))?.missing).toBeUndefined();
+    files.clear();
+    expect(await api.getForEpisode("src", "a1", "e1")).toMatchObject({ missing: true });
+    expect(await api.list()).toHaveLength(1);
+  });
+
   it("take the audio rendition of a master playlist and the init segments of fMP4 streams", async () => {
     const { result, files, api } = await download({ url: "https://cdn.test/master.m3u8", type: "DIRECT_HLS" }, {
       "https://cdn.test/master.m3u8": [

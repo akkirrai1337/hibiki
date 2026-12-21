@@ -268,6 +268,8 @@
     "unsupportedPlayer": "Pemutar ini tidak didukung. Pilih yang lain di pengaturan pemutar.",
     "playerUnavailable": "Situs pemutar ini sedang tidak merespons. Coba lagi, atau pilih sulih suara atau pemutar lain di pengaturan.",
     "noLinks": "Sumber ini tidak punya tautan yang bisa diputar untuk episode ini",
+    "downloadMissingTitle": "File unduhan tidak ditemukan",
+    "downloadMissingText": "Diputar online. Episode dihapus dari unduhan.",
     "playerSwitchedToast": "Pemutar diganti otomatis",
     "availableSources": "Sumber tersedia: {{count}}",
     "player": {
@@ -894,7 +896,7 @@
     "data": {
       "title": "Data",
       "backup": "Cadangan",
-      "backupHint": "Pustaka, riwayat, sumber, dan pengaturan",
+      "backupHint": "Pustaka, riwayat, dan pengaturan. Sumber tidak disertakan: setelah pemulihan, aplikasi akan menawarkan untuk memasang yang diperlukan",
       "backupAction": "Buat cadangan",
       "backupCreated": "Cadangan disimpan: {{path}}",
       "restore": "Pulihkan",
@@ -1150,7 +1152,7 @@
     },
     "missing": {
       "title": "Pasang sumber",
-      "hint": "Data yang disinkronkan memakai sumber yang tidak ada di perangkat ini. Tanpanya, beberapa judul tidak bisa dibuka.",
+      "hint": "Pustaka dan riwayat Anda memakai sumber yang tidak ada di perangkat ini. Tanpanya, beberapa judul tidak bisa dibuka.",
       "install": "Pasang",
       "installAll": "Pasang semua",
       "notFound_other": "{{count}} lagi tidak ada di repositori mana pun milikmu.",

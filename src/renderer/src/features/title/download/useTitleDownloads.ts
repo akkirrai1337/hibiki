@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
 import type { DownloadProgress } from "@shared/types";
 
@@ -10,7 +10,6 @@ const DOWNLOAD_RESULT_DISPLAY_MS = 4000;
 
 /** This title's downloads: what is already on disk, and what is in flight (by episodeId). */
 export function useTitleDownloads(sourceId: string, animeId: string) {
-  const queryClient = useQueryClient();
   // Same query key as the "Downloaded episodes" screen's own list - so this page's own view of
   // what's already downloaded and that screen's are always the same cache entry, not two
   // independent copies that can drift (delete something there, and this page would otherwise keep
@@ -29,11 +28,6 @@ export function useTitleDownloads(sourceId: string, animeId: string) {
   useEffect(() => {
     setDownloads({});
     return hibiki.downloads.onProgress((progress) => {
-      // A finished (or deleted-out-from-under-us) download changes the *persisted* set this page
-      // checks against for "already downloaded" - not just the transient per-episode status below.
-      if (progress.status === "done" || progress.status === "cancelled") {
-        queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
-      }
       if (progress.sourceId !== sourceId || progress.animeId !== animeId) return;
       setDownloads((prev) => ({ ...prev, [progress.episodeId]: progress }));
       // "paused"/"queued" aren't terminal results to auto-clear after a few seconds like the
@@ -53,6 +47,6 @@ export function useTitleDownloads(sourceId: string, animeId: string) {
         }, DOWNLOAD_RESULT_DISPLAY_MS);
       }
     });
-  }, [queryClient, sourceId, animeId]);
+  }, [sourceId, animeId]);
   return { downloads, downloadedEpisodeIds };
 }

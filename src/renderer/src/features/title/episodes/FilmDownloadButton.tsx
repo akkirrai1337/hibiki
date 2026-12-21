@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Download, Pause, Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
+import { invalidateDownloads } from "@/lib/downloadQueries";
 import { isMobile } from "@/lib/mobile";
 import type { DownloadProgress, Episode } from "@shared/types";
 
@@ -35,7 +36,7 @@ export function FilmDownloadButton({ sourceId, animeId, film, download, download
               label: t("detail.episodeMenu.removeDownload"),
               run: async () => {
                 await hibiki.downloads.remove(sourceId, animeId, film.id);
-                queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
+                invalidateDownloads(queryClient);
               },
             }
           : { Icon: Download, label: t("detail.downloadDialog.downloadPicked"), run: onDownload };

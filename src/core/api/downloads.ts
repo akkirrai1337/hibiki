@@ -2,7 +2,7 @@ import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import { downloadKeyId, downloadKeyOf } from "@shared/downloadKey";
 import { subtitleTextToVtt } from "@shared/subtitles";
-import type { ActiveDownload, DownloadedParts, DownloadedSubtitle, DownloadProgress, DownloadRequest, PlayerLink } from "@shared/types";
+import type { ActiveDownload, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadProgress, DownloadRequest, PlayerLink } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import {
   cacheAnime,
@@ -629,7 +629,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const notBegun = jobQueue.flatMap((job) => (job.kind === "start" ? [entry(job.request, "queued", 0)] : []));
       return [...started, ...gettingLinks, ...notBegun];
     },
-    getForEpisode: (sourceId: string, animeId: string, episodeId: string) => getDownloadedEpisode(sourceId, animeId, episodeId),
+    async getForEpisode(sourceId: string, animeId: string, episodeId: string): Promise<DownloadedEpisodeFile | null> {
+      const row = await getDownloadedEpisode(sourceId, animeId, episodeId);
+      if (!row) return null;
+      // Only a file known to be gone counts: one that could not be looked at is left to the player.
+      const missing = await downloadedSize({ outFile: row.filePath, parts: row.parts }).then((size) => size === null, () => false);
+      return missing ? { ...row, missing } : row;
+    },
 
     async remove(sourceId: string, animeId: string, episodeId: string): Promise<void> {
       const row = await getDownloadedEpisode(sourceId, animeId, episodeId);

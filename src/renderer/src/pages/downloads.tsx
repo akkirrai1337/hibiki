@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronRight, Clapperboard, Clock, Download, HardDrive, Play, Trash2 } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
+import { invalidateDownloads } from "@/lib/downloadQueries";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/Modal";
 import { PosterImage } from "@/components/PosterImage";
@@ -38,17 +39,6 @@ export function DownloadsPage() {
   const queryClient = useQueryClient();
   const episodesQuery = useQuery({ queryKey: ["downloadedEpisodes"], queryFn: () => hibiki.downloads.list() });
 
-  // A download that finishes (or gets deleted) elsewhere - the anime detail page's context menu,
-  // most likely - should show up here without needing a manual refresh; this screen only exists to
-  // show the *result* of downloading, not to own that process itself.
-  useEffect(() => {
-    return hibiki.downloads.onProgress((progress) => {
-      if (progress.status === "done" || progress.status === "cancelled") {
-        queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
-      }
-    });
-  }, [queryClient]);
-
   const episodes = episodesQuery.data ?? [];
   const groups = useMemo(() => {
     const byAnime = new Map<string, TitleGroup>();
@@ -68,7 +58,7 @@ export function DownloadsPage() {
     setPendingRemoval(null);
     const targets = pending.kind === "episode" ? [pending.episode] : pending.group.episodes;
     for (const ep of targets) await hibiki.downloads.remove(ep.sourceId, ep.animeId, ep.episodeId);
-    queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
+    invalidateDownloads(queryClient);
   };
 
   return (

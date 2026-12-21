@@ -27,12 +27,12 @@ export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups,
   // a dead-end error screen at worst - see localFileLink above for the matching player-side half
   // of downloaded playback.
   const neighborsDownloadedQuery = useQuery({
-    queryKey: ["downloadedEpisode", "neighbors", sourceId, animeId, prevEpisode?.id, nextEpisode?.id],
+    queryKey: ["downloadedNeighbors", sourceId, animeId, prevEpisode?.id, nextEpisode?.id],
     queryFn: () =>
       Promise.all([
         prevEpisode ? hibiki.downloads.getForEpisode(sourceId, animeId, prevEpisode.id) : null,
         nextEpisode ? hibiki.downloads.getForEpisode(sourceId, animeId, nextEpisode.id) : null,
-      ]),
+      ]).then((files) => files.map((file) => (file?.missing ? null : file))),
     enabled: !!downloadedQuery.data && (!!prevEpisode || !!nextEpisode),
   });
   const [prevDownloaded, nextDownloaded] = neighborsDownloadedQuery.data ?? [null, null];

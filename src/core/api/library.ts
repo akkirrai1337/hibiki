@@ -243,7 +243,8 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
           .onConflictDoUpdate({
             target: [watchProgress.sourceId, watchProgress.titleId, watchProgress.episodeId],
             set: {
-              episodeNumber: progress.episodeNumber,
+              // 0 is also what a player opened without its episode list sends: the known number stays.
+              episodeNumber: progress.episodeNumber || sql`${watchProgress.episodeNumber}`,
               groupId: progress.groupId,
               positionMs: progress.positionMs,
               durationMs: progress.durationMs,

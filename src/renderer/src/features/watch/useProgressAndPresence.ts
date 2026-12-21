@@ -8,7 +8,6 @@ import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { useUiStore } from "@/stores/uiStore";
 import { WatchTally } from "@/features/player/watchTally";
-import { ACTIVITY_DAYS } from "@/components/StreakBadge";
 import { clock } from "./clock";
 
 /** One episode's progress as last seen, waiting to be written when the episode is left. */
@@ -234,7 +233,8 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
     void upserted.then(
       () => {
         saveRetriesRef.current = 0;
-        void queryClient.invalidateQueries({ queryKey: ["dailyActivity", ACTIVITY_DAYS] });
+        // Every span of it: the achievements read the whole lifetime, the streak the last month.
+        void queryClient.invalidateQueries({ queryKey: ["dailyActivity"] });
         void queryClient.invalidateQueries({ queryKey: ["progress-all", pending.sourceId, pending.titleId] });
         void queryClient.invalidateQueries({ queryKey: ["progress", pending.sourceId, pending.titleId, pending.episodeId] });
         void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });

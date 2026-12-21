@@ -50,15 +50,16 @@ function useSearchResults(query: string) {
   });
   const items = results.data?.pages.flat() ?? [];
 
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = results;
+  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = results;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !hasNextPage) return;
+    // Not after a page that failed: it would fail and be asked for again without end. Retrying is a click.
+    if (!el || !hasNextPage || isFetchNextPageError) return;
     const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage(); }, { rootMargin: "400px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, items.length]);
 
   const refresh = () => refetchFromFirstPage(queryClient, resultsKey);
 
@@ -75,12 +76,14 @@ function DesktopSearchResults() {
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16">
       <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
       {results.isLoading && <PosterGridSkeleton detailed count={12} />}
-      {results.isError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
+      {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
       {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
       {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
       {results.hasNextPage && (
         <div ref={sentinel} className="mt-8 flex justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
+          {results.isFetchNextPageError && !results.isFetchingNextPage
+            ? <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} onRetry={() => void results.fetchNextPage()} />
+            : <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />}
         </div>
       )}
     </div>
@@ -200,12 +203,14 @@ function MobileSearchPage() {
         // Opening a result keeps the query among the recent ones.
         <div onClickCapture={() => { if (longEnough) addRecent(query); }}>
           {results.isLoading && <PosterGridSkeleton detailed count={6} />}
-          {results.isError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
+          {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
           {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
           {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
           {results.hasNextPage && (
             <div ref={sentinel} className="mt-6 flex justify-center">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
+              {results.isFetchNextPageError && !results.isFetchingNextPage
+                ? <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} onRetry={() => void results.fetchNextPage()} />
+                : <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />}
             </div>
           )}
         </div>

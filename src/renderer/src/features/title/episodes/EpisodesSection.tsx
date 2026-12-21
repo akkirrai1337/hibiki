@@ -5,6 +5,7 @@ import { ArrowDown01, ArrowDown10, ArrowUpDown, ChevronDown, Download, LayoutGri
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { GroupDropdown } from "@/components/GroupDropdown";
 import { hibiki } from "@/lib/hibiki";
+import { invalidateDownloads } from "@/lib/downloadQueries";
 import { isGenericDubTitle } from "@/lib/dubTitle";
 import { cn } from "@/lib/cn";
 import { useEpisodeWindow } from "@/lib/useEpisodeWindow";
@@ -180,7 +181,7 @@ export function EpisodesSection({
             picking={selecting ? { selected: selectedIds.has(ep.id), pickable: canPick(ep), onToggle: (range) => toggleEpisode(ep, range) } : undefined}
             onRemoveDownload={async () => {
               await hibiki.downloads.remove(sourceId, animeId, ep.id);
-              queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
+              invalidateDownloads(queryClient);
             }}
             onDownload={() => setDownloadEpisode(ep)}
             downloadMeta={{ animeTitle, posterUrl }}
