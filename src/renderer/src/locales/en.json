@@ -299,6 +299,7 @@
       "upscaleSteppedOff": "Too heavy for this device: enhancement turned off",
       "upscaleFailed": "Picture enhancement didn't start on this device",
       "fillToggle": "Fill",
+      "returnTo": "Back to {{time}}",
       "nowPlaying": "Now playing"
     },
     "settings": {

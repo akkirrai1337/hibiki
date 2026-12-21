@@ -35,6 +35,7 @@ import { useMediaSession } from "./hooks/useMediaSession";
 import { useHiddenWindowRendition } from "./hooks/useHiddenWindowRendition";
 import { useDevicePip } from "./hooks/useDevicePip";
 import { useSeekBar } from "./hooks/useSeekBar";
+import { useSeekReturn } from "./hooks/useSeekReturn";
 import { logPlayRequestFailure, formatTime } from "./playerUtils";
 import { PlayerSwitchToast, StreakToast } from "./overlays";
 import { EpisodeListPanel, EpisodeListSkeleton } from "./EpisodeListPanel";
@@ -44,6 +45,7 @@ import { SubtitleOverlay } from "./ui/SubtitleOverlay";
 import { PlayerFeedback } from "./ui/PlayerFeedback";
 import { PlaybackStatus } from "./ui/PlaybackStatus";
 import { SkipPrompt } from "./ui/SkipPrompt";
+import { SeekReturnPrompt } from "./ui/SeekReturnPrompt";
 import { LowerQualityPrompt } from "./ui/LowerQualityPrompt";
 import { TopBar } from "./ui/TopBar";
 import { DesktopControls } from "./ui/DesktopControls";
@@ -347,7 +349,8 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
     togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
   });
 
-  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime: updateTime });
+  const seekReturn = useSeekReturn({ videoRef, setCurrentTime: updateTime });
+  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime: updateTime, onSeekEnd: seekReturn.onSeekEnd });
 
   const toggleFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -577,7 +580,12 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
         dismissSegmentPrompt={dismissSegmentPrompt} skipSegmentNow={skipSegmentNow} skipCountdown={skipCountdown}
       />
 
-      {link && !sourceSwitching && !switchingSource && (
+      {link && !sourceSwitching && !switchingSource && !seeking && (
+        <SeekReturnPrompt returnTo={seekReturn.returnTo} onReturn={seekReturn.goBack} controlsVisible={controlsVisible} bottomBarHeight={bottomBarHeight} />
+      )}
+
+      {/* One at a time: the way back is only there for a moment. */}
+      {link && !sourceSwitching && !switchingSource && seekReturn.returnTo === null && (
         <LowerQualityPrompt
           offer={lowerQuality.offer} onAccept={lowerQuality.accept} onDismiss={lowerQuality.dismiss}
           controlsVisible={controlsVisible} bottomBarHeight={bottomBarHeight}

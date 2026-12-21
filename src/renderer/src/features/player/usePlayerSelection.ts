@@ -1,44 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlayerLink } from "@shared/types";
-import { pickDataSaverLink, pickPlaybackFallback, type PlaybackPreference } from "@/lib/playerLinks";
-import { autoQualityCap, describeConnection, isDataSaverActive } from "@/lib/connectionQuality";
-import { hibiki } from "@/lib/hibiki";
+import { pickPlaybackFallback, type PlaybackPreference } from "@/lib/playerLinks";
 import { log } from "@/lib/log";
-import { menuLinks, renewStream, runPick, SelectionMachine, type PickDeps } from "./playerSelection";
+import { createEpisodePick, forgetPreparedPick, preparedEpisodePick } from "./episodePick";
+import { menuLinks, renewStream, runPick, type SelectionMachine } from "./playerSelection";
 
-// How long a stream URL is trusted before it is renewed instead of played as it is. The player's
-// resolver says how long its streams last (its manifest's streamLifetimeMs, as tokenLifetimeMs);
-// one that says nothing gets this cautious default - Alloha's (vkvideo) tokens were seen dying six
-// minutes in. A stream that dies sooner anyway is renewed mid-play (VideoPlayer) on the first refusal.
-const DEFAULT_TOKEN_LIFETIME_MS = 3 * 60 * 1000;
-function tokenLifetime(link: PlayerLink): number {
-  return link.tokenLifetimeMs && link.tokenLifetimeMs > 0 ? link.tokenLifetimeMs : DEFAULT_TOKEN_LIFETIME_MS;
-}
 // A stream refused this soon after being handed out is broken, not expired: renewing it would hand
 // out the same thing, the fallback deals with it better.
 const BROKEN_WITHIN_MS = 30 * 1000;
-// One player's page into a stream. Longer than this and the pick says the site isn't answering
-// (with Retry) instead of a spinner that never ends; the core gives up on its own at 90 s.
-const RESOLVE_TIMEOUT_MS = 45_000;
-
-// Where an automatic pick starts: at the height the connection's speed allows (lib/connectionQuality.ts).
-// Read at the moment of picking, never subscribed to: the verdict changing mid-episode must not
-// reload the stream that is playing. Picks of a named quality never come through here.
-function withDataSaver(links: PlayerLink[], picked: PlayerLink): PlayerLink {
-  const cap = autoQualityCap(picked.url);
-  if (cap === null) return picked;
-  const lighter = pickDataSaverLink(links, picked, cap);
-  if (lighter !== picked) log.info("player", `auto quality: starting at ${lighter.quality ?? "?"} instead of ${picked.quality ?? "?"}, up to ${cap}p (${describeConnection(picked.url)})`);
-  return lighter;
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms);
-    promise.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
-  });
-}
 
 // What PlayerSwitchToast shows for one end of the switch.
 function playerSwitchLabel(link: PlayerLink): string {
@@ -62,70 +32,29 @@ export interface PlayerSelectionOptions {
  */
 export function usePlayerSelection({ sourceId, animeId, groupId, episodeId, autoReady, preference }: PlayerSelectionOptions) {
   const queryClient = useQueryClient();
-  // One per episode: whatever the previous episode still had in flight lands in its own, unseen.
-  const machine = useMemo(() => new SelectionMachine(), [sourceId, animeId, groupId, episodeId]);
+  // One per episode: whatever the previous episode still had in flight lands in its own, unseen. The one
+  // made ahead, when the episode before this prepared it (useNextEpisodeWarmup).
+  const { pick, early } = useMemo(() => {
+    const ids = { sourceId, animeId, groupId, episodeId };
+    const made = preparedEpisodePick(queryClient, ids);
+    return { pick: made ?? createEpisodePick(queryClient, ids, () => ({})), early: made !== null };
+  }, [queryClient, sourceId, animeId, groupId, episodeId]);
+  useEffect(() => forgetPreparedPick(pick), [pick]);
+  const { machine, deps, listKey, fetchList, isExpired, issuedAt } = pick;
   const state = useSyncExternalStore(machine.subscribe, machine.getState);
-  const preferenceRef = useRef(preference);
-  preferenceRef.current = preference;
+  pick.preference = preference;
 
-  // When each stream URL was handed out. Those URLs carry CDN tokens that expire, and the list is
-  // kept for the whole episode, so a link that has been sitting here a while is not worth trying as it is.
-  const issuedAtRef = useRef(new Map<string, number>());
-  useEffect(() => { issuedAtRef.current.clear(); }, [machine]);
-
-  // The source's plain list - no stream resolved inside it, so it answers at once however slow a
-  // player is. `fresh`: the links handed out before have expired - the source is asked again, not the
-  // episode list it saved for this title (core/extensions/titleSnapshots.ts).
-  const listKey = useMemo(() => ["playerList", sourceId, animeId, groupId, episodeId], [sourceId, animeId, groupId, episodeId]);
-  const fetchList = useCallback(async (fresh: boolean) => {
-    const startedAt = performance.now();
-    log.info("player", `link list asked for: source=${sourceId}, anime=${animeId}, group=${groupId}, episode=${episodeId}${fresh ? " (fresh)" : ""}`);
-    try {
-      const links = await hibiki.sources.playerLinks(sourceId, animeId, groupId, episodeId, { listOnly: true, ...(fresh ? { fresh: true } : {}) });
-      log.info("player", `link list in ${Math.round(performance.now() - startedAt)}ms: ${links.map((item) => `${item.type}:${item.playerName ?? "?"}/${item.translation ?? "?"}/${item.quality ?? "?"}`).join(", ") || "none"}`);
-      const issuedAt = Date.now();
-      for (const item of links) issuedAtRef.current.set(item.url, issuedAt);
-      return links;
-    } catch (error) {
-      log.error("player", `link list failed after ${Math.round(performance.now() - startedAt)}ms:`, error);
-      throw error;
-    }
-  }, [sourceId, animeId, groupId, episodeId]);
   // staleTime: Infinity + no refetch on focus: a refetch hands out a new array, and nothing here
   // should move on its own mid-episode.
   const listQuery = useQuery({ queryKey: listKey, queryFn: () => fetchList(false), staleTime: Infinity, refetchOnWindowFocus: false });
-
-  const isExpired = useCallback((link: PlayerLink) => {
-    // An embed is a player page, not a stream: resolving it is what hands out fresh tokens.
-    if (link.type === "EMBED") return false;
-    const issuedAt = issuedAtRef.current.get(link.url);
-    return issuedAt === undefined || Date.now() - issuedAt > tokenLifetime(link);
-  }, []);
-
-  const deps = useMemo((): PickDeps => ({
-    fetchList: (fresh) => queryClient.fetchQuery({ queryKey: listKey, queryFn: () => fetchList(fresh), staleTime: fresh ? 0 : Infinity }),
-    resolve: async (embed) => {
-      const startedAt = performance.now();
-      log.info("player", `resolving ${embed.playerName ?? "?"}/${embed.translation ?? "?"}`);
-      const resolved = await withTimeout(hibiki.sources.resolvePlayerLink(embed, { dataSaver: isDataSaverActive() }), RESOLVE_TIMEOUT_MS);
-      log.info("player", `${embed.playerName ?? "?"} resolved in ${Math.round(performance.now() - startedAt)}ms: ${resolved.map((item) => `${item.type}/${item.quality ?? "?"}`).join(", ") || "none"}`);
-      return resolved;
-    },
-    isExpired,
-    issued: (links) => {
-      const issuedAt = Date.now();
-      for (const item of links) issuedAtRef.current.set(item.url, issuedAt);
-    },
-    withDataSaver,
-    preference: () => preferenceRef.current(),
-    log: (message) => log.info("player", message),
-  }), [queryClient, listKey, fetchList, isExpired]);
 
   // The starting pick, once per episode.
   const autoStartedRef = useRef<SelectionMachine | null>(null);
   useEffect(() => {
     if (!autoReady || autoStartedRef.current === machine) return;
     autoStartedRef.current = machine;
+    // Made ahead: the stream is there, or on its way.
+    if (machine.getState().link || machine.getState().pending) return;
     void runPick(machine, deps, "auto", null);
   }, [autoReady, machine, deps]);
 
@@ -162,14 +91,15 @@ export function usePlayerSelection({ sourceId, animeId, groupId, episodeId, auto
   // The same stream under a freshly issued URL, for the player to move a playing stream onto without
   // restarting it (VideoPlayer's token renewal). Nothing here switches what plays.
   const refreshStream = useCallback(async (stale: PlayerLink): Promise<PlayerLink | null> => {
-    const issuedAt = issuedAtRef.current.get(stale.url);
-    if (issuedAt !== undefined && Date.now() - issuedAt < BROKEN_WITHIN_MS) return null;
+    const handedOutAt = issuedAt.get(stale.url);
+    if (handedOutAt !== undefined && Date.now() - handedOutAt < BROKEN_WITHIN_MS) return null;
     log.info("player", `renewing ${stale.playerName ?? "?"}/${stale.quality ?? "?"} in place`);
     return renewStream(machine, deps, stale);
-  }, [machine, deps]);
+  }, [machine, deps, issuedAt]);
 
   return {
-    link: state.link ?? undefined,
+    // One made ahead waits for the page to know where to start it, and that no downloaded copy plays instead.
+    link: early && !autoReady ? undefined : state.link ?? undefined,
     linkOwner: state.linkOwner,
     /** The menu's list: the source's, with every player resolved so far shown as its qualities. */
     links: useMemo(() => menuLinks(listQuery.data, state.expansions), [listQuery.data, state.expansions]),

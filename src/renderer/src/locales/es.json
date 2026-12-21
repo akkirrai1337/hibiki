@@ -302,6 +302,7 @@
       "upscaleSteppedOff": "Demasiado para este dispositivo: la mejora se desactivó",
       "upscaleFailed": "La mejora de imagen no se pudo iniciar en este dispositivo",
       "fillToggle": "Llenar",
+      "returnTo": "Volver a {{time}}",
       "nowPlaying": "Reproduciendo"
     },
     "settings": {

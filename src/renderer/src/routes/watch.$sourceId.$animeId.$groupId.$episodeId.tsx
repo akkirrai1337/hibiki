@@ -14,6 +14,7 @@ import { VideoPlayer } from "@/features/player/VideoPlayer";
 import { CloudflareCheckButton } from "@/components/CloudflareCheck";
 import { animeTitle } from "@/components/AnimeCard";
 import { useEpisodeNavigation } from "@/features/watch/useEpisodeNavigation";
+import { useNextEpisodeWarmup } from "@/features/watch/useNextEpisodeWarmup";
 import { useProgressAndPresence } from "@/features/watch/useProgressAndPresence";
 import { useStreakToast } from "@/features/watch/useStreakToast";
 import { useWatchEpisodeData } from "@/features/watch/useWatchEpisodeData";
@@ -116,6 +117,12 @@ function WatchPage() {
     sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl: anime?.posterUrl,
   });
 
+  const warmNextEpisode = useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, offline: !!downloadedQuery.data });
+  const onPlaybackProgress = useCallback((positionMs: number, durationMs: number) => {
+    onProgress(positionMs, durationMs);
+    warmNextEpisode(positionMs, durationMs);
+  }, [onProgress, warmNextEpisode]);
+
   // Whether VideoPlayer is about to mount below and draw its own back/title bar - while it isn't
   // (still waiting on linksQuery's very first answer, or that answer was an error/empty result),
   // none of that chrome exists yet, and the screen used to be nothing but a bare spinner on black:
@@ -196,7 +203,7 @@ function WatchPage() {
           onPlaybackFailure={handlePlaybackFailure}
           onRefreshStream={selection.refreshStream}
           startPositionMs={progressQuery.data?.positionMs}
-          onProgress={onProgress}
+          onProgress={onPlaybackProgress}
           onPlayStateChange={onPlayStateChange}
           onCaptureThumbnail={onCaptureThumbnail}
           title={title}

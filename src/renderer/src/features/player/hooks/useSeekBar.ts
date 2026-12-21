@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-export function useSeekBar({ videoRef, duration, setCurrentTime }: {
+export function useSeekBar({ videoRef, duration, setCurrentTime, onSeekEnd }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   duration: number;
   setCurrentTime: (seconds: number) => void;
+  /** Let go of the bar: where the playback was before, and where it is now. */
+  onSeekEnd?: (from: number, to: number) => void;
 }) {
   const seekBarRef = useRef<HTMLDivElement>(null);
   const [seeking, setSeeking] = useState(false);
+  const fromRef = useRef(0);
+  const onSeekEndRef = useRef(onSeekEnd);
+  onSeekEndRef.current = onSeekEnd;
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   const ratioFromClientX = useCallback((clientX: number) => {
     const bar = seekBarRef.current;
@@ -27,19 +32,24 @@ export function useSeekBar({ videoRef, duration, setCurrentTime }: {
   const onSeekPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
     setSeeking(true);
+    fromRef.current = videoRef.current?.currentTime ?? 0;
     seekToClientX(e.clientX);
   };
   useEffect(() => {
     if (!seeking) return;
     const onMove = (e: PointerEvent) => seekToClientX(e.clientX);
-    const onUp = () => setSeeking(false);
+    const onUp = () => {
+      setSeeking(false);
+      const video = videoRef.current;
+      if (video && duration) onSeekEndRef.current?.(fromRef.current, video.currentTime);
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [seeking, seekToClientX]);
+  }, [seeking, seekToClientX, videoRef, duration]);
 
   const onSeekAreaMouseMove = (e: React.MouseEvent) => setHoverRatio(ratioFromClientX(e.clientX));
   const onSeekAreaMouseLeave = () => { if (!seeking) setHoverRatio(null); };

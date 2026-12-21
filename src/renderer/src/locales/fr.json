@@ -302,6 +302,7 @@
       "upscaleSteppedOff": "Trop lourd pour cet appareil : amélioration désactivée",
       "upscaleFailed": "L’amélioration de l’image n’a pas démarré sur cet appareil",
       "fillToggle": "Remplir",
+      "returnTo": "Revenir à {{time}}",
       "nowPlaying": "En cours de lecture"
     },
     "settings": {

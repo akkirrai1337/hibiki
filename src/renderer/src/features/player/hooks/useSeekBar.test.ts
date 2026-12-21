@@ -49,4 +49,20 @@ describe("useSeekBar", () => {
     act(() => result.current.onSeekAreaMouseLeave());
     expect(result.current.hoverRatio).toBe(0.75);
   });
+
+  it("tells where a drag began and ended once the bar is let go", () => {
+    const video = document.createElement("video");
+    const videoRef = { current: video };
+    const onSeekEnd = vi.fn();
+    const { result } = renderHook(() => useSeekBar({ videoRef, duration: 100, setCurrentTime: vi.fn(), onSeekEnd }));
+    const bar = document.createElement("div");
+    bar.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+    result.current.seekBarRef.current = bar;
+    video.currentTime = 10;
+    act(() => result.current.onSeekPointerDown(pointer(50)));
+    act(() => { window.dispatchEvent(new MouseEvent("pointermove", { clientX: 80 })); });
+    expect(onSeekEnd).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new MouseEvent("pointerup")); });
+    expect(onSeekEnd).toHaveBeenCalledExactlyOnceWith(10, 80);
+  });
 });

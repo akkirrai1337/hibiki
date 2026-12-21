@@ -296,6 +296,7 @@
       "upscaleSteppedOff": "Terlalu berat untuk perangkat ini: peningkatan dimatikan",
       "upscaleFailed": "Peningkatan gambar tidak bisa dimulai di perangkat ini",
       "fillToggle": "Penuhi",
+      "returnTo": "Kembali ke {{time}}",
       "nowPlaying": "Sedang diputar"
     },
     "settings": {
