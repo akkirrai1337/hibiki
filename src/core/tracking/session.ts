@@ -28,6 +28,8 @@ export interface TrackerSession {
   /** The person turned syncing off: the app writes nothing to the account on its own. Kept across
    * signing out and in - it is a choice about this app, not about one sign-in. */
   syncOff?: boolean;
+  /** When the app last wrote something to this account on its own. */
+  lastSentAt?: number;
 }
 
 const ENCRYPTED_PREFIX = "enc:";

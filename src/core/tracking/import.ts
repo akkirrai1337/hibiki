@@ -8,7 +8,7 @@ import { cachedNames, titleLifetime } from "./mediaCache";
 //   nothing to send back;
 // - nothing is ever written to the tracker here.
 import { and, eq, ne } from "drizzle-orm";
-import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportReport, TrackerListEntry, TrackerWatchTarget } from "@shared/types";
+import type { AnimeTitle, LibraryCategory, TrackerId, TrackerImportPlan, TrackerImportReport, TrackerListEntry, TrackerWatchTarget } from "@shared/types";
 import { library, trackerLinks } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
@@ -203,16 +203,41 @@ export function candidateKey(candidate: ImportCandidate): string {
   return name ? `name:${name}|${candidate.year ?? ""}|${candidate.format ?? ""}` : "";
 }
 
-async function importCandidates(
+/** A list entry found on the source, and what the library had for it then. */
+interface MatchedTitle {
+  candidate: ImportCandidate;
+  label: string;
+  animeId: string;
+  /** Its category in the library, null when it was not there. */
+  before: LibraryCategory | null;
+  /** What to add it with; only for one not in the library. */
+  anime: AnimeTitle | null;
+}
+
+/** An import worked out but not carried out: nothing of it is in the library yet. */
+export interface PreparedImport {
+  name: string;
+  tracker: TrackerId | null;
+  sourceId: string;
+  linked: Map<number, string>;
+  matched: MatchedTitle[];
+  unmatched: string[];
+  failed: number;
+  /** The list no longer is the signed-in account's: nothing more of it is brought in. */
+  abandoned: () => boolean;
+}
+
+/** Finds each entry on the source. Reads only. */
+async function matchCandidates(
   runtime: ImportRuntime,
   sourceId: string,
   candidates: ImportCandidate[],
-  linked: Map<number, string>,
   onProgress: (done: number, total: number) => void,
-  /** The list no longer is the signed-in account's: nothing more of it is brought in. */
-  abandoned: () => boolean = () => false,
-): Promise<TrackerImportReport> {
-  const report: TrackerImportReport = { added: 0, updated: 0, unmatched: [], failed: 0 };
+  abandoned: () => boolean,
+): Promise<Pick<PreparedImport, "matched" | "unmatched" | "failed">> {
+  const matched: MatchedTitle[] = [];
+  const unmatched: string[] = [];
+  let failed = 0;
   // A file may list a title twice; it is one import.
   const seen = new Set<string>();
   const wanted = candidates.filter((candidate) => {
@@ -243,37 +268,18 @@ async function importCandidates(
         const claimant = found ? claimed.get(found.animeId) : undefined;
         if (found && claimant === undefined) claimed.set(found.animeId, label);
         if (!found) {
-          report.unmatched.push(label);
+          unmatched.push(label);
           logger.debug("tracking", `import: "${label}" not found on ${sourceId}`);
         } else if (claimant !== undefined) {
-          report.unmatched.push(label);
+          unmatched.push(label);
           logger.info("tracking", `import: "${label}" is the same ${sourceId}/${found.animeId} as "${claimant}"; left out`);
         } else {
-          const existing = await getDb().select().from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId))).get();
+          const existing = await libraryCategory(sourceId, found.animeId);
           const anime = existing ? null : found.anime ?? (await knownAnime(sourceId, found.animeId, namesOf)) ?? (await runtime.getById(sourceId, found.animeId));
-          if (abandoned()) return;
-          if (anime) {
-            await getDb()
-              .insert(library)
-              .values({ sourceId, animeId: found.animeId, category: current.category, addedAt: Date.now(), animeJson: JSON.stringify(current.malId && !anime.malId ? { ...anime, malId: current.malId } : anime) })
-              .run();
-            report.added++;
-          } else if (existing && existing.category !== current.category) {
-            await getDb()
-              .update(library)
-              .set({ category: current.category })
-              .where(and(eq(library.sourceId, sourceId), eq(library.animeId, found.animeId)))
-              .run();
-            report.updated++;
-          }
-          if (current.link) {
-            if (!linked.has(current.link.mediaId)) await writeLink(current.link, sourceId, found.animeId);
-            // MyAnimeList's own ids say it already.
-            if (current.link.tracker !== "mal") await rememberMalId(current.link.tracker, current.link.mediaId, current.malId);
-          }
+          matched.push({ candidate: current, label, animeId: found.animeId, before: existing, anime });
         }
       } catch (error) {
-        report.failed++;
+        failed++;
         logger.warn("tracking", `import of "${label}" failed: ${error instanceof Error ? error.message : String(error)}`);
       }
       onProgress(++done, wanted.length);
@@ -281,23 +287,85 @@ async function importCandidates(
   };
 
   await Promise.all(Array.from({ length: Math.min(IMPORT_CONCURRENCY, wanted.length) }, worker));
-  report.unmatched.sort((a, b) => a.localeCompare(b));
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  return { matched: matched.sort((a, b) => byName(a.label, b.label)), unmatched: unmatched.sort(byName), failed };
+}
+
+async function libraryCategory(sourceId: string, animeId: string): Promise<LibraryCategory | null> {
+  const row = await getDb().select({ category: library.category }).from(library).where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId))).get();
+  return (row?.category as LibraryCategory | undefined) ?? null;
+}
+
+/** What carrying the import out would do, for the person to see first. */
+export function describeImport({ matched, unmatched, failed }: PreparedImport): Omit<TrackerImportPlan, "id"> {
+  return {
+    added: matched.filter((title) => title.before === null).map((title) => title.label),
+    changed: matched.flatMap(({ label, before, candidate }) => (before !== null && before !== candidate.category ? [{ title: label, from: before, to: candidate.category }] : [])),
+    unchanged: matched.filter((title) => title.before === title.candidate.category).length,
+    unmatched,
+    failed,
+  };
+}
+
+/** Writes a prepared import into the library. A title changed there since it was prepared stays as
+ * the person left it: that is not what they agreed to. */
+export async function applyImport(prepared: PreparedImport): Promise<TrackerImportReport> {
+  const { name, tracker, sourceId, linked, matched, unmatched, failed, abandoned } = prepared;
+  const report: TrackerImportReport = { added: 0, updated: 0, unmatched, failed };
+  for (const { candidate, label, animeId, before, anime } of matched) {
+    try {
+      const now = await libraryCategory(sourceId, animeId);
+      if (abandoned()) break;
+      if (now === null && before === null && anime) {
+        await getDb()
+          .insert(library)
+          .values({ sourceId, animeId, category: candidate.category, addedAt: Date.now(), animeJson: JSON.stringify(candidate.malId && !anime.malId ? { ...anime, malId: candidate.malId } : anime) })
+          .run();
+        report.added++;
+      } else if (now !== null && now === before && now !== candidate.category) {
+        await getDb()
+          .update(library)
+          .set({ category: candidate.category })
+          .where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId)))
+          .run();
+        report.updated++;
+      }
+      if (candidate.link) {
+        if (!linked.has(candidate.link.mediaId)) await writeLink(candidate.link, sourceId, animeId);
+        // MyAnimeList's own ids say it already.
+        if (candidate.link.tracker !== "mal") await rememberMalId(candidate.link.tracker, candidate.link.mediaId, candidate.malId);
+      }
+    } catch (error) {
+      report.failed++;
+      logger.warn("tracking", `import of "${label}" failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const outcome = `+${report.added} added, ~${report.updated} recategorised`;
+  if (abandoned()) {
+    logger.warn("tracking", `${name} import into ${sourceId} stopped, the account changed: ${outcome} before that`);
+    throw accountChanged();
+  }
+  logger.info("tracking", `${name} import into ${sourceId} done: ${outcome}, ?${unmatched.length} not found, !${report.failed} failed`);
+  // New links change what the title page says of the tracker.
+  if (tracker) emitTrackingChanged(tracker);
   return report;
 }
 
-/** An account's whole list into the library. */
-export async function importTracker(
+const accountChanged = () => new Error("Tracker account changed");
+
+/** An account's whole list, found on the source. */
+export async function prepareTrackerImport(
   provider: TrackerService,
   runtime: ImportRuntime,
   sourceId: string,
   onProgress: (done: number, total: number) => void,
-): Promise<TrackerImportReport> {
+): Promise<PreparedImport> {
   // The sign-in this import is for: a list that arrives, or a title found, after another one is not
   // that account's to bring in.
   const epoch = sessionEpoch(provider.id);
   const abandoned = () => epoch !== sessionEpoch(provider.id);
   const stopIfAbandoned = () => {
-    if (abandoned()) throw new Error("Tracker account changed");
+    if (abandoned()) throw accountChanged();
   };
   const items = await withToken(provider.id, provider, (token, viewerId) => provider.library(token, viewerId));
   stopIfAbandoned();
@@ -321,23 +389,20 @@ export async function importTracker(
   logger.info("tracking", `${provider.name} import into ${sourceId} started: ${items.length} list entries, ${candidates.length} to bring in, ${linked.size} already linked here`);
   const startedAt = Date.now();
   const wanted = await prepareCandidates(sourceId, candidates, linked);
-  const report = await importCandidates(runtime, sourceId, wanted, linked, onProgress, abandoned);
-  if (abandoned()) logger.warn("tracking", `${provider.name} import into ${sourceId} stopped, the account changed: +${report.added} added, ~${report.updated} recategorised before that`);
+  const found = await matchCandidates(runtime, sourceId, wanted, onProgress, abandoned);
   stopIfAbandoned();
-  logger.info("tracking", `${provider.name} import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
-  // New links change what the title page says of the tracker.
-  emitTrackingChanged(provider.id);
-  return report;
+  logger.info("tracking", `${provider.name} import into ${sourceId} worked out in ${Math.round((Date.now() - startedAt) / 1000)}s: ${found.matched.length} found`);
+  return { name: provider.name, tracker: provider.id, sourceId, linked, abandoned, ...found };
 }
 
-/** A MyAnimeList XML export or a JSON list export into the library. */
-export async function importFile(
+/** A MyAnimeList XML export or a JSON list export, found on the source. */
+export async function prepareFileImport(
   runtime: ImportRuntime,
   sourceId: string,
   fileName: string,
   content: string,
   onProgress: (done: number, total: number) => void,
-): Promise<TrackerImportReport> {
+): Promise<PreparedImport> {
   const entries = parseListFile(fileName, content);
   const candidates: ImportCandidate[] = [];
   for (const entry of entries) {
@@ -346,9 +411,9 @@ export async function importFile(
   }
   logger.info("tracking", `file import into ${sourceId} started: ${entries.length} entries in the file, ${candidates.length} with a status`);
   const startedAt = Date.now();
-  const report = await importCandidates(runtime, sourceId, await prepareCandidates(sourceId, candidates), new Map(), onProgress);
-  logger.info("tracking", `file import into ${sourceId} done in ${Math.round((Date.now() - startedAt) / 1000)}s: +${report.added} added, ~${report.updated} recategorised, ?${report.unmatched.length} not found, !${report.failed} failed`);
-  return report;
+  const found = await matchCandidates(runtime, sourceId, await prepareCandidates(sourceId, candidates), onProgress, () => false);
+  logger.info("tracking", `file import into ${sourceId} worked out in ${Math.round((Date.now() - startedAt) / 1000)}s: ${found.matched.length} found`);
+  return { name: "file", tracker: null, sourceId, linked: new Map(), abandoned: () => false, ...found };
 }
 
 /**

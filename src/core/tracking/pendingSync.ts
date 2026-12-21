@@ -28,6 +28,8 @@ export interface PendingPush {
   leftFavourites?: boolean;
   failures: number;
   nextAt: number;
+  /** Why the last try failed. */
+  error?: string;
 }
 
 /** After 1, 2, 3... failures: wait this long before the next try. */
@@ -85,7 +87,7 @@ function persist(): Promise<void> {
 }
 
 /** A push failed: kept to be made again. A category already waiting stays unless a newer one came. */
-export async function pushFailed(tracker: TrackerId, userId: number, sourceId: string, animeId: string, category: LibraryCategory | null, leftFavourites = false): Promise<void> {
+export async function pushFailed(tracker: TrackerId, userId: number, sourceId: string, animeId: string, category: LibraryCategory | null, leftFavourites = false, error?: string): Promise<void> {
   await load();
   const key = keyOf(tracker, userId, sourceId, animeId);
   const existing = items.get(key);
@@ -103,6 +105,7 @@ export async function pushFailed(tracker: TrackerId, userId: number, sourceId: s
       leftFavourites: category !== "favorite" && (leftFavourites || existing?.leftFavourites === true),
       failures,
       nextAt: Date.now() + BACKOFF_MS[Math.min(failures, BACKOFF_MS.length) - 1],
+      ...(error ? { error } : {}),
     });
   }
   await persist();
@@ -141,22 +144,37 @@ export async function takeDue(now = Date.now()): Promise<PendingPush[]> {
   return due;
 }
 
+/** What of the account's still waits, when it is tried next and why it did not go. */
+export async function pendingStatus(tracker: TrackerId, userId: number): Promise<{ pending: number; nextAt: number | null; error: string | null }> {
+  await load();
+  const own = [...items.values()].filter((item) => item.tracker === tracker && item.userId === userId).sort((a, b) => a.nextAt - b.nextAt);
+  return { pending: own.length, nextAt: own[0]?.nextAt ?? null, error: own.find((item) => item.error)?.error ?? null };
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
+let tick: () => Promise<void> = async () => undefined;
+
+/** Tries everything waiting for `tracker` again right away, whatever its turn. */
+export async function retryPendingNow(tracker: TrackerId): Promise<void> {
+  await load();
+  for (const item of items.values()) if (item.tracker === tracker) item.nextAt = 0;
+  await tick();
+}
 
 /** Starts making the waiting pushes again, at once and then every half a minute (each item at its
  * own pace). Once per app run; the host's API factory calls it. */
-export function startPendingRetries(retry: (item: PendingPush) => void): void {
+export function startPendingRetries(retry: (item: PendingPush) => void | Promise<void>): void {
   if (timer) return;
-  const tick = () => {
-    void takeDue()
-      .then((due) => {
+  tick = () =>
+    takeDue()
+      .then(async (due) => {
         if (due.length > 0) logger.info("tracking", `retrying ${due.length} push(es) that did not get through`);
-        for (const item of due) retry(item);
+        // Done once each is on its way, not once it is through.
+        await Promise.all(due.map(retry));
       })
       .catch((error: unknown) => logger.warn("tracking", `pending pushes not retried: ${String(error)}`));
-  };
-  const first = setTimeout(tick, 5_000);
-  timer = setInterval(tick, TICK_MS);
+  const first = setTimeout(() => void tick(), 5_000);
+  timer = setInterval(() => void tick(), TICK_MS);
   // Never what keeps a process alive (tests, a host shutting down).
   (first as { unref?: () => void }).unref?.();
   (timer as { unref?: () => void }).unref?.();

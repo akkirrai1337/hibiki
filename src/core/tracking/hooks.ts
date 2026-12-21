@@ -43,5 +43,5 @@ async function retry(item: PendingPush): Promise<void> {
 
 /** Once per app run, from the host's tracking API. */
 export function startRetryingPushes(): void {
-  startPendingRetries((item) => void retry(item).catch(() => undefined));
+  startPendingRetries((item) => retry(item).catch(() => undefined));
 }

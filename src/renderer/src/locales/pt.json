@@ -1106,6 +1106,13 @@
       "source": "Fonte",
       "action": "Importar",
       "running": "Importando… {{done}} / {{total}}",
+      "checking": "Conferindo a lista… {{done}} / {{total}}",
+      "plan": {
+        "title": "O que vai mudar",
+        "added": "Serão adicionados: {{count}}",
+        "changed": "Mudarão de categoria: {{count}}",
+        "unchanged": "Sem mudanças: {{count}}"
+      },
       "result": "Adicionados {{added}} · atualizados {{updated}} · não encontrados {{missing}}",
       "failed": "Não foi possível verificar {{count}}: a fonte não respondeu.",
       "unmatched": "Não encontrados em {{source}}",
@@ -1136,6 +1143,16 @@
     },
     "notConfigured": "Esta versão não tem chave do {{name}}, então não é possível entrar.",
     "signedOutHint": "Entre para ver e mudar sua lista do {{name}} na tela Trackers e importá-la para a biblioteca.",
+    "push": {
+      "sending": "Enviando…",
+      "lastSent": "Último envio: {{when}}",
+      "nothing": "Nada para enviar ainda",
+      "waiting": "Aguardando envio: {{count}}",
+      "next": "próxima tentativa em {{minutes}} min",
+      "retry": "Tentar agora",
+      "offline": "Sem conexão com o serviço.",
+      "busy": "O serviço pede para esperar: solicitações demais."
+    },
     "sync": {
       "title": "Marcar o que você assiste no {{name}}",
       "on": "Episódios concluídos e mudanças de categoria na biblioteca vão sozinhos para o {{name}}. O progresso só aumenta; nada é excluído.",

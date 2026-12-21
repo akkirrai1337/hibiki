@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogIn, LogOut, ArrowDownToLine, ChevronDown, FileUp, Radio, TriangleAlert } from "lucide-react";
+import { LogIn, LogOut, ArrowDownToLine, ChevronDown, FileUp, Radio, RefreshCw, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useUiStore } from "@/stores/uiStore";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { Switch } from "@/components/Switch";
 import { hibiki } from "@/lib/hibiki";
+import { useRelativeTime } from "@/lib/relativeTime";
 import { TRACKING_KEY, isTracking, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TrackerMark, trackerName } from "@/lib/trackers";
-import type { TrackerId, TrackerImportProgress, TrackerImportReport } from "@shared/types";
+import type { LibraryCategory, TrackerId, TrackerImportPlan, TrackerImportProgress, TrackerImportReport } from "@shared/types";
 import { SettingsSection, SettingsRow } from "./primitives";
 
 /**
@@ -115,7 +116,104 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
           <Switch checked={data.sync} onChange={(on) => setSync.mutate(on)} />
         </div>
       )}
+      {user && !data.needsSignIn && data.sync && <PushStatus tracker={tracker} />}
     </SettingsRow>
+  );
+}
+
+/** Whether what is watched here has reached the service: when it last did, or what waits and why. */
+function PushStatus({ tracker }: { tracker: TrackerId }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const relative = useRelativeTime();
+  const key = [TRACKING_KEY, tracker, "pushStatus"];
+  // Looked at again while on screen: a push goes and comes back without anything here being touched.
+  const { data } = useQuery({ queryKey: key, queryFn: () => hibiki.tracking.pushStatus(tracker), staleTime: 0, refetchInterval: (query) => (query.state.data?.sending ? 700 : 5_000) });
+  const retry = useMutation({ mutationFn: () => hibiki.tracking.retryPushes(tracker), onSettled: () => queryClient.invalidateQueries({ queryKey: key }) });
+  if (!data) return null;
+  const sending = data.sending || retry.isPending;
+  const minutes = data.nextAt === null ? null : Math.max(1, Math.ceil((data.nextAt - Date.now()) / 60_000));
+
+  if (data.pending === 0) {
+    return (
+      <p className="mt-2 px-3 text-xs leading-relaxed text-muted">
+        {sending ? t("tracking.push.sending") : data.lastSentAt ? t("tracking.push.lastSent", { when: relative(data.lastSentAt) }) : t("tracking.push.nothing")}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 flex items-center gap-3 rounded-xl border border-amber-400/25 bg-amber-400/6 px-3 py-2.5">
+      <div className="min-w-0 flex-1 text-xs leading-relaxed">
+        <p className="font-semibold text-text">{t("tracking.push.waiting", { count: data.pending })}</p>
+        {data.error && <p className="mt-0.5 select-text wrap-break-word text-muted">{pushErrorText(data.error, t)}</p>}
+        <p className="mt-0.5 text-muted">
+          {[
+            sending ? t("tracking.push.sending") : minutes !== null ? t("tracking.push.next", { minutes }) : null,
+            data.lastSentAt ? t("tracking.push.lastSent", { when: relative(data.lastSentAt) }) : null,
+          ].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => retry.mutate()}
+        disabled={sending}
+        className="flex shrink-0 items-center gap-1.5 rounded-lg bg-text/8 px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:py-2"
+      >
+        <RefreshCw className={cn("h-3.5 w-3.5", sending && "animate-spin")} strokeWidth={2} />
+        {t("tracking.push.retry")}
+      </button>
+    </div>
+  );
+}
+
+function pushErrorText(error: string, t: (key: string) => string): string {
+  if (/\b429\b|too many requests|rate limit/i.test(error)) return t("tracking.push.busy");
+  if (/fetch failed|network|timed? ?out|abort|ENOTFOUND|ECONN|EAI_AGAIN|unable to resolve|failed to connect/i.test(error)) return t("tracking.push.offline");
+  return error;
+}
+
+/** What the import is about to do, title by title, before anything is done. */
+function ImportPlan({ plan, sourceName, onApply, onCancel }: { plan: TrackerImportPlan; sourceName: string; onApply: () => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const category = (id: LibraryCategory) => t(`library.categories.${id}`, { defaultValue: id });
+  const found = plan.added.length + plan.changed.length + plan.unchanged;
+  return (
+    <div className="mt-3 rounded-xl bg-text/4 px-3.5 py-3 text-xs leading-relaxed">
+      <p className="text-[13px] font-semibold text-text">{t("tracking.import.plan.title")}</p>
+      <div className="mt-1.5 space-y-1">
+        <PlanGroup title={t("tracking.import.plan.added", { count: plan.added.length })} items={plan.added} />
+        <PlanGroup
+          title={t("tracking.import.plan.changed", { count: plan.changed.length })}
+          items={plan.changed.map(({ title, from, to }) => `${title}: ${category(from)} → ${category(to)}`)}
+        />
+        {plan.unchanged > 0 && <p className="text-muted">{t("tracking.import.plan.unchanged", { count: plan.unchanged })}</p>}
+        <PlanGroup title={`${t("tracking.import.unmatched", { source: sourceName })}: ${plan.unmatched.length}`} items={plan.unmatched} />
+        {plan.failed > 0 && <p className="text-muted">{t("tracking.import.failed", { count: plan.failed })}</p>}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onApply} disabled={found === 0} className="rounded-lg bg-text px-3.5 py-1.5 text-sm font-bold text-bg transition-opacity hover:opacity-90 disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2">
+          {t("tracking.import.action")}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-text/6 hover:text-text mobile:rounded-full mobile:px-4 mobile:py-2">
+          {t("common.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A count that opens into the titles behind it; nothing for none. */
+function PlanGroup({ title, items }: { title: string; items: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="inline-flex items-center gap-1 font-semibold text-text/85 transition-colors hover:text-text">
+        {title}
+        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} strokeWidth={2.5} />
+      </button>
+      {open && <ul className="mt-1 max-h-56 select-text list-disc space-y-0.5 overflow-y-auto pl-4 text-muted">{items.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+    </div>
   );
 }
 
@@ -135,20 +233,29 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
   const [report, setReport] = useState<TrackerImportReport | null>(null);
   const [unmatchedOpen, setUnmatchedOpen] = useState(false);
   useEffect(() => hibiki.tracking.onImportProgress(setProgress), []);
-  const run = useMutation({
-    mutationFn: (from: { tracker: TrackerId } | { file: File }) =>
-      "file" in from ? from.file.text().then((text) => hibiki.tracking.importFile(sourceId, from.file.name, text)) : hibiki.tracking.importLibrary(from.tracker, sourceId),
+  // First what it would do, then - once agreed to - the doing.
+  const [plan, setPlan] = useState<TrackerImportPlan | null>(null);
+  const prepare = useMutation({
+    mutationFn: async (from: { tracker: TrackerId } | { file: File }) =>
+      hibiki.tracking.prepareImport("file" in from ? { fileName: from.file.name, content: await from.file.text() } : from, sourceId),
     onMutate: () => {
+      apply.reset();
+      setPlan(null);
       setReport(null);
       setProgress(null);
       setUnmatchedOpen(false);
     },
-    onSuccess: (result) => setReport(result),
-    onSettled: () => {
-      setProgress(null);
-      void queryClient.invalidateQueries({ queryKey: ["library"] });
-    },
+    onSuccess: setPlan,
+    onSettled: () => setProgress(null),
   });
+  const apply = useMutation({
+    mutationFn: (planId: number) => hibiki.tracking.applyImport(planId),
+    onMutate: () => setPlan(null),
+    onSuccess: setReport,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["library"] }),
+  });
+  const pending = prepare.isPending || apply.isPending;
+  const error = prepare.error ?? apply.error;
 
   return (
     <SettingsRow icon={<ArrowDownToLine className="h-[18px] w-[18px]" strokeWidth={2} />}>
@@ -158,8 +265,9 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
         <SelectDropdown
           className="min-w-48 flex-1"
           value={sourceId}
-          onChange={setPicked}
-          disabled={run.isPending || !sources.data?.length}
+          // Worked out for the other source: no longer what would happen.
+          onChange={(id) => { setPicked(id); setPlan(null); }}
+          disabled={pending || !sources.data?.length}
           placeholder={t("tracking.import.source")}
           options={(sources.data ?? []).map((source) => ({
             id: source.id,
@@ -178,14 +286,14 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
                 className="min-w-40"
                 value={tracker}
                 onChange={(id) => setPickedTracker(id as TrackerId)}
-                disabled={run.isPending}
+                disabled={pending}
                 placeholder={t("tracking.import.service")}
                 options={signedIn.map((id) => ({ id, label: trackerName(id), icon: <TrackerMark tracker={id} className="h-3 w-3 text-muted" /> }))}
               />
             )}
             <button
-              onClick={() => run.mutate({ tracker })}
-              disabled={run.isPending || !sourceId}
+              onClick={() => prepare.mutate({ tracker })}
+              disabled={pending || !sourceId}
               className="rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
             >
               {t("tracking.import.fromTracker", { name: trackerName(tracker) })}
@@ -194,7 +302,7 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
         )}
         <button
           onClick={() => fileInput.current?.click()}
-          disabled={run.isPending || !sourceId}
+          disabled={pending || !sourceId}
           className="flex items-center gap-1.5 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50 mobile:rounded-full mobile:px-4 mobile:py-2"
         >
           <FileUp className="h-4 w-4" strokeWidth={2} />
@@ -208,19 +316,20 @@ function TrackingImportRow({ signedIn }: { signedIn: TrackerId[] }) {
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file) run.mutate({ file });
+            if (file) prepare.mutate({ file });
           }}
         />
       </div>
-      {run.isPending && progress && progress.total > 0 && (
+      {plan && <ImportPlan key={plan.id} plan={plan} sourceName={sourceName} onApply={() => apply.mutate(plan.id)} onCancel={() => setPlan(null)} />}
+      {prepare.isPending && progress && progress.total > 0 && (
         <div className="mt-3">
-          <p className="text-xs tabular-nums text-muted">{t("tracking.import.running", { done: progress.done, total: progress.total })}</p>
+          <p className="text-xs tabular-nums text-muted">{t("tracking.import.checking", { done: progress.done, total: progress.total })}</p>
           <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-text/10">
             <div className="h-full rounded-full bg-accent-solid transition-[width] duration-300" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
           </div>
         </div>
       )}
-      {run.error && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{t("tracking.import.error", { error: run.error instanceof Error ? run.error.message : String(run.error) })}</p>}
+      {error && <p className="mt-2 select-text text-xs leading-relaxed text-rose-500">{t("tracking.import.error", { error: error.message })}</p>}
       {report && (
         <div className="mt-3 text-xs leading-relaxed">
           <p className="font-semibold text-text">{t("tracking.import.result", { added: report.added, updated: report.updated, missing: report.unmatched.length })}</p>

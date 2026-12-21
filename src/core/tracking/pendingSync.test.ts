@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
-import { pushDone, pushFailed, resetPendingForTests, takeDue } from "./pendingSync";
+import { pendingStatus, pushDone, pushFailed, resetPendingForTests, takeDue } from "./pendingSync";
 
 const account = vi.hoisted(() => ({ id: 7 as number | null }));
 vi.mock("./session", () => ({ loadSession: async () => (account.id === null ? {} : { accessToken: "t", user: { id: account.id } }) }));
@@ -88,5 +88,13 @@ describe("pending pushes", () => {
     files.set("data/tracking/pending.json", JSON.stringify([{ tracker: "mal", sourceId: "src", animeId: "1", category: null, failures: 1, nextAt: 1 }]));
     resetPendingForTests({ unread: true });
     expect(await takeDue(LATER)).toEqual([]);
+  });
+
+  it("says what of an account's waits, and why", async () => {
+    expect(await pendingStatus("mal", 7)).toEqual({ pending: 0, nextAt: null, error: null });
+    await pushFailed("mal", 7, "src", "1", "dropped", false, "fetch failed");
+    await pushFailed("mal", 7, "src", "2", null);
+    await pushFailed("mal", 8, "src", "3", null, false, "not theirs");
+    expect(await pendingStatus("mal", 7)).toEqual({ pending: 2, nextAt: expect.any(Number), error: "fetch failed" });
   });
 });

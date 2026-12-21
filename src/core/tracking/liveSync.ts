@@ -28,7 +28,7 @@ import { dropListCache, recordEntryWrite } from "./listCache";
 import { leavingFavourites, pushDone, pushFailed } from "./pendingSync";
 import { TrackerNotFoundError, type TrackerEntry, type TrackerService } from "./provider";
 import { favouriteChange, progressChange, syncChange } from "./rules";
-import { loadSession, sessionEpoch } from "./session";
+import { loadSession, sessionEpoch, updateSession } from "./session";
 
 const getDb = () => getPlatform().db.get();
 
@@ -259,11 +259,15 @@ async function pushState(provider: TrackerService, token: string, viewerId: numb
       await dropListCache(provider.id);
       logger.info("tracking", `${key} -> ${provider.name} ${remoteId} favourite ${favouriteNext ? "on" : "off"}`);
     }
+    if (favouriteNext !== null && sameSignIn()) await updateSession(provider.id, { lastSentAt: Date.now() });
     if (!change) return true;
     if (favouriteNext !== null && !(await stillWanted())) return true;
     await provider.save(token, viewerId, remoteId, change);
     // The stored list is the signed-in account's: a write that ended under another one is not in it.
-    if (sameSignIn()) await recordEntryWrite(provider.id, remoteId, change);
+    if (sameSignIn()) {
+      await recordEntryWrite(provider.id, remoteId, change);
+      if (sameSignIn()) await updateSession(provider.id, { lastSentAt: Date.now() });
+    }
     logger.info("tracking", `${key} -> ${provider.name} ${remoteId}${change.status ? ` ${change.status}` : ""}${change.progress != null ? ` ep ${change.progress}` : ""}`);
     return true;
   });
@@ -291,6 +295,7 @@ function serialize(
     const userId = await signedIn;
     if (userId === null || (owner !== undefined && owner !== userId)) return;
     let sameAccount = true;
+    let failure: string | undefined;
     const sameSignIn = () => sameAccount && epoch === sessionEpoch(provider.id);
     try {
       if (sameSignIn() && (await syncing(provider.id))) {
@@ -310,15 +315,21 @@ function serialize(
         await pushDone(provider.id, userId, sourceId, animeId, category);
         return;
       }
-      logger.warn("tracking", `${key} not synced to ${provider.name}, will try again: ${error instanceof Error ? error.message : String(error)}`);
+      failure = error instanceof Error ? error.message : String(error);
+      logger.warn("tracking", `${key} not synced to ${provider.name}, will try again: ${failure}`);
     }
-    await pushFailed(provider.id, userId, sourceId, animeId, category, leftFavourites);
+    await pushFailed(provider.id, userId, sourceId, animeId, category, leftFavourites, failure);
   };
   const next = (queues.get(queueKey) ?? Promise.resolve()).then(push).catch(() => undefined);
   queues.set(queueKey, next);
   void next.finally(() => {
     if (queues.get(queueKey) === next) queues.delete(queueKey);
   });
+}
+
+/** Whether anything is on its way to the service right now. */
+export function pushesRunning(tracker: TrackerId): boolean {
+  return [...queues.keys()].some((key) => key.startsWith(`${tracker}:`));
 }
 
 /** The library changed: a changed category goes as a status, with progress made before the link. */

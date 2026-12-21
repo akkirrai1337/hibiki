@@ -60,7 +60,9 @@ import type {
   TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
+  TrackerImportPlan,
   TrackerImportReport,
+  TrackerPushStatus,
   TrackerWatchTarget,
   TrackerLink,
   TrackerListEntry,
@@ -426,8 +428,14 @@ export interface HibikiApi {
     setFavourite(tracker: TrackerId, sourceId: string, animeId: string, favourite: boolean): Promise<TrackerLink | null>;
     /** Brings the account's lists into the library, finding each title on `sourceId`. */
     importLibrary(tracker: TrackerId, sourceId: string): Promise<TrackerImportReport>;
-    /** Brings a MyAnimeList XML export or a JSON list export into the library, matched on `sourceId`. */
-    importFile(sourceId: string, fileName: string, content: string): Promise<TrackerImportReport>;
+    /** The same worked out without changing anything, from an account's lists or an exported file (a
+     * MyAnimeList XML or JSON list); applyImport then carries it out. */
+    prepareImport(from: { tracker: TrackerId } | { fileName: string; content: string }, sourceId: string): Promise<TrackerImportPlan>;
+    applyImport(planId: number): Promise<TrackerImportReport>;
+    /** What of the app's own writes has not got through, and when the last one did. */
+    pushStatus(tracker: TrackerId): Promise<TrackerPushStatus>;
+    /** Tries the ones that have not got through again now. */
+    retryPushes(tracker: TrackerId): Promise<void>;
     /** Finds a list entry's title on `sourceId` to watch it; a title found for sure is linked to the entry. */
     watchTarget(tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;

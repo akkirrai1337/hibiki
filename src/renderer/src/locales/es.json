@@ -1106,6 +1106,13 @@
       "source": "Fuente",
       "action": "Importar",
       "running": "Importando… {{done}} / {{total}}",
+      "checking": "Comprobando la lista… {{done}} / {{total}}",
+      "plan": {
+        "title": "Qué cambiará",
+        "added": "Se añadirán: {{count}}",
+        "changed": "Cambiarán de categoría: {{count}}",
+        "unchanged": "Sin cambios: {{count}}"
+      },
       "result": "Añadidos {{added}} · actualizados {{updated}} · no encontrados {{missing}}",
       "failed": "No se pudieron comprobar {{count}}: la fuente no respondió.",
       "unmatched": "No encontrados en {{source}}",
@@ -1136,6 +1143,16 @@
     },
     "notConfigured": "Esta compilación no tiene clave de {{name}}, así que no se puede iniciar sesión.",
     "signedOutHint": "Inicia sesión para ver y cambiar tu lista de {{name}} en la pantalla Trackers e importarla a la biblioteca.",
+    "push": {
+      "sending": "Enviando…",
+      "lastSent": "Último envío: {{when}}",
+      "nothing": "Aún no hay nada que enviar",
+      "waiting": "Pendientes de envío: {{count}}",
+      "next": "próximo intento en {{minutes}} min",
+      "retry": "Reintentar ahora",
+      "offline": "No hay conexión con el servicio.",
+      "busy": "El servicio pide esperar: demasiadas solicitudes."
+    },
     "sync": {
       "title": "Marcar lo que ves en {{name}}",
       "on": "Los episodios terminados y los cambios de categoría de la biblioteca pasan solos a {{name}}. El progreso solo sube; no se elimina nada.",

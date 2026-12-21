@@ -19,7 +19,7 @@ vi.mock("./http", () => ({ createJsonClient: () => request }));
 
 vi.mock("../logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const session = { accessToken: "token", user: { id: 7, name: "someone", avatarUrl: null }, syncOff: false };
-vi.mock("./session", () => ({ sessionEpoch: () => 0, loadSession: async () => session }));
+vi.mock("./session", () => ({ sessionEpoch: () => 0, updateSession: async () => session, loadSession: async () => session }));
 const aniListSearch = vi.fn(async (): Promise<unknown[]> => []);
 vi.mock("./anilist", () => ({
   malIdOfAniList: vi.fn(async () => 1),

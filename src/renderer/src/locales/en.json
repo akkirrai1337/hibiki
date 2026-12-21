@@ -1092,6 +1092,13 @@
       "source": "Source",
       "action": "Import",
       "running": "Importing… {{done}} / {{total}}",
+      "checking": "Checking the list… {{done}} / {{total}}",
+      "plan": {
+        "title": "What will change",
+        "added": "Will be added: {{count}}",
+        "changed": "Will change category: {{count}}",
+        "unchanged": "No change: {{count}}"
+      },
       "result": "Added {{added}} · updated {{updated}} · not found {{missing}}",
       "failed": "{{count}} couldn't be checked: the source didn't answer.",
       "unmatched": "Not found on {{source}}",
@@ -1122,6 +1129,16 @@
     },
     "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
     "signedOutHint": "Sign in to see and change your {{name}} list on the Trackers screen and import it into the library.",
+    "push": {
+      "sending": "Sending…",
+      "lastSent": "Last sent {{when}}",
+      "nothing": "Nothing to send yet",
+      "waiting": "Waiting to be sent: {{count}}",
+      "next": "next try in {{minutes}} min",
+      "retry": "Try now",
+      "offline": "No connection to the service.",
+      "busy": "The service asks to slow down."
+    },
     "sync": {
       "title": "Mark what you watch on {{name}}",
       "on": "Finished episodes and category changes in the library go to {{name}} on their own. Progress only goes up; nothing is deleted.",

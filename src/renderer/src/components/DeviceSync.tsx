@@ -11,6 +11,7 @@ import { Modal } from "@/components/Modal";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
+import { useRelativeTime } from "@/lib/relativeTime";
 import { CARD } from "@/features/settings/primitives";
 import { IconTile } from "@/features/settings/tone";
 
@@ -31,19 +32,6 @@ export function SyncListener() {
     else for (const key of DATA_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
   }), [queryClient]);
   return null;
-}
-
-function useRelativeTime() {
-  const { t } = useTranslation();
-  return (at: number | null) => {
-    if (!at) return t("deviceSync.never");
-    const minutes = Math.round((Date.now() - at) / 60_000);
-    if (minutes < 1) return t("deviceSync.justNow");
-    if (minutes < 60) return t("deviceSync.minutesAgo", { count: minutes });
-    const hours = Math.round(minutes / 60);
-    if (hours < 24) return t("deviceSync.hoursAgo", { count: hours });
-    return new Date(at).toLocaleDateString();
-  };
 }
 
 /**

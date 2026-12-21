@@ -1078,6 +1078,13 @@
       "source": "Sumber",
       "action": "Impor",
       "running": "Mengimpor… {{done}} / {{total}}",
+      "checking": "Memeriksa daftar… {{done}} / {{total}}",
+      "plan": {
+        "title": "Yang akan berubah",
+        "added": "Akan ditambahkan: {{count}}",
+        "changed": "Akan ganti kategori: {{count}}",
+        "unchanged": "Tanpa perubahan: {{count}}"
+      },
       "result": "Ditambahkan {{added}} · diperbarui {{updated}} · tidak ditemukan {{missing}}",
       "failed": "{{count}} tidak bisa diperiksa: sumber tidak merespons.",
       "unmatched": "Tidak ditemukan di {{source}}",
@@ -1108,6 +1115,16 @@
     },
     "notConfigured": "Versi ini tidak punya kunci {{name}}, jadi tidak bisa masuk.",
     "signedOutHint": "Masuk untuk melihat dan mengubah daftar {{name}} di layar Tracker serta mengimpornya ke pustaka.",
+    "push": {
+      "sending": "Mengirim…",
+      "lastSent": "Terakhir dikirim: {{when}}",
+      "nothing": "Belum ada yang perlu dikirim",
+      "waiting": "Menunggu dikirim: {{count}}",
+      "next": "coba lagi dalam {{minutes}} mnt",
+      "retry": "Coba sekarang",
+      "offline": "Tidak ada koneksi ke layanan.",
+      "busy": "Layanan meminta menunggu: terlalu banyak permintaan."
+    },
     "sync": {
       "title": "Tandai tontonanmu di {{name}}",
       "on": "Episode yang selesai dan perubahan kategori di pustaka dikirim otomatis ke {{name}}. Progres hanya naik; tidak ada yang dihapus.",

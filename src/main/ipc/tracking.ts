@@ -21,7 +21,10 @@ export function registerTrackingHandlers(runtime: ExtensionRuntime): void {
     tracking.setFavourite(tracker, sourceId, animeId, favourite),
   );
   ipcMain.handle(IPC.trackingImport, (_e, tracker: TrackerId, sourceId: string) => tracking.importLibrary(tracker, sourceId));
-  ipcMain.handle(IPC.trackingImportFile, (_e, sourceId: string, fileName: string, content: string) => tracking.importFile(sourceId, fileName, content));
+  ipcMain.handle(IPC.trackingPrepareImport, (_e, from: { tracker: TrackerId } | { fileName: string; content: string }, sourceId: string) => tracking.prepareImport(from, sourceId));
+  ipcMain.handle(IPC.trackingApplyImport, (_e, planId: number) => tracking.applyImport(planId));
+  ipcMain.handle(IPC.trackingPushStatus, (_e, tracker: TrackerId) => tracking.pushStatus(tracker));
+  ipcMain.handle(IPC.trackingRetryPushes, (_e, tracker: TrackerId) => tracking.retryPushes(tracker));
   ipcMain.handle(IPC.trackingSetSync, (_e, tracker: TrackerId, on: boolean) => tracking.setSync(tracker, on));
   ipcMain.handle(IPC.trackingWatchTarget, (_e, tracker: TrackerId, mediaId: number, sourceId: string) => tracking.watchTarget(tracker, mediaId, sourceId));
   ipcMain.handle(IPC.trackingList, (_e, tracker: TrackerId, refresh?: boolean) => tracking.list(tracker, refresh === true));

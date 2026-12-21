@@ -65,7 +65,9 @@ import type {
   TrackerEntryChange,
   TrackerId,
   TrackerImportProgress,
+  TrackerImportPlan,
   TrackerImportReport,
+  TrackerPushStatus,
   TrackerWatchTarget,
   TrackerLink,
   TrackerListEntry,
@@ -225,8 +227,11 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.trackingSetFavourite, tracker, sourceId, animeId, favourite),
     importLibrary: (tracker: TrackerId, sourceId: string): Promise<TrackerImportReport> =>
       ipcRenderer.invoke(IPC.trackingImport, tracker, sourceId),
-    importFile: (sourceId: string, fileName: string, content: string): Promise<TrackerImportReport> =>
-      ipcRenderer.invoke(IPC.trackingImportFile, sourceId, fileName, content),
+    prepareImport: (from: { tracker: TrackerId } | { fileName: string; content: string }, sourceId: string): Promise<TrackerImportPlan> =>
+      ipcRenderer.invoke(IPC.trackingPrepareImport, from, sourceId),
+    applyImport: (planId: number): Promise<TrackerImportReport> => ipcRenderer.invoke(IPC.trackingApplyImport, planId),
+    pushStatus: (tracker: TrackerId): Promise<TrackerPushStatus> => ipcRenderer.invoke(IPC.trackingPushStatus, tracker),
+    retryPushes: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingRetryPushes, tracker),
     setSync: (tracker: TrackerId, on: boolean): Promise<void> => ipcRenderer.invoke(IPC.trackingSetSync, tracker, on),
     watchTarget: (tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget> =>
       ipcRenderer.invoke(IPC.trackingWatchTarget, tracker, mediaId, sourceId),

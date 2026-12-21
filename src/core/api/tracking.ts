@@ -11,7 +11,8 @@ import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
-import { importFile, importTracker, watchTarget, type ImportRuntime } from "../tracking/import";
+import { applyImport, describeImport, type ImportRuntime, type PreparedImport, prepareFileImport, prepareTrackerImport, watchTarget } from "../tracking/import";
+import { pendingStatus, retryPendingNow } from "../tracking/pendingSync";
 import { dropListCache, isFresh, listGeneration, readListCache, recordEntryWrite, writeListCache } from "../tracking/listCache";
 import { withEntryLock } from "../tracking/entryLock";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider, type TrackerService } from "../tracking/provider";
@@ -252,6 +253,9 @@ async function getLink(tracker: TrackerId, sourceId: string, animeId: string, fi
 // --- imports -----------------------------------------------------------------------------------
 
 let importRunning = false;
+/** The import shown and not yet confirmed; a newer one takes its place. */
+let preparedImport: { id: number; prepared: PreparedImport } | null = null;
+let importSequence = 0;
 
 /** One import at a time, across every tracker and file: each is many requests to a source. */
 async function oneImport<T>(work: () => Promise<T>): Promise<T> {
@@ -303,9 +307,28 @@ export function createTrackingApi(runtime: ImportRuntime): TrackingApi {
     },
     removeFromList: async (tracker, sourceId, animeId) => (anilistOnly(tracker), anilist.removeFromList(sourceId, animeId)),
     setFavourite: async (tracker, sourceId, animeId, favourite) => (anilistOnly(tracker), anilist.setFavourite(sourceId, animeId, favourite)),
+    pushStatus: async (tracker) => {
+      const userId = await signedInUser(tracker);
+      const waiting = userId === null ? { pending: 0, nextAt: null, error: null } : await pendingStatus(tracker, userId);
+      return { ...waiting, sending: live.pushesRunning(tracker), lastSentAt: (await loadSession(tracker)).lastSentAt ?? null };
+    },
+    retryPushes: (tracker) => retryPendingNow(tracker),
     importLibrary: (tracker, sourceId) =>
-      oneImport(() => importTracker(serviceOf(tracker), runtime, sourceId, progress)),
-    importFile: (sourceId, fileName, content) => oneImport(() => importFile(runtime, sourceId, fileName, content, progress)),
+      oneImport(async () => applyImport(await prepareTrackerImport(serviceOf(tracker), runtime, sourceId, progress))),
+    prepareImport: (from, sourceId) => oneImport(async () => {
+      preparedImport = null;
+      const prepared = "tracker" in from
+        ? await prepareTrackerImport(serviceOf(from.tracker), runtime, sourceId, progress)
+        : await prepareFileImport(runtime, sourceId, from.fileName, from.content, progress);
+      preparedImport = { id: ++importSequence, prepared };
+      return { id: preparedImport.id, ...describeImport(prepared) };
+    }),
+    applyImport: (planId) => oneImport(async () => {
+      const ready = preparedImport;
+      if (ready?.id !== planId) throw new Error("This import is no longer prepared; start it again");
+      preparedImport = null;
+      return applyImport(ready.prepared);
+    }),
     watchTarget: async (tracker, mediaId, sourceId) => {
       const entry = (await list(tracker)).find((item) => item.mediaId === mediaId);
       if (!entry) throw new Error(`${mediaId} is not on the ${tracker} list`);

@@ -1061,6 +1061,30 @@ export interface TrackerLink {
  */
 export type TrackerWatchTarget = { kind: "found"; animeId: string } | { kind: "search"; names: string[] };
 
+/** What an import would do, before any of it is done. */
+export interface TrackerImportPlan {
+  /** For applyImport; good until another import is prepared. */
+  id: number;
+  /** Titles that would join the library. */
+  added: string[];
+  /** Titles in the library that would move to another category. */
+  changed: Array<{ title: string; from: LibraryCategory; to: LibraryCategory }>;
+  /** Already in the library, in the same category. */
+  unchanged: number;
+  unmatched: string[];
+  failed: number;
+}
+
+/** How the app's own writes to a tracker are going, for the signed-in account. */
+export interface TrackerPushStatus {
+  /** Titles whose changes have not got through yet. */
+  pending: number;
+  nextAt: number | null;
+  error: string | null;
+  sending: boolean;
+  lastSentAt: number | null;
+}
+
 export interface TrackerImportReport {
   added: number;
   updated: number;

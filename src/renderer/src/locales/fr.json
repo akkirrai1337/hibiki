@@ -1106,6 +1106,13 @@
       "source": "Source",
       "action": "Importer",
       "running": "Importation… {{done}} / {{total}}",
+      "checking": "Vérification de la liste… {{done}} / {{total}}",
+      "plan": {
+        "title": "Ce qui va changer",
+        "added": "Seront ajoutés : {{count}}",
+        "changed": "Changeront de catégorie : {{count}}",
+        "unchanged": "Sans changement : {{count}}"
+      },
       "result": "Ajoutés : {{added}} · mis à jour : {{updated}} · introuvables : {{missing}}",
       "failed": "Non vérifiés : {{count}}. La source n’a pas répondu.",
       "unmatched": "Introuvables sur {{source}}",
@@ -1136,6 +1143,16 @@
     },
     "notConfigured": "Cette version n’a pas de clé {{name}} : la connexion n’est pas disponible.",
     "signedOutHint": "Connectez-vous pour voir et modifier votre liste {{name}} sur l’écran Suivi et l’importer dans la bibliothèque.",
+    "push": {
+      "sending": "Envoi…",
+      "lastSent": "Dernier envoi : {{when}}",
+      "nothing": "Rien à envoyer pour l’instant",
+      "waiting": "En attente d’envoi : {{count}}",
+      "next": "prochain essai dans {{minutes}} min",
+      "retry": "Réessayer maintenant",
+      "offline": "Pas de connexion au service.",
+      "busy": "Le service demande de patienter : trop de requêtes."
+    },
     "sync": {
       "title": "Noter ce que vous regardez sur {{name}}",
       "on": "Les épisodes terminés et les changements de catégorie dans la bibliothèque partent tout seuls vers {{name}}. La progression ne fait qu’avancer ; rien n’est supprimé.",

@@ -7,12 +7,12 @@ import { library, trackerLinks } from "../db/schema";
 import { getPlatform, installPlatform } from "../platform";
 import { openDevice } from "../sync/syncDevices.testkit";
 import { onLibraryChanged, startRetryingPushes } from "./hooks";
-import { importTracker } from "./import";
+import { applyImport, prepareTrackerImport } from "./import";
 import { linkedMediaId, setLink } from "./liveSync";
 import { signOut } from "./oauth";
 import { resetPendingForTests, takeDue, type PendingPush } from "./pendingSync";
 import type { TrackerService } from "./provider";
-import { newSessionEpoch, saveSession } from "./session";
+import { loadSession, newSessionEpoch, saveSession } from "./session";
 
 const fake = vi.hoisted(() => ({
   id: "anilist", name: "Test tracker", configured: () => true, entry: vi.fn(), save: vi.fn(), toggleFavourite: vi.fn(), library: vi.fn(),
@@ -123,6 +123,23 @@ it("a list that arrives after another account signed in changes nothing", async 
     await switchTo(8);
     return [{ media: { id: 42, malId: null, title: "Test", names: ["Test"], year: 2001, format: "TV" }, entry: { status: "completed", progress: 12 } }];
   });
-  await expect(importTracker(service, {} as never, "s", () => undefined)).rejects.toThrow("account changed");
+  await expect(prepareTrackerImport(service, {} as never, "s", () => undefined)).rejects.toThrow("account changed");
+  expect((await getPlatform().db.get().select().from(library).get())?.category).toBe("watching");
+});
+
+it("remembers when something was last sent, for that sign-in only", async () => {
+  expect((await loadSession("anilist")).lastSentAt).toBeUndefined();
+  change();
+  await settle();
+  expect((await loadSession("anilist")).lastSentAt).toEqual(expect.any(Number));
+  await switchTo(8);
+  expect((await loadSession("anilist")).lastSentAt).toBeUndefined();
+});
+
+it("an import worked out for one account is not carried out under another", async () => {
+  fake.library.mockResolvedValueOnce([{ media: { id: 42, malId: null, title: "Test", names: ["Test"], year: 2001, format: "TV" }, entry: { status: "completed", progress: 12 } }]);
+  const prepared = await prepareTrackerImport(service, {} as never, "s", () => undefined);
+  await switchTo(8);
+  await expect(applyImport(prepared)).rejects.toThrow("account changed");
   expect((await getPlatform().db.get().select().from(library).get())?.category).toBe("watching");
 });
