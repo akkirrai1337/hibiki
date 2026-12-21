@@ -3,6 +3,7 @@ import { ActivityType } from "discord-api-types/v10";
 import type { DiscordPresence } from "@shared/types";
 import { buildWatchDeepLink } from "../core/deepLink";
 import { logger } from "../core/logger";
+import { networkFetch } from "../platform/electron/http";
 
 // Same Application ID as the Android app's own DiscordRpcManager (DISCORD_APPLICATION_ID) - an
 // "Application" isn't platform-locked, it's just a shared identity (name/icon/Rich Presence
@@ -61,7 +62,7 @@ const posterChecksInFlight = new Set<string>();
 
 async function isReachableForDiscord(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
+    const response = await networkFetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
     // Only the response's existence matters here - draining the body would download the whole
     // poster image for a check that only needs the status code.
     void response.body?.cancel();

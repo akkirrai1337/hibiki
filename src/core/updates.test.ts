@@ -162,6 +162,32 @@ describe("checkForUpdate", () => {
     expect((await checkForUpdate())?.version).toBe("3.0.5");
   });
 
+  it("falls back to an older release when the newest one's manifest is broken or unreachable", async () => {
+    const older = "https://github.com/akkirrai1337/hibiki/releases/download/v3.0.5";
+    let newest: () => { status: number; body: string } = () => ({ status: 200, body: "{" });
+    respond = (url) => {
+      if (url === manifestUrl) return newest();
+      if (url === `${older}/update-manifest.json`) {
+        return { status: 200, body: JSON.stringify({ version: "3.0.5", platforms: { android: { ...apkEntry, file: "hibiki-v3.0.5.apk" } } }) };
+      }
+      return {
+        status: 200,
+        body: JSON.stringify([
+          releaseOf("v3.1.0", [manifestAsset]),
+          releaseOf("v3.0.5", [
+            { name: "hibiki-v3.0.5.apk", size: 1000, browser_download_url: `${older}/hibiki-v3.0.5.apk` },
+            { name: "update-manifest.json", size: 200, browser_download_url: `${older}/update-manifest.json` },
+          ]),
+        ]),
+      };
+    };
+    expect((await checkForUpdate())?.version).toBe("3.0.5");
+    newest = () => {
+      throw new Error("connection reset");
+    };
+    expect((await checkForUpdate())?.version).toBe("3.0.5");
+  });
+
   it("answers null rather than throwing when GitHub fails or sends nonsense", async () => {
     respond = () => ({ status: 403, body: "" });
     expect(await checkForUpdate()).toBeNull();

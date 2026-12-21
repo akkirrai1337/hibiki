@@ -92,18 +92,25 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
         logger.info("update", `${candidate.version} has no update manifest`);
         continue;
       }
-      // No GitHub-API Accept header here: this is a plain file download, not an API endpoint.
-      const manifestResponse = await platform.http.request({
-        purpose: "updates", url: asset.browser_download_url,
-        headers: { "User-Agent": headers["User-Agent"] },
-        timeoutMs: CHECK_TIMEOUT_MS,
-      });
-      if (manifestResponse.status < 200 || manifestResponse.status >= 300) {
-        logger.warn("update", `manifest of ${candidate.version}: HTTP ${manifestResponse.status}`);
+      // One release's manifest that cannot be fetched or read hides nothing: the next is looked at.
+      let built: ReturnType<typeof buildUpdate>;
+      try {
+        // No GitHub-API Accept header here: this is a plain file download, not an API endpoint.
+        const manifestResponse = await platform.http.request({
+          purpose: "updates", url: asset.browser_download_url,
+          headers: { "User-Agent": headers["User-Agent"] },
+          timeoutMs: CHECK_TIMEOUT_MS,
+        });
+        if (manifestResponse.status < 200 || manifestResponse.status >= 300) {
+          logger.warn("update", `manifest of ${candidate.version}: HTTP ${manifestResponse.status}`);
+          continue;
+        }
+        const manifest = parseManifest(JSON.parse(manifestResponse.body));
+        built = manifest ? buildUpdate(candidate, manifest, key) : null;
+      } catch (error) {
+        logger.warn("update", `manifest of ${candidate.version} unusable: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
-      const manifest = parseManifest(JSON.parse(manifestResponse.body));
-      const built = manifest ? buildUpdate(candidate, manifest, key) : null;
       if (!built) {
         logger.info("update", `${candidate.version} has no build for ${key}`);
         continue;

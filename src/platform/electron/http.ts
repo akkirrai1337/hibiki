@@ -10,6 +10,13 @@ export function setHttpDispatcher(next: Dispatcher | null): void {
   dispatcher = next;
 }
 
+/** fetch as Settings > Network has it: through the proxy (or DNS-over-HTTPS) when one is set, else
+ * Node's own. For every outside request of the main process - not for the local APK host. */
+export function networkFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  if (!dispatcher) return fetch(url, init);
+  return undiciFetch(url, { ...(init as object), dispatcher }) as unknown as Promise<Response>;
+}
+
 /** Node's fetch (undici): no CORS, no cookie jar, any header allowed - the transport
  * the extension fetch host has always used. */
 export const electronHttp: HttpPort = {
@@ -27,9 +34,7 @@ export const electronHttp: HttpPort = {
         redirect: request.redirect ?? "follow",
         signal: controller.signal,
       } as const;
-      const response = dispatcher
-        ? ((await undiciFetch(request.url, { ...init, dispatcher })) as unknown as Response)
-        : await fetch(request.url, init);
+      const response = await networkFetch(request.url, init);
       const body = await response.text();
       return { status: response.status, url: response.url || request.url, headers: headerRecord(response.headers), body };
     } finally {

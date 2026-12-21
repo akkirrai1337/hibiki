@@ -14,6 +14,7 @@
 // removes the failure rather than retrying through it - and relative segment URLs resolve against
 // that final URL, so they follow the stream to the same host instead of bouncing per segment.
 import { logger } from "../core/logger";
+import { networkFetch } from "../platform/electron/http";
 
 const MAX_REDIRECT_HOPS = 5;
 const RESOLVE_TIMEOUT_MS = 15_000;
@@ -63,7 +64,8 @@ async function resolveFinalStreamUrlUncached(url: string, headers?: Record<strin
       // different redirect than they'd give the real request. `redirect: "manual"` stops undici
       // from following it itself, so only the headers are needed and the body below is discarded
       // unread: nothing of the manifest (or, for a direct MP4, the file) is actually downloaded.
-      const response = await fetch(current, {
+      // Through the app's proxy, as the player itself goes: a CDN may redirect by where it is asked from.
+      const response = await networkFetch(current, {
         method: "GET",
         headers: headers ?? undefined,
         redirect: "manual",

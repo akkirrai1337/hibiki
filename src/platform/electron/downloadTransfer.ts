@@ -1,12 +1,13 @@
 import { createWriteStream } from "node:fs";
 import type { DownloadTransferPort, FetchToFileRequest } from "../types";
 import { headerRecord } from "./headers";
+import { networkFetch } from "./http";
 
-/** Streams with Node's fetch into a write stream, as main/ipc/downloads.ts does today. A response
+/** Streams with Node's fetch (through the app's proxy, when one is set) into a write stream, as main/ipc/downloads.ts does today. A response
  * outside 2xx is an error and nothing is written. */
 export const electronDownloadTransfer: DownloadTransferPort = {
   async fetchToFile(request: FetchToFileRequest) {
-    const response = await fetch(request.url, { headers: request.headers, signal: request.signal });
+    const response = await networkFetch(request.url, { headers: request.headers, signal: request.signal });
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
     const headers = headerRecord(response.headers);
     const append = typeof request.append === "function" ? request.append({ status: response.status, headers }) : request.append;

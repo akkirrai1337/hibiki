@@ -90,13 +90,24 @@ export const androidDownloadTransfer: DownloadTransferPort = {
     if (request.signal?.aborted) throw namedError("AbortError", "This operation was aborted");
     const id = newId("d");
     const onAbort = () => void HibikiDownloads.cancel({ id });
+    // A cancel sent before the native side has the request does nothing there, so the signal is
+    // looked at again before each step that starts something.
+    const stopIfAborted = () => {
+      if (request.signal?.aborted) throw namedError("AbortError", "This operation was aborted");
+    };
     request.signal?.addEventListener("abort", onAbort, { once: true });
-    const listener = await HibikiDownloads.addListener("progress", (event) => {
-      if (event.id === id) request.onProgress?.(event.received, totalBytes);
-    });
     let totalBytes: number | null = null;
+    let listener: { remove(): Promise<void> } | null = null;
     try {
+      listener = await HibikiDownloads.addListener("progress", (event) => {
+        if (event.id === id) request.onProgress?.(event.received, totalBytes);
+      });
+      stopIfAborted();
       const opened = await HibikiDownloads.open({ id, url: request.url, headers: request.headers });
+      if (request.signal?.aborted) {
+        await HibikiDownloads.cancel({ id });
+        stopIfAborted();
+      }
       const headers = normalizeHeaders(opened.headers);
       if (opened.status < 200 || opened.status >= 300) {
         await HibikiDownloads.cancel({ id });
@@ -111,7 +122,7 @@ export const androidDownloadTransfer: DownloadTransferPort = {
       throw error instanceof Error ? error : new Error(nativeMessage(error));
     } finally {
       request.signal?.removeEventListener("abort", onAbort);
-      await listener.remove();
+      await listener?.remove();
     }
   },
 };
