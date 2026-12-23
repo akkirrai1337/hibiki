@@ -34,7 +34,7 @@
   .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 
   .lang {
-    position: fixed; top: 14px; right: 14px; z-index: 20;
+    position: absolute; top: 14px; right: 14px; z-index: 20;
     padding: 6px 12px; border-radius: 8px; cursor: pointer;
     font: inherit; font-size: .85rem; font-weight: 600; color: var(--muted);
     background: rgba(20, 20, 28, .7); border: 1px solid var(--border);
@@ -54,6 +54,7 @@
       radial-gradient(60% 50% at 50% 0%, rgba(255, 92, 154, .18), transparent 70%),
       var(--bg);
   }
+  @media (max-width: 720px) { .hero { padding-top: 68px; } } /* clear of the language picker */
   .icon { display: block; margin: 0 auto; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 10px 40px rgba(255, 92, 154, .4); }
   h1 { margin: 8px 0 10px; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; letter-spacing: -.03em; }
   .lead { margin: 0 auto 22px; max-width: 640px; color: var(--muted); font-size: 1.05rem; }
@@ -101,11 +102,12 @@
 
   .screens { padding: 0 0 64px; }
   h2 { margin: 0 0 20px; text-align: center; font-size: clamp(1.6rem, 4vw, 2.2rem); letter-spacing: -.02em; }
-  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; }
+  .gallery { display: grid; gap: 16px; }
   .gallery .shot { box-shadow: none; transition: border-color .15s; }
   .gallery a:hover .shot { border-color: var(--accent); }
-  /* Two desktop shots stacked beside two phone shots: both halves are the same height. */
-  .gallery { grid-template-columns: 1fr 1fr; }
+  /* Two desktop shots (16:9) stacked beside two phone shots (1030:2239). The width at which both halves
+     come out the same height, so that no shot is cropped: 2 * 9/16 * w + gap = 2239/1030 * phone. */
+  .gallery { grid-template-columns: calc((100% - 46.7px) / 2.035) 1fr; }
   .gallery .col { display: grid; gap: 16px; }
   .gallery .col.phones { grid-template-columns: 1fr 1fr; }
   .gallery .col.phones a { display: block; min-height: 0; }
@@ -115,13 +117,14 @@
     .gallery .col.phones .shot { height: auto; }
   }
 
-  /* A screenshot opens large over the page; arrows or a swipe-free tap move through them. */
+  /* A screenshot opens large over the page; arrows, or a swipe on a phone, move through them. */
   .gallery a { cursor: zoom-in; }
   .lightbox {
     position: fixed; inset: 0; z-index: 30;
     display: flex; align-items: center; justify-content: center;
     padding: 24px; background: rgba(5, 5, 8, .92);
     opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s;
+    touch-action: pan-y pinch-zoom; /* sideways is ours: the swipe */
   }
   .lightbox.open { opacity: 1; visibility: visible; }
   .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); cursor: zoom-out; }
@@ -177,10 +180,14 @@
   <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></symbol>
 </svg>
 
-<select class="lang" id="lang" aria-label="Language / Язык / Мова">
+<select class="lang" id="lang" aria-label="Language">
   <option value="ru">Русский</option>
   <option value="en">English</option>
   <option value="uk">Українська</option>
+  <option value="es">Español</option>
+  <option value="pt">Português (Brasil)</option>
+  <option value="id">Bahasa Indonesia</option>
+  <option value="fr">Français</option>
 </select>
 
 <header class="hero">
@@ -372,8 +379,8 @@ addEventListener("pageshow", () => { if (!location.hash) scrollTo(0, 0); });
   for (const platform of PLATFORMS) resolve(platform).catch(() => {});
 })();
 
-// Russian is what the markup carries; English replaces it. The language is the visitor's saved
-// choice, else their browser's (Ukrainian gets Ukrainian, Russian and Belarusian get Russian, everything else English).
+// Russian is what the markup carries; another language replaces it. The language is the visitor's saved
+// choice, else their browser's (Belarusian gets Russian, one the app does not speak gets English).
 (() => {
   const EN = {
     title: "hibiki",
@@ -423,6 +430,114 @@ addEventListener("pageshow", () => { if (!location.hash) scrollTo(0, 0); });
     a6: "Безкоштовно і без реклами. Вихідний код відкритий за ліцензією GPL-3.0.",
     disclaimer: "<strong>Відмова від відповідальності.</strong> hibiki не надає, не зберігає і не розповсюджує контент. Джерела підключаються із зовнішніх репозиторіїв, відповідальність за дотримання місцевого законодавства лежить на користувачеві.",
   };
+  const ES = {
+    title: "hibiki",
+    description: "hibiki es un cliente de anime para buscar títulos, llevar tu biblioteca personal y ver episodios guardando el progreso.",
+    lead: "hibiki es un cliente de anime para buscar títulos, llevar tu biblioteca personal y ver episodios guardando el progreso. Fuentes conectables, reproductor integrado y descargas para ver sin conexión.",
+    download: "Descargar",
+    source: "Código fuente",
+    meta: "Gratis · código abierto (GPL-3.0)",
+    screens: "Capturas de pantalla",
+    altHome: "Inicio",
+    altTitle: "Página de un título",
+    altAndroidHome: "Inicio en Android",
+    altAndroidTitle: "Página de un título en Android",
+    faq: "Preguntas y respuestas",
+    q1: "¿De dónde sale el contenido?",
+    a1: "hibiki no almacena ni distribuye nada por sí misma. Los títulos y episodios vienen de las fuentes: extensiones que se instalan desde repositorios externos. La aplicación solo muestra lo que devuelve la fuente.",
+    q2: "¿Cómo añado fuentes?",
+    a2: "Abre <b class=\"ui\"><svg class=\"i\"><use href=\"#i-radio\"/></svg>Fuentes</b> → <b>Repositorios</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-plus\"/></svg>Añadir repositorio</b> y pega la dirección de su índice. Las fuentes del repositorio aparecerán en la lista: instala las que necesites y su catálogo estará disponible en la aplicación.",
+    q3: "Windows dice «Windows protegió su PC»",
+    a3: "Así trata SmartScreen a los programas sin firma digital de pago. Pulsa <b>Más información → Ejecutar de todas formas</b>. El código es abierto y el instalador se compila a partir de él en GitHub.",
+    q4: "Android no me deja instalar el APK",
+    a4: "Permite la instalación desde ese origen: Android lo ofrece al abrir el archivo (en el navegador o en un gestor de archivos). Después, las actualizaciones llegan dentro de la aplicación.",
+    q5: "¿Cómo paso mi biblioteca a otro dispositivo?",
+    a5: "En <b class=\"ui\"><svg class=\"i\"><use href=\"#i-settings\"/></svg>Ajustes</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-sync\"/></svg>Sincronización</b>, un dispositivo muestra un código y el otro lo encuentra en la red y lo introduce. Después, la biblioteca, el progreso, las valoraciones y los logros se sincronizan solos mientras los dispositivos estén en la misma red. Funciona entre un ordenador y un teléfono, dos ordenadores o dos teléfonos. No se envía nada por internet.",
+    q6: "¿Es gratis? ¿Tiene anuncios?",
+    a6: "Es gratis y sin anuncios. El código fuente es abierto, con licencia GPL-3.0.",
+    disclaimer: "<strong>Aviso legal.</strong> hibiki no ofrece, almacena ni distribuye contenido. Las fuentes se conectan desde repositorios externos, y cumplir la legislación local es responsabilidad del usuario.",
+  };
+  const PT = {
+    title: "hibiki",
+    description: "O hibiki é um cliente de anime para encontrar títulos, manter uma biblioteca pessoal e assistir a episódios com o progresso salvo.",
+    lead: "O hibiki é um cliente de anime para encontrar títulos, manter uma biblioteca pessoal e assistir a episódios com o progresso salvo. Fontes conectáveis, player integrado e downloads para assistir offline.",
+    download: "Baixar",
+    source: "Código-fonte",
+    meta: "Grátis · código aberto (GPL-3.0)",
+    screens: "Capturas de tela",
+    altHome: "Início",
+    altTitle: "Página de um título",
+    altAndroidHome: "Início no Android",
+    altAndroidTitle: "Página de um título no Android",
+    faq: "Perguntas e respostas",
+    q1: "De onde vem o conteúdo?",
+    a1: "O hibiki não armazena nem distribui nada. Os títulos e episódios vêm das fontes: extensões instaladas a partir de repositórios externos. O aplicativo só mostra o que a fonte retorna.",
+    q2: "Como adiciono fontes?",
+    a2: "Abra <b class=\"ui\"><svg class=\"i\"><use href=\"#i-radio\"/></svg>Fontes</b> → <b>Repositórios</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-plus\"/></svg>Adicionar repositório</b> e cole o endereço do índice dele. As fontes do repositório aparecerão na lista: instale as que quiser, e o catálogo delas ficará disponível no aplicativo.",
+    q3: "O Windows diz “O Windows protegeu o computador”",
+    a3: "É assim que o SmartScreen trata programas sem assinatura digital paga. Clique em <b>Mais informações → Executar assim mesmo</b>. O código é aberto, e o instalador é gerado a partir dele no GitHub.",
+    q4: "O Android não deixa instalar o APK",
+    a4: "Permita a instalação por essa fonte: o próprio Android oferece isso ao abrir o arquivo (no navegador ou no gerenciador de arquivos). Depois, as atualizações chegam pelo próprio aplicativo.",
+    q5: "Como passo minha biblioteca para outro dispositivo?",
+    a5: "Em <b class=\"ui\"><svg class=\"i\"><use href=\"#i-settings\"/></svg>Configurações</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-sync\"/></svg>Sincronização</b>, um dispositivo mostra um código e o outro o encontra na rede e digita esse código. Depois disso, a biblioteca, o progresso, as notas e as conquistas são sincronizados sozinhos enquanto os dispositivos estiverem na mesma rede. Funciona entre computador e celular, dois computadores ou dois celulares. Nada é enviado pela internet.",
+    q6: "É grátis? Tem anúncios?",
+    a6: "É grátis e sem anúncios. O código-fonte é aberto, sob a licença GPL-3.0.",
+    disclaimer: "<strong>Aviso legal.</strong> O hibiki não fornece, armazena nem distribui conteúdo. As fontes são conectadas a partir de repositórios externos, e cumprir a legislação local é responsabilidade do usuário.",
+  };
+  const ID = {
+    title: "hibiki",
+    description: "hibiki adalah klien anime untuk mencari judul, mengelola pustaka pribadi, dan menonton episode dengan progres tersimpan.",
+    lead: "hibiki adalah klien anime untuk mencari judul, mengelola pustaka pribadi, dan menonton episode dengan progres tersimpan. Sumber yang bisa ditambahkan, pemutar bawaan, dan unduhan untuk ditonton offline.",
+    download: "Unduh",
+    source: "Kode sumber",
+    meta: "Gratis · sumber terbuka (GPL-3.0)",
+    screens: "Tangkapan layar",
+    altHome: "Beranda",
+    altTitle: "Halaman judul",
+    altAndroidHome: "Beranda di Android",
+    altAndroidTitle: "Halaman judul di Android",
+    faq: "Tanya jawab",
+    q1: "Dari mana kontennya berasal?",
+    a1: "hibiki sendiri tidak menyimpan atau membagikan apa pun. Judul dan episode berasal dari sumber, yaitu ekstensi yang dipasang dari repositori eksternal. Aplikasi hanya menampilkan apa yang diberikan sumber.",
+    q2: "Bagaimana cara menambahkan sumber?",
+    a2: "Buka <b class=\"ui\"><svg class=\"i\"><use href=\"#i-radio\"/></svg>Sumber</b> → <b>Repositori</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-plus\"/></svg>Tambahkan repositori</b>, lalu tempelkan alamat indeksnya. Sumber dari repositori itu akan muncul di daftar: instal yang kamu perlukan, dan katalognya tersedia di aplikasi.",
+    q3: "Windows menampilkan “Windows melindungi PC Anda”",
+    a3: "Begitulah SmartScreen memperlakukan program tanpa tanda tangan digital berbayar. Klik <b>Info selengkapnya → Tetap jalankan</b>. Kode sumbernya terbuka, dan penginstalnya dibuat dari kode itu di GitHub.",
+    q4: "Android tidak mengizinkan pemasangan APK",
+    a4: "Izinkan pemasangan dari sumber ini: Android menawarkannya sendiri saat file dibuka (di peramban atau pengelola file). Setelah itu, pembaruan datang langsung di dalam aplikasi.",
+    q5: "Bagaimana cara memindahkan pustaka ke perangkat lain?",
+    a5: "Di <b class=\"ui\"><svg class=\"i\"><use href=\"#i-settings\"/></svg>Pengaturan</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-sync\"/></svg>Sinkronisasi</b>, satu perangkat menampilkan kode, lalu perangkat lain menemukannya di jaringan dan memasukkan kode itu. Setelah itu pustaka, progres, penilaian, dan pencapaian tersinkron sendiri selama perangkat berada di jaringan yang sama. Bisa antara komputer dan ponsel, dua komputer, atau dua ponsel. Tidak ada yang dikirim lewat internet.",
+    q6: "Apakah gratis? Ada iklan?",
+    a6: "Gratis dan tanpa iklan. Kode sumbernya terbuka dengan lisensi GPL-3.0.",
+    disclaimer: "<strong>Penafian.</strong> hibiki tidak menyediakan, menyimpan, atau mendistribusikan konten. Sumber dihubungkan dari repositori eksternal, dan mematuhi hukum setempat adalah tanggung jawab pengguna.",
+  };
+  const FR = {
+    title: "hibiki",
+    description: "hibiki est un client d’anime pour trouver des titres, tenir une bibliothèque personnelle et regarder des épisodes en gardant sa progression.",
+    lead: "hibiki est un client d’anime pour trouver des titres, tenir une bibliothèque personnelle et regarder des épisodes en gardant sa progression. Sources à ajouter, lecteur intégré et téléchargements pour regarder hors ligne.",
+    download: "Télécharger",
+    source: "Code source",
+    meta: "Gratuit · open source (GPL-3.0)",
+    screens: "Captures d’écran",
+    altHome: "Accueil",
+    altTitle: "Page d’un titre",
+    altAndroidHome: "Accueil sur Android",
+    altAndroidTitle: "Page d’un titre sur Android",
+    faq: "Questions et réponses",
+    q1: "D’où vient le contenu ?",
+    a1: "hibiki ne stocke et ne diffuse rien. Les titres et les épisodes viennent des sources : des extensions installées depuis des dépôts externes. L’application affiche seulement ce que la source renvoie.",
+    q2: "Comment ajouter des sources ?",
+    a2: "Ouvrez <b class=\"ui\"><svg class=\"i\"><use href=\"#i-radio\"/></svg>Sources</b> → <b>Dépôts</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-plus\"/></svg>Ajouter un dépôt</b> et collez l’adresse de son index. Les sources du dépôt apparaissent alors dans la liste : installez celles qu’il vous faut, et leur catalogue devient disponible dans l’application.",
+    q3: "Windows affiche « Windows a protégé votre ordinateur »",
+    a3: "C’est ainsi que SmartScreen traite les programmes sans signature numérique payante. Cliquez sur <b>Informations complémentaires → Exécuter quand même</b>. Le code est ouvert, et l’installateur est compilé à partir de celui-ci sur GitHub.",
+    q4: "Android refuse d’installer l’APK",
+    a4: "Autorisez l’installation depuis cette source : Android le propose à l’ouverture du fichier (dans le navigateur ou un gestionnaire de fichiers). Ensuite, les mises à jour arrivent directement dans l’application.",
+    q5: "Comment transférer ma bibliothèque sur un autre appareil ?",
+    a5: "Dans <b class=\"ui\"><svg class=\"i\"><use href=\"#i-settings\"/></svg>Paramètres</b> → <b class=\"ui\"><svg class=\"i\"><use href=\"#i-sync\"/></svg>Synchronisation</b>, un appareil affiche un code, l’autre le trouve sur le réseau et saisit ce code. Ensuite, la bibliothèque, la progression, les notes et les succès se synchronisent tout seuls tant que les appareils sont sur le même réseau. Cela fonctionne entre un ordinateur et un téléphone, deux ordinateurs ou deux téléphones. Rien ne passe par internet.",
+    q6: "Est-ce gratuit ? Y a-t-il de la publicité ?",
+    a6: "Gratuit et sans publicité. Le code source est ouvert, sous licence GPL-3.0.",
+    disclaimer: "<strong>Avertissement.</strong> hibiki ne fournit, ne stocke et ne distribue aucun contenu. Les sources sont ajoutées depuis des dépôts externes, et le respect de la législation locale relève de l’utilisateur.",
+  };
   const RU = {};
   const nodes = [...document.querySelectorAll("[data-i18n]")];
   const alts = [...document.querySelectorAll("[data-alt]")];
@@ -432,10 +547,11 @@ addEventListener("pageshow", () => { if (!location.hash) scrollTo(0, 0); });
   for (const [selector] of metas) RU.description ??= document.querySelector(selector).content;
   RU.title = document.title;
 
+  // The app's languages, by the codes of the picker's options.
+  const LANGS = { ru: RU, en: EN, uk: UK, es: ES, pt: PT, id: ID, fr: FR };
   const button = document.getElementById("lang");
   function apply(lang) {
-    const dict = { en: EN, uk: UK }[lang] ?? RU;
-    lang = dict === EN ? "en" : dict === UK ? "uk" : "ru";
+    const dict = LANGS[lang];
     document.documentElement.lang = lang;
     document.title = dict.title;
     for (const [selector] of metas) document.querySelector(selector).content = dict.description;
@@ -446,14 +562,15 @@ addEventListener("pageshow", () => { if (!location.hash) scrollTo(0, 0); });
   }
   let saved = null;
   try { saved = localStorage.getItem("hibiki-lang"); } catch {}
-  const guess = /^uk\b/i.test(navigator.language) ? "uk" : /^(ru|be)\b/i.test(navigator.language) ? "ru" : "en";
-  const initial = ["ru", "en", "uk"].includes(saved) ? saved : guess;
+  const browser = navigator.language.slice(0, 2).toLowerCase();
+  const guess = browser === "be" ? "ru" : Object.hasOwn(LANGS, browser) ? browser : "en";
+  const initial = saved && Object.hasOwn(LANGS, saved) ? saved : guess;
   if (initial !== "ru") apply(initial);
   button.value = initial;
   button.addEventListener("change", () => apply(button.value));
 })();
 
-// Screenshots open large; Esc, a click on the picture or the backdrop closes, arrows page through.
+// Screenshots open large; Esc, a click on the picture or the backdrop closes, arrows and swipes page through.
 (() => {
   const box = document.getElementById("lightbox");
   const image = box.querySelector("img");
@@ -476,6 +593,20 @@ addEventListener("pageshow", () => { if (!location.hash) scrollTo(0, 0); });
     if (event.target.closest(".prev")) show(index - 1);
     else if (event.target.closest(".next")) show(index + 1);
     else close();
+  });
+  let touch = null;
+  box.addEventListener("touchstart", (event) => {
+    // A second finger is a pinch, not a swipe.
+    touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  }, { passive: true });
+  box.addEventListener("touchend", (event) => {
+    if (!touch) return;
+    const dx = event.changedTouches[0].clientX - touch.x;
+    const dy = event.changedTouches[0].clientY - touch.y;
+    touch = null;
+    // Zoomed in, a sideways drag looks around the picture.
+    if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx < 0 ? 1 : -1));
   });
   document.addEventListener("keydown", (event) => {
     if (box.hidden || !box.classList.contains("open")) return;
