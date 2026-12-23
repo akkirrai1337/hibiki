@@ -1,5 +1,6 @@
 // The Java plugins under android/app/src/main/java/app/hibiki, as the Android adapters call them.
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import type { NativePlayer, NativePlayerEvent } from "@shared/nativePlayer";
 import type { SourceInfo, TrafficBucket } from "@shared/types";
 
 export interface HibikiNetPlugin {
@@ -165,6 +166,13 @@ export interface HibikiSyncPlugin {
   addListener(event: "log", listener: (event: { level: "debug" | "info" | "warn" | "error"; message: string }) => void): Promise<PluginListenerHandle>;
 }
 
+/** mpv (HibikiMpvPlugin.kt); its events come through the listener instead of onEvent. */
+export interface HibikiMpvPlugin extends Omit<NativePlayer, "onEvent"> {
+  release(): Promise<void>;
+  addListener(event: "mpv", listener: (event: NativePlayerEvent) => void): Promise<PluginListenerHandle>;
+}
+
+export const HibikiMpv = registerPlugin<HibikiMpvPlugin>("HibikiMpv");
 export const HibikiApp = registerPlugin<HibikiAppPlugin>("HibikiApp");
 export const HibikiSync = registerPlugin<HibikiSyncPlugin>("HibikiSync");
 export const HibikiApk = registerPlugin<HibikiApkPlugin>("HibikiApk");

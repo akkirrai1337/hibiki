@@ -5,6 +5,7 @@ import type { PlayerLink, VideoSegment } from "@shared/types";
 import { log } from "@/lib/log";
 import { bufferedEnd, setLoadHold, skipHoldPoint, skipMarginSeconds } from "../loadGate";
 import { segmentKey } from "../playerUtils";
+import { nativeVideoOf } from "../source/nativeVideo";
 
 export function useLoadGate({ videoRef, link, hlsInstanceRef, segmentsRef, autoSkipSegments, autoSkipDelaySeconds, dismissedSegmentKey }: {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -26,12 +27,14 @@ export function useLoadGate({ videoRef, link, hlsInstanceRef, segmentsRef, autoS
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !link?.url) return;
+    // hls.js, or the phone's mpv.
+    const loader = () => nativeVideoOf(video)?.loader ?? hlsInstanceRef.current;
     const PAUSE_HOLD_MS = 10_000;
     const margin = skipMarginSeconds(autoSkipDelaySeconds);
     let pausedAt: number | null = video.paused ? Date.now() : null;
     const note = (message: string) => log.info("player:gate", message);
     const evaluate = () => {
-      const hls = hlsInstanceRef.current;
+      const hls = loader();
       if (!hls) return;
       const now = video.currentTime;
       const holdAt = autoSkipSegments
@@ -68,7 +71,7 @@ export function useLoadGate({ videoRef, link, hlsInstanceRef, segmentsRef, autoS
       window.clearInterval(timer);
       // Whatever held loading here no longer applies (another segment state, auto-skip turned off,
       // another stream): the next run decides afresh, starting from loading.
-      const hls = hlsInstanceRef.current;
+      const hls = loader();
       if (hls) {
         setLoadHold(hls, "skip", false, video.currentTime, note);
         setLoadHold(hls, "pause", false, video.currentTime, note);

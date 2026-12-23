@@ -9,6 +9,7 @@ import { subtitleFormatFromUrl, subtitleTextToVtt, toVtt } from "@/lib/subtitles
 import { clampSubtitleDelay, shiftCues } from "@/lib/subtitleDelay";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
+import { nativeVideoOf } from "../source/nativeVideo";
 import type { SubtitleOption } from "../types";
 
 export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined; videoRef: RefObject<HTMLVideoElement | null> }) {
@@ -219,10 +220,13 @@ export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined;
     };
     track.addEventListener("cuechange", onCueChange);
     video.addEventListener("seeked", onCueChange);
+    // With mpv playing, the element's own clock stands still and no cue ever "changes".
+    const timer = window.setInterval(() => { if (nativeVideoOf(video) && !video.paused) onCueChange(); }, 80);
     onCueChange();
     return () => {
       track.removeEventListener("cuechange", onCueChange);
       video.removeEventListener("seeked", onCueChange);
+      window.clearInterval(timer);
       setActiveSubtitleLines([]);
     };
     // The shift is listed so a change shows at once, paused or not - the effect above has already

@@ -34,7 +34,8 @@ function CacheRow() {
       persistedSize() +
       ((await hibiki.app.httpCacheSize?.()) ?? 0) +
       ((await hibiki.network.sourceCacheSize().catch(() => 0)) ?? 0) +
-      (await videoCache.size()),
+      (await videoCache.size()) +
+      ((await hibiki.player.native?.cacheSize().catch(() => null))?.bytes ?? 0),
     staleTime: 0,
     gcTime: 0,
   });
@@ -44,6 +45,7 @@ function CacheRow() {
       await hibiki.app.clearHttpCache?.();
       await hibiki.network.clearSourceCache().catch(() => undefined);
       await videoCache.clear();
+      await hibiki.player.native?.clearCache().catch(() => undefined);
     },
     onSuccess: () => {
       // The rows on screen came from what was just thrown away: drop them too, so Home loads afresh.

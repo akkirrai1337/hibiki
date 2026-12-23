@@ -606,3 +606,9 @@ textarea {
   .echo-beat { animation: none; }
 }
 }
+
+/* The phone's native player (mpv) draws behind the page: everything between it and the screen, from the
+   page itself down to the empty <video>, is seen through (features/player/source/nativeVideo.ts). */
+[data-native-player] {
+  background: transparent !important;
+}

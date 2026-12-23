@@ -28,9 +28,10 @@ import { createAndroidPlatform } from "./index";
 import type { Platform } from "../types";
 import { previousSessionLog, startAndroidLogFile } from "./logFile";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
-import { HibikiApp, HibikiNet, HibikiSync } from "./native";
+import { HibikiApp, HibikiMpv, HibikiNet, HibikiSync } from "./native";
 import { withLocalNetwork } from "./localNetwork";
 import { captureVideoFrame } from "./frameCapture";
+import { androidNativePlayer } from "./nativePlayer";
 
 declare const __APP_VERSION__: string;
 
@@ -119,6 +120,7 @@ export async function installAndroidHibiki(): Promise<void> {
       unregisterHeaders: async (sessionId) => platform.player.unregisterHeaders(sessionId),
       resolveStreamUrl: (url, headers) => platform.player.resolveFinalUrl(url, headers),
       captureFrame: () => captureVideoFrame(),
+      native: androidNativePlayer(),
       streamUrl: (sessionId, url) => platform.player.playableUrl(sessionId, url),
       preconnect: (origins) => void HibikiNet.preconnect({ origins }).catch(() => undefined),
     },
@@ -259,6 +261,7 @@ export async function installAndroidHibiki(): Promise<void> {
     HibikiApp.setOrientation({ value: "auto" }),
     HibikiApp.setImmersive({ value: false }),
     HibikiApp.keepAwake({ value: false }),
+    HibikiMpv.release(),
   ]).catch((error) => log("warn", "app", `screen state not reset: ${error instanceof Error ? error.message : String(error)}`));
   void runtime.keepVideoPackages();
   // MainActivity.onResume: the WebView may be showing nothing until something on the page changes.

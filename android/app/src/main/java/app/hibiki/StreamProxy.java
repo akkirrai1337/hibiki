@@ -34,6 +34,11 @@ final class StreamProxy {
         sessions.remove(sid);
     }
 
+    /** A session's headers, for mpv's own way to the network (mpv/MpvStreamServer); null once it is over. */
+    static Map<String, String> headers(String sid) {
+        return sessions.get(sid);
+    }
+
     static WebResourceResponse handle(WebResourceRequest request) {
         Uri url = request.getUrl();
         String upstream = url.getQueryParameter("u");

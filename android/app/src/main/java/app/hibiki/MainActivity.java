@@ -51,6 +51,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HibikiDownloadsPlugin.class);
         registerPlugin(HibikiAppPlugin.class);
         registerPlugin(HibikiSyncPlugin.class);
+        registerPlugin(HibikiMpvPlugin.class);
         registerPlugin(app.hibiki.apk.HibikiApkPlugin.class);
         super.onCreate(savedInstanceState);
         // The page draws under the status and navigation bars and pads itself by the safe-area

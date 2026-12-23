@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
 import type { Episode, PlayerLink, VideoSegment, WatchProgress } from "@shared/types";
@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { isMobile } from "@/lib/mobile";
+import { playsNatively } from "./source/nativeSource";
 import { useSubtitles } from "./hooks/useSubtitles";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useControlsVisibility } from "./hooks/useControlsVisibility";
@@ -257,7 +258,11 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   });
 
   // --- the stream: headers, hls.js / dash.js / <video src>, teardown (hooks/useStreamSource.ts) ---
+  const upscaleMode = usePlayerPrefsStore((s) => s.upscale);
+  const [, recheckNative] = useReducer((count: number) => count + 1, 0);
+  const native = playsNatively(link, upscaleMode);
   useStreamSource({
+    native, onNativeRefused: recheckNative,
     videoRef, link, playbackRetryKey, armPlaybackTimeout, reportPlaybackFailure, setPlaybackError, setBuffering, setHlsAudio,
     playbackTraceRef, playbackStartedAtRef, firstFrameLoggedRef, playbackTimeoutRef, elementOwnsSourceRef, loadActivityRef,
     hlsInstanceRef, pendingSourceSwitchRef, retryPositionMsRef, startPositionMsRef, preferredAudioTrackRef, refreshStreamRef,
@@ -454,7 +459,8 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
     selectedAudioTrack={hlsAudioInMenu ? hlsAudioInMenu.labels[hlsAudioInMenu.selected] : shownAudioTrack}
     onSelectAudioTrack={hlsAudioInMenu ? (label) => {
       const index = hlsAudioInMenu.labels.indexOf(label);
-      if (index >= 0 && hlsInstanceRef.current) hlsInstanceRef.current.audioTrack = index;
+      if (index >= 0 && hlsAudioInMenu.pick) hlsAudioInMenu.pick(index);
+      else if (index >= 0 && hlsInstanceRef.current) hlsInstanceRef.current.audioTrack = index;
       if (index >= 0) onAudioTrackPicked?.(label);
     } : selectAudioTrack}
     subtitleOptions={subtitleOptions}

@@ -1,6 +1,7 @@
 // The contract of `window.hibiki`: what the renderer may ask of the backend. Shared so the
 // Electron preload (src/preload/index.ts) is checked against it, and so another platform can
 // implement the same surface without going through Electron IPC.
+import type { NativePlayer } from "./nativePlayer";
 import type { TitleSupplement } from "./mergeTitle";
 import type {
   LegacySource,
@@ -266,6 +267,8 @@ export interface HibikiApi {
     /** Opens connections (DNS, TCP, TLS - no content) to these origins ahead of playback, kept in
      * the network client's pool for its idle lifetime. Fire and forget. */
     preconnect(origins: string[]): void;
+    /** The phone's native player (mpv). Absent on desktop, where the page plays everything itself. */
+    native?: NativePlayer;
   };
   discord: {
     setEnabled(enabled: boolean): Promise<void>;
