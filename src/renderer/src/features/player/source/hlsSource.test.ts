@@ -37,8 +37,15 @@ const fake = vi.hoisted(() => {
     recoverMediaError = vi.fn();
     removeLevel = vi.fn();
     constructor(config: Record<string, unknown>) { this.config = config; FakeHls.instances.push(this); }
-    on(event: string, handler: (event: string, data: unknown) => void) { this.handlers.set(event, handler); }
-    emit(event: string, data: unknown = {}) { this.handlers.get(event)?.(event, data); }
+    listeners = new Map<string, ((event: string, data: unknown) => void)[]>();
+    on(event: string, handler: (event: string, data: unknown) => void) {
+      this.handlers.set(event, handler);
+      this.listeners.set(event, [...(this.listeners.get(event) ?? []), handler]);
+    }
+    off(event: string, handler: (event: string, data: unknown) => void) {
+      this.listeners.set(event, (this.listeners.get(event) ?? []).filter((other) => other !== handler));
+    }
+    emit(event: string, data: unknown = {}) { for (const handler of [...(this.listeners.get(event) ?? [])]) handler(event, data); }
   }
   return { FakeHls };
 });
@@ -91,7 +98,7 @@ const streamUrl = "https://cdn.example/a.m3u8";
 function setup(overrides: Partial<HlsSourceContext> = {}) {
   let cancelled = false;
   let handle: StreamHandle | null = null;
-  const video = { src: "", buffered: { length: 0, start: () => 0, end: () => 0 } } as unknown as HTMLVideoElement;
+  const video = { src: "", buffered: { length: 0, start: () => 0, end: () => 0 }, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLVideoElement;
   const loadActivity = { hlsLoader: vi.fn((base: unknown) => ({ activityOf: base })) };
   const rebase = { hlsLoader: vi.fn((loader: unknown) => ({ rebaseOf: loader })), rebase: vi.fn() };
   const trace = vi.fn();
@@ -212,6 +219,21 @@ describe("where it starts playing", () => {
       pendingSourceSwitchRef: { current: { fromUrl: "https://other", position: 300, resume: true } },
     });
     expect(hls.config.startPosition).toBe(300);
+  });
+
+  it("starts a segment earlier, with a new engine, when the position's segment has no keyframe", async () => {
+    vi.useFakeTimers();
+    try {
+      const { hls } = await start({ startPositionMsRef: { current: 25_000 } });
+      hls.emit("error", { fatal: false, type: "mediaError", details: "fragParsingError", frag: { type: "main", sn: 4, start: 24 } });
+      await vi.runOnlyPendingTimersAsync();
+      expect(hls.destroy).toHaveBeenCalled();
+      expect(FakeHls.instances).toHaveLength(2);
+      expect(FakeHls.instances[1].config.startPosition).toBe(23.5);
+      expect(FakeHls.instances[1].loadSource).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("at the failure point after a retry", async () => {
