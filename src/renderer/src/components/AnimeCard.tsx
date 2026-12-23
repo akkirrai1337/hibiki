@@ -169,9 +169,9 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         // opposite of what `will-change` is supposed to buy here.
       />}
       <SourceBadge source={source} />
-      {/* What the hover tells: the genres and the description (or whatever text the card has).
-          The title never repeats here - it already sits under the poster. */}
-      {preview && (description || meta || (genres && genres.length > 0)) && <>
+      {/* What the hover tells: the genres and the description, never the line already under the
+          poster (the title, the episodes, the tracker progress). */}
+      {preview && (description || (genres && genres.length > 0)) && <>
       <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,translate] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
         {genres && genres.length > 0 && (
@@ -181,11 +181,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
             ))}
           </div>
         )}
-        {description ? (
-          <p className="line-clamp-4 select-text text-xs leading-relaxed text-zinc-300">{description}</p>
-        ) : meta ? (
-          <p className="line-clamp-2 select-text text-xs font-medium leading-relaxed text-zinc-300">{meta}</p>
-        ) : null}
+        {description && <p className="line-clamp-4 select-text text-xs leading-relaxed text-zinc-300">{description}</p>}
       </div>
       </>}
       {preview && progress !== undefined && <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100"><div className="h-full bg-red-500" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></div>}

@@ -35,6 +35,13 @@ it("never repeats the title in the hover overlay", async () => {
   expect(view.getAllByText("Sample")).toHaveLength(1);
 });
 
+it("never repeats the meta line in the hover overlay", async () => {
+  const { PosterCard } = await import("./AnimeCard");
+  // The tracker's "3/26 ep." sits under the poster; hovering must not show it a second time.
+  const view = render(<PosterCard title="Sample" meta="3/26 ep." />);
+  expect(view.getAllByText("3/26 ep.")).toHaveLength(1);
+});
+
 it("shows the genres even when the source gave no description", async () => {
   const { PosterCard } = await import("./AnimeCard");
   const view = render(<PosterCard title="Sample" genres={["Action", "Drama"]} meta="TV" />);
