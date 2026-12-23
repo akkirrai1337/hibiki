@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import dev.jdtech.mpv.MPVLib
+import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.cbrt
 import kotlin.math.ln
@@ -71,6 +72,7 @@ class MpvPlayer(private val context: Context, private val webView: View, private
     @Volatile private var paused = true
     @Volatile private var bufferSeconds = 40
     @Volatile private var held = false
+    @Volatile private var hls = false
 
     /** Files handed to mpv whose start it has not reported yet: until it has, what it says is of the one before. */
     @Volatile private var starting = 0
@@ -105,7 +107,8 @@ class MpvPlayer(private val context: Context, private val webView: View, private
             player.setPropertyString("start", if (request.startSeconds > 0) number(request.startSeconds) else "none")
             // A segment need not begin with a keyframe - Kodik's are 6 s long with one every 7.5 - so a seek
             // sets out this much earlier and decodes on to the exact place, instead of starting past it.
-            player.setPropertyString("hr-seek-demuxer-offset", if (request.hls) "9" else "0")
+            hls = request.hls
+            player.setPropertyString("hr-seek-demuxer-offset", if (request.hls) EARLY_SECONDS.toString() else "0")
             player.setPropertyDouble("speed", request.speed)
             applyVolume(player, request.volume, request.muted)
             player.setPropertyBoolean("pause", request.paused)
@@ -130,7 +133,22 @@ class MpvPlayer(private val context: Context, private val webView: View, private
 
     fun seek(seconds: Double) = withPlayer { player ->
         position = seconds
+        val cachedTo = cachedTo(player, seconds)
+        // What mpv holds it knows the keyframes of: no need to set out early there.
+        player.setPropertyString("hr-seek-demuxer-offset", if (hls && cachedTo == null) EARLY_SECONDS.toString() else "0")
+        buffered = cachedTo ?: seconds
         player.command(arrayOf("seek", number(seconds), "absolute+exact"))
+    }
+
+    /** The end of the stretch mpv holds in memory around [seconds], or null when it has to be loaded. */
+    private fun cachedTo(player: MPVLib, seconds: Double): Double? {
+        val state = player.getPropertyString("demuxer-cache-state") ?: return null
+        val ranges = runCatching { JSONObject(state).optJSONArray("seekable-ranges") }.getOrNull() ?: return null
+        for (index in 0 until ranges.length()) {
+            val range = ranges.optJSONObject(index) ?: continue
+            if (seconds >= range.optDouble("start") && seconds < range.optDouble("end")) return range.optDouble("end")
+        }
+        return null
     }
 
     fun setSpeed(value: Double) = withPlayer { it.setPropertyDouble("speed", value) }
@@ -276,11 +294,15 @@ class MpvPlayer(private val context: Context, private val webView: View, private
         player.setPropertyBoolean("mute", muted)
     }
 
+    private var lastLine = ""
     private val logs = object : MPVLib.LogObserver {
         override fun logMessage(prefix: String, level: Int, text: String) {
             // The addresses carry the stream's link, which plays for anyone who has it.
             val line = text.trim().replace(Regex("https?://\\S+"), "<address>")
-            if (line.isNotEmpty()) send(load, "log") { put("message", "$prefix: $line") }
+            // A stream joined between keyframes has the decoder complain of every frame up to the next one.
+            if (line.isEmpty() || line == lastLine || NOISE.containsMatchIn(line)) return
+            lastLine = line
+            send(load, "log") { put("message", "$prefix: $line") }
         }
     }
 
@@ -295,7 +317,11 @@ class MpvPlayer(private val context: Context, private val webView: View, private
                     val current = load
                     withPlayer { if (load == current) loaded(it, current) }
                 }
-                MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> if (starting == 0) send(load, "restart") { put("position", position) }
+                MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> if (starting == 0) {
+                    val current = load
+                    // By way of the same queue as "loaded", which must come first.
+                    withPlayer { send(current, "restart") { put("position", it.getPropertyDouble("time-pos") ?: position) } }
+                }
             }
         }
 
@@ -558,11 +584,14 @@ class MpvPlayer(private val context: Context, private val webView: View, private
         return DynamicsProcessing(0, audioSession, config)
     }
 
-    private companion object {
-        const val TAG = "HibikiMpv"
-        const val TIME_EVERY_MS = 200L
+    companion object {
+        /** How far before the wanted place an HLS stream is read from (MpvStreamServer.prepare loads it at once). */
+        const val EARLY_SECONDS = 9
+        private const val TAG = "HibikiMpv"
+        private val NOISE = Regex("non-existing PPS|decode_slice_header|no frame!|Audio device underrun")
+        private const val TIME_EVERY_MS = 200L
         /** The next episode opens within this; after it, mpv's memory is worth more than its start-up. */
-        const val IDLE_MS = 20_000L
-        const val SURFACE_LINGER_MS = 1_500L
+        private const val IDLE_MS = 20_000L
+        private const val SURFACE_LINGER_MS = 1_500L
     }
 }

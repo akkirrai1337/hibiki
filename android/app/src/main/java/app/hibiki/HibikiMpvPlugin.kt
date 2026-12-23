@@ -66,7 +66,7 @@ class HibikiMpvPlugin : Plugin() {
         val hls = call.getBoolean("hls", false) == true
         val audio = call.getString("audioUrl")
         stream?.let { server.close(it) }
-        val opened = server.open(call.getString("session").orEmpty(), call.getInt("maxHeight", 0) ?: 0)
+        val opened = server.open(call.getString("session").orEmpty(), call.getInt("maxHeight", 0) ?: 0, call.number("start", 0.0))
         stream = opened
         load = call.getInt("load", 0) ?: 0
         val target = player ?: MpvPlayer(activity, bridge.webView) { event -> notifyListeners("mpv", event) }.also { player = it }
@@ -116,7 +116,9 @@ class HibikiMpvPlugin : Plugin() {
 
     @PluginMethod
     fun seek(call: PluginCall) {
-        player?.seek(call.number("position", 0.0))
+        val position = call.number("position", 0.0)
+        stream?.let { server.prepare(it, position) }
+        player?.seek(position)
         call.resolve()
     }
 

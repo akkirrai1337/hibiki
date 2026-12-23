@@ -177,7 +177,7 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
       switch (event.type) {
         case "loaded":
           if (event.duration > 0) duration = event.duration;
-          readyState = 1;
+          readyState = Math.max(readyState, 1);
           if (view) void player.setView(view);
           emit("durationchange");
           emit("loadedmetadata");
@@ -212,8 +212,9 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
           return;
         }
         case "time":
-          if (event.buffered > bufferedTo) {
-            bufferedTo = event.buffered;
+          // While it seeks, what mpv reports may still be of the place it left.
+          if (!seeking && event.buffered !== bufferedTo) {
+            bufferedTo = Math.max(event.buffered, event.position);
             emit("progress");
           }
           if (seeking || !shown || ended) return;
