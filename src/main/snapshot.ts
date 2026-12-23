@@ -52,6 +52,12 @@ export function readSnapshotPlan(): (SnapshotPlan & { planPath: string }) | null
  * normal dev app is open, and the run never writes to the real database. Call before anything reads userData.
  */
 export function switchToSnapshotProfile(): void {
+  // Dev only: HIBIKI_DEV_PROFILE=<folder> runs `npm run dev` on that data folder instead of the real
+  // one - an empty folder is a first launch (the onboarding), without touching the real profile.
+  if (process.env.HIBIKI_DEV_PROFILE && process.env.VITE_DEV_SERVER_URL) {
+    app.setPath("userData", path.resolve(process.env.HIBIKI_DEV_PROFILE));
+    return;
+  }
   if (!process.env.HIBIKI_SNAPSHOT || !process.env.VITE_DEV_SERVER_URL) return;
   if (readSnapshotPlan()?.realProfile) return;
   const real = app.getPath("userData");
