@@ -1193,6 +1193,7 @@
     "forgetConfirm": "Parar de sincronizar com ele? Nada é excluído em nenhum dos dois.",
     "forgetAction": "Esquecer",
     "error": {
+      "noLocalNetwork": "Sem acesso à rede local. Permita “Dispositivos por perto” para o hibiki nas configurações do app no celular e tente de novo.",
       "unreachable": "Não dá para alcançar o outro aparelho: o hibiki está aberto nele, na mesma rede? Um celular só responde enquanto o hibiki está na tela.",
       "unknownDevice": "O outro aparelho não reconhece mais este. Esqueça-o aqui e conecte de novo.",
       "badCode": "Código errado. Confira o que está na tela do outro aparelho.",

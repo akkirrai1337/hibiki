@@ -142,6 +142,7 @@ function syncErrorText(message: string, t: (key: string) => string): string {
   // Across Electron's IPC the code arrives at the end of a longer message.
   const code = /([a-z-]+)\s*$/.exec(message)?.[1] ?? message;
   switch (code) {
+    case "no-local-network": return t("deviceSync.error.noLocalNetwork");
     case "unreachable": return t("deviceSync.error.unreachable");
     case "unknown-device": return t("deviceSync.error.unknownDevice");
     case "bad-code": return t("deviceSync.error.badCode");
@@ -161,6 +162,7 @@ function ShowCode() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const info = useQuery({ queryKey: PAIRING_KEY, queryFn: () => hibiki.sync.pairingInfo!(), enabled: open, staleTime: Infinity });
   const pairing = open ? info.data ?? null : null;
 
@@ -190,8 +192,13 @@ function ShowCode() {
       <button
         type="button"
         onClick={async () => {
-          queryClient.setQueryData(PAIRING_KEY, await hibiki.sync.startPairing!());
-          setOpen(true);
+          setError(null);
+          try {
+            queryClient.setQueryData(PAIRING_KEY, await hibiki.sync.startPairing!());
+            setOpen(true);
+          } catch (failure) {
+            setError(failure instanceof Error ? failure.message : String(failure));
+          }
         }}
         className={isMobile
           ? "flex h-10 w-full items-center justify-center rounded-full text-sm font-semibold text-muted active:bg-text/6"
@@ -199,6 +206,7 @@ function ShowCode() {
       >
         {t(isMobile ? "deviceSync.showCodePhone" : "deviceSync.connectPhone")}
       </button>
+      {error && <p className="mt-2 text-xs leading-relaxed text-rose-500">{syncErrorText(error, t)}</p>}
       {/* Its own window rather than a block growing inside the settings: the code is the one thing
           to look at while the other device takes it, and closing the window ends the pairing. */}
       {isMobile ? (
@@ -304,7 +312,7 @@ function PairFlow({ onDone }: { onDone: () => void }) {
             </button>
           ))}
           {!found.isFetching && list.length === 0 && (
-            <p className="py-2 text-sm leading-relaxed text-muted">{found.isError ? t("deviceSync.error.generic") : t("deviceSync.notFoundHint")}</p>
+            <p className="py-2 text-sm leading-relaxed text-muted">{found.isError ? syncErrorText(found.error.message, t) : t("deviceSync.notFoundHint")}</p>
           )}
         </div>
         <button

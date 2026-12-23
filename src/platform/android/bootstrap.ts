@@ -29,6 +29,7 @@ import type { Platform } from "../types";
 import { previousSessionLog, startAndroidLogFile } from "./logFile";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { HibikiApp, HibikiNet, HibikiSync } from "./native";
+import { withLocalNetwork } from "./localNetwork";
 import { captureVideoFrame } from "./frameCapture";
 
 declare const __APP_VERSION__: string;
@@ -98,7 +99,7 @@ export async function installAndroidHibiki(): Promise<void> {
     },
     sources: { ...core.sources, onChanged: (callback) => events.on(IPC.sourcesChanged, () => callback()) },
     sync: {
-      ...createSyncServerApi(),
+      ...withLocalNetwork(createSyncServerApi()),
       onChanged: (callback) => events.on(IPC.syncChanged, (payload) => callback((payload as { what: "devices" | "data" | "pairing" }).what)),
     },
     tracking: {

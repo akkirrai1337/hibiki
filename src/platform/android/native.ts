@@ -151,6 +151,8 @@ export interface HibikiSyncPlugin {
   request(options: { host: string; port: number; message: string; timeoutMs: number }): Promise<{ message: string }>;
   discover(options: { timeoutMs: number; port: number; probe: string }): Promise<{ devices: Array<{ deviceId: string; name: string; host: string; port: number; kind: "computer" | "phone" }> }>;
   deviceName(): Promise<{ name: string }>;
+  /** Android 17 on: asks for the permission to reach devices of the same network, where it is missing. */
+  ensureLocalNetwork(): Promise<{ granted: boolean }>;
   /** Listens for other devices while the app is on screen; each request arrives as a "request" event. */
   /** `probe` is answered only while a pairing window is open (`pairing`, then setPairingOpen); a probe made of `locatePrefix` and `deviceId` is answered always. */
   startServer(options: { port: number; discoveryPort: number; probe: string; locatePrefix: string; deviceId: string; pairing: boolean; answer: string }): Promise<void>;

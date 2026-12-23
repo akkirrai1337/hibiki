@@ -69,6 +69,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- While waiting for another device, some phones drop broadcast packets unless asked not to. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Android 17 on: without it every connection to a device of the same network times out. Asked for
+         when device sync needs it (HibikiSyncPlugin.ensureLocalNetwork). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Episode downloads keep going in the background (BackgroundWorkService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

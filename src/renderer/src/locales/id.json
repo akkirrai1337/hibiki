@@ -1159,6 +1159,7 @@
     "forgetConfirm": "Berhenti menyinkronkan dengannya? Tidak ada yang dihapus di kedua perangkat.",
     "forgetAction": "Lupakan",
     "error": {
+      "noLocalNetwork": "Tidak ada akses ke jaringan lokal. Izinkan “Perangkat di sekitar” untuk hibiki di setelan aplikasi ponsel, lalu coba lagi.",
       "unreachable": "Perangkat lain tidak bisa dijangkau: apakah hibiki terbuka di sana, di jaringan yang sama? Ponsel hanya bisa dijangkau selama hibiki tampil di layarnya.",
       "unknownDevice": "Perangkat lain tidak lagi mengenali perangkat ini. Lupakan di sini lalu hubungkan lagi.",
       "badCode": "Kode salah. Periksa kode di layar perangkat lain.",

@@ -17,7 +17,7 @@ const CHANGE_DEBOUNCE_MS = 8_000;
 
 export class SyncError extends Error {
   constructor(
-    readonly code: SyncErrorCode | "unreachable" | "no-transport",
+    readonly code: SyncErrorCode | "unreachable" | "no-transport" | "no-local-network",
     /** What the socket said, for the log; the message stays the bare code the UI reads. */
     readonly detail?: string,
   ) {

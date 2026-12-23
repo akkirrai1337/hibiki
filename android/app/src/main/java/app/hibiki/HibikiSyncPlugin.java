@@ -10,6 +10,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -29,10 +31,35 @@ import org.json.JSONObject;
  * over a plain socket, and the discovery broadcast. Plain sockets rather than HTTP: Android refuses
  * cleartext HTTP to arbitrary local addresses, and the payload is encrypted end to end anyway.
  */
-@CapacitorPlugin(name = "HibikiSync")
+@CapacitorPlugin(
+    name = "HibikiSync",
+    permissions = @Permission(alias = HibikiSyncPlugin.LOCAL_NETWORK, strings = { "android.permission.ACCESS_LOCAL_NETWORK" })
+)
 public class HibikiSyncPlugin extends Plugin {
 
+    static final String LOCAL_NETWORK = "localNetwork";
     private static final int MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
+
+    /** Android 17 on, reaching other devices of the network is a permission of its own; before, INTERNET covers it. */
+    private boolean localNetworkAllowed() {
+        return Build.VERSION.SDK_INT < 37
+            || androidx.core.content.ContextCompat.checkSelfPermission(getContext(), "android.permission.ACCESS_LOCAL_NETWORK")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Asks for the local network permission if it is missing; answers, once the user has, whether it is there. */
+    @PluginMethod
+    public void ensureLocalNetwork(PluginCall call) {
+        if (localNetworkAllowed()) localNetworkAnswered(call);
+        else requestPermissionForAlias(LOCAL_NETWORK, call, "localNetworkAnswered");
+    }
+
+    @PermissionCallback
+    private void localNetworkAnswered(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("granted", localNetworkAllowed());
+        call.resolve(result);
+    }
 
     @PluginMethod
     public void request(PluginCall call) {

@@ -1176,6 +1176,7 @@
     "forgetConfirm": "Stop syncing with it? Nothing is deleted on either device.",
     "forgetAction": "Forget",
     "error": {
+      "noLocalNetwork": "No access to the local network. Allow hibiki “Nearby devices” in the phone’s app settings and try again.",
       "unreachable": "The other device isn't reachable: is hibiki open on it, on the same network? A phone can only be reached while hibiki is on its screen.",
       "unknownDevice": "The other device no longer knows this one. Forget it here and connect again.",
       "badCode": "Wrong code. Check the one on the other device's screen.",
