@@ -14,6 +14,7 @@ import { isMobile } from "@/lib/mobile";
 import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, trackerName } from "@/lib/trackers";
 import { LibrarySegments } from "@/components/MobilePageHeader";
+import { PageWidth } from "@/components/PageWidth";
 import { CARD_OFFSCREEN, PosterCard, SkeletonCard } from "@/components/AnimeCard";
 import { EmptyState } from "@/components/EmptyState";
 import { TabButton } from "@/components/TabButton";
@@ -35,7 +36,6 @@ export function TrackersPage() {
   });
   const saved = useUiStore((s) => s.trackersTab);
   const setSaved = useUiStore((s) => s.setTrackersTab);
-  const centeredLayout = useUiStore((s) => s.centeredLayout);
   const [picked, setPicked] = useState<TrackerId | null>(null);
   // The service last looked at, as long as it is signed in to; else the first one that is.
   const signedIn = TRACKERS.filter((_, index) => accounts[index].data?.user).map(({ id }) => id);
@@ -62,11 +62,9 @@ export function TrackersPage() {
           ))}
         </div>
       </> : <h1 className="sr-only">{t("trackers.title")}</h1>}
-      {/* Keyed: each service's filter starts from "all". Centred with a readable maximum - at
-          1920px wide the grid would otherwise stretch posters to the window's full width. */}
-      <div className={cn("mx-auto w-full", centeredLayout && "max-w-[1400px]")}>
+      <PageWidth>
         {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
-      </div>
+      </PageWidth>
     </div>
   );
 }

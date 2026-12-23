@@ -169,6 +169,7 @@ export function CatalogPage() {
   // heading alone would sit over nothing.
   const hasContinueCards = continueSlots.some((slot) => slot.anime !== null);
   const personalized = useUiStore((s) => s.homePersonalized);
+  const centeredLayout = useUiStore((s) => s.centeredLayout);
   const recommendations = useQuery({
     queryKey: ["recommendations", source?.id, sortMode ?? "", libraryKey],
     enabled: !!source && settingsReady && (hasHistory || hasLibrary) && personalized,
@@ -251,7 +252,8 @@ export function CatalogPage() {
           ? <MobileHero slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
           : <HeroCarousel slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
-      <div className="relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5">
+      {/* The hero stays full-bleed; the rows under it follow the page-width setting. */}
+      <div className={cn("relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5", centeredLayout && "mx-auto w-full max-w-[1400px]")}>
         {pool.isError && !hero.isError && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
         {/* Always the frame row: swapping to poster cards below a threshold meant the section
             changed shape as history filled up, and a single captured frame still reads as "here's

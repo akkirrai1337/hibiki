@@ -7,6 +7,7 @@ import { Clock, Search, SlidersHorizontal, X } from "lucide-react";
 import { hibiki, searchSource } from "@/lib/hibiki";
 import { AnimeCard, PosterGrid, PosterGridSkeleton } from "@/components/AnimeCard";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { PageWidth } from "@/components/PageWidth";
 import { MobileFilterSheet } from "@/components/MobileFilterSheet";
 import { pickedCount } from "@/lib/liveFilters";
 import { useUiStore } from "@/stores/uiStore";
@@ -74,18 +75,20 @@ function DesktopSearchResults() {
 
   return (
     <div className="min-h-full bg-app-bg px-8 py-8 pb-16">
-      <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
-      {results.isLoading && <PosterGridSkeleton detailed count={12} />}
-      {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
-      {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
-      {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
-      {results.hasNextPage && (
-        <div ref={sentinel} className="mt-8 flex justify-center">
-          {results.isFetchNextPageError && !results.isFetchingNextPage
-            ? <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} onRetry={() => void results.fetchNextPage()} />
-            : <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />}
-        </div>
-      )}
+      <PageWidth>
+        <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
+        {results.isLoading && <PosterGridSkeleton detailed count={12} />}
+        {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
+        {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
+        {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
+        {results.hasNextPage && (
+          <div ref={sentinel} className="mt-8 flex justify-center">
+            {results.isFetchNextPageError && !results.isFetchingNextPage
+              ? <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} onRetry={() => void results.fetchNextPage()} />
+              : <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />}
+          </div>
+        )}
+      </PageWidth>
     </div>
   );
 }
