@@ -16,9 +16,11 @@ import { log } from "@/lib/log";
 import { setLevelLimit } from "../renditionCap";
 import { MAX_NETWORK_RETRIES, StreamErrorPolicy, startPosition } from "../streamPolicy";
 import { playbackUrlLabel } from "../playerUtils";
+import { guardHlsStart } from "./hlsStart";
 import type { HlsSourceContext } from "./types";
 
-export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
+/** `earlier`: the start made again before `target`, whose own segment has no picture to begin with (hlsStart.ts). */
+export async function startHlsSource(ctx: HlsSourceContext, earlier?: { from: number; target: number }): Promise<void> {
   const {
     video, link, streamUrl, audioUrl, sessionId, trace, traceId, traceStartedAt, setupStartedAt, isCancelled, register,
     loadActivity, rebase, reportPlaybackFailure, setPlaybackError, setHlsAudio,
@@ -31,8 +33,10 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
   let fragmentTimer: number | null = null;
   let bufferedTimer: number | null = null;
   let stopBufferWatch: (() => void) | null = null;
-  register({
+  let stopStartGuard: (() => void) | null = null;
+  const handle = {
     stopTimers() {
+      stopStartGuard?.();
       if (manifestTimer !== null) window.clearTimeout(manifestTimer);
       if (fragmentTimer !== null) window.clearTimeout(fragmentTimer);
       if (bufferedTimer !== null) window.clearTimeout(bufferedTimer);
@@ -43,7 +47,8 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
       if (hls) trace(`detaching hls: ${playbackUrlLabel(streamUrl)}`);
       hls?.destroy();
     },
-  });
+  };
+  register(handle);
   // HLS/DASH are large libraries and the catalog never needs them. Import only the engine
   // selected by this stream, keeping both out of the application's startup bundle.
   const { default: HlsEngine } = await import("hls.js");
@@ -71,7 +76,8 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
   // it hls.js always fetched segment 1 first and only then the one the seek needed: seen
   // live, 871 KB downloaded and thrown away before resuming at 0:40, on every resume, retry
   // and fallback - on mobile data that one wasted segment was seconds of the startup.
-  const startAt = startPosition(link.url, pendingSourceSwitchRef.current, retryPositionMsRef.current, startPositionMsRef.current).seconds;
+  const target = earlier?.target ?? startPosition(link.url, pendingSourceSwitchRef.current, retryPositionMsRef.current, startPositionMsRef.current).seconds;
+  const startAt = earlier?.from ?? target;
   if (startAt > 0) trace(`starting hls.js at ${startAt.toFixed(1)}s`);
   const bufferSeconds = playerBufferSeconds();
   trace(`buffer ahead: ${bufferSeconds}s`);
@@ -336,6 +342,19 @@ export async function startHlsSource(ctx: HlsSourceContext): Promise<void> {
         return;
     }
   });
+  if (target > 0) {
+    stopStartGuard = guardHlsStart({
+      engine: HlsEngine, hls, video, from: startAt, target,
+      onTooLate: (from, why) => {
+        if (isCancelled() || !hls) return;
+        trace(`can't start at ${startAt.toFixed(1)}s (${why}); starting at ${from.toFixed(1)}s to reach ${target.toFixed(1)}s`);
+        handle.stopTimers();
+        handle.destroy();
+        if (hlsInstanceRef.current === hls) hlsInstanceRef.current = null;
+        void startHlsSource(ctx, { from, target });
+      },
+    });
+  }
   hls.loadSource(streamUrl);
   hls.attachMedia(video);
   trace("loadSource() and attachMedia() called");
