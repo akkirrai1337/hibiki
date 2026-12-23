@@ -28,6 +28,13 @@ it("shows the rating as a pill of its own, next to the type", async () => {
   expect(view.queryByText(/★/)).toBeNull();
 });
 
+it("never repeats the title in the hover overlay", async () => {
+  const { PosterCard } = await import("./AnimeCard");
+  const view = render(<PosterCard title="Sample" />);
+  // Once under the poster, once for the whole card - not a second time over the picture.
+  expect(view.getAllByText("Sample")).toHaveLength(1);
+});
+
 it("shows the genres even when the source gave no description", async () => {
   const { PosterCard } = await import("./AnimeCard");
   const view = render(<PosterCard title="Sample" genres={["Action", "Drama"]} meta="TV" />);

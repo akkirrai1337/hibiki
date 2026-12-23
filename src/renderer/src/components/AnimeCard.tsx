@@ -169,8 +169,9 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         // opposite of what `will-change` is supposed to buy here.
       />}
       <SourceBadge source={source} />
-      {/* What the hover tells: genres and the description. */}
-      {preview && <>
+      {/* What the hover tells: the genres and the description (or whatever text the card has).
+          The title never repeats here - it already sits under the poster. */}
+      {preview && (description || meta || (genres && genres.length > 0)) && <>
       <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-1.5 p-3 opacity-0 transition-[opacity,translate] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
         {genres && genres.length > 0 && (
@@ -183,13 +184,7 @@ export function PosterCard({ title, posterUrl, posterSrcSet, type, year, episode
         {description ? (
           <p className="line-clamp-4 select-text text-xs leading-relaxed text-zinc-300">{description}</p>
         ) : meta ? (
-          // A source that doesn't hand back a description (or genres) left this reveal showing
-          // nothing but a darkened poster and, at most, a lone genre chip - hovering promised more
-          // than it delivered. The type/year/rating line already sits below every card regardless
-          // of what the source provides, so it's always there to fall back on here too.
           <p className="line-clamp-2 select-text text-xs font-medium leading-relaxed text-zinc-300">{meta}</p>
-        ) : !genres?.length ? (
-          <p className="line-clamp-2 select-text text-base font-semibold leading-snug text-white">{title}</p>
         ) : null}
       </div>
       </>}
