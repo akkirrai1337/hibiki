@@ -77,10 +77,10 @@ function DesktopSearchResults() {
     <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16">
       <PageWidth>
         <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
-        {results.isLoading && <PosterGridSkeleton detailed count={12} />}
+        {results.isLoading && <PosterGridSkeleton count={12} />}
         {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
         {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
-        {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
+        {items.length > 0 && <PosterGrid>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}</PosterGrid>}
         {results.hasNextPage && (
           <div ref={sentinel} className="mt-8 flex justify-center">
             {results.isFetchNextPageError && !results.isFetchingNextPage
@@ -205,10 +205,10 @@ function MobileSearchPage() {
       {searching && (
         // Opening a result keeps the query among the recent ones.
         <div onClickCapture={() => { if (longEnough) addRecent(query); }}>
-          {results.isLoading && <PosterGridSkeleton detailed count={6} />}
+          {results.isLoading && <PosterGridSkeleton count={6} />}
           {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
           {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
-          {items.length > 0 && <PosterGrid detailed>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />)}</PosterGrid>}
+          {items.length > 0 && <PosterGrid>{items.map((item) => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}</PosterGrid>}
           {results.hasNextPage && (
             <div ref={sentinel} className="mt-6 flex justify-center">
               {results.isFetchNextPageError && !results.isFetchingNextPage

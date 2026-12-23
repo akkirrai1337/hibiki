@@ -5,7 +5,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, Search, Star, TriangleAlert } from "lucide-react";
 import type { SourceInfo, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
 import { posterColumnsForSize, useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
@@ -325,7 +325,9 @@ const EntryGrid = memo(function EntryGrid({ entries, onOpen }: { entries: Tracke
 
 function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => void }) {
   const { t } = useTranslation();
-  const meta = [progressText(entry, t), entry.score != null && `★ ${entry.score}`].filter(Boolean).join(" · ");
+  // The badge row under the poster: how far the viewer got, with the score as its own badge (the
+  // same shape the source cards use) rather than folded into the text.
+  const meta = progressText(entry, t);
   // A column from the top: a plain button centres its content, and a card beside one with a longer name
   // stood lower than it.
   return (
@@ -335,6 +337,7 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
         posterUrl={entry.coverUrl}
         type={entry.format}
         year={entry.year}
+        rating={entry.score}
         meta={meta}
         progress={entry.episodes ? (entry.progress / entry.episodes) * 100 : undefined}
       />
@@ -416,7 +419,18 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
 
   const site = TRACKERS.find((item) => item.id === tracker)?.site ?? "";
-  const meta = [entry.format?.toUpperCase(), entry.year, entry.episodes && t("common.episodesShort", { count: entry.episodes })].filter(Boolean).join(" · ");
+  // The same badge row as the poster cards: format, year, episodes, then the score in amber.
+  const metaBadges = <>
+    {entry.format && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">{entry.format}</span>}
+    {entry.year != null && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-muted">{entry.year}</span>}
+    {entry.episodes != null && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold text-muted">{t("common.episodesShort", { count: entry.episodes })}</span>}
+    {entry.score != null && (
+      <span className="flex items-center gap-1 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-600 dark:text-amber-400">
+        <Star className="h-3 w-3 shrink-0 fill-current" strokeWidth={0} />
+        {entry.score}
+      </span>
+    )}
+  </>;
   const description = details.data?.description;
   const coverUrl = tracker === "anilist" ? entry.coverUrl : details.data?.coverUrl ?? entry.coverUrl;
 
@@ -433,7 +447,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
         {!isMobile && <h2 className="pr-8 text-lg font-bold leading-snug tracking-[-.01em] text-text">{entry.title}</h2>}
         {entry.altTitle && <p className="mt-0.5 truncate text-sm text-muted">{entry.altTitle}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-          {meta && <span>{meta}</span>}
+          <span className="flex flex-wrap items-center gap-1.5">{metaBadges}</span>
           <a href={entry.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-text">
             {t("trackers.openOn", { site })}
             <ExternalLink className="h-3 w-3" strokeWidth={2.25} />
