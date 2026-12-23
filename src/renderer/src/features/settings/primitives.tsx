@@ -7,6 +7,7 @@ import { isMobile } from "@/lib/mobile";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { Switch } from "@/components/Switch";
 import { SKIP_TIMER_MAX_SECONDS, SKIP_TIMER_MIN_SECONDS, WATCHED_THRESHOLD_MAX_PERCENT, WATCHED_THRESHOLD_MIN_PERCENT } from "@/stores/playerPrefsStore";
+import { POSTER_COLUMNS_MAX, POSTER_COLUMNS_MIN } from "@/stores/uiStore";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { IconTile } from "./tone";
 
@@ -77,6 +78,11 @@ export function SecondsControl({ label, hint, value, onChange }: { label: string
 
 export function PercentControl({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (percent: number) => void }) {
   return <SliderControl label={label} hint={hint} value={value} min={WATCHED_THRESHOLD_MIN_PERCENT} max={WATCHED_THRESHOLD_MAX_PERCENT} display={`${value}%`} onChange={onChange} />;
+}
+
+/** Cards per row in the poster grids (Home, Catalog, Library, Trackers) - see uiStore. */
+export function PosterColumnsControl({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (columns: number) => void }) {
+  return <SliderControl label={label} hint={hint} value={value} min={POSTER_COLUMNS_MIN} max={POSTER_COLUMNS_MAX} display={`${value}`} onChange={onChange} />;
 }
 
 // The phone's category chips (the desktop window has its own rail, see SettingsModal).

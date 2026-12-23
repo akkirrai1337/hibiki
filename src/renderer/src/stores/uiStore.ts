@@ -4,6 +4,16 @@ import { normalizeZoom } from "@/lib/zoom";
 import { clearSectionTitle } from "@/lib/sectionTitleMemory";
 import type { TrackerId } from "@shared/types";
 
+// Poster grids (Home, Catalog, Library, Trackers): how many cards one row holds on desktop. Six is
+// the size the tracker list had on its own, now the shared default everywhere.
+export const POSTER_COLUMNS_MIN = 4;
+export const POSTER_COLUMNS_MAX = 8;
+export const POSTER_COLUMNS_DEFAULT = 6;
+export function clampPosterColumns(columns: number): number {
+  if (!Number.isFinite(columns)) return POSTER_COLUMNS_DEFAULT;
+  return Math.round(Math.min(POSTER_COLUMNS_MAX, Math.max(POSTER_COLUMNS_MIN, columns)));
+}
+
 interface UiState {
   theme: "light" | "dark";
   activeSourceId: string | null;
@@ -75,6 +85,9 @@ interface UiState {
   centeredLayout: boolean;
   trackerSearchSort: boolean;
   dubListSearch: boolean;
+  // Cards per row in the poster grids (see POSTER_COLUMNS_MIN above).
+  posterColumns: number;
+  setPosterColumns: (columns: number) => void;
   setShowScrollbars: (enabled: boolean) => void;
   setDesktopShortcuts: (enabled: boolean) => void;
   setCenteredLayout: (enabled: boolean) => void;
@@ -146,6 +159,7 @@ export const useUiStore = create<UiState>()(
       centeredLayout: true,
       trackerSearchSort: true,
       dubListSearch: true,
+      posterColumns: POSTER_COLUMNS_DEFAULT,
       autoUpdate: false,
       homeSortBySource: {},
       homePersonalized: true,
@@ -185,6 +199,7 @@ export const useUiStore = create<UiState>()(
       setCenteredLayout: (centeredLayout) => set({ centeredLayout }),
       setTrackerSearchSort: (trackerSearchSort) => set({ trackerSearchSort }),
       setDubListSearch: (dubListSearch) => set({ dubListSearch }),
+      setPosterColumns: (posterColumns) => set({ posterColumns: clampPosterColumns(posterColumns) }),
       setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
       setHomeSort: (sourceId, sortId) =>
         set((state) => {

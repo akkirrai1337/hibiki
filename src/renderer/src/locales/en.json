@@ -838,7 +838,9 @@
       "trackerSearchSort": "Search and sort in tracker lists",
       "trackerSearchSortHint": "A title search box and a sort choice (recent, score, title) above the poster grid.",
       "dubSearch": "Search in long dub lists",
-      "dubSearchHint": "A filter appears when a title has more than eight dubs or subtitle groups."
+      "dubSearchHint": "A filter appears when a title has more than eight dubs or subtitle groups.",
+      "posterColumns": "Poster size",
+      "posterColumnsHint": "Cards per row on Home, Catalog, Library and Trackers"
     },
     "subtitle": "Fine-tune how hibiki looks and plays",
     "navBar": {

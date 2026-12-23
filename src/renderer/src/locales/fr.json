@@ -851,7 +851,9 @@
       "trackerSearchSort": "Rechercher et trier dans les listes de suivi",
       "trackerSearchSortHint": "Un champ de recherche par titre et un tri (récent, note, titre) au-dessus de la grille d'affiches.",
       "dubSearch": "Rechercher dans les longues listes de doublages",
-      "dubSearchHint": "Un filtre apparaît quand un titre a plus de huit doublages ou groupes de sous-titres."
+      "dubSearchHint": "Un filtre apparaît quand un titre a plus de huit doublages ou groupes de sous-titres.",
+      "posterColumns": "Taille des affiches",
+      "posterColumnsHint": "Cartes par ligne sur l'accueil, le catalogue, la bibliothèque et le suivi"
     },
     "subtitle": "Réglez l’apparence et la lecture de hibiki",
     "navBar": {

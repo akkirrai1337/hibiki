@@ -69,7 +69,7 @@ export function useSettingsCategories(): SettingsCategory[] {
  */
 export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[]; terms?: string[] }> = {
   appearance: { keys: ["settings.appearance.theme", "settings.appearance.accentColor", "settings.appearance.backgroundTheme"] },
-  desktop: { keys: ["settings.desktop.scrollbars", "settings.desktop.shortcuts", "settings.desktop.rememberWindow", "settings.desktop.centeredLayout", "settings.desktop.trackerSearchSort", "settings.desktop.dubSearch"] },
+  desktop: { keys: ["settings.desktop.scrollbars", "settings.desktop.shortcuts", "settings.desktop.rememberWindow", "settings.desktop.centeredLayout", "settings.desktop.trackerSearchSort", "settings.desktop.dubSearch", "settings.desktop.posterColumns"] },
   navbar: { keys: ["settings.navBar.title"] },
   language: { keys: ["settings.language"] },
   home: { keys: ["settings.home.sort", "settings.home.personalized"] },

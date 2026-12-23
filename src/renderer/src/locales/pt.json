@@ -851,7 +851,9 @@
       "trackerSearchSort": "Buscar e ordenar nas listas de rastreadores",
       "trackerSearchSortHint": "Um campo de busca por título e uma ordenação (recente, nota, título) acima da grade de pôsteres.",
       "dubSearch": "Buscar em listas longas de dublagens",
-      "dubSearchHint": "Um filtro aparece quando um título tem mais de oito dublagens ou grupos de legendas."
+      "dubSearchHint": "Um filtro aparece quando um título tem mais de oito dublagens ou grupos de legendas.",
+      "posterColumns": "Tamanho dos pôsteres",
+      "posterColumnsHint": "Cards por linha em Início, Catálogo, Biblioteca e Rastreadores"
     },
     "subtitle": "Ajuste a aparência e a reprodução do hibiki",
     "navBar": {

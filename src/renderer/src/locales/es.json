@@ -851,7 +851,9 @@
       "trackerSearchSort": "Buscar y ordenar en las listas de seguimiento",
       "trackerSearchSortHint": "Un buscador por título y una ordenación (reciente, nota, título) sobre la cuadrícula de pósteres.",
       "dubSearch": "Buscar en listas largas de doblajes",
-      "dubSearchHint": "Aparece un filtro cuando un título tiene más de ocho doblajes o grupos de subtítulos."
+      "dubSearchHint": "Aparece un filtro cuando un título tiene más de ocho doblajes o grupos de subtítulos.",
+      "posterColumns": "Tamaño de los pósteres",
+      "posterColumnsHint": "Tarjetas por fila en Inicio, Catálogo, Biblioteca y Seguimiento"
     },
     "subtitle": "Ajusta cómo se ve y se reproduce hibiki",
     "navBar": {

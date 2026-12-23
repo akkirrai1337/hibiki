@@ -1,14 +1,20 @@
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import { measureElement, observeElementOffset, observeElementRect, useVirtualizer, type VirtualizerOptions } from "@tanstack/react-virtual";
 import { isMobile } from "@/lib/mobile";
+import { useUiStore } from "@/stores/uiStore";
 
 type Layout = "catalog" | "library" | "trackers" | "history";
 
 function useGridColumns(layout: Layout) {
+  // The phone keeps its own fixed counts; on the desktop the poster layouts all share one
+  // user-chosen column count (Settings > Desktop), the tracker list's old six being the default.
+  const posterColumns = useUiStore((s) => s.posterColumns);
+  // History is the exception: its cards are wide watch frames, not posters, so it keeps its own
+  // smaller count.
   const query = "(min-width: 1280px)";
   const [wide, setWide] = useState(() => !isMobile && window.matchMedia(query).matches);
   useEffect(() => {
-    if (isMobile || layout === "library") return;
+    if (isMobile || layout !== "history") return;
     const media = window.matchMedia(query);
     const update = () => setWide(media.matches);
     update();
@@ -17,7 +23,7 @@ function useGridColumns(layout: Layout) {
   }, [layout]);
   if (layout === "history") return isMobile ? 2 : wide ? 4 : 3;
   if (isMobile) return layout === "catalog" ? 2 : 3;
-  return layout !== "library" && wide ? 6 : 5;
+  return posterColumns;
 }
 
 // A page behind another tab is display:none, so everything in it measures zero. Taken at face value,

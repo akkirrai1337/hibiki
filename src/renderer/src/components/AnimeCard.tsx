@@ -8,6 +8,8 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Radio, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { isMobile } from "@/lib/mobile";
+import { useUiStore } from "@/stores/uiStore";
 import { prettifyTypeLabel } from "@/lib/searchFilters";
 import type { AnimeTitle } from "@shared/types";
 
@@ -22,11 +24,16 @@ function formatRating(value: number): string {
 }
 
 /**
- * The one poster-grid rhythm used by Home, Catalog, and both search modes. Three columns on a phone;
- * two with `detailed`, for browsing (catalog, search), whose cards say more.
+ * The one poster-grid rhythm used by Home, Catalog, and both search modes. On the phone three
+ * columns (two with `detailed`); on the desktop the shared column count from Settings > Desktop,
+ * the same one the virtual grids use.
  */
 export function PosterGrid({ children, detailed }: { children: React.ReactNode; detailed?: boolean }) {
-  return <div className={cn("grid grid-cols-5 gap-x-4 gap-y-6 xl:grid-cols-6 mobile:gap-x-3", detailed ? "mobile:grid-cols-2 mobile:gap-y-6" : "mobile:grid-cols-3 mobile:gap-y-5")}>{children}</div>;
+  const columns = useUiStore((s) => s.posterColumns);
+  return <div
+    className={cn("grid gap-x-4 gap-y-6 mobile:gap-x-3", detailed ? "mobile:grid-cols-2 mobile:gap-y-6" : "mobile:grid-cols-3 mobile:gap-y-5")}
+    style={isMobile ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+  >{children}</div>;
 }
 
 /**

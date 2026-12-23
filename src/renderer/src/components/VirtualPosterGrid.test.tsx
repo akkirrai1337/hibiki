@@ -2,6 +2,7 @@
 import { cleanup, render, fireEvent } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { VirtualPosterGrid } from "./VirtualPosterGrid";
+import { POSTER_COLUMNS_DEFAULT } from "@/stores/uiStore";
 
 afterEach(() => {
   cleanup();
@@ -32,7 +33,8 @@ it.each(["catalog", "library", "trackers"] as const)("bounds even the first %s r
   expect(view.getByText("0")).toBeTruthy();
   expect(renderCard.mock.calls.map(([id]) => id)).not.toContain(0);
   expect(renderCard.mock.calls.length).toBeGreaterThan(0);
-  expect(renderCard.mock.calls.length).toBeLessThanOrEqual(5);
+  // Only the one newly exposed row is built - the column count is the shared poster size.
+  expect(renderCard.mock.calls.length).toBeLessThanOrEqual(POSTER_COLUMNS_DEFAULT);
   box.scrollTop = 99 * 424;
   fireEvent.scroll(box);
   expect(view.getByText("499")).toBeTruthy();

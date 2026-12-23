@@ -825,7 +825,9 @@
       "trackerSearchSort": "Cari dan urutkan di daftar pelacak",
       "trackerSearchSortHint": "Kotak cari judul dan pilihan urutan (terbaru, skor, judul) di atas kisi poster.",
       "dubSearch": "Cari di daftar dub yang panjang",
-      "dubSearchHint": "Filter muncul saat judul punya lebih dari delapan dub atau grup subtitle."
+      "dubSearchHint": "Filter muncul saat judul punya lebih dari delapan dub atau grup subtitle.",
+      "posterColumns": "Ukuran poster",
+      "posterColumnsHint": "Kartu per baris di Beranda, Katalog, Perpustakaan, dan Pelacak"
     },
     "subtitle": "Atur tampilan dan pemutaran hibiki",
     "navBar": {
