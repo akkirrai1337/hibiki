@@ -36,6 +36,9 @@ docs/*.md
 # Downloads and scratch files (APKs, sources to compare, etc.)
 .tmp/
 apk-host/build/
+# mpv for Windows (native/mpv/prepare.mjs)
+native/mpv/build/
+native/mpv/bin/
 apk-host/bin/
 apk-host/.gradle/
 

@@ -1,6 +1,6 @@
-// The phone's path for HLS streams and plain files: mpv, under the page (nativeVideo.ts makes the
+// The path for HLS streams and plain files on the phone and on Windows: mpv (nativeVideo.ts makes the
 // <video> element stand for it). This starts a stream there and carries out what its server
-// (MpvStreamServer.kt) and mpv report: a link renewed when it expires, a failure passed on, or - where
+// (MpvStreamServer.kt, main/mpv/streamServer.ts) and mpv report: a link renewed when it expires, a failure passed on, or - where
 // mpv is not to be had or can't open the stream - the web view's own players instead.
 // Log scopes: player:load (the trace), player:mpv.
 import type { PlayerLink } from "@shared/types";
@@ -22,7 +22,7 @@ const MAX_RENEWALS = 2;
 /** An end this far before the stream's length is a break, not the end. */
 const EARLY_END_SECONDS = 20;
 
-/** Set once mpv turned out not to work on this phone. */
+/** Set once mpv turned out not to work here. */
 let engineMissing = false;
 /** Streams mpv could not open, left to the web view for this session. */
 const refusedStreams = new Set<string>();
@@ -30,13 +30,13 @@ let loads = 0;
 
 /**
  * Whether `link` plays on mpv. DASH stays with dash.js - ffmpeg's reading of it is not up to it - and so
- * does any stream while the picture enhancer is on, which works on the web view's frames.
+ * does, on the phone, any stream while the picture enhancer is on: it works on the page's own frames.
  */
 export function playsNatively(link: PlayerLink | undefined, upscale: UpscaleMode): boolean {
   if (!link || !hibiki.player.native || engineMissing || link.type === "DIRECT_DASH") return false;
-  if (upscale !== "off" && isWebGpuAvailable()) return false;
+  if (!hibiki.player.native.attach && upscale !== "off" && isWebGpuAvailable()) return false;
   const url = playbackUrl(link.url);
-  return !refusedStreams.has(url) && /^(https?|data):/i.test(url);
+  return !refusedStreams.has(url) && /^(https?|data|hibiki-download):/i.test(url);
 }
 
 export interface NativeSourceContext extends HlsSourceContext {

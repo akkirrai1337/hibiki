@@ -3,10 +3,11 @@
 // from it directly, so neither a busy main process nor a crash of mpv's touches the other. A thread of its
 // own reads mpv's events and another draws.
 //
-// Node-API only, so one build works with every Electron. libmpv is loaded at run time (load()), which
-// lets the app start without it.
+// Node-API only, so one build works with every Electron. libmpv is loaded at run time, by create().
 #define NAPI_VERSION 8
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <d3d11_4.h>
 #include <dxgi1_2.h>
@@ -73,6 +74,8 @@ struct Player {
   HANDLE page = nullptr;
   std::atomic<bool> quit{false};
   std::atomic<int> width{0}, height{0};
+  /** The picture has to be drawn once more: its size became known, or there was no texture for it. */
+  std::atomic<bool> again{false}, missed{false};
   std::atomic<int64_t> shown{0}, skipped{0};
   std::thread events, drawing;
   napi_threadsafe_function send = nullptr;
@@ -151,7 +154,8 @@ void draw(Player* p) {
   while (!p->quit) {
     WaitForSingleObject(p->wake, INFINITE);
     if (p->quit) break;
-    if (!(api.mpv_render_context_update(p->render) & MPV_RENDER_UPDATE_FRAME)) continue;
+    const bool fresh = api.mpv_render_context_update(p->render) & MPV_RENDER_UPDATE_FRAME;
+    if (!p->again.exchange(false) && !fresh) continue;
     const int width = p->width, height = p->height;
     Texture* free = nullptr;
     int slot = 0;
@@ -165,7 +169,12 @@ void draw(Player* p) {
     mpv_render_param params[] = {
       {MPV_RENDER_PARAM_D3D11_FBO, &target}, {MPV_RENDER_PARAM_SKIP_RENDERING, &skip}, {MPV_RENDER_PARAM_INVALID, nullptr}};
     const int result = api.mpv_render_context_render(p->render, params);
-    if (!free || result < 0) { p->skipped++; continue; }
+    if (!free || result < 0) {
+      p->skipped++;
+      p->missed = true;
+      continue;
+    }
+    p->missed = false;
     // The page reads the texture on another device: it is handed over only once it is really drawn.
     p->context->End(p->finished.Get());
     p->context->Flush();
@@ -198,8 +207,13 @@ void listen(Player* p) {
         if (property->format == MPV_FORMAT_DOUBLE) {
           m->number = *static_cast<double*>(property->data);
           m->hasNumber = true;
-          if (m->name == "dwidth") p->width = static_cast<int>(m->number);
-          if (m->name == "dheight") p->height = static_cast<int>(m->number);
+          if (m->name == "dwidth" || m->name == "dheight") {
+            // The first picture may have been drawn already, and paused there is no second.
+            if ((m->name == "dwidth" ? p->width : p->height).exchange(static_cast<int>(m->number)) != static_cast<int>(m->number)) {
+              p->again = true;
+              SetEvent(p->wake);
+            }
+          }
         } else if (property->format == MPV_FORMAT_STRING) {
           m->text = *static_cast<char**>(property->data);
         }
@@ -225,6 +239,7 @@ void listen(Player* p) {
         m->type = "refused";
         m->text = api.mpv_error_string(event->error);
         break;
+      case MPV_EVENT_START_FILE: m->type = "start"; break;
       case MPV_EVENT_FILE_LOADED: m->type = "loaded"; break;
       case MPV_EVENT_PLAYBACK_RESTART: m->type = "restart"; break;
       case MPV_EVENT_SEEK: m->type = "seek"; break;
@@ -272,7 +287,19 @@ std::vector<napi_value> arguments(napi_env env, napi_callback_info info) {
   return {values, values + std::min<size_t>(count, 8)};
 }
 
-/** create(libraryPath, processOfThePage, {option: value}, callback) */
+/** The graphics card the page is drawn on, where there are several: another's textures it can't open. */
+ComPtr<IDXGIAdapter> card(uint32_t vendor, uint32_t device) {
+  ComPtr<IDXGIFactory1> factory;
+  ComPtr<IDXGIAdapter> adapter;
+  if (!vendor || FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return nullptr;
+  for (UINT i = 0; SUCCEEDED(factory->EnumAdapters(i, adapter.ReleaseAndGetAddressOf())); i++) {
+    DXGI_ADAPTER_DESC desc;
+    if (SUCCEEDED(adapter->GetDesc(&desc)) && desc.VendorId == vendor && desc.DeviceId == device) return adapter;
+  }
+  return nullptr;
+}
+
+/** create(libraryPath, processOfThePage, {option: value}, callback, vendorOfTheCard, idOfTheCard) */
 napi_value Create(napi_env env, napi_callback_info info) {
   auto args = arguments(env, info);
   if (args.size() < 4) return fail(env, "create(path, pid, options, callback)");
@@ -302,7 +329,13 @@ napi_value Create(napi_env env, napi_callback_info info) {
   napi_get_value_uint32(env, args[1], &pid);
   p->page = OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid);
   if (!p->page) return give_up("no access to the page's process: error " + std::to_string(GetLastError()));
-  HRESULT made = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+  uint32_t vendor = 0, device = 0;
+  if (args.size() >= 6) {
+    napi_get_value_uint32(env, args[4], &vendor);
+    napi_get_value_uint32(env, args[5], &device);
+  }
+  ComPtr<IDXGIAdapter> adapter = card(vendor, device);
+  HRESULT made = D3D11CreateDevice(adapter.Get(), adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, &p->device, nullptr, &p->context);
   if (FAILED(made)) return give_up("no Direct3D 11 device");
   D3D11_QUERY_DESC query = {D3D11_QUERY_EVENT, 0};
@@ -393,7 +426,13 @@ napi_value Release(napi_env env, napi_callback_info info) {
   auto args = arguments(env, info);
   int32_t slot = -1;
   if (!args.empty()) napi_get_value_int32(env, args[0], &slot);
-  if (player && slot >= 0 && slot < kTextures) player->textures[slot].busy = false;
+  if (player && slot >= 0 && slot < kTextures) {
+    player->textures[slot].busy = false;
+    if (player->missed.exchange(false)) {
+      player->again = true;
+      SetEvent(player->wake);
+    }
+  }
   return nullptr;
 }
 

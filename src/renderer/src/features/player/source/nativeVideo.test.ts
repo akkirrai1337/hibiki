@@ -8,7 +8,7 @@ type Body = NativePlayerEvent extends infer E ? (E extends unknown ? Omit<E, "lo
 
 function setup(start: Partial<NativeStart> = {}) {
   const player = new Proxy({}, {
-    get: (target: Record<string, unknown>, name: string) => (target[name] ??= vi.fn(async () => ({}))),
+    get: (target: Record<string, unknown>, name: string) => (name === "attach" ? target.attach : (target[name] ??= vi.fn(async () => ({})))),
   }) as unknown as { [K in keyof NativePlayer]: ReturnType<typeof vi.fn> };
   const box = document.createElement("div");
   const video = document.createElement("video");
@@ -30,6 +30,60 @@ function setup(start: Partial<NativeStart> = {}) {
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+
+describe("where the element shows mpv's picture", () => {
+  const session = { playbackState: "none", setPositionState: vi.fn() };
+  beforeEach(() => {
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { mediaSession: session }));
+    URL.createObjectURL = () => "blob:silence";
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  function setupOnPage() {
+    const video = document.createElement("video");
+    document.body.append(video);
+    const detach = vi.fn();
+    const player = new Proxy({ attach: vi.fn(() => detach) } as Record<string, unknown>, { get: (target, name: string) => (target[name] ??= vi.fn(async () => ({}))) });
+    const take = () => takeOverVideo(video, player as unknown as NativePlayer, "x", { position: 0, paused: false, speed: 1, volume: 1, muted: false });
+    return { video, detach, take, attach: player.attach as ReturnType<typeof vi.fn> };
+  }
+
+  it("moves the picture as any other, and hides nothing behind the page", () => {
+    const { video, take } = setupOnPage();
+    const native = take();
+    expect(video.hasAttribute(SEE_THROUGH)).toBe(false);
+    showView(video, { ...FILL_VIEW, scale: 2 }, 1, { width: 100, height: 100 });
+    expect(video.style.transform).not.toBe("");
+    native.release();
+  });
+
+  it("keeps the last picture for the next stream, and lets go when none follows", async () => {
+    const { take, detach, attach } = setupOnPage();
+    take().release();
+    const next = take();
+    await Promise.resolve();
+    expect(detach).not.toHaveBeenCalled();
+    expect(attach).toHaveBeenCalledTimes(2);
+    next.release();
+    await Promise.resolve();
+    expect(detach).toHaveBeenCalledOnce();
+  });
+
+  it("tells the system whether it plays", () => {
+    const { video, take } = setupOnPage();
+    const native = take();
+    native.handle({ load: 1, type: "loaded", duration: 1400, audioTracks: [] });
+    native.handle({ load: 1, type: "restart", position: 0 });
+    expect(session.playbackState).toBe("playing");
+    expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 1400, playbackRate: 1, position: 0 });
+    video.pause();
+    expect(session.playbackState).toBe("paused");
+    native.release();
+    expect(session.playbackState).toBe("none");
+  });
+});
 
 describe("takeOverVideo", () => {
   it("tells of a start as the element would", () => {

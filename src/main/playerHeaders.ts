@@ -24,6 +24,8 @@ export function registerPlayerHeaderOrigin(sessionId: string, url: string): bool
   return headerRegistry.registerOrigin(sessionId, url);
 }
 
+export const playerSessionHeaders = (sessionId: string) => headerRegistry.sessionHeaders(sessionId);
+
 // Only the app's own renderer (hls.js, the <video>/<track> elements) - the hidden resolver and
 // challenge windows share this session too, and their pages must never inherit a playback's headers.
 function isPlayerRequest(details: { resourceType: string; initiator?: string }): boolean {

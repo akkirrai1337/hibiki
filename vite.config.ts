@@ -47,6 +47,8 @@ export default defineConfig({
       main: {
         entry: {
           index: path.join(root, "src/main/index.ts"),
+          // mpv's own process (main/mpv/player.ts starts it).
+          mpvHost: path.join(root, "src/main/mpv/host.ts"),
         },
         // vite-plugin-electron 1.x starts Electron in Vite's root (src/renderer); the app is the
         // project folder, where package.json's "main" points at the built main process.

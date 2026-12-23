@@ -66,6 +66,13 @@ export class PlayerHeaderRegistry {
     }
   }
 
+  /** The headers a session was registered with, for requests made outside the page. */
+  sessionHeaders(sessionId: string, now = Date.now()): Readonly<Record<string, string>> | undefined {
+    const session = this.sessions.get(sessionId);
+    if (session) session.touchedAt = now;
+    return session?.headers;
+  }
+
   headersFor(url: string, now = Date.now()): Readonly<Record<string, string>> | undefined {
     const origin = urlOrigin(url);
     const session = origin ? this.latestSession(origin) : undefined;

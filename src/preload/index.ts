@@ -1,6 +1,7 @@
 import type { TitleSupplement } from "@shared/mergeTitle";
 import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { IPC } from "@shared/ipc";
+import { mpvPlayer } from "./mpv";
 import type { HibikiApi, LogEntry } from "@shared/hibikiApi";
 import type {
   EpisodeBell,
@@ -308,6 +309,7 @@ const api: HibikiApi = {
     // beats a renderer-side <canvas> capture) - null if the window's gone or the rect is empty.
     captureFrame: (rect: { x: number; y: number; width: number; height: number }): Promise<string | null> =>
       ipcRenderer.invoke(IPC.playerCaptureFrame, rect),
+    native: mpvPlayer(),
   },
   discord: {
     setEnabled: (enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.discordSetEnabled, enabled),

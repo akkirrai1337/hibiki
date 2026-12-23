@@ -1,4 +1,5 @@
-// The phone's native player (mpv, android/.../HibikiMpvPlugin.kt) as the page's player drives it.
+// The native player (mpv: android/.../HibikiMpvPlugin.kt on the phone, main/mpv on Windows) as the page's
+// player drives it.
 // Everything it says comes as events numbered with the load they belong to.
 
 export interface NativeAudioTrack {
@@ -20,7 +21,7 @@ export type NativePlayerEvent = { load: number } & (
   /** Paused by the system (a call, headphones pulled out), and let go on by it. */
   | { type: "paused" }
   | { type: "resumed" }
-  /** `engine`: mpv itself is not to be had on this phone. */
+  /** `engine`: mpv itself is not to be had here. */
   | { type: "error"; reason: string; engine?: boolean }
   /** Bytes of the stream that arrived; `ms` is 0 where the time says nothing of the line's speed. */
   | { type: "received"; url: string; bytes: number; ms: number; cached: boolean }
@@ -57,7 +58,13 @@ export interface NativeFrame {
   luma?: string;
 }
 
+/** HTMLVideoElement, where there is a page; this file is read by the main process too. */
+export type PageVideo = typeof globalThis extends { HTMLVideoElement: { prototype: infer Video } } ? Video : never;
+
 export interface NativePlayer {
+  /** Only where the picture comes into the page (Windows): shows it in `video` until the returned function
+   * is called. The phone's is drawn behind the page instead. */
+  attach?(video: PageVideo): () => void;
   load(options: NativePlayerLoad): Promise<void>;
   stop(options: { load: number }): Promise<void>;
   setPaused(options: { value: boolean }): Promise<void>;

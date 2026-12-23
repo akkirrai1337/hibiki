@@ -224,6 +224,13 @@ jobs:
         shell: bash
         run: ./gradlew bundle -PbundleName=x64 --no-daemon
 
+      # The player's mpv: the module that shows its pictures, and libmpv, checked against a pinned hash.
+      # Its makers delete a release after about a month: LIBMPV_URL is where a copy of the archive is kept.
+      - name: Prepare mpv
+        env:
+          HIBIKI_LIBMPV_URL: ${{ vars.LIBMPV_URL }}
+        run: node native/mpv/prepare.mjs
+
       # `-- --publish never` passes the flag through npm to electron-builder itself. It sees the CI
       # environment variables and assumes a build there is meant to be released, so it goes looking
       # for a GH_TOKEN and fails the job *after* the installer has already been built. Publishing
