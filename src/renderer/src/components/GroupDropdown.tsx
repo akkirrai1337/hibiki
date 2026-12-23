@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Mic } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useUiStore } from "@/stores/uiStore";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { isMobile } from "@/lib/mobile";
 import type { PlaybackGroup } from "@shared/types";
@@ -26,7 +27,8 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
   const panelRef = useRef<HTMLDivElement>(null);
   const active = groups.find((g) => g.id === activeGroupId) ?? groups[0];
   // A handful of dubs is a glance; a wall of translation teams needs a filter to find one.
-  const searchable = groups.length > 8;
+  const dubListSearch = useUiStore((s) => s.dubListSearch);
+  const searchable = groups.length > 8 && dubListSearch;
   const filtered = searchable && query.trim()
     ? groups.filter((g) => `${g.title} ${g.qualityLabel ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
     : groups;

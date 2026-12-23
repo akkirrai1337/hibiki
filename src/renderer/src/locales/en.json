@@ -825,6 +825,21 @@
     "freshHint": "Watch your first episode — time, episodes and your watch style are counted from there."
   },
   "settings": {
+    "desktop": {
+      "title": "Desktop",
+      "scrollbars": "Show scrollbars on pages",
+      "scrollbarsHint": "A slim bar on the right of every page, for position and drag-scrolling.",
+      "shortcuts": "Keyboard shortcuts",
+      "shortcutsHint": "Ctrl+1-6 switch sections, Ctrl+, opens Settings, Ctrl+B hides the sidebar, Alt+Left/Right goes back and forward.",
+      "rememberWindow": "Remember window size and position",
+      "rememberWindowHint": "The app reopens the way you left it.",
+      "centeredLayout": "Centre pages on wide screens",
+      "centeredLayoutHint": "Keeps lists at a readable width on large monitors.",
+      "trackerSearchSort": "Search and sort in tracker lists",
+      "trackerSearchSortHint": "A title search box and a sort choice (recent, score, title) above the poster grid.",
+      "dubSearch": "Search in long dub lists",
+      "dubSearchHint": "A filter appears when a title has more than eight dubs or subtitle groups."
+    },
     "subtitle": "Fine-tune how hibiki looks and plays",
     "navBar": {
       "title": "Bottom bar",

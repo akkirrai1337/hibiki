@@ -1,19 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { fitWindowState, parseWindowState } from "./windowState";
+import { fitWindowState, parseSavedWindow } from "./windowState";
 
 const DISPLAY = { x: 0, y: 0, width: 1920, height: 1040 };
 
-describe("parseWindowState", () => {
-  it("keeps a complete state", () => {
-    expect(parseWindowState('{"x":100,"y":50,"width":1400,"height":900,"maximized":true}'))
-      .toEqual({ x: 100, y: 50, width: 1400, height: 900, maximized: true });
+describe("parseSavedWindow", () => {
+  it("keeps a complete saved window", () => {
+    expect(parseSavedWindow('{"enabled":false,"bounds":{"x":100,"y":50,"width":1400,"height":900,"maximized":true}}'))
+      .toEqual({ enabled: false, bounds: { x: 100, y: 50, width: 1400, height: 900, maximized: true } });
+  });
+
+  it("reads a file from before the switch existed as bounds with remembering on", () => {
+    expect(parseSavedWindow('{"x":10,"y":20,"width":1200,"height":800}'))
+      .toEqual({ enabled: true, bounds: { x: 10, y: 20, width: 1200, height: 800 } });
   });
 
   it("drops garbage, a half-written file and nonsense numbers", () => {
-    expect(parseWindowState("not json")).toBeNull();
-    expect(parseWindowState('{"x":10}')).toBeNull();
-    expect(parseWindowState('{"width":"wide","height":900}')).toBeNull();
-    expect(parseWindowState('{"width":1200,"height":800,"x":null,"y":null}')).toEqual({ width: 1200, height: 800 });
+    expect(parseSavedWindow("not json")).toEqual({ enabled: true, bounds: null });
+    expect(parseSavedWindow('{"x":10}')).toEqual({ enabled: true, bounds: null });
+    expect(parseSavedWindow('{"width":"wide","height":900}')).toEqual({ enabled: true, bounds: null });
+    expect(parseSavedWindow('{"enabled":true,"bounds":{"width":1200,"height":800,"x":null,"y":null}}'))
+      .toEqual({ enabled: true, bounds: { width: 1200, height: 800 } });
   });
 });
 

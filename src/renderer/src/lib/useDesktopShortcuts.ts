@@ -25,9 +25,10 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function useDesktopShortcuts(): void {
   const router = useRouter();
+  const enabled = useUiStore((s) => s.desktopShortcuts);
 
   useEffect(() => {
-    if (isMobile) return;
+    if (isMobile || !enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target)) return;
       const mod = event.ctrlKey || event.metaKey;
@@ -64,5 +65,5 @@ export function useDesktopShortcuts(): void {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router]);
+  }, [router, enabled]);
 }

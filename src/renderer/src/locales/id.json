@@ -812,6 +812,21 @@
     "freshHint": "Tonton episode pertamamu: waktu, episode, dan gaya menonton dihitung dari sana."
   },
   "settings": {
+    "desktop": {
+      "title": "Desktop",
+      "scrollbars": "Tampilkan bilah gulir di halaman",
+      "scrollbarsHint": "Bilah tipis di kanan setiap halaman, untuk posisi dan gulir dengan seret.",
+      "shortcuts": "Pintasan papan ketik",
+      "shortcutsHint": "Ctrl+1-6 pindah bagian, Ctrl+, membuka Pengaturan, Ctrl+B menyembunyikan bilah samping, Alt+←/→ mundur dan maju.",
+      "rememberWindow": "Ingat ukuran dan posisi jendela",
+      "rememberWindowHint": "Aplikasi terbuka lagi seperti saat ditinggalkan.",
+      "centeredLayout": "Pusatkan halaman di layar lebar",
+      "centeredLayoutHint": "Menjaga daftar tetap selebar yang nyaman di monitor besar.",
+      "trackerSearchSort": "Cari dan urutkan di daftar pelacak",
+      "trackerSearchSortHint": "Kotak cari judul dan pilihan urutan (terbaru, skor, judul) di atas kisi poster.",
+      "dubSearch": "Cari di daftar dub yang panjang",
+      "dubSearchHint": "Filter muncul saat judul punya lebih dari delapan dub atau grup subtitle."
+    },
     "subtitle": "Atur tampilan dan pemutaran hibiki",
     "navBar": {
       "title": "Bilah bawah",

@@ -156,12 +156,14 @@ function createWindow(): void {
   // Dev-only unattended screenshots (scripts/snapshot.mjs): a hidden window of the plan's size.
   const snapshotPlan = readSnapshotPlan();
   // The last window's size and place, so it reopens where it was left - skipped for a snapshot
-  // run, which asks for an exact size and position.
+  // run, which asks for an exact size and position. `restore` is null while the Settings switch is
+  // off, in which case the window opens at the default size and nothing is remembered on close.
   const savedWindow = snapshotPlan ? null : loadWindowState();
+  const restore = savedWindow?.enabled ? savedWindow.bounds : null;
   mainWindow = new BrowserWindow({
-    width: snapshotPlan?.width ?? savedWindow?.width ?? 1280,
-    height: snapshotPlan?.height ?? savedWindow?.height ?? 800,
-    ...(savedWindow?.x !== undefined && savedWindow.y !== undefined ? { x: savedWindow.x, y: savedWindow.y } : {}),
+    width: snapshotPlan?.width ?? restore?.width ?? 1280,
+    height: snapshotPlan?.height ?? restore?.height ?? 800,
+    ...(restore?.x !== undefined && restore.y !== undefined ? { x: restore.x, y: restore.y } : {}),
     // Shown but fully transparent, off the taskbar and never focused: a hidden window would not run
     // animation frames, and the page's fade-ins would be shot half done.
     ...(snapshotPlan ? { opacity: 0, skipTaskbar: true, focusable: false, x: 0, y: 0 } : {}),
@@ -185,7 +187,7 @@ function createWindow(): void {
     },
   });
   if (snapshotPlan) runSnapshotPlan(mainWindow, snapshotPlan);
-  else if (savedWindow?.maximized) mainWindow.maximize();
+  else if (restore?.maximized) mainWindow.maximize();
   // Remembered on close (not on every move/resize): a close is the one moment the final geometry
   // is known, and it costs a single write per session.
   const windowToRemember = mainWindow;

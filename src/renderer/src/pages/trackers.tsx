@@ -35,6 +35,7 @@ export function TrackersPage() {
   });
   const saved = useUiStore((s) => s.trackersTab);
   const setSaved = useUiStore((s) => s.setTrackersTab);
+  const centeredLayout = useUiStore((s) => s.centeredLayout);
   const [picked, setPicked] = useState<TrackerId | null>(null);
   // The service last looked at, as long as it is signed in to; else the first one that is.
   const signedIn = TRACKERS.filter((_, index) => accounts[index].data?.user).map(({ id }) => id);
@@ -63,7 +64,7 @@ export function TrackersPage() {
       </> : <h1 className="sr-only">{t("trackers.title")}</h1>}
       {/* Keyed: each service's filter starts from "all". Centred with a readable maximum - at
           1920px wide the grid would otherwise stretch posters to the window's full width. */}
-      <div className="mx-auto w-full max-w-[1400px]">
+      <div className={cn("mx-auto w-full", centeredLayout && "max-w-[1400px]")}>
         {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
       </div>
     </div>
@@ -197,6 +198,7 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
     onSuccess: (entries) => queryClient.setQueryData(listKey(tracker, accountId), entries),
   });
   const [filter, setFilter] = useState<TrackerStatus | "all">("all");
+  const trackerSearchSort = useUiStore((s) => s.trackerSearchSort);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<TrackerSort>("recent");
   const [openId, setOpenId] = useState<number | null>(null);
@@ -234,7 +236,7 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
             />
           ))}
         </div>
-        {!isMobile && (
+        {!isMobile && trackerSearchSort && (
           <label className="flex h-9 w-52 shrink-0 items-center gap-2 rounded-full border border-border bg-text/3 px-3 text-muted transition-colors focus-within:border-text/25">
             <Search className="h-4 w-4 shrink-0" strokeWidth={2} />
             <input
@@ -246,7 +248,7 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
             />
           </label>
         )}
-        {!isMobile && (
+        {!isMobile && trackerSearchSort && (
           <SelectDropdown
             floating
             options={[

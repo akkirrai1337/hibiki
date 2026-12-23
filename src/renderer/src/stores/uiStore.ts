@@ -68,6 +68,18 @@ interface UiState {
   // is the number a person would recognise, and because the ladder in lib/zoom.ts is defined in
   // those terms.
   zoomFactor: number;
+  // The desktop quality-of-life switches, all on by default (the behavior without any of them is
+  // exactly how the app worked before Settings offered them). See Settings > Desktop.
+  showScrollbars: boolean;
+  desktopShortcuts: boolean;
+  centeredLayout: boolean;
+  trackerSearchSort: boolean;
+  dubListSearch: boolean;
+  setShowScrollbars: (enabled: boolean) => void;
+  setDesktopShortcuts: (enabled: boolean) => void;
+  setCenteredLayout: (enabled: boolean) => void;
+  setTrackerSearchSort: (enabled: boolean) => void;
+  setDubListSearch: (enabled: boolean) => void;
   // Off by default: downloading a hundred-plus megabytes and restarting the app is not something
   // to start doing to someone who never asked for it. Settings is where you turn it *on*.
   autoUpdate: boolean;
@@ -129,6 +141,11 @@ export const useUiStore = create<UiState>()(
       customBackgroundGradient: null,
       catalogAutoLoad: true,
       zoomFactor: 1,
+      showScrollbars: true,
+      desktopShortcuts: true,
+      centeredLayout: true,
+      trackerSearchSort: true,
+      dubListSearch: true,
       autoUpdate: false,
       homeSortBySource: {},
       homePersonalized: true,
@@ -163,6 +180,11 @@ export const useUiStore = create<UiState>()(
       setCustomBackgroundGradient: (customBackgroundGradient) => set({ customBackgroundGradient }),
       setCatalogAutoLoad: (catalogAutoLoad) => set({ catalogAutoLoad }),
       setZoomFactor: (zoomFactor) => set({ zoomFactor: normalizeZoom(zoomFactor) }),
+      setShowScrollbars: (showScrollbars) => set({ showScrollbars }),
+      setDesktopShortcuts: (desktopShortcuts) => set({ desktopShortcuts }),
+      setCenteredLayout: (centeredLayout) => set({ centeredLayout }),
+      setTrackerSearchSort: (trackerSearchSort) => set({ trackerSearchSort }),
+      setDubListSearch: (dubListSearch) => set({ dubListSearch }),
       setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
       setHomeSort: (sourceId, sortId) =>
         set((state) => {

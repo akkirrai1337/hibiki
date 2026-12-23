@@ -838,6 +838,21 @@
     "freshHint": "Mira tu primer episodio: el tiempo, los episodios y tu estilo se cuentan desde ahí."
   },
   "settings": {
+    "desktop": {
+      "title": "Escritorio",
+      "scrollbars": "Mostrar barras de desplazamiento",
+      "scrollbarsHint": "Una barra fina a la derecha de cada página, para ver la posición y arrastrar.",
+      "shortcuts": "Atajos de teclado",
+      "shortcutsHint": "Ctrl+1-6 cambian de sección, Ctrl+, abre Ajustes, Ctrl+B oculta la barra lateral, Alt+←/→ va atrás y adelante.",
+      "rememberWindow": "Recordar tamaño y posición de la ventana",
+      "rememberWindowHint": "La app se abre tal como la dejaste.",
+      "centeredLayout": "Centrar páginas en pantallas anchas",
+      "centeredLayoutHint": "Mantiene las listas a un ancho legible en monitores grandes.",
+      "trackerSearchSort": "Buscar y ordenar en las listas de seguimiento",
+      "trackerSearchSortHint": "Un buscador por título y una ordenación (reciente, nota, título) sobre la cuadrícula de pósteres.",
+      "dubSearch": "Buscar en listas largas de doblajes",
+      "dubSearchHint": "Aparece un filtro cuando un título tiene más de ocho doblajes o grupos de subtítulos."
+    },
     "subtitle": "Ajusta cómo se ve y se reproduce hibiki",
     "navBar": {
       "title": "Barra inferior",

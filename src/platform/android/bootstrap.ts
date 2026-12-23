@@ -186,6 +186,8 @@ export async function installAndroidHibiki(): Promise<void> {
       relaunch: () => platform.app.relaunch(),
       getHardwareAcceleration: async () => true,
       setHardwareAcceleration: async () => {},
+      getRememberWindow: async () => false,
+      setRememberWindow: async () => {},
       onDeepLinkWatch: (callback) => {
         watchListeners.add(callback);
         if (pendingWatch) {

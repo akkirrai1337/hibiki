@@ -115,6 +115,7 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   const saved = useElementScrollRestoration({ id: "app-main" });
   const savedNow = useRef(saved);
   savedNow.current = saved;
+  const showScrollbars = useUiStore((s) => s.showScrollbars);
   useLayoutEffect(() => {
     const box = ref.current;
     const position = savedNow.current;
@@ -123,7 +124,7 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   return (
     // The player fills its box itself (own black background, own fullscreen) and must not scroll
     // inside it; every other param route (anime details) scrolls here as before.
-    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : "slim-scrollbar overflow-y-auto mobile:relative mobile:z-2 mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)")} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
+    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : cn(showScrollbars ? "slim-scrollbar" : "no-scrollbar", "overflow-y-auto mobile:relative mobile:z-2 mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)"))} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
       <Outlet />
     </div>
   );
@@ -216,6 +217,7 @@ function RootLayoutContent() {
   useAppZoom();
   // Ctrl/Cmd+1..6, Ctrl+, and Ctrl+B, Alt+Left/Right - the desktop shell's shortcuts.
   useDesktopShortcuts();
+  const showScrollbars = useUiStore((s) => s.showScrollbars);
   const sidebarHidden = useUiStore((s) => s.sidebarHidden);
   // The rail normally publishes its own width (Sidebar.tsx); hidden, there is no rail left to do
   // it, so the pages that stop short of it (the title page's backdrop) get told it is gone.
@@ -459,7 +461,8 @@ function RootLayoutContent() {
             aria-hidden={!isActive}
             inert={homeBehindTitle}
             className={cn(
-              "slim-scrollbar min-h-0 overflow-y-auto",
+              showScrollbars ? "slim-scrollbar" : "no-scrollbar",
+              "min-h-0 overflow-y-auto",
               // Phone: a page starts clear of the status bar and ends clear of the floating tab bar, but
               // scrolls under both, with nothing drawn behind the clock. A bar stuck to the top brings its
               // own ground up to the screen's edge (the search field, RevealOnScrollUp).
