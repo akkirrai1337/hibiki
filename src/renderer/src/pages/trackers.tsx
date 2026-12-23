@@ -60,8 +60,11 @@ export function TrackersPage() {
           ))}
         </div>
       </> : <h1 className="sr-only">{t("trackers.title")}</h1>}
-      {/* Keyed: each service's filter starts from "all". */}
-      {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
+      {/* Keyed: each service's filter starts from "all". Centred with a readable maximum - at
+          1920px wide the grid would otherwise stretch posters to the window's full width. */}
+      <div className="mx-auto w-full max-w-[1400px]">
+        {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
+      </div>
     </div>
   );
 }
