@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // Pins the keyboard behaviour of the player as it was inside VideoPlayer: which key calls what, the
-// seek / volume steps and their limits, the space tap-vs-hold, Escape and fullscreen, Z/X timing.
+// seek / volume steps and their limits, the space tap-vs-hold, Escape and fullscreen, Z/X timing,
+// and which keys belong to a focused control or an open menu instead of the player.
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, SEEK_STEP_SECONDS, VOLUME_STEP } from "../constants";
 import { SUBTITLE_DELAY_STEP_MS } from "@/lib/subtitleDelay";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 
-function setup(opts: { video?: Partial<HTMLVideoElement> | null; selectedSubtitleId?: string | null; playbackSpeed?: number } = {}) {
+function setup(opts: { video?: Partial<HTMLVideoElement> | null; selectedSubtitleId?: string | null; playbackSpeed?: number; menusOpen?: boolean } = {}) {
   const video = opts.video === null ? null : ({ currentTime: 20, duration: 100, volume: 0.5, muted: true, playbackRate: 1, ...opts.video } as HTMLVideoElement);
   const actions = {
     togglePlay: vi.fn(),
@@ -18,12 +19,14 @@ function setup(opts: { video?: Partial<HTMLVideoElement> | null; selectedSubtitl
     flashSeek: vi.fn(),
     changeSubtitleDelay: vi.fn(),
     setFastForwardActive: vi.fn(),
+    closeMenus: vi.fn(),
   };
   const hook = renderHook(() =>
     useKeyboardShortcuts({
       videoRef: { current: video },
       selectedSubtitleIdRef: { current: opts.selectedSubtitleId ?? null },
       playbackSpeed: opts.playbackSpeed ?? 1,
+      menusOpen: opts.menusOpen ?? false,
       ...actions,
     }),
   );
@@ -38,6 +41,13 @@ function press(code: string, init: KeyboardEventInit = {}): KeyboardEvent {
 function release(code: string): KeyboardEvent {
   const event = new KeyboardEvent("keyup", { code, bubbles: true, cancelable: true });
   window.dispatchEvent(event);
+  return event;
+}
+/** Both listeners live on window; a key pressed on an element bubbles up to them. */
+function pressOn(target: EventTarget, code: string): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  target.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true, cancelable: true }));
   return event;
 }
 
@@ -178,6 +188,37 @@ describe("F, M, Escape", () => {
     } finally {
       Reflect.deleteProperty(document, "fullscreenElement");
     }
+  });
+});
+
+describe("focus and open menus", () => {
+  it("space on a focused button belongs to the button, not the player", () => {
+    const { actions } = setup();
+    const button = document.createElement("button");
+    document.body.append(button);
+    try {
+      pressOn(button, "Space");
+      expect(actions.togglePlay).not.toHaveBeenCalled();
+      expect(actions.wake).not.toHaveBeenCalled();
+    } finally {
+      button.remove();
+    }
+  });
+
+  it("keeps the player's keys while a menu is open", () => {
+    const { actions } = setup({ menusOpen: true });
+    press("Space");
+    release("Space");
+    press("ArrowLeft");
+    expect(actions.togglePlay).not.toHaveBeenCalled();
+    expect(actions.flashSeek).not.toHaveBeenCalled();
+  });
+
+  it("Escape closes an open menu first, without leaving the player", () => {
+    const { actions } = setup({ menusOpen: true });
+    expect(press("Escape").defaultPrevented).toBe(true);
+    expect(actions.closeMenus).toHaveBeenCalledTimes(1);
+    expect(actions.onBack).not.toHaveBeenCalled();
   });
 });
 
