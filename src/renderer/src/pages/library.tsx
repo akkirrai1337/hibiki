@@ -10,6 +10,7 @@ import { hibiki } from "@/lib/hibiki";
 import { AnimeCard, type AnimeCardSource } from "@/components/AnimeCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { EmptyState } from "@/components/EmptyState";
+import { PageWidth } from "@/components/PageWidth";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
@@ -33,50 +34,52 @@ export function LibraryPage() {
   const visible = filter === "all" ? entries : entries.filter((e) => e.category === filter);
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
-      {/* Phone: the tab's name, and the switch to the history and downloads it also holds (the
-          sidebar's own entries on desktop). */}
-      {isMobile && <LibrarySegments active="/library" />}
-      {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} />}
-      {/* No chips over an empty library: a row of zeros says nothing the empty state doesn't. */}
-      {entries.length > 0 && <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
-        <CategoryChip active={filter === "all"} onClick={() => setFilter("all")} label={t("library.filterAll")} count={entries.length} />
-        {ALL_LIBRARY_CATEGORIES.map((category) => (
-          <CategoryChip
-            key={category}
-            active={filter === category}
-            onClick={() => setFilter(category)}
-            label={t(LIBRARY_CATEGORY_LABEL_KEYS[category])}
-            count={counts.get(category) ?? 0}
-            icon={LIBRARY_CATEGORY_ICONS[category]}
-          />
-        ))}
-      </div>}
-      {visible.length === 0 ? (
-        // Nothing in this category, or nothing at all yet - then how to fill it, and where to start.
-        entries.length === 0 ? (
-          <EmptyState
-            icon={Bookmark}
-            noChips
-            text={t("library.empty")}
-            hint={t("library.emptyHint")}
-            action={
-              <Link to="/catalog" className="flex h-10 items-center gap-2 rounded-xl bg-text px-4 text-sm font-bold text-bg transition-opacity hover:opacity-90 mobile:rounded-full">
-                <LayoutGrid className="h-4 w-4" strokeWidth={2} />
-                {t("library.openCatalog")}
-              </Link>
-            }
-          />
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+      <PageWidth>
+        {/* Phone: the tab's name, and the switch to the history and downloads it also holds (the
+            sidebar's own entries on desktop). */}
+        {isMobile && <LibrarySegments active="/library" />}
+        {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} />}
+        {/* No chips over an empty library: a row of zeros says nothing the empty state doesn't. */}
+        {entries.length > 0 && <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
+          <CategoryChip active={filter === "all"} onClick={() => setFilter("all")} label={t("library.filterAll")} count={entries.length} />
+          {ALL_LIBRARY_CATEGORIES.map((category) => (
+            <CategoryChip
+              key={category}
+              active={filter === category}
+              onClick={() => setFilter(category)}
+              label={t(LIBRARY_CATEGORY_LABEL_KEYS[category])}
+              count={counts.get(category) ?? 0}
+              icon={LIBRARY_CATEGORY_ICONS[category]}
+            />
+          ))}
+        </div>}
+        {visible.length === 0 ? (
+          // Nothing in this category, or nothing at all yet - then how to fill it, and where to start.
+          entries.length === 0 ? (
+            <EmptyState
+              icon={Bookmark}
+              noChips
+              text={t("library.empty")}
+              hint={t("library.emptyHint")}
+              action={
+                <Link to="/catalog" className="flex h-10 items-center gap-2 rounded-xl bg-text px-4 text-sm font-bold text-bg transition-opacity hover:opacity-90 mobile:rounded-full">
+                  <LayoutGrid className="h-4 w-4" strokeWidth={2} />
+                  {t("library.openCatalog")}
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState icon={Bookmark} text={t("library.categoryEmpty")} />
+          )
         ) : (
-          <EmptyState icon={Bookmark} text={t("library.categoryEmpty")} />
-        )
-      ) : (
-        <VirtualPosterGrid items={visible} layout="library">
-          {entry => (
-            <LibraryCard key={`${entry.sourceId}:${entry.animeId}`} entry={entry} source={sourceById.get(entry.sourceId)} />
-          )}
-        </VirtualPosterGrid>
-      )}
+          <VirtualPosterGrid items={visible} layout="library">
+            {entry => (
+              <LibraryCard key={`${entry.sourceId}:${entry.animeId}`} entry={entry} source={sourceById.get(entry.sourceId)} />
+            )}
+          </VirtualPosterGrid>
+        )}
+      </PageWidth>
     </div>
   );
 }

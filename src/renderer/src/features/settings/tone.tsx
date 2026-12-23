@@ -11,6 +11,7 @@ const TONES: Record<SettingsCategoryId | "sources" | "profile", string> = {
   profile: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
   sources: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
   appearance: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
+  desktop: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
   navbar: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
   language: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   home: "bg-orange-500/15 text-orange-600 dark:text-orange-400",

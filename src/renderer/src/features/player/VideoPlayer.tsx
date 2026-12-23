@@ -349,9 +349,15 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   }, []);
 
   // --- keyboard shortcuts (hooks/useKeyboardShortcuts.ts) ---
+  const closeMenus = useCallback(() => {
+    setSettingsOpen(false);
+    setEpisodeListOpen(false);
+  }, []);
   useKeyboardShortcuts({
     videoRef, selectedSubtitleIdRef, playbackSpeed,
     togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
+    menusOpen: settingsOpen || episodeListOpen,
+    closeMenus,
   });
 
   const seekReturn = useSeekReturn({ videoRef, setCurrentTime: updateTime });

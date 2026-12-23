@@ -365,6 +365,8 @@ const api: HibikiApi = {
     relaunch: (): void => { ipcRenderer.send(IPC.appRelaunch); },
     getHardwareAcceleration: (): Promise<boolean> => ipcRenderer.invoke(IPC.appGetHardwareAcceleration),
     setHardwareAcceleration: (enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.appSetHardwareAcceleration, enabled),
+    getRememberWindow: (): Promise<boolean> => ipcRenderer.invoke(IPC.appGetRememberWindow),
+    setRememberWindow: (enabled: boolean): Promise<void> => ipcRenderer.invoke(IPC.appSetRememberWindow, enabled),
     // A friend's "Watch" button on this app's own Discord Rich Presence card (see discordRpc.ts)
     // opened a "hibiki://watch/..." link, and main finished parsing and routing it here.
     onDeepLinkWatch: (callback: (target: DeepLinkTarget) => void): (() => void) => {

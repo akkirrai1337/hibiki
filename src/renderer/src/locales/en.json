@@ -825,6 +825,28 @@
     "freshHint": "Watch your first episode — time, episodes and your watch style are counted from there."
   },
   "settings": {
+    "desktop": {
+      "title": "Desktop",
+      "scrollbars": "Show scrollbars on pages",
+      "scrollbarsHint": "How the page's scrollbar is drawn",
+      "scrollbarHidden": "Off",
+      "scrollbarThin": "Thin",
+      "scrollbarSystem": "System",
+      "pagePadding": "Side margins",
+      "pagePaddingHint": "Space left and right of the page content",
+      "shortcuts": "Keyboard shortcuts",
+      "shortcutsHint": "Ctrl+1-6 switch sections, Ctrl+, opens Settings, Ctrl+B hides the sidebar, Alt+Left/Right goes back and forward.",
+      "rememberWindow": "Remember window size and position",
+      "rememberWindowHint": "The app reopens the way you left it.",
+      "centeredLayout": "Centre pages on wide screens",
+      "centeredLayoutHint": "Keeps lists at a readable width on large monitors.",
+      "trackerSearchSort": "Search and sort in tracker lists",
+      "trackerSearchSortHint": "A title search box and a sort choice (recent, score, title) above the poster grid.",
+      "dubSearch": "Search in long dub lists",
+      "dubSearchHint": "A filter appears when a title has more than eight dubs or subtitle groups.",
+      "posterColumns": "Poster size",
+      "posterColumnsHint": "Bigger number, bigger posters - on Home, Catalog, Library and Trackers"
+    },
     "subtitle": "Fine-tune how hibiki looks and plays",
     "navBar": {
       "title": "Bottom bar",
@@ -1307,7 +1329,13 @@
     "watchFinding": "Looking on {{source}}…",
     "watchNoSource": "Install a source to watch from here.",
     "watchFailed": "Could not look it up: {{error}}",
-    "pickStatusToAdd": "Pick a status to add the title to your {{name}} list."
+    "pickStatusToAdd": "Pick a status to add the title to your {{name}} list.",
+    "searchPlaceholder": "Search by title",
+    "sortLabel": "Sort",
+    "sortRecent": "Recently updated",
+    "sortScore": "Score",
+    "sortTitle": "Title",
+    "searchEmpty": "Nothing matches \"{{query}}\"."
   },
   "migration": {
     "title": "Move to new sources",

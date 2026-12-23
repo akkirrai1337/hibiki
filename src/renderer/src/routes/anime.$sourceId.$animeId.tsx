@@ -247,7 +247,7 @@ function AnimeDetailPage() {
       <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} download={filmDownload} />
       {/* A film has no episode list: only its dubs, when there is a choice. `relative`, as the list is: painted
           after the header's layer, not under its dark wash. */}
-      {film ? activeGroup && groups.length > 1 && <div className="relative px-8 pt-6 mobile:px-4 mobile:pt-5"><GroupDropdown groups={groups} activeGroupId={activeGroup.id} onSelect={setActiveGroupId} align="left" /></div> : <EpisodesSection
+      {film ? activeGroup && groups.length > 1 && <div className="relative px-(--page-pad-x) pt-6 mobile:px-4 mobile:pt-5"><GroupDropdown groups={groups} activeGroupId={activeGroup.id} onSelect={setActiveGroupId} align="left" /></div> : <EpisodesSection
         restoreScroll={!deferComments}
         sourceId={sourceId}
         animeId={animeId}
@@ -276,7 +276,7 @@ function AnimeDetailPage() {
       />}
       <TitleMore key={titleKey} restoreScroll={!deferComments}>
         {screenshots.length > 0 && <ScreenshotsSection screenshots={screenshots} setScreenshotPreview={setScreenshotPreview} setFailedScreenshots={setFailedScreenshots} />}
-        {similar.length > 0 && <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
+        {similar.length > 0 && <div className="px-(--page-pad-x) pt-10 mobile:px-4 mobile:pt-8">
           <TitleStrip
             items={similar}
             sourceId={sourceId}

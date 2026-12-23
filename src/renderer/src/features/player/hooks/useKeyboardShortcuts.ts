@@ -8,6 +8,7 @@ import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, SEEK_STEP_SECONDS, VOLUME_
 export function useKeyboardShortcuts({
   videoRef, selectedSubtitleIdRef, playbackSpeed,
   togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, setFastForwardActive,
+  menusOpen, closeMenus,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   selectedSubtitleIdRef: RefObject<string | null>;
@@ -20,14 +21,39 @@ export function useKeyboardShortcuts({
   flashSeek: (direction: "back" | "forward", stepSeconds: number) => void;
   changeSubtitleDelay: (deltaMs: number | null) => void;
   setFastForwardActive: (active: boolean) => void;
+  /** The settings menu or the episode list is open. */
+  menusOpen: boolean;
+  closeMenus: () => void;
 }): void {
   useEffect(() => {
     // Refs, not state - this only ever needs to be read/written from key handlers, and re-running
     // the whole effect (which state would trigger) on every hold-start/hold-end would keep
     // tearing down and re-attaching both listeners for no reason.
     const spaceHold = { timer: null as ReturnType<typeof setTimeout> | null, active: false };
+    // Keys belong to whatever has focus: a field keeps its own typing, and Space on a focused
+    // button must press that button (the gear, a menu row) instead of toggling playback.
+    const belongsToFocusedControl = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return false;
+      if (target.isContentEditable) return true;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
+      return e.code === "Space" && (target.tagName === "BUTTON" || target.tagName === "A");
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       const video = videoRef.current;
+      // Escape is the one key that still works while a menu is open - it closes the menu first,
+      // then leaves fullscreen (the browser's own handling), and only then leaves the player.
+      if (e.code === "Escape") {
+        if (menusOpen) {
+          e.preventDefault();
+          closeMenus();
+        } else if (!document.fullscreenElement) {
+          e.preventDefault();
+          onBack();
+        }
+        return;
+      }
+      if (menusOpen || belongsToFocusedControl(e)) return;
       switch (e.code) {
         case "Space":
           e.preventDefault();
@@ -43,14 +69,6 @@ export function useKeyboardShortcuts({
           e.preventDefault();
           toggleFullscreenNow();
           wake();
-          break;
-        case "Escape":
-          // If we're in fullscreen, let the browser's own Escape handling exit that first —
-          // calling onBack() too would navigate away in the same keystroke as leaving fullscreen.
-          if (!document.fullscreenElement) {
-            e.preventDefault();
-            onBack();
-          }
           break;
         case "ArrowLeft":
           if (!video) break;
@@ -95,6 +113,7 @@ export function useKeyboardShortcuts({
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
+      if (menusOpen || belongsToFocusedControl(e)) return;
       e.preventDefault();
       if (spaceHold.timer) {
         clearTimeout(spaceHold.timer);
@@ -118,5 +137,5 @@ export function useKeyboardShortcuts({
       window.removeEventListener("keyup", onKeyUp);
       if (spaceHold.timer) clearTimeout(spaceHold.timer);
     };
-  }, [togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, playbackSpeed, flashSeek, changeSubtitleDelay]);
+  }, [togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, playbackSpeed, flashSeek, changeSubtitleDelay, menusOpen, closeMenus]);
 }

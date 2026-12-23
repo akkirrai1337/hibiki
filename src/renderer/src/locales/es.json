@@ -838,6 +838,28 @@
     "freshHint": "Mira tu primer episodio: el tiempo, los episodios y tu estilo se cuentan desde ahí."
   },
   "settings": {
+    "desktop": {
+      "title": "Escritorio",
+      "scrollbars": "Mostrar barras de desplazamiento",
+      "scrollbarsHint": "Cómo se dibuja la barra de desplazamiento de la página",
+      "scrollbarHidden": "Desactivada",
+      "scrollbarThin": "Fina",
+      "scrollbarSystem": "Del sistema",
+      "pagePadding": "Márgenes laterales",
+      "pagePaddingHint": "Espacio a los lados del contenido de la página",
+      "shortcuts": "Atajos de teclado",
+      "shortcutsHint": "Ctrl+1-6 cambian de sección, Ctrl+, abre Ajustes, Ctrl+B oculta la barra lateral, Alt+←/→ va atrás y adelante.",
+      "rememberWindow": "Recordar tamaño y posición de la ventana",
+      "rememberWindowHint": "La app se abre tal como la dejaste.",
+      "centeredLayout": "Centrar páginas en pantallas anchas",
+      "centeredLayoutHint": "Mantiene las listas a un ancho legible en monitores grandes.",
+      "trackerSearchSort": "Buscar y ordenar en las listas de seguimiento",
+      "trackerSearchSortHint": "Un buscador por título y una ordenación (reciente, nota, título) sobre la cuadrícula de pósteres.",
+      "dubSearch": "Buscar en listas largas de doblajes",
+      "dubSearchHint": "Aparece un filtro cuando un título tiene más de ocho doblajes o grupos de subtítulos.",
+      "posterColumns": "Tamaño de los pósteres",
+      "posterColumnsHint": "Cuanto mayor el número, más grandes los pósteres - en Inicio, Catálogo, Biblioteca y Seguimiento"
+    },
     "subtitle": "Ajusta cómo se ve y se reproduce hibiki",
     "navBar": {
       "title": "Barra inferior",
@@ -1330,7 +1352,13 @@
     "watchFinding": "Buscando en {{source}}…",
     "watchNoSource": "Instala una fuente para ver desde aquí.",
     "watchFailed": "No se pudo buscar: {{error}}",
-    "pickStatusToAdd": "Elige un estado para añadir el título a tu lista de {{name}}."
+    "pickStatusToAdd": "Elige un estado para añadir el título a tu lista de {{name}}.",
+    "searchPlaceholder": "Buscar por título",
+    "sortLabel": "Ordenar",
+    "sortRecent": "Actualizado hace poco",
+    "sortScore": "Puntuación",
+    "sortTitle": "Título",
+    "searchEmpty": "Nada coincide con «{{query}}»."
   },
   "migration": {
     "title": "Pasar a fuentes nuevas",

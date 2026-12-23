@@ -5,22 +5,25 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, Search, Star, TriangleAlert } from "lucide-react";
 import type { SourceInfo, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
-import { useUiStore } from "@/stores/uiStore";
+import { posterColumnsForSize, useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
 import { TRACKING_KEY, useTrackerAccount } from "@/lib/tracking";
 import { TRACKERS, TRACKER_STATUSES, TRACKER_STATUS_ICONS, TRACKER_STATUS_LABEL_KEYS, TrackerMark, trackerName } from "@/lib/trackers";
 import { LibrarySegments } from "@/components/MobilePageHeader";
+import { PageWidth } from "@/components/PageWidth";
 import { CARD_OFFSCREEN, PosterCard, SkeletonCard } from "@/components/AnimeCard";
 import { EmptyState } from "@/components/EmptyState";
 import { TabButton } from "@/components/TabButton";
 import { Modal } from "@/components/Modal";
+import { SelectDropdown } from "@/components/SelectDropdown";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SmoothImage } from "@/components/SmoothImage";
 import { TrackerEntryControls } from "@/components/TrackerEntryControls";
+import { htmlToPlainText } from "@/lib/plainText";
 
 /**
  * The accounts' own lists on AniList, MyAnimeList and Shikimori, one service to a tab, as the
@@ -46,7 +49,7 @@ export function TrackersPage() {
   // Desktop: one row, as the catalog's - the statuses on the left, the services and the refresh on the right.
   const services = isMobile ? null : <ServiceSwitch tracker={tracker} onPick={pick} />;
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
       {isMobile ? <>
         <LibrarySegments active="/trackers" />
         <div className="mb-4 flex border-b border-border">
@@ -60,8 +63,9 @@ export function TrackersPage() {
           ))}
         </div>
       </> : <h1 className="sr-only">{t("trackers.title")}</h1>}
-      {/* Keyed: each service's filter starts from "all". */}
-      {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
+      <PageWidth>
+        {ready ? <TrackerTab key={tracker} tracker={tracker} services={services} /> : <GridSkeleton />}
+      </PageWidth>
     </div>
   );
 }
@@ -163,9 +167,13 @@ function SignInAgainBanner({ tracker }: { tracker: TrackerId }) {
 }
 
 function GridSkeleton() {
+  const columns = posterColumnsForSize(useUiStore((s) => s.posterSize));
   return (
-    <div className="grid grid-cols-5 gap-x-4 gap-y-6 xl:grid-cols-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5">
-      {Array.from({ length: 12 }).map((_, index) => <SkeletonCard key={index} />)}
+    <div
+      className="grid gap-x-4 gap-y-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5"
+      style={isMobile ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
+      {Array.from({ length: columns * 2 }).map((_, index) => <SkeletonCard key={index} />)}
     </div>
   );
 }
@@ -173,6 +181,16 @@ function GridSkeleton() {
 function listKey(tracker: TrackerId, accountId: number) {
   return [TRACKING_KEY, tracker, "list", accountId];
 }
+
+type TrackerSort = "recent" | "score" | "title";
+
+// Within each order, the most recently changed first: a score or a title sort still reads best
+// with the fresher entry of two equal ones on top.
+const TRACKER_SORTERS: Record<TrackerSort, (a: TrackerListEntry, b: TrackerListEntry) => number> = {
+  recent: (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+  score: (a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+  title: (a, b) => a.title.localeCompare(b.title),
+};
 
 function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; accountId: number; services: ReactNode }) {
   const { t } = useTranslation();
@@ -183,16 +201,26 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
     onSuccess: (entries) => queryClient.setQueryData(listKey(tracker, accountId), entries),
   });
   const [filter, setFilter] = useState<TrackerStatus | "all">("all");
+  const trackerSearchSort = useUiStore((s) => s.trackerSearchSort);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<TrackerSort>("recent");
   const [openId, setOpenId] = useState<number | null>(null);
 
   // Most recently changed first, as the services' own lists sort by default.
-  const entries = useMemo(() => [...(list.data ?? [])].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)), [list.data]);
+  const entries = useMemo(() => [...(list.data ?? [])].sort(TRACKER_SORTERS.recent), [list.data]);
   const counts = useMemo(() => {
     const map = new Map<TrackerStatus, number>();
     for (const entry of entries) if (entry.status) map.set(entry.status, (map.get(entry.status) ?? 0) + 1);
     return map;
   }, [entries]);
-  const visible = useMemo(() => filter === "all" ? entries : entries.filter((entry) => entry.status === filter), [entries, filter]);
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const byStatus = filter === "all" ? entries : entries.filter((entry) => entry.status === filter);
+    const matched = query
+      ? byStatus.filter((entry) => entry.title.toLowerCase().includes(query) || (entry.altTitle ?? "").toLowerCase().includes(query))
+      : byStatus;
+    return [...matched].sort(TRACKER_SORTERS[sort]);
+  }, [entries, filter, search, sort]);
   const open = entries.find((entry) => entry.mediaId === openId) ?? null;
 
   return (
@@ -211,6 +239,32 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
             />
           ))}
         </div>
+        {!isMobile && trackerSearchSort && (
+          <label className="flex h-9 w-52 shrink-0 items-center gap-2 rounded-full border border-border bg-text/3 px-3 text-muted transition-colors focus-within:border-text/25">
+            <Search className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("trackers.searchPlaceholder")}
+              aria-label={t("trackers.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-sm text-text outline-hidden placeholder:text-muted"
+            />
+          </label>
+        )}
+        {!isMobile && trackerSearchSort && (
+          <SelectDropdown
+            floating
+            options={[
+              { id: "recent", label: t("trackers.sortRecent") },
+              { id: "score", label: t("trackers.sortScore") },
+              { id: "title", label: t("trackers.sortTitle") },
+            ]}
+            value={sort}
+            onChange={(id) => setSort(id as TrackerSort)}
+            placeholder={t("trackers.sortLabel")}
+            className="w-44 shrink-0"
+          />
+        )}
         {services}
         <button
           onClick={() => refresh.mutate()}
@@ -228,7 +282,11 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
       {list.isPending ? (
         <GridSkeleton />
       ) : visible.length === 0 ? (
-        <EmptyState icon={ListChecks} text={entries.length === 0 ? t("trackers.empty", { name: trackerName(tracker) }) : t("trackers.statusEmpty")} />
+        <EmptyState icon={ListChecks} text={
+          entries.length === 0 ? t("trackers.empty", { name: trackerName(tracker) })
+            : search.trim() ? t("trackers.searchEmpty", { query: search.trim() })
+              : t("trackers.statusEmpty")
+        } />
       ) : (
         <EntryGrid entries={visible} onOpen={setOpenId} />
       )}
@@ -268,7 +326,9 @@ const EntryGrid = memo(function EntryGrid({ entries, onOpen }: { entries: Tracke
 
 function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => void }) {
   const { t } = useTranslation();
-  const meta = [progressText(entry, t), entry.score != null && `★ ${entry.score}`].filter(Boolean).join(" · ");
+  // The badge row under the poster: how far the viewer got, with the score as its own badge (the
+  // same shape the source cards use) rather than folded into the text.
+  const meta = progressText(entry, t);
   // A column from the top: a plain button centres its content, and a card beside one with a longer name
   // stood lower than it.
   return (
@@ -278,8 +338,8 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
         posterUrl={entry.coverUrl}
         type={entry.format}
         year={entry.year}
+        rating={entry.score}
         meta={meta}
-        progress={entry.episodes ? (entry.progress / entry.episodes) * 100 : undefined}
       />
     </button>
   );
@@ -359,8 +419,20 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
   const details = useQuery({ queryKey: [TRACKING_KEY, tracker, "media", entry.mediaId], queryFn: () => hibiki.tracking.media(tracker, entry.mediaId), staleTime: 60 * 60 * 1000 });
 
   const site = TRACKERS.find((item) => item.id === tracker)?.site ?? "";
-  const meta = [entry.format?.toUpperCase(), entry.year, entry.episodes && t("common.episodesShort", { count: entry.episodes })].filter(Boolean).join(" · ");
-  const description = details.data?.description;
+  // The same badge row as the poster cards: format, year, episodes, then the score in amber.
+  const metaBadges = <>
+    {entry.format && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">{entry.format}</span>}
+    {entry.year != null && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-muted">{entry.year}</span>}
+    {entry.episodes != null && <span className="rounded-md bg-text/10 px-1.5 py-0.5 text-[10px] font-bold text-muted">{t("common.episodesShort", { count: entry.episodes })}</span>}
+    {entry.score != null && (
+      <span className="flex items-center gap-1 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-600 dark:text-amber-400">
+        <Star className="h-3 w-3 shrink-0 fill-current" strokeWidth={0} />
+        {entry.score}
+      </span>
+    )}
+  </>;
+  // The services send HTML; the dialog draws plain text (see htmlToPlainText).
+  const description = details.data?.description ? htmlToPlainText(details.data.description) : undefined;
   const coverUrl = tracker === "anilist" ? entry.coverUrl : details.data?.coverUrl ?? entry.coverUrl;
 
   return (
@@ -376,7 +448,7 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
         {!isMobile && <h2 className="pr-8 text-lg font-bold leading-snug tracking-[-.01em] text-text">{entry.title}</h2>}
         {entry.altTitle && <p className="mt-0.5 truncate text-sm text-muted">{entry.altTitle}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-          {meta && <span>{meta}</span>}
+          <span className="flex flex-wrap items-center gap-1.5">{metaBadges}</span>
           <a href={entry.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-text">
             {t("trackers.openOn", { site })}
             <ExternalLink className="h-3 w-3" strokeWidth={2.25} />

@@ -369,6 +369,9 @@ export interface HibikiApi {
     getHardwareAcceleration(): Promise<boolean>;
     /** Takes effect on the next start. */
     setHardwareAcceleration(enabled: boolean): Promise<void>;
+    /** Desktop only: reopen the window where it was closed. */
+    getRememberWindow(): Promise<boolean>;
+    setRememberWindow(enabled: boolean): Promise<void>;
     onDeepLinkWatch(callback: (target: DeepLinkTarget) => void): () => void;
   };
   network: {

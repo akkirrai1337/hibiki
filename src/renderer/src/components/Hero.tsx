@@ -9,6 +9,7 @@ import { TitleLogoImage } from "@/features/title/header/TitleLogoImage";
 import { prefetchTitleLogo, useArtSource, useTitleLogo } from "@/lib/titleLogo";
 import { useResizeProxyFallback } from "@/components/PosterImage";
 import { cn } from "@/lib/cn";
+import { useUiStore } from "@/stores/uiStore";
 
 /** The look of a hero's own call to action, so every caller's Link matches without the carousel
  * having to own the route it points at. The accent glow on hover is the one place this otherwise
@@ -17,6 +18,11 @@ export const HERO_ACTION_CLASS =
   "inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-900 shadow-[0_0_0_0_rgb(var(--color-accent)/0)] transition-[scale,box-shadow] hover:scale-[1.02] hover:shadow-[0_10px_30px_-6px_rgb(var(--color-accent)/0.55)] active:scale-[0.98]";
 
 const HERO_INTERVAL_MS = 7000;
+/** Right offset for the hero's corner elements (logo, thumbs): the page column's edge while the
+ *  page-width setting is on, the plain `right-8` class otherwise. */
+function heroEdgeStyle(centered: boolean): React.CSSProperties | undefined {
+  return centered ? { right: "max(var(--page-pad-x), calc((100% - 1400px) / 2 + var(--page-pad-x)))" } : undefined;
+}
 const HERO_BOTTOM_FADE: React.CSSProperties = {
   maskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
   WebkitMaskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
@@ -60,6 +66,8 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [inViewport, setInViewport] = useState(true);
+  const centered = useUiStore((s) => s.centeredLayout);
+  const edgeStyle = heroEdgeStyle(centered);
   const visible = usePageVisible();
   const paused = hovered || !visible || !inViewport;
   const slideKey = slides.map((slide) => slide.key).join(",");
@@ -151,7 +159,7 @@ export function HeroCarousel({ slides, label, sourceName, onSlideChange }: { sli
         <Hero slide={current} label={label} sourceName={sourceName} paused={paused} onHeightChange={handleHeightChange} />
       </motion.div>
     </AnimatePresence>
-    {slides.length > 1 && <div className="absolute bottom-10 right-8 z-10 flex items-end gap-2.5">
+    {slides.length > 1 && <div style={edgeStyle} className="absolute bottom-10 right-8 z-10 flex items-end gap-2.5">
       {slides.map((slide, i) => (
         <HeroThumb key={slide.key} slide={slide} active={i === index} index={index} paused={paused} onClick={() => goTo(i)} label={`${i + 1}`} />
       ))}
@@ -189,6 +197,11 @@ function HeroThumb({ slide, active, index, paused, onClick, label }: { slide: He
 
 function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: HeroSlide; label: string; sourceName: string; paused: boolean; onHeightChange: (height: number) => void }) {
   const { t } = useTranslation();
+  // The artwork stays full-bleed, but everything drawn on it (text, action, logo, thumbs) lines up
+  // with the rows below when the page-width setting is on - they are all centred in the same
+  // 1400px column there.
+  const centered = useUiStore((s) => s.centeredLayout);
+  const edgeStyle = heroEdgeStyle(centered);
   // Reports this slide's own natural height up to HeroCarousel (see its own comment on
   // `sectionHeight`) - one observer here catches every reason this section's height can change
   // (a one vs. two-line title, a longer description, the read-more toggle, ...) instead of each
@@ -210,7 +223,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
   // loaded the poster fills the slide as before, and stays when the title has none.
   const art = useTitleLogo(slide.sourceId, slide.animeId, true);
   const wide = useArtSource(art.logo?.background, "banner");
-  return <section ref={sectionRef} className="relative isolate flex min-h-[clamp(540px,72vh,720px)] flex-col justify-end overflow-hidden px-10 pb-16 pt-24">
+  return <section ref={sectionRef} className="relative isolate flex min-h-[clamp(540px,72vh,720px)] flex-col justify-end overflow-hidden pb-16 pt-24">
     {/* The picture dissolves at the bottom (a mask) into the page's tinted backdrop under it: fading it to a
         flat colour left a hard band where that colour met the tint. */}
     <div ref={wide.ref} className="absolute inset-0 -z-10 overflow-hidden opacity-75" style={HERO_BOTTOM_FADE}>
@@ -246,8 +259,11 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
       ].join(", ") }} />
     </div>
     {/* Low on the picture's right, above the little posters that turn the slides. */}
-    <TitleLogoImage url={art.logo?.url} className="absolute bottom-[212px] right-8 z-10 flex h-24 w-80 items-end justify-end" imageClassName="max-h-24 max-w-80 object-contain object-right-bottom" />
-    <div className="max-w-[min(42rem,calc(100%-440px))]">
+    <div style={edgeStyle} className="absolute bottom-[212px] right-8 z-10">
+      <TitleLogoImage url={art.logo?.url} className="flex h-24 w-80 items-end justify-end" imageClassName="max-h-24 max-w-80 object-contain object-right-bottom" />
+    </div>
+    <div className={cn("mx-auto w-full px-(--page-pad-x)", centered && "max-w-[1400px]")}>
+      <div className="max-w-[min(42rem,calc(100%-440px))]">
       <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-3 text-[11px] font-bold uppercase tracking-[.14em] text-accent-text">
         {slide.label ?? label}
         <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15">
@@ -277,6 +293,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
         ))}
       </div>
       <div className="mt-8">{slide.action}</div>
+      </div>
     </div>
   </section>;
 }

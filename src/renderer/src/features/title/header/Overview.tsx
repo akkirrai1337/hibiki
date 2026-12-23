@@ -108,7 +108,7 @@ export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, o
       {/* The title's logo sits on the art, low on its right, as a caption to the picture - but never
           below the text's own block, where the franchise starts: a short description brings that up. */}
       <TitleLogoImage url={logo?.url} className="pointer-events-none absolute right-10 top-[min(calc(clamp(30rem,34vw,40rem)-15rem),calc(100%-7rem))] flex h-28 w-88 items-end justify-end" imageClassName="max-h-28 max-w-88 object-contain object-bottom-right drop-shadow-[0_4px_18px_rgba(0,0,0,.55)]" />
-      <div className="pointer-events-auto relative max-w-2xl px-8 pt-24">
+      <div className="pointer-events-auto relative max-w-2xl px-(--page-pad-x) pt-24">
         <h1 className={cn("select-text text-balance font-extrabold tracking-[-.035em] text-text", title.length > 42 ? "text-[2rem] leading-[1.1]" : "text-[2.75rem] leading-[1.06]")}>{title}</h1>
         {factsLine}
         {story}

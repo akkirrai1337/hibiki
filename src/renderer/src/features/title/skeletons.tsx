@@ -3,7 +3,7 @@ import { isMobile } from "@/lib/mobile";
 /** The header as it will stand once the title is known (see Overview): name, facts, description, actions. */
 export function DetailSkeleton() {
   const bar = "rounded-sm bg-text/[.07]";
-  return <div className={isMobile ? "animate-pulse px-4 pb-12 pt-46" : "max-w-2xl animate-pulse px-8 pb-12 pt-36"}>
+  return <div className={isMobile ? "animate-pulse px-4 pb-12 pt-46" : "max-w-2xl animate-pulse px-(--page-pad-x) pb-12 pt-36"}>
     <div className={`${bar} h-8 w-3/4 mobile:h-7`} />
     <div className={`${bar} mt-4 h-3 w-2/5`} />
     <div className={`${bar} mt-4 h-3 w-1/2`} />

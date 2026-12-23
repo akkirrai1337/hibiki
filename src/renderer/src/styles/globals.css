@@ -434,6 +434,10 @@ textarea {
   scrollbar-color: rgb(var(--color-border)) transparent;
 }
 
+/* Horizontal inset of page content on desktop; Settings > Desktop changes it and __root.tsx
+   writes the stored value here. Every page-level padding uses px-(--page-pad-x). */
+:root { --page-pad-x: 2rem; }
+
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -457,6 +461,10 @@ textarea {
   background: rgb(var(--color-text) / .25) content-box;
 }
 .slim-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--color-text) / .4); }
+/* The phone keeps its bars hidden - the slim bar above is a desktop affordance. The mobile rules
+   need `!important` too: they compete with the `!important`s of the base class. */
+.mobile .slim-scrollbar { scrollbar-width: none !important; }
+.mobile .slim-scrollbar::-webkit-scrollbar { display: none !important; }
 
 /* Hides the native OS spin-button on <input type="number"> - used where we draw our own
    up/down affordance instead (e.g. the search filters' year inputs). */

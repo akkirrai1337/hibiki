@@ -169,6 +169,7 @@ export function CatalogPage() {
   // heading alone would sit over nothing.
   const hasContinueCards = continueSlots.some((slot) => slot.anime !== null);
   const personalized = useUiStore((s) => s.homePersonalized);
+  const centeredLayout = useUiStore((s) => s.centeredLayout);
   const recommendations = useQuery({
     queryKey: ["recommendations", source?.id, sortMode ?? "", libraryKey],
     enabled: !!source && settingsReady && (hasHistory || hasLibrary) && personalized,
@@ -251,7 +252,8 @@ export function CatalogPage() {
           ? <MobileHero slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
           : <HeroCarousel slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
-      <div className="relative space-y-14 px-10 pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5">
+      {/* The hero stays full-bleed; the rows under it follow the page-width setting. */}
+      <div className={cn("relative space-y-14 px-(--page-pad-x) pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5", centeredLayout && "mx-auto w-full max-w-[1400px]")}>
         {pool.isError && !hero.isError && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
         {/* Always the frame row: swapping to poster cards below a threshold meant the section
             changed shape as history filled up, and a single captured frame still reads as "here's
@@ -380,7 +382,7 @@ function HeroSkeleton() {
       </div>
     </div>;
   }
-  return <div aria-hidden className="relative min-h-[520px] overflow-hidden border-b border-white/4 px-8 py-20">
+  return <div aria-hidden className="relative min-h-[520px] overflow-hidden border-b border-white/4 px-(--page-pad-x) py-20">
     <div className="skeleton absolute inset-0 opacity-40" />
     <div className="relative flex min-h-[360px] max-w-2xl flex-col justify-end">
       <div className="skeleton h-3 w-40 rounded-full" />
@@ -395,7 +397,7 @@ function SourceUnavailable({ name, error, retrying, onRetry }: { name: string; e
   const { t } = useTranslation();
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   const cloudflare = useCloudflareText(error);
-  return <div className="flex min-h-[340px] items-center justify-center px-8 py-16 mobile:min-h-[300px] mobile:px-6 mobile:pb-6 mobile:pt-[calc(4rem+var(--safe-top))]">
+  return <div className="flex min-h-[340px] items-center justify-center px-(--page-pad-x) py-16 mobile:min-h-[300px] mobile:px-6 mobile:pb-6 mobile:pt-[calc(4rem+var(--safe-top))]">
     <div className="max-w-sm text-center">
       <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-text/6">{cloudflare ? <ShieldAlert className="h-6 w-6 text-muted" strokeWidth={1.75} /> : <WifiOff className="h-6 w-6 text-muted" strokeWidth={1.75} />}</div>
       <h1 className="text-xl font-bold text-text">{t("catalog.sourceUnavailableTitle", { source: name })}</h1>

@@ -838,6 +838,28 @@
     "freshHint": "Regardez votre premier épisode — le temps, les épisodes et votre style de visionnage seront comptés à partir de là."
   },
   "settings": {
+    "desktop": {
+      "title": "Bureau",
+      "scrollbars": "Afficher les barres de défilement",
+      "scrollbarsHint": "Comment la barre de défilement est dessinée",
+      "scrollbarHidden": "Désactivée",
+      "scrollbarThin": "Fine",
+      "scrollbarSystem": "Système",
+      "pagePadding": "Marges latérales",
+      "pagePaddingHint": "Espace à gauche et à droite du contenu de la page",
+      "shortcuts": "Raccourcis clavier",
+      "shortcutsHint": "Ctrl+1-6 changent de section, Ctrl+, ouvre les Réglages, Ctrl+B masque la barre latérale, Alt+←/→ va en arrière et en avant.",
+      "rememberWindow": "Mémoriser la taille et la position de la fenêtre",
+      "rememberWindowHint": "L'application se rouvre comme vous l'avez laissée.",
+      "centeredLayout": "Centrer les pages sur les écrans larges",
+      "centeredLayoutHint": "Garde les listes à une largeur lisible sur les grands moniteurs.",
+      "trackerSearchSort": "Rechercher et trier dans les listes de suivi",
+      "trackerSearchSortHint": "Un champ de recherche par titre et un tri (récent, note, titre) au-dessus de la grille d'affiches.",
+      "dubSearch": "Rechercher dans les longues listes de doublages",
+      "dubSearchHint": "Un filtre apparaît quand un titre a plus de huit doublages ou groupes de sous-titres.",
+      "posterColumns": "Taille des affiches",
+      "posterColumnsHint": "Plus le nombre est grand, plus les affiches le sont - sur l'accueil, le catalogue, la bibliothèque et le suivi"
+    },
     "subtitle": "Réglez l’apparence et la lecture de hibiki",
     "navBar": {
       "title": "Barre du bas",
@@ -1330,7 +1352,13 @@
     "watchFinding": "Recherche sur {{source}}…",
     "watchNoSource": "Installez une source pour regarder d’ici.",
     "watchFailed": "Recherche impossible : {{error}}",
-    "pickStatusToAdd": "Choisissez un statut pour ajouter le titre à votre liste {{name}}."
+    "pickStatusToAdd": "Choisissez un statut pour ajouter le titre à votre liste {{name}}.",
+    "searchPlaceholder": "Rechercher par titre",
+    "sortLabel": "Trier",
+    "sortRecent": "Mis à jour récemment",
+    "sortScore": "Note",
+    "sortTitle": "Titre",
+    "searchEmpty": "Rien ne correspond à « {{query}} »."
   },
   "migration": {
     "title": "Passer aux nouvelles sources",

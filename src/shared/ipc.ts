@@ -147,6 +147,8 @@ export const IPC = {
   appRelaunch: "app:relaunch",
   appGetHardwareAcceleration: "app:getHardwareAcceleration",
   appSetHardwareAcceleration: "app:setHardwareAcceleration",
+  appGetRememberWindow: "app:getRememberWindow",
+  appSetRememberWindow: "app:setRememberWindow",
   logsExport: "logs:export",
   logsRecent: "logs:recent",
   logsAppend: "logs:append",

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { PageWidth } from "@/components/PageWidth";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -36,20 +37,22 @@ export function HistoryPage() {
   const sourceById = useMemo(() => new Map((sources.data ?? []).map((s) => [s.id, s])), [sources.data]);
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
-      {isMobile ? <LibrarySegments active="/history" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("history.title")}</h1>}
-      {loading ? null : rows.length === 0 ? (
-        <EmptyState icon={HistoryIcon} text={t("history.empty")} noChips />
-      ) : (
-        <VirtualPosterGrid layout="history" items={rows}>
-          {({ progress, batch }) => {
-            const { sourceId, titleId, episodeId } = progress;
-            return <HistoryCard key={JSON.stringify([sourceId, titleId, episodeId])}
-              progress={progress} batch={batch} readTitle={readTitle}
-              sourceById={sourceById} dateLabel={relativeDate(progress.updatedAt, t, i18n.language)} />;
-          }}
-        </VirtualPosterGrid>
-      )}
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+      <PageWidth>
+        {isMobile ? <LibrarySegments active="/history" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("history.title")}</h1>}
+        {loading ? null : rows.length === 0 ? (
+          <EmptyState icon={HistoryIcon} text={t("history.empty")} noChips />
+        ) : (
+          <VirtualPosterGrid layout="history" items={rows}>
+            {({ progress, batch }) => {
+              const { sourceId, titleId, episodeId } = progress;
+              return <HistoryCard key={JSON.stringify([sourceId, titleId, episodeId])}
+                progress={progress} batch={batch} readTitle={readTitle}
+                sourceById={sourceById} dateLabel={relativeDate(progress.updatedAt, t, i18n.language)} />;
+            }}
+          </VirtualPosterGrid>
+        )}
+      </PageWidth>
     </div>
   );
 }

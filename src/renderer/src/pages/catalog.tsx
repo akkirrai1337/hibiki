@@ -8,6 +8,7 @@ import { Radio } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { AnimeCard, PosterGridSkeleton } from "@/components/AnimeCard";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { PageWidth } from "@/components/PageWidth";
 import { useUiStore } from "@/stores/uiStore";
 import { CatalogModeMenu } from "@/components/CatalogModeMenu";
 import { sortLabel } from "@/lib/catalogSort";
@@ -145,47 +146,49 @@ export function CatalogBrowsePage() {
   </CatalogFilters>;
 
   return (
-    <div ref={page} className="relative min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
+    <div ref={page} className="relative min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
-      {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
-      {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
-      {sources.data?.length === 0 && <EmptySources />}
-      {source && (
-        <>
-          <h1 className="sr-only">{t("nav.catalog")}</h1>
-          <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
+      <PageWidth>
+        {sources.isLoading && <PosterGridSkeleton count={15} />}
+        {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
+        {sources.data?.length === 0 && <EmptySources />}
+        {source && (
+          <>
+            <h1 className="sr-only">{t("nav.catalog")}</h1>
+            <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
 
-          {isLoading ? (
-            <PosterGridSkeleton detailed count={15} />
-          ) : items.length === 0 ? (
-            <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
-          ) : (
-            <>
-              <VirtualPosterGrid items={items} layout="catalog">
-                {item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />}
-              </VirtualPosterGrid>
-              {hasNextPage && (
-                <div ref={loadMoreRef} className="mt-8 flex justify-center">
-                  {isFetchNextPageError && !isFetchingNextPage ? (
-                    <ErrorBanner message={(error as Error).message} error={error} onRetry={() => void fetchNextPage()} />
-                  ) : catalogAutoLoad ? (
-                    isFetchingNextPage && <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
-                  ) : (
-                    <button
-                      onClick={() => fetchNextPage()}
-                      disabled={isFetchingNextPage}
-                      className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/6 disabled:opacity-50"
-                    >
-                      {t("catalogPage.loadMore")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-          {isError && !isFetchNextPageError && <ErrorBanner message={(error as Error).message} error={error} className="mt-6" />}
-        </>
-      )}
+            {isLoading ? (
+              <PosterGridSkeleton count={15} />
+            ) : items.length === 0 ? (
+              <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
+            ) : (
+              <>
+                <VirtualPosterGrid items={items} layout="catalog">
+                  {item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />}
+                </VirtualPosterGrid>
+                {hasNextPage && (
+                  <div ref={loadMoreRef} className="mt-8 flex justify-center">
+                    {isFetchNextPageError && !isFetchingNextPage ? (
+                      <ErrorBanner message={(error as Error).message} error={error} onRetry={() => void fetchNextPage()} />
+                    ) : catalogAutoLoad ? (
+                      isFetchingNextPage && <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-accent" />
+                    ) : (
+                      <button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text/80 transition-colors hover:bg-text/6 disabled:opacity-50"
+                      >
+                        {t("catalogPage.loadMore")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+            {isError && !isFetchNextPageError && <ErrorBanner message={(error as Error).message} error={error} className="mt-6" />}
+          </>
+        )}
+      </PageWidth>
     </div>
   );
 }

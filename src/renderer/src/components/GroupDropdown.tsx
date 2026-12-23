@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Mic } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useUiStore } from "@/stores/uiStore";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { isMobile } from "@/lib/mobile";
 import type { PlaybackGroup } from "@shared/types";
@@ -20,10 +21,20 @@ const DROPDOWN_VIEWPORT_MARGIN = 16;
 export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" }: { groups: PlaybackGroup[]; activeGroupId?: string; onSelect: (id: string) => void; align?: "left" | "right" }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [placement, setPlacement] = useState<{ direction: "down" | "up"; maxHeight: number }>({ direction: "down", maxHeight: DROPDOWN_MAX_HEIGHT });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const active = groups.find((g) => g.id === activeGroupId) ?? groups[0];
+  // A handful of dubs is a glance; a wall of translation teams needs a filter to find one.
+  const dubListSearch = useUiStore((s) => s.dubListSearch);
+  const searchable = groups.length > 8 && dubListSearch;
+  const filtered = searchable && query.trim()
+    ? groups.filter((g) => `${g.title} ${g.qualityLabel ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : groups;
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   // A `fixed inset-0` click-catcher (this dropdown's old approach) sits on top of the whole page
   // while open and swallows every wheel event over it, not just clicks - blocking the title page
@@ -104,7 +115,24 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
               placement.direction === "down" ? "top-11" : "bottom-11",
             )}
           >
-            {groups.map((g) => (
+            {searchable && (
+              // Sticky over the scrolling list below, so the filter stays reachable however far
+              // down a long dub list is scrolled.
+              <div className="sticky top-0 z-10 border-b border-border bg-surface p-2">
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setOpen(false);
+                  }}
+                  placeholder={t("nav.search")}
+                  aria-label={t("nav.search")}
+                  className="h-8 w-full rounded-lg bg-text/6 px-2.5 text-sm text-text outline-hidden placeholder:text-muted focus:bg-text/10"
+                />
+              </div>
+            )}
+            {filtered.map((g) => (
               <button
                 key={g.id}
                 type="button"
@@ -115,6 +143,9 @@ export function GroupDropdown({ groups, activeGroupId, onSelect, align = "left" 
                 {g.id === active.id && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
               </button>
             ))}
+            {searchable && filtered.length === 0 && (
+              <p className="px-3.5 py-3 text-sm text-muted">{t("search.empty", { query: query.trim() })}</p>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

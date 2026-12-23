@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { PageWidth } from "@/components/PageWidth";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -62,23 +63,25 @@ export function DownloadsPage() {
   };
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
-      {isMobile ? <LibrarySegments active="/downloads" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("downloads.title")}</h1>}
-      {episodesQuery.isLoading ? null : groups.length === 0 ? (
-        <EmptyState icon={Download} text={t("downloads.empty")} noChips />
-      ) : (
-        <div className="grid items-start gap-4 mobile:gap-3 lg:grid-cols-2">
-          {groups.map((group) => (
-            <TitleCard
-              key={`${group.sourceId}:${group.animeId}`}
-              group={group}
-              locale={i18n.language}
-              onRemoveEpisode={(episode) => setPendingRemoval({ kind: "episode", episode })}
-              onRemoveTitle={() => setPendingRemoval({ kind: "title", group })}
-            />
-          ))}
-        </div>
-      )}
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+      <PageWidth>
+        {isMobile ? <LibrarySegments active="/downloads" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("downloads.title")}</h1>}
+        {episodesQuery.isLoading ? null : groups.length === 0 ? (
+          <EmptyState icon={Download} text={t("downloads.empty")} noChips />
+        ) : (
+          <div className="grid items-start gap-4 mobile:gap-3 lg:grid-cols-2">
+            {groups.map((group) => (
+              <TitleCard
+                key={`${group.sourceId}:${group.animeId}`}
+                group={group}
+                locale={i18n.language}
+                onRemoveEpisode={(episode) => setPendingRemoval({ kind: "episode", episode })}
+                onRemoveTitle={() => setPendingRemoval({ kind: "title", group })}
+              />
+            ))}
+          </div>
+        )}
+      </PageWidth>
       <AnimatePresence>
         {pendingRemoval && (
           <Modal onDismiss={() => setPendingRemoval(null)}>

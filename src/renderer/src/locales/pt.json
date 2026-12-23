@@ -838,6 +838,28 @@
     "freshHint": "Assista ao primeiro episódio: o tempo, os episódios e o seu estilo são contados a partir dele."
   },
   "settings": {
+    "desktop": {
+      "title": "Área de trabalho",
+      "scrollbars": "Mostrar barras de rolagem",
+      "scrollbarsHint": "Como a barra de rolagem da página é desenhada",
+      "scrollbarHidden": "Desativada",
+      "scrollbarThin": "Fina",
+      "scrollbarSystem": "Do sistema",
+      "pagePadding": "Margens laterais",
+      "pagePaddingHint": "Espaço à esquerda e à direita do conteúdo da página",
+      "shortcuts": "Atalhos de teclado",
+      "shortcutsHint": "Ctrl+1-6 trocam de seção, Ctrl+, abre as Configurações, Ctrl+B oculta a barra lateral, Alt+←/→ vai para trás e para frente.",
+      "rememberWindow": "Lembrar tamanho e posição da janela",
+      "rememberWindowHint": "O app reabre do jeito que você deixou.",
+      "centeredLayout": "Centralizar páginas em telas largas",
+      "centeredLayoutHint": "Mantém as listas numa largura legível em monitores grandes.",
+      "trackerSearchSort": "Buscar e ordenar nas listas de rastreadores",
+      "trackerSearchSortHint": "Um campo de busca por título e uma ordenação (recente, nota, título) acima da grade de pôsteres.",
+      "dubSearch": "Buscar em listas longas de dublagens",
+      "dubSearchHint": "Um filtro aparece quando um título tem mais de oito dublagens ou grupos de legendas.",
+      "posterColumns": "Tamanho dos pôsteres",
+      "posterColumnsHint": "Quanto maior o número, maiores os pôsteres - em Início, Catálogo, Biblioteca e Rastreadores"
+    },
     "subtitle": "Ajuste a aparência e a reprodução do hibiki",
     "navBar": {
       "title": "Barra inferior",
@@ -1330,7 +1352,13 @@
     "watchFinding": "Procurando em {{source}}…",
     "watchNoSource": "Instale uma fonte para assistir daqui.",
     "watchFailed": "Não foi possível procurar: {{error}}",
-    "pickStatusToAdd": "Escolha um status para adicionar o título à sua lista do {{name}}."
+    "pickStatusToAdd": "Escolha um status para adicionar o título à sua lista do {{name}}.",
+    "searchPlaceholder": "Buscar por título",
+    "sortLabel": "Ordenar",
+    "sortRecent": "Atualizado recentemente",
+    "sortScore": "Nota",
+    "sortTitle": "Título",
+    "searchEmpty": "Nada corresponde a \"{{query}}\"."
   },
   "migration": {
     "title": "Mudar para novas fontes",

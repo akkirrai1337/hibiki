@@ -2,7 +2,7 @@
 // (pages/settings.tsx): the categories, how they are grouped, what search can find, and each one's content.
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, Bell, CheckCircle2, ChevronRight, Eye, FastForward, ImageUp, DatabaseBackup, Home, Info, Languages, MessageCircle, MonitorPlay, Moon, Palette, PanelBottom, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
+import { ArrowDownToLine, Bell, CheckCircle2, ChevronRight, Eye, FastForward, ImageUp, DatabaseBackup, Home, Info, Languages, MessageCircle, Monitor, MonitorPlay, Moon, Palette, PanelBottom, Plus, RefreshCw, ScrollText, SlidersHorizontal, Sparkles, Sun, Timer, Wifi } from "lucide-react";
 import { isMobile } from "@/lib/mobile";
 import { hibiki } from "@/lib/hibiki";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -22,8 +22,9 @@ import { UpscaleRow } from "./UpscaleRow";
 import { LanguageSection } from "./LanguageSection";
 import { AboutSection } from "./AboutSection";
 import { NetworkSection } from "./NetworkSection";
+import { DesktopSection } from "./DesktopSection";
 
-export type SettingsCategoryId = "appearance" | "navbar" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
+export type SettingsCategoryId = "appearance" | "desktop" | "navbar" | "general" | "language" | "player" | "network" | "tracking" | "home" | "data" | "diagnostics" | "about";
 export type SettingsGroupId = "interface" | "watching" | "accounts" | "system";
 
 export interface SettingsCategory {
@@ -46,6 +47,8 @@ export function useSettingsCategories(): SettingsCategory[] {
   const hasSource = (sourcesQuery.data?.length ?? 0) > 0;
   return [
     { id: "appearance", label: t("settings.appearance.title"), icon: Palette, group: "interface" },
+    // The desktop's own switches (scrollbars, shortcuts, window memory, ...) have no counterpart on the phone.
+    ...(isMobile ? [] : [{ id: "desktop" as const, label: t("settings.desktop.title"), icon: Monitor, group: "interface" as const }]),
     ...(isMobile ? [{ id: "navbar" as const, label: t("settings.navBar.title"), icon: PanelBottom, group: "interface" as const, parent: "appearance" as const }] : []),
     { id: "language", label: t("settings.language"), icon: Languages, group: "interface" },
     ...(hasSource ? [{ id: "home" as const, label: t("settings.home.title"), icon: Home, group: "interface" as const }] : []),
@@ -66,6 +69,7 @@ export function useSettingsCategories(): SettingsCategory[] {
  */
 export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[]; terms?: string[] }> = {
   appearance: { keys: ["settings.appearance.theme", "settings.appearance.accentColor", "settings.appearance.backgroundTheme"] },
+  desktop: { keys: ["settings.desktop.scrollbars", "settings.desktop.shortcuts", "settings.desktop.rememberWindow", "settings.desktop.centeredLayout", "settings.desktop.trackerSearchSort", "settings.desktop.dubSearch", "settings.desktop.posterColumns", "settings.desktop.pagePadding"] },
   navbar: { keys: ["settings.navBar.title"] },
   language: { keys: ["settings.language"] },
   home: { keys: ["settings.home.sort", "settings.home.personalized"] },
@@ -85,6 +89,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsCategoryId, { keys: string[];
 export function SettingsCategoryContent({ id, onOpen }: { id: SettingsCategoryId; onOpen?: (id: SettingsCategoryId) => void }) {
   switch (id) {
     case "appearance": return <AppearanceSettings onOpenNavBar={isMobile && onOpen ? () => onOpen("navbar") : undefined} />;
+    case "desktop": return <DesktopSection />;
     case "navbar": return <NavBarSection />;
     case "general": return <GeneralSettings />;
     case "language": return <LanguageSection />;

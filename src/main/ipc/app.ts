@@ -3,6 +3,7 @@ import { IPC } from "@shared/ipc";
 import { log } from "../../core/logger";
 import { createBackup, restoreBackup } from "../backup";
 import { isHardwareAccelerationEnabled, setHardwareAccelerationEnabled } from "../hardwareAcceleration";
+import { isRememberWindowEnabled, setRememberWindowEnabled } from "../windowState";
 import { collectMemorySnapshot, formatMemorySnapshot } from "../memoryDiagnostics";
 
 export function registerAppHandlers(): void {
@@ -22,6 +23,8 @@ export function registerAppHandlers(): void {
   });
   ipcMain.handle(IPC.appGetHardwareAcceleration, () => isHardwareAccelerationEnabled());
   ipcMain.handle(IPC.appSetHardwareAcceleration, (_e, enabled: boolean) => setHardwareAccelerationEnabled(enabled === true));
+  ipcMain.handle(IPC.appGetRememberWindow, () => isRememberWindowEnabled());
+  ipcMain.handle(IPC.appSetRememberWindow, (_e, enabled: boolean) => setRememberWindowEnabled(enabled === true));
   // Per-process memory for Settings > Diagnostics. `record` also writes the snapshot into the log,
   // so an exported log carries the numbers the user was looking at.
   ipcMain.handle(IPC.diagnosticsMemory, (_e, record?: boolean) => {

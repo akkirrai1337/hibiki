@@ -4,10 +4,43 @@ import { normalizeZoom } from "@/lib/zoom";
 import { clearSectionTitle } from "@/lib/sectionTitleMemory";
 import type { TrackerId } from "@shared/types";
 
+// Poster grids (Home, Catalog, Library, Trackers): the row holds 4-8 cards on desktop. The
+// setting counts the other way - it is a "poster size" level, so dragging it right must make the
+// cards bigger, not smaller - hence the mirror mapping below. Six columns (the tracker list's own
+// old size) is the default.
+export const POSTER_SIZE_MIN = 4;
+export const POSTER_SIZE_MAX = 8;
+export const POSTER_SIZE_DEFAULT = 6;
+export function clampPosterSize(size: number): number {
+  if (!Number.isFinite(size)) return POSTER_SIZE_DEFAULT;
+  return Math.round(Math.min(POSTER_SIZE_MAX, Math.max(POSTER_SIZE_MIN, size)));
+}
+/** The columns a poster-size level gives: 4 -> 8 columns ... 8 -> 4 columns. */
+export function posterColumnsForSize(size: number): number {
+  return POSTER_SIZE_MIN + POSTER_SIZE_MAX - clampPosterSize(size);
+}
+
+// Horizontal inset of page content on desktop, in px. Settings > Desktop can change it; every
+// page-level padding reads it through --page-pad-x (globals.css holds the default before the
+// stored value is applied).
+export const PAGE_PADDING_MIN = 16;
+export const PAGE_PADDING_MAX = 64;
+export const PAGE_PADDING_DEFAULT = 32;
+export function clampPagePadding(padding: number): number {
+  if (!Number.isFinite(padding)) return PAGE_PADDING_DEFAULT;
+  return Math.min(PAGE_PADDING_MAX, Math.max(PAGE_PADDING_MIN, Math.round(padding)));
+}
+
+/** How the desktop page scrollbar is drawn. "thin" is the app's own slim bar. */
+export type ScrollbarMode = "hidden" | "thin" | "system";
+
 interface UiState {
   theme: "light" | "dark";
   activeSourceId: string | null;
   sidebarWidth: number;
+  // Desktop: the icon rail hidden entirely (Ctrl+B, or the title bar's own toggle), to give the
+  // page the full window width. Persisted like the rest of this store.
+  sidebarHidden: boolean;
   // Sidebar entries the user hid from its context menu, by route. Settings can never be in here: it is
   // the way back to everything else.
   hiddenNav: string[];
@@ -65,6 +98,23 @@ interface UiState {
   // is the number a person would recognise, and because the ladder in lib/zoom.ts is defined in
   // those terms.
   zoomFactor: number;
+  // The desktop quality-of-life switches, all on by default (the behavior without any of them is
+  // exactly how the app worked before Settings offered them). See Settings > Desktop.
+  scrollbarMode: ScrollbarMode;
+  pagePadding: number;
+  desktopShortcuts: boolean;
+  centeredLayout: boolean;
+  trackerSearchSort: boolean;
+  dubListSearch: boolean;
+  // Poster size level in the poster grids (see POSTER_SIZE_MIN above).
+  posterSize: number;
+  setPosterSize: (size: number) => void;
+  setScrollbarMode: (mode: ScrollbarMode) => void;
+  setPagePadding: (padding: number) => void;
+  setDesktopShortcuts: (enabled: boolean) => void;
+  setCenteredLayout: (enabled: boolean) => void;
+  setTrackerSearchSort: (enabled: boolean) => void;
+  setDubListSearch: (enabled: boolean) => void;
   // Off by default: downloading a hundred-plus megabytes and restarting the app is not something
   // to start doing to someone who never asked for it. Settings is where you turn it *on*.
   autoUpdate: boolean;
@@ -80,6 +130,7 @@ interface UiState {
   setTheme: (theme: "light" | "dark") => void;
   setActiveSourceId: (id: string | null) => void;
   setSidebarWidth: (width: number) => void;
+  toggleSidebar: () => void;
   setNavHidden: (to: string, hidden: boolean) => void;
   setMobileTabs: (tabs: string[] | null) => void;
   setMobileTabIconsOnly: (iconsOnly: boolean) => void;
@@ -105,6 +156,7 @@ export const useUiStore = create<UiState>()(
       theme: "dark",
       activeSourceId: null,
       sidebarWidth: 236,
+      sidebarHidden: false,
       hiddenNav: [],
       mobileTabs: null,
       trackersTab: null,
@@ -124,6 +176,13 @@ export const useUiStore = create<UiState>()(
       customBackgroundGradient: null,
       catalogAutoLoad: true,
       zoomFactor: 1,
+      scrollbarMode: "thin",
+      pagePadding: PAGE_PADDING_DEFAULT,
+      desktopShortcuts: true,
+      centeredLayout: true,
+      trackerSearchSort: true,
+      dubListSearch: true,
+      posterSize: POSTER_SIZE_DEFAULT,
       autoUpdate: false,
       homeSortBySource: {},
       homePersonalized: true,
@@ -141,6 +200,7 @@ export const useUiStore = create<UiState>()(
           return { activeSourceId };
         }),
       setSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
+      toggleSidebar: () => set((state) => ({ sidebarHidden: !state.sidebarHidden })),
       setMobileTabs: (mobileTabs) => set({ mobileTabs }),
       setTrackersTab: (trackersTab) => set({ trackersTab }),
       setMobileTabIconsOnly: (mobileTabIconsOnly) => set({ mobileTabIconsOnly }),
@@ -157,6 +217,13 @@ export const useUiStore = create<UiState>()(
       setCustomBackgroundGradient: (customBackgroundGradient) => set({ customBackgroundGradient }),
       setCatalogAutoLoad: (catalogAutoLoad) => set({ catalogAutoLoad }),
       setZoomFactor: (zoomFactor) => set({ zoomFactor: normalizeZoom(zoomFactor) }),
+      setScrollbarMode: (scrollbarMode) => set({ scrollbarMode }),
+      setPagePadding: (pagePadding) => set({ pagePadding: clampPagePadding(pagePadding) }),
+      setDesktopShortcuts: (desktopShortcuts) => set({ desktopShortcuts }),
+      setCenteredLayout: (centeredLayout) => set({ centeredLayout }),
+      setTrackerSearchSort: (trackerSearchSort) => set({ trackerSearchSort }),
+      setDubListSearch: (dubListSearch) => set({ dubListSearch }),
+      setPosterSize: (posterSize) => set({ posterSize: clampPosterSize(posterSize) }),
       setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
       setHomeSort: (sourceId, sortId) =>
         set((state) => {
