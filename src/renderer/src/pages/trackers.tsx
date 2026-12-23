@@ -340,7 +340,6 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
         year={entry.year}
         rating={entry.score}
         meta={meta}
-        progress={entry.episodes ? (entry.progress / entry.episodes) * 100 : undefined}
       />
     </button>
   );
