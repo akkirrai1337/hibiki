@@ -1330,7 +1330,13 @@
     "watchFinding": "Procurando em {{source}}…",
     "watchNoSource": "Instale uma fonte para assistir daqui.",
     "watchFailed": "Não foi possível procurar: {{error}}",
-    "pickStatusToAdd": "Escolha um status para adicionar o título à sua lista do {{name}}."
+    "pickStatusToAdd": "Escolha um status para adicionar o título à sua lista do {{name}}.",
+    "searchPlaceholder": "Buscar por título",
+    "sortLabel": "Ordenar",
+    "sortRecent": "Atualizado recentemente",
+    "sortScore": "Nota",
+    "sortTitle": "Título",
+    "searchEmpty": "Nada corresponde a \"{{query}}\"."
   },
   "migration": {
     "title": "Mudar para novas fontes",

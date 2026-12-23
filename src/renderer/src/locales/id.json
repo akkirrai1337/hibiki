@@ -1284,7 +1284,13 @@
     "watchFinding": "Mencari di {{source}}…",
     "watchNoSource": "Pasang sumber untuk menonton dari sini.",
     "watchFailed": "Gagal mencari: {{error}}",
-    "pickStatusToAdd": "Pilih status untuk menambahkan judul ke daftar {{name}} kamu."
+    "pickStatusToAdd": "Pilih status untuk menambahkan judul ke daftar {{name}} kamu.",
+    "searchPlaceholder": "Cari berdasarkan judul",
+    "sortLabel": "Urutkan",
+    "sortRecent": "Terbaru diperbarui",
+    "sortScore": "Skor",
+    "sortTitle": "Judul",
+    "searchEmpty": "Tidak ada yang cocok dengan \"{{query}}\"."
   },
   "migration": {
     "title": "Pindah ke sumber baru",

@@ -1330,7 +1330,13 @@
     "watchFinding": "Buscando en {{source}}…",
     "watchNoSource": "Instala una fuente para ver desde aquí.",
     "watchFailed": "No se pudo buscar: {{error}}",
-    "pickStatusToAdd": "Elige un estado para añadir el título a tu lista de {{name}}."
+    "pickStatusToAdd": "Elige un estado para añadir el título a tu lista de {{name}}.",
+    "searchPlaceholder": "Buscar por título",
+    "sortLabel": "Ordenar",
+    "sortRecent": "Actualizado hace poco",
+    "sortScore": "Puntuación",
+    "sortTitle": "Título",
+    "searchEmpty": "Nada coincide con «{{query}}»."
   },
   "migration": {
     "title": "Pasar a fuentes nuevas",

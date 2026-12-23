@@ -1353,7 +1353,13 @@
     "watchFinding": "Ищу на {{source}}…",
     "watchNoSource": "Установите источник, чтобы смотреть отсюда.",
     "watchFailed": "Не удалось найти: {{error}}",
-    "pickStatusToAdd": "Выберите статус, чтобы добавить тайтл в список {{name}}."
+    "pickStatusToAdd": "Выберите статус, чтобы добавить тайтл в список {{name}}.",
+    "searchPlaceholder": "Поиск по названию",
+    "sortLabel": "Сортировка",
+    "sortRecent": "По обновлению",
+    "sortScore": "По оценке",
+    "sortTitle": "По названию",
+    "searchEmpty": "Ничего не найдено по «{{query}}»."
   },
   "migration": {
     "title": "Перенос на новые источники",

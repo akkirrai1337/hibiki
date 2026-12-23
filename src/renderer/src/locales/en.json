@@ -1307,7 +1307,13 @@
     "watchFinding": "Looking on {{source}}…",
     "watchNoSource": "Install a source to watch from here.",
     "watchFailed": "Could not look it up: {{error}}",
-    "pickStatusToAdd": "Pick a status to add the title to your {{name}} list."
+    "pickStatusToAdd": "Pick a status to add the title to your {{name}} list.",
+    "searchPlaceholder": "Search by title",
+    "sortLabel": "Sort",
+    "sortRecent": "Recently updated",
+    "sortScore": "Score",
+    "sortTitle": "Title",
+    "searchEmpty": "Nothing matches \"{{query}}\"."
   },
   "migration": {
     "title": "Move to new sources",

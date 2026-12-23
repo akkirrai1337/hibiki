@@ -1330,7 +1330,13 @@
     "watchFinding": "Recherche sur {{source}}…",
     "watchNoSource": "Installez une source pour regarder d’ici.",
     "watchFailed": "Recherche impossible : {{error}}",
-    "pickStatusToAdd": "Choisissez un statut pour ajouter le titre à votre liste {{name}}."
+    "pickStatusToAdd": "Choisissez un statut pour ajouter le titre à votre liste {{name}}.",
+    "searchPlaceholder": "Rechercher par titre",
+    "sortLabel": "Trier",
+    "sortRecent": "Mis à jour récemment",
+    "sortScore": "Note",
+    "sortTitle": "Titre",
+    "searchEmpty": "Rien ne correspond à « {{query}} »."
   },
   "migration": {
     "title": "Passer aux nouvelles sources",

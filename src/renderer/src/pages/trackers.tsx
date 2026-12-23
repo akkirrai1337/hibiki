@@ -5,7 +5,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { SourceInfo, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
 import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
@@ -18,6 +18,7 @@ import { CARD_OFFSCREEN, PosterCard, SkeletonCard } from "@/components/AnimeCard
 import { EmptyState } from "@/components/EmptyState";
 import { TabButton } from "@/components/TabButton";
 import { Modal } from "@/components/Modal";
+import { SelectDropdown } from "@/components/SelectDropdown";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SmoothImage } from "@/components/SmoothImage";
 import { TrackerEntryControls } from "@/components/TrackerEntryControls";
@@ -177,6 +178,16 @@ function listKey(tracker: TrackerId, accountId: number) {
   return [TRACKING_KEY, tracker, "list", accountId];
 }
 
+type TrackerSort = "recent" | "score" | "title";
+
+// Within each order, the most recently changed first: a score or a title sort still reads best
+// with the fresher entry of two equal ones on top.
+const TRACKER_SORTERS: Record<TrackerSort, (a: TrackerListEntry, b: TrackerListEntry) => number> = {
+  recent: (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+  score: (a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+  title: (a, b) => a.title.localeCompare(b.title),
+};
+
 function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; accountId: number; services: ReactNode }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -186,16 +197,25 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
     onSuccess: (entries) => queryClient.setQueryData(listKey(tracker, accountId), entries),
   });
   const [filter, setFilter] = useState<TrackerStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<TrackerSort>("recent");
   const [openId, setOpenId] = useState<number | null>(null);
 
   // Most recently changed first, as the services' own lists sort by default.
-  const entries = useMemo(() => [...(list.data ?? [])].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)), [list.data]);
+  const entries = useMemo(() => [...(list.data ?? [])].sort(TRACKER_SORTERS.recent), [list.data]);
   const counts = useMemo(() => {
     const map = new Map<TrackerStatus, number>();
     for (const entry of entries) if (entry.status) map.set(entry.status, (map.get(entry.status) ?? 0) + 1);
     return map;
   }, [entries]);
-  const visible = useMemo(() => filter === "all" ? entries : entries.filter((entry) => entry.status === filter), [entries, filter]);
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const byStatus = filter === "all" ? entries : entries.filter((entry) => entry.status === filter);
+    const matched = query
+      ? byStatus.filter((entry) => entry.title.toLowerCase().includes(query) || (entry.altTitle ?? "").toLowerCase().includes(query))
+      : byStatus;
+    return [...matched].sort(TRACKER_SORTERS[sort]);
+  }, [entries, filter, search, sort]);
   const open = entries.find((entry) => entry.mediaId === openId) ?? null;
 
   return (
@@ -214,6 +234,32 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
             />
           ))}
         </div>
+        {!isMobile && (
+          <label className="flex h-9 w-52 shrink-0 items-center gap-2 rounded-full border border-border bg-text/3 px-3 text-muted transition-colors focus-within:border-text/25">
+            <Search className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("trackers.searchPlaceholder")}
+              aria-label={t("trackers.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-sm text-text outline-hidden placeholder:text-muted"
+            />
+          </label>
+        )}
+        {!isMobile && (
+          <SelectDropdown
+            floating
+            options={[
+              { id: "recent", label: t("trackers.sortRecent") },
+              { id: "score", label: t("trackers.sortScore") },
+              { id: "title", label: t("trackers.sortTitle") },
+            ]}
+            value={sort}
+            onChange={(id) => setSort(id as TrackerSort)}
+            placeholder={t("trackers.sortLabel")}
+            className="w-44 shrink-0"
+          />
+        )}
         {services}
         <button
           onClick={() => refresh.mutate()}
@@ -231,7 +277,11 @@ function TrackerList({ tracker, accountId, services }: { tracker: TrackerId; acc
       {list.isPending ? (
         <GridSkeleton />
       ) : visible.length === 0 ? (
-        <EmptyState icon={ListChecks} text={entries.length === 0 ? t("trackers.empty", { name: trackerName(tracker) }) : t("trackers.statusEmpty")} />
+        <EmptyState icon={ListChecks} text={
+          entries.length === 0 ? t("trackers.empty", { name: trackerName(tracker) })
+            : search.trim() ? t("trackers.searchEmpty", { query: search.trim() })
+              : t("trackers.statusEmpty")
+        } />
       ) : (
         <EntryGrid entries={visible} onOpen={setOpenId} />
       )}
