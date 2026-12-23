@@ -159,7 +159,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
 
   return (
     // Never so short that the field's line (see `reached`) could not be scrolled to.
-    <section ref={sectionRef} className="min-h-72 px-8 pb-16 pt-10 mobile:px-4 mobile:pb-14 mobile:pt-8">
+    <section ref={sectionRef} className="min-h-72 px-(--page-pad-x) pb-16 pt-10 mobile:px-4 mobile:pb-14 mobile:pt-8">
       <div className="mb-5 flex items-center gap-3.5">
         <h2 className="flex items-center gap-2 text-xl font-bold tracking-[-.02em] text-text mobile:text-lg">
           <MessageSquare className="h-[18px] w-[18px] text-muted" strokeWidth={2} />

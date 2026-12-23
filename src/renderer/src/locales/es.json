@@ -841,7 +841,12 @@
     "desktop": {
       "title": "Escritorio",
       "scrollbars": "Mostrar barras de desplazamiento",
-      "scrollbarsHint": "Una barra fina a la derecha de cada página, para ver la posición y arrastrar.",
+      "scrollbarsHint": "Cómo se dibuja la barra de desplazamiento de la página",
+      "scrollbarHidden": "Desactivada",
+      "scrollbarThin": "Fina",
+      "scrollbarSystem": "Del sistema",
+      "pagePadding": "Márgenes laterales",
+      "pagePaddingHint": "Espacio a los lados del contenido de la página",
       "shortcuts": "Atajos de teclado",
       "shortcutsHint": "Ctrl+1-6 cambian de sección, Ctrl+, abre Ajustes, Ctrl+B oculta la barra lateral, Alt+←/→ va atrás y adelante.",
       "rememberWindow": "Recordar tamaño y posición de la ventana",

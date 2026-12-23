@@ -146,7 +146,7 @@ export function CatalogBrowsePage() {
   </CatalogFilters>;
 
   return (
-    <div ref={page} className="relative min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
+    <div ref={page} className="relative min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
       <PageWidth>
         {sources.isLoading && <PosterGridSkeleton detailed count={15} />}

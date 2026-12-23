@@ -74,7 +74,7 @@ function DesktopSearchResults() {
   const { source, results, items, longEnough, sentinel } = useSearchResults(query);
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16">
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16">
       <PageWidth>
         <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
         {results.isLoading && <PosterGridSkeleton detailed count={12} />}

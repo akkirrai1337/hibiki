@@ -49,7 +49,7 @@ export function CommentBar({ shown, target, text, pending, error, onChange, onSu
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 18 }}
           transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-          className="pointer-events-none fixed left-(--sidebar-width,0px) right-0 z-40 px-8 mobile:px-3"
+          className="pointer-events-none fixed left-(--sidebar-width,0px) right-0 z-40 px-(--page-pad-x) mobile:px-3"
           style={{ bottom: "calc(0.75rem + var(--safe-bottom, 0px))" }}
         >
           {/* The page dims into its own colour around the field, so the text passing behind it does not show

@@ -434,6 +434,10 @@ textarea {
   scrollbar-color: rgb(var(--color-border)) transparent;
 }
 
+/* Horizontal inset of page content on desktop; Settings > Desktop changes it and __root.tsx
+   writes the stored value here. Every page-level padding uses px-(--page-pad-x). */
+:root { --page-pad-x: 2rem; }
+
 .no-scrollbar {
   scrollbar-width: none;
 }

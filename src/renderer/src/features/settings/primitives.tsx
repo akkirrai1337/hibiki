@@ -7,7 +7,7 @@ import { isMobile } from "@/lib/mobile";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
 import { Switch } from "@/components/Switch";
 import { SKIP_TIMER_MAX_SECONDS, SKIP_TIMER_MIN_SECONDS, WATCHED_THRESHOLD_MAX_PERCENT, WATCHED_THRESHOLD_MIN_PERCENT } from "@/stores/playerPrefsStore";
-import { POSTER_SIZE_MAX, POSTER_SIZE_MIN } from "@/stores/uiStore";
+import { POSTER_SIZE_MAX, POSTER_SIZE_MIN, PAGE_PADDING_MAX, PAGE_PADDING_MIN } from "@/stores/uiStore";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { IconTile } from "./tone";
 
@@ -83,6 +83,11 @@ export function PercentControl({ label, hint, value, onChange }: { label: string
 /** Poster size in the poster grids (Home, Catalog, Library, Trackers) - see uiStore. */
 export function PosterSizeControl({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (size: number) => void }) {
   return <SliderControl label={label} hint={hint} value={value} min={POSTER_SIZE_MIN} max={POSTER_SIZE_MAX} display={`${value}`} onChange={onChange} />;
+}
+
+/** Side inset of page content - see PAGE_PADDING_MIN in uiStore. */
+export function PagePaddingControl({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (padding: number) => void }) {
+  return <SliderControl label={label} hint={hint} value={value} min={PAGE_PADDING_MIN} max={PAGE_PADDING_MAX} display={`${value}px`} onChange={onChange} />;
 }
 
 // The phone's category chips (the desktop window has its own rail, see SettingsModal).

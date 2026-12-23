@@ -841,7 +841,12 @@
     "desktop": {
       "title": "Bureau",
       "scrollbars": "Afficher les barres de défilement",
-      "scrollbarsHint": "Une barre fine à droite de chaque page, pour la position et le défilement par glisser.",
+      "scrollbarsHint": "Comment la barre de défilement est dessinée",
+      "scrollbarHidden": "Désactivée",
+      "scrollbarThin": "Fine",
+      "scrollbarSystem": "Système",
+      "pagePadding": "Marges latérales",
+      "pagePaddingHint": "Espace à gauche et à droite du contenu de la page",
       "shortcuts": "Raccourcis clavier",
       "shortcutsHint": "Ctrl+1-6 changent de section, Ctrl+, ouvre les Réglages, Ctrl+B masque la barre latérale, Alt+←/→ va en arrière et en avant.",
       "rememberWindow": "Mémoriser la taille et la position de la fenêtre",

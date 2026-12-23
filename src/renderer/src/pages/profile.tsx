@@ -165,7 +165,7 @@ export function ProfilePage() {
       {/* A 4th column only kicks in once the window is wide enough to actually give it room
           (2xl, 1536px+) - below that, XP history just stacks under achievements inside their
           shared column instead of squeezing into its own sliver. */}
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-8 pt-8 lg:grid-cols-3 2xl:max-w-[1600px] 2xl:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-(--page-pad-x) pt-8 lg:grid-cols-3 2xl:max-w-[1600px] 2xl:grid-cols-4">
         <div className="space-y-8 lg:col-span-2">
           {/* The streak card moved up next to the name (see StreakBadge in ProfileHeader) - this
               slot now shows library size instead of just dropping to 3 cards. */}
@@ -242,7 +242,7 @@ export function ProfilePage() {
 function ProfileSkeleton() {
   return (
     <div className="min-h-full animate-pulse bg-app-bg pb-16">
-      <div className="border-b border-border px-8 pb-8 pt-10 mobile:px-4">
+      <div className="border-b border-border px-(--page-pad-x) pb-8 pt-10 mobile:px-4">
         <div className="flex items-center gap-5">
           <div className="h-20 w-20 shrink-0 rounded-full bg-text/6" />
           <div className="min-w-0 flex-1">
@@ -251,7 +251,7 @@ function ProfileSkeleton() {
           </div>
         </div>
       </div>
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-8 pt-8 lg:grid-cols-3 2xl:max-w-[1600px] 2xl:grid-cols-4 mobile:px-4">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-(--page-pad-x) pt-8 lg:grid-cols-3 2xl:max-w-[1600px] 2xl:grid-cols-4 mobile:px-4">
         <div className="space-y-8 lg:col-span-2">
           <div className="grid grid-cols-5 gap-4 mobile:grid-cols-3">
             {Array.from({ length: 5 }).map((_, i) => (

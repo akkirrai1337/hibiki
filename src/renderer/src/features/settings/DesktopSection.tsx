@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Columns3, Keyboard, LayoutGrid, Mic, MoveVertical, Search } from "lucide-react";
+import { AppWindow, Columns3, Keyboard, LayoutGrid, Mic, MoveHorizontal, MoveVertical, Search } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
-import { SettingsGroup, SettingsRow, SettingsSection, SettingsToggleRow, PosterSizeControl } from "./primitives";
+import { ChoiceRow, SettingsGroup, SettingsRow, SettingsSection, SettingsToggleRow, PagePaddingControl, PosterSizeControl } from "./primitives";
 
 /**
  * The desktop quality-of-life switches (Settings > Desktop). Each one gates a behavior that is on
@@ -12,8 +12,10 @@ import { SettingsGroup, SettingsRow, SettingsSection, SettingsToggleRow, PosterS
  */
 export function DesktopSection() {
   const { t } = useTranslation();
-  const showScrollbars = useUiStore((s) => s.showScrollbars);
-  const setShowScrollbars = useUiStore((s) => s.setShowScrollbars);
+  const scrollbarMode = useUiStore((s) => s.scrollbarMode);
+  const setScrollbarMode = useUiStore((s) => s.setScrollbarMode);
+  const pagePadding = useUiStore((s) => s.pagePadding);
+  const setPagePadding = useUiStore((s) => s.setPagePadding);
   const desktopShortcuts = useUiStore((s) => s.desktopShortcuts);
   const setDesktopShortcuts = useUiStore((s) => s.setDesktopShortcuts);
   const centeredLayout = useUiStore((s) => s.centeredLayout);
@@ -35,12 +37,17 @@ export function DesktopSection() {
   return (
     <SettingsSection>
       <SettingsGroup>
-        <SettingsToggleRow
+        <ChoiceRow
           icon={<MoveVertical className={icon} strokeWidth={2} />}
           title={t("settings.desktop.scrollbars")}
           hint={t("settings.desktop.scrollbarsHint")}
-          checked={showScrollbars}
-          onChange={setShowScrollbars}
+          value={scrollbarMode}
+          options={[
+            { id: "hidden", label: t("settings.desktop.scrollbarHidden") },
+            { id: "thin", label: t("settings.desktop.scrollbarThin") },
+            { id: "system", label: t("settings.desktop.scrollbarSystem") },
+          ]}
+          onChange={setScrollbarMode}
         />
         <SettingsToggleRow
           icon={<Keyboard className={icon} strokeWidth={2} />}
@@ -81,6 +88,14 @@ export function DesktopSection() {
           onChange={setDubListSearch}
         />
       </SettingsGroup>
+      <SettingsRow icon={<MoveHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />}>
+        <PagePaddingControl
+          label={t("settings.desktop.pagePadding")}
+          hint={t("settings.desktop.pagePaddingHint")}
+          value={pagePadding}
+          onChange={setPagePadding}
+        />
+      </SettingsRow>
       <SettingsRow icon={<LayoutGrid className="h-[18px] w-[18px]" strokeWidth={2} />}>
         <PosterSizeControl
           label={t("settings.desktop.posterColumns")}

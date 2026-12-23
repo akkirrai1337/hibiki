@@ -34,7 +34,7 @@ export function LibraryPage() {
   const visible = filter === "all" ? entries : entries.filter((e) => e.category === filter);
 
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
       <PageWidth>
         {/* Phone: the tab's name, and the switch to the history and downloads it also holds (the
             sidebar's own entries on desktop). */}

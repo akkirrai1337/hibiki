@@ -75,7 +75,7 @@ export function FranchiseStrip({ related, sourceId, animeId, className }: { rela
     ref={scrollerRef}
     onScroll={updateEdges}
     style={isMobile ? undefined : { maskImage: edgeMask, WebkitMaskImage: edgeMask }}
-    className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "px-8", isMobile && className)}
+    className={cn("no-scrollbar overflow-x-auto", isMobile ? "-mx-4 mt-4 px-4" : "px-(--page-pad-x)", isMobile && className)}
   >
     <div className="flex w-max pb-1">
       {years.map(({ year, entries }, index) => {

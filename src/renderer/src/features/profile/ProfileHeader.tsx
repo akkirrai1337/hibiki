@@ -36,7 +36,7 @@ export function ProfileHeader({
           than pinned to its bottom - a taller banner used to leave the avatar/name hugging the
           bottom edge with a lot of dead space above them instead of sitting in the middle of it. */}
       <div
-        className="relative flex w-full items-center gap-5 px-8 py-8"
+        className="relative flex w-full items-center gap-5 px-(--page-pad-x) py-8"
         style={bannerFilename ? ({ "--color-text": "244 244 245", "--color-muted": "161 161 170" } as React.CSSProperties) : undefined}
       >
         <AvatarPicker avatarDataUrl={avatarDataUrl} onChange={onAvatarChange} />

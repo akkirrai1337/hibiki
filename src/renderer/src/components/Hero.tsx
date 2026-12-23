@@ -21,7 +21,7 @@ const HERO_INTERVAL_MS = 7000;
 /** Right offset for the hero's corner elements (logo, thumbs): the page column's edge while the
  *  page-width setting is on, the plain `right-8` class otherwise. */
 function heroEdgeStyle(centered: boolean): React.CSSProperties | undefined {
-  return centered ? { right: "max(2.5rem, calc((100% - 1400px) / 2 + 2.5rem))" } : undefined;
+  return centered ? { right: "max(var(--page-pad-x), calc((100% - 1400px) / 2 + var(--page-pad-x)))" } : undefined;
 }
 const HERO_BOTTOM_FADE: React.CSSProperties = {
   maskImage: "linear-gradient(180deg, #000 55%, rgba(0,0,0,.6) 78%, transparent 100%)",
@@ -262,7 +262,7 @@ function Hero({ slide, label, sourceName, paused, onHeightChange }: { slide: Her
     <div style={edgeStyle} className="absolute bottom-[212px] right-8 z-10">
       <TitleLogoImage url={art.logo?.url} className="flex h-24 w-80 items-end justify-end" imageClassName="max-h-24 max-w-80 object-contain object-right-bottom" />
     </div>
-    <div className={cn("mx-auto w-full px-10", centered && "max-w-[1400px]")}>
+    <div className={cn("mx-auto w-full px-(--page-pad-x)", centered && "max-w-[1400px]")}>
       <div className="max-w-[min(42rem,calc(100%-440px))]">
       <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-3 text-[11px] font-bold uppercase tracking-[.14em] text-accent-text">
         {slide.label ?? label}

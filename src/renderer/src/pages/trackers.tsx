@@ -48,7 +48,7 @@ export function TrackersPage() {
   // Desktop: one row, as the catalog's - the statuses on the left, the services and the refresh on the right.
   const services = isMobile ? null : <ServiceSwitch tracker={tracker} onPick={pick} />;
   return (
-    <div className="min-h-full bg-app-bg px-8 py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
+    <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-4">
       {isMobile ? <>
         <LibrarySegments active="/trackers" />
         <div className="mb-4 flex border-b border-border">

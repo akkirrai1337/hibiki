@@ -257,7 +257,7 @@ export function SourcesPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      <div className={cn("flex-1 px-8 pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-0")}>
+      <div className={cn("flex-1 px-(--page-pad-x) pb-12 pt-8 mobile:px-4 mobile:pb-6 mobile:pt-0")}>
         <div className="mx-auto flex max-w-[1100px] flex-col gap-8 mobile:gap-6">
           <div className={cn("flex items-center gap-2", !headerActions && "flex-wrap")}>
             <div className={cn("relative min-w-0 flex-1 sm:max-w-md", !headerActions && "basis-56")}>

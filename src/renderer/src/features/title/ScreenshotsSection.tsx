@@ -9,7 +9,7 @@ export function ScreenshotsSection({ screenshots, setScreenshotPreview, setFaile
 }) {
   const { t } = useTranslation();
   return (
-    <div className="px-8 pt-10 mobile:px-4 mobile:pt-8">
+    <div className="px-(--page-pad-x) pt-10 mobile:px-4 mobile:pt-8">
       <h2 className="mb-4 text-xl font-bold tracking-[-.02em] text-text mobile:mb-3 mobile:text-lg">{t("detail.screenshots")}</h2>
       <HorizontalScrollRow
         items={screenshots}

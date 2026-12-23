@@ -828,7 +828,12 @@
     "desktop": {
       "title": "Desktop",
       "scrollbars": "Show scrollbars on pages",
-      "scrollbarsHint": "A slim bar on the right of every page, for position and drag-scrolling.",
+      "scrollbarsHint": "How the page's scrollbar is drawn",
+      "scrollbarHidden": "Off",
+      "scrollbarThin": "Thin",
+      "scrollbarSystem": "System",
+      "pagePadding": "Side margins",
+      "pagePaddingHint": "Space left and right of the page content",
       "shortcuts": "Keyboard shortcuts",
       "shortcutsHint": "Ctrl+1-6 switch sections, Ctrl+, opens Settings, Ctrl+B hides the sidebar, Alt+Left/Right goes back and forward.",
       "rememberWindow": "Remember window size and position",

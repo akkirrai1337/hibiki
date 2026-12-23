@@ -115,7 +115,8 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   const saved = useElementScrollRestoration({ id: "app-main" });
   const savedNow = useRef(saved);
   savedNow.current = saved;
-  const showScrollbars = useUiStore((s) => s.showScrollbars);
+  const scrollbarMode = useUiStore((s) => s.scrollbarMode);
+  const scrollbarClass = scrollbarMode === "hidden" ? "no-scrollbar" : scrollbarMode === "thin" ? "slim-scrollbar" : undefined;
   useLayoutEffect(() => {
     const box = ref.current;
     const position = savedNow.current;
@@ -124,7 +125,7 @@ function ParamRouteBox({ isWatching }: { isWatching: boolean }) {
   return (
     // The player fills its box itself (own black background, own fullscreen) and must not scroll
     // inside it; every other param route (anime details) scrolls here as before.
-    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : cn(showScrollbars ? "slim-scrollbar" : "no-scrollbar", "overflow-y-auto mobile:relative mobile:z-2 mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)"))} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
+    <div ref={ref} className={cn("min-h-0 flex-1", isWatching ? "bg-black" : cn(scrollbarClass, "overflow-y-auto mobile:relative mobile:z-2 mobile:overflow-x-hidden mobile:pb-(--tabbar-space) mobile:pt-(--safe-top)"))} data-scroll-restoration-id="app-main" data-player-fullscreen-root={isWatching ? "" : undefined}>
       <Outlet />
     </div>
   );
@@ -217,13 +218,19 @@ function RootLayoutContent() {
   useAppZoom();
   // Ctrl/Cmd+1..6, Ctrl+, and Ctrl+B, Alt+Left/Right - the desktop shell's shortcuts.
   useDesktopShortcuts();
-  const showScrollbars = useUiStore((s) => s.showScrollbars);
+  const scrollbarMode = useUiStore((s) => s.scrollbarMode);
+  const scrollbarClass = scrollbarMode === "hidden" ? "no-scrollbar" : scrollbarMode === "thin" ? "slim-scrollbar" : undefined;
   const sidebarHidden = useUiStore((s) => s.sidebarHidden);
   // The rail normally publishes its own width (Sidebar.tsx); hidden, there is no rail left to do
   // it, so the pages that stop short of it (the title page's backdrop) get told it is gone.
   useEffect(() => {
     if (sidebarHidden) document.documentElement.style.setProperty("--sidebar-width", "0px");
   }, [sidebarHidden]);
+  // The page's side inset (Settings > Desktop) - a CSS variable every page-level padding reads.
+  const pagePadding = useUiStore((s) => s.pagePadding);
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--page-pad-x", `${pagePadding}px`);
+  }, [pagePadding]);
 
   // No pick yet: the CSS pink on desktop, white on the phone (black in its light theme).
   useEffect(() => {
@@ -461,7 +468,7 @@ function RootLayoutContent() {
             aria-hidden={!isActive}
             inert={homeBehindTitle}
             className={cn(
-              showScrollbars ? "slim-scrollbar" : "no-scrollbar",
+              scrollbarClass,
               "min-h-0 overflow-y-auto",
               // Phone: a page starts clear of the status bar and ends clear of the floating tab bar, but
               // scrolls under both, with nothing drawn behind the clock. A bar stuck to the top brings its

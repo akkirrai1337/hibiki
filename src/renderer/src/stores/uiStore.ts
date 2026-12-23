@@ -20,6 +20,20 @@ export function posterColumnsForSize(size: number): number {
   return POSTER_SIZE_MIN + POSTER_SIZE_MAX - clampPosterSize(size);
 }
 
+// Horizontal inset of page content on desktop, in px. Settings > Desktop can change it; every
+// page-level padding reads it through --page-pad-x (globals.css holds the default before the
+// stored value is applied).
+export const PAGE_PADDING_MIN = 16;
+export const PAGE_PADDING_MAX = 64;
+export const PAGE_PADDING_DEFAULT = 32;
+export function clampPagePadding(padding: number): number {
+  if (!Number.isFinite(padding)) return PAGE_PADDING_DEFAULT;
+  return Math.min(PAGE_PADDING_MAX, Math.max(PAGE_PADDING_MIN, Math.round(padding)));
+}
+
+/** How the desktop page scrollbar is drawn. "thin" is the app's own slim bar. */
+export type ScrollbarMode = "hidden" | "thin" | "system";
+
 interface UiState {
   theme: "light" | "dark";
   activeSourceId: string | null;
@@ -86,7 +100,8 @@ interface UiState {
   zoomFactor: number;
   // The desktop quality-of-life switches, all on by default (the behavior without any of them is
   // exactly how the app worked before Settings offered them). See Settings > Desktop.
-  showScrollbars: boolean;
+  scrollbarMode: ScrollbarMode;
+  pagePadding: number;
   desktopShortcuts: boolean;
   centeredLayout: boolean;
   trackerSearchSort: boolean;
@@ -94,7 +109,8 @@ interface UiState {
   // Poster size level in the poster grids (see POSTER_SIZE_MIN above).
   posterSize: number;
   setPosterSize: (size: number) => void;
-  setShowScrollbars: (enabled: boolean) => void;
+  setScrollbarMode: (mode: ScrollbarMode) => void;
+  setPagePadding: (padding: number) => void;
   setDesktopShortcuts: (enabled: boolean) => void;
   setCenteredLayout: (enabled: boolean) => void;
   setTrackerSearchSort: (enabled: boolean) => void;
@@ -160,7 +176,8 @@ export const useUiStore = create<UiState>()(
       customBackgroundGradient: null,
       catalogAutoLoad: true,
       zoomFactor: 1,
-      showScrollbars: true,
+      scrollbarMode: "thin",
+      pagePadding: PAGE_PADDING_DEFAULT,
       desktopShortcuts: true,
       centeredLayout: true,
       trackerSearchSort: true,
@@ -200,7 +217,8 @@ export const useUiStore = create<UiState>()(
       setCustomBackgroundGradient: (customBackgroundGradient) => set({ customBackgroundGradient }),
       setCatalogAutoLoad: (catalogAutoLoad) => set({ catalogAutoLoad }),
       setZoomFactor: (zoomFactor) => set({ zoomFactor: normalizeZoom(zoomFactor) }),
-      setShowScrollbars: (showScrollbars) => set({ showScrollbars }),
+      setScrollbarMode: (scrollbarMode) => set({ scrollbarMode }),
+      setPagePadding: (pagePadding) => set({ pagePadding: clampPagePadding(pagePadding) }),
       setDesktopShortcuts: (desktopShortcuts) => set({ desktopShortcuts }),
       setCenteredLayout: (centeredLayout) => set({ centeredLayout }),
       setTrackerSearchSort: (trackerSearchSort) => set({ trackerSearchSort }),

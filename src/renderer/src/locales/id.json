@@ -815,7 +815,12 @@
     "desktop": {
       "title": "Desktop",
       "scrollbars": "Tampilkan bilah gulir di halaman",
-      "scrollbarsHint": "Bilah tipis di kanan setiap halaman, untuk posisi dan gulir dengan seret.",
+      "scrollbarsHint": "Bagaimana bilah gulir halaman digambar",
+      "scrollbarHidden": "Nonaktif",
+      "scrollbarThin": "Tipis",
+      "scrollbarSystem": "Sistem",
+      "pagePadding": "Margin samping",
+      "pagePaddingHint": "Ruang di kiri dan kanan konten halaman",
       "shortcuts": "Pintasan papan ketik",
       "shortcutsHint": "Ctrl+1-6 pindah bagian, Ctrl+, membuka Pengaturan, Ctrl+B menyembunyikan bilah samping, Alt+←/→ mundur dan maju.",
       "rememberWindow": "Ingat ukuran dan posisi jendela",
