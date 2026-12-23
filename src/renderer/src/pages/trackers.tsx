@@ -23,6 +23,7 @@ import { SelectDropdown } from "@/components/SelectDropdown";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SmoothImage } from "@/components/SmoothImage";
 import { TrackerEntryControls } from "@/components/TrackerEntryControls";
+import { htmlToPlainText } from "@/lib/plainText";
 
 /**
  * The accounts' own lists on AniList, MyAnimeList and Shikimori, one service to a tab, as the
@@ -431,7 +432,8 @@ function EntryEditor({ accountId, entry, onClose }: { accountId: number; entry: 
       </span>
     )}
   </>;
-  const description = details.data?.description;
+  // The services send HTML; the dialog draws plain text (see htmlToPlainText).
+  const description = details.data?.description ? htmlToPlainText(details.data.description) : undefined;
   const coverUrl = tracker === "anilist" ? entry.coverUrl : details.data?.coverUrl ?? entry.coverUrl;
 
   return (
