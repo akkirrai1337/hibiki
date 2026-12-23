@@ -1,5 +1,6 @@
 package app.hibiki.mpv
 
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -18,6 +19,7 @@ import java.net.URLEncoder
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 /**
@@ -49,7 +51,10 @@ class MpvStreamServer(
         fun onRefused(stream: String, url: String, status: Int, reason: String, playlist: Boolean)
     }
 
-    private class Stream(val id: String, val session: String, val maxHeight: Int) {
+    private class Stream(val id: String, val session: String, val maxHeight: Int, val start: Double) {
+        /** The segments of each media playlist, with the time each begins at. */
+        val timelines = ConcurrentHashMap<String, List<Playlists.Segment>>()
+        val preparing = ConcurrentHashMap<String, Preparation>()
         @Volatile var closed = false
         @Volatile var from: String? = null
         @Volatile var to: String? = null
@@ -87,17 +92,21 @@ class MpvStreamServer(
     }
 
     /** Opens a stream of the page's playback session [session]; its addresses work until [close]. */
-    fun open(session: String, maxHeight: Int): String {
+    fun open(session: String, maxHeight: Int, start: Double = 0.0): String {
         val id = UUID.randomUUID().toString()
-        streams[id] = Stream(id, session, maxHeight)
+        streams[id] = Stream(id, session, maxHeight, start)
         return id
     }
 
     /** The address mpv is given for [url]; a playlist written into a data: address is served from memory. */
     fun address(stream: String, url: String, playlist: Boolean): String {
         if (!url.startsWith("data:")) return address(stream, url, if (playlist) PLAYLIST else FILE)
+        val text = decodeData(url)
+        // A downloaded episode is one file behind a playlist of a single segment. Within a segment ffmpeg
+        // only finds a place by reading up to it, in a file it goes straight there.
+        Playlists.onlyFile(text)?.let { return address(stream, it, FILE) }
         val key = "inline:" + UUID.randomUUID()
-        streams[stream]?.inline?.put(key, decodeData(url))
+        streams[stream]?.inline?.put(key, runCatching { Fragments.expand(text, localFile) }.getOrNull() ?: text)
         return address(stream, key, PLAYLIST)
     }
 
@@ -122,6 +131,52 @@ class MpvStreamServer(
             state.closed = true
             state.lock.notifyAll()
         }
+        state.preparing.values.forEach { it.cancel() }
+    }
+
+    /** A segment being loaded ahead of mpv's request for it, which waits for it. */
+    private class Preparation {
+        val done = CountDownLatch(1)
+        @Volatile private var call: Call? = null
+        @Volatile private var cancelled = false
+
+        fun started(started: Call) {
+            call = started
+            if (cancelled) started.cancel()
+        }
+
+        fun cancel() {
+            cancelled = true
+            call?.cancel()
+        }
+    }
+
+    /**
+     * mpv is about to read from a little before [seconds]: all the segments up to there are loaded at once,
+     * where it would ask for one after the other and wait for each. Those of an earlier place are dropped.
+     */
+    fun prepare(stream: String, seconds: Double) {
+        val state = streams[stream] ?: return
+        val wanted = state.timelines.values.flatMap { segments ->
+            segments.filter { it.end > seconds - MpvPlayer.EARLY_SECONDS && it.start <= seconds + 1 }.take(PREPARE_AT_MOST)
+        }.map { it.url }.toSet()
+        for ((url, preparation) in state.preparing) if (url !in wanted) preparation.cancel()
+        for (url in wanted) {
+            if (cache.get(url) != null || !url.startsWith("http") || localFile(url) != null) continue
+            val preparation = Preparation()
+            if (state.preparing.putIfAbsent(url, preparation) != null) continue
+            workers.execute {
+                try {
+                    val loaded = store(state.session, url, state.rewrite(url)) { preparation.started(it) }
+                    events.onReceived(state.id, url, loaded, 0, false)
+                } catch (_: Exception) {
+                    // mpv's own request follows, with all the patience there is.
+                } finally {
+                    state.preparing.remove(url, preparation)
+                    preparation.done.countDown()
+                }
+            }
+        }
     }
 
     fun shutdown() {
@@ -139,21 +194,26 @@ class MpvStreamServer(
         var loaded = 0L
         for (url in urls) {
             if (cache.get(url) != null) continue
-            val part = cache.newPart()
-            try {
-                fetch(session, url, null).use { response ->
-                    if (response.code != 200) throw IOException("HTTP ${response.code}")
-                    val copied = part.outputStream().use { copyCapped(response.body.byteStream(), it) }
-                    val expected = response.body.contentLength()
-                    if (expected >= 0 && expected != copied) throw IOException("cut short")
-                    cache.commit(part, url)
-                    loaded += copied
-                }
-            } finally {
-                part.delete()
-            }
+            loaded += store(session, url, url) {}
         }
         return loaded
+    }
+
+    /** Loads [from] into the cache as [url]; its size. */
+    private fun store(session: String, url: String, from: String, started: (Call) -> Unit): Long {
+        val part = cache.newPart()
+        try {
+            return fetch(session, from, null, started = started).use { response ->
+                if (response.code != 200) throw IOException("HTTP ${response.code}")
+                val copied = part.outputStream().use { copyCapped(response.body.byteStream(), it) }
+                val expected = response.body.contentLength()
+                if (expected >= 0 && expected != copied) throw IOException("cut short")
+                cache.commit(part, url)
+                copied
+            }
+        } finally {
+            part.delete()
+        }
     }
 
     private fun copyCapped(input: InputStream, output: OutputStream): Long {
@@ -231,9 +291,11 @@ class MpvStreamServer(
         if (path[3] == FILE) return relay(stream, url, request, output)
         // ffmpeg asks for a segment from its first byte on, which is all of it.
         val whole = if (request.range == "bytes=0-") Incoming(request.path, null, request.head, request.keepAlive) else request
+        val preparation = if (whole.range == null) stream.preparing[url] else null
+        preparation?.done?.await()
         val cached = if (whole.range == null) cache.get(url) else null
         if (cached == null) return relay(stream, url, whole, output)
-        events.onReceived(stream.id, url, cached.length(), 0, true)
+        if (preparation == null) events.onReceived(stream.id, url, cached.length(), 0, true)
         return file(cached, whole, output)
     }
 
@@ -269,6 +331,11 @@ class MpvStreamServer(
         if (!Playlists.isPlaylist(text)) {
             events.onRefused(stream.id, url, 200, "not a playlist", true)
             return error(output, 502)
+        }
+        val segments = Playlists.segments(text, base)
+        if (segments.isNotEmpty()) {
+            stream.timelines[url] = segments
+            if (stream.start > 0) prepare(stream.id, stream.start)
         }
         val answer = Playlists.rewrite(text, base, stream.maxHeight) { target, kind -> address(stream.id, target, if (kind == Playlists.Kind.PLAYLIST) PLAYLIST else SEGMENT) }.toByteArray()
         output.write("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: ${answer.size}\r\n\r\n".toByteArray())
@@ -387,7 +454,7 @@ class MpvStreamServer(
 
     // --- upstream ---
 
-    private fun fetch(session: String, url: String, range: String?, compressed: Boolean = false): Response {
+    private fun fetch(session: String, url: String, range: String?, compressed: Boolean = false, started: (Call) -> Unit = {}): Response {
         val headers = headersOf(session).orEmpty()
         val builder = Request.Builder().url(url)
         for ((name, value) in headers) {
@@ -399,7 +466,7 @@ class MpvStreamServer(
         // Left to itself OkHttp asks for gzip, and an answer it unpacks has no length: nothing could then be
         // told of a download cut short, nor kept in the cache.
         if (!compressed) builder.header("Accept-Encoding", "identity")
-        return client.newCall(builder.build()).execute()
+        return client.newCall(builder.build()).also(started).execute()
     }
 
     /** The answer for [url], however long it takes; null once the stream is closed. */
@@ -456,6 +523,8 @@ class MpvStreamServer(
     }
 
     private companion object {
+        /** Of one playlist, for one seek. */
+        const val PREPARE_AT_MOST = 6
         const val PLAYLIST = "p.m3u8"
         const val SEGMENT = "s"
         const val FILE = "f"

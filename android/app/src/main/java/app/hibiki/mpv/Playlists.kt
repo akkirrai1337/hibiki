@@ -36,6 +36,32 @@ internal object Playlists {
         }
     }
 
+    class Segment(val url: String, val start: Double, val end: Double)
+
+    /** The segments of a media playlist in time; none of a master, nor where they are parts of one file. */
+    fun segments(text: String, base: String): List<Segment> {
+        if (text.contains("#EXT-X-STREAM-INF") || text.contains("#EXT-X-BYTERANGE")) return emptyList()
+        val segments = ArrayList<Segment>()
+        var time = 0.0
+        var length = 0.0
+        for (line in text.lineSequence().map { it.trim() }) {
+            if (line.startsWith("#EXTINF:")) length = line.substring(8).substringBefore(',').toDoubleOrNull() ?: 0.0
+            else if (line.isNotEmpty() && !line.startsWith("#")) {
+                segments.add(Segment(absolute(base, line), time, time + length))
+                time += length
+                length = 0.0
+            }
+        }
+        return segments
+    }
+
+    /** The one file a playlist consists of, when that file plays without it. */
+    fun onlyFile(text: String): String? {
+        if (listOf("#EXT-X-KEY", "#EXT-X-MAP", "#EXT-X-MEDIA", "#EXT-X-STREAM-INF").any { text.contains(it) }) return null
+        return text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.distinct().singleOrNull()
+            ?.takeIf { it.startsWith("https:") || it.startsWith("http:") }
+    }
+
     private class Variant(val info: String, val uri: String) {
         val height = attribute(info, "RESOLUTION")?.substringAfter('x', "")?.toIntOrNull() ?: 0
         val bandwidth = attribute(info, "BANDWIDTH")?.toLongOrNull() ?: 0L

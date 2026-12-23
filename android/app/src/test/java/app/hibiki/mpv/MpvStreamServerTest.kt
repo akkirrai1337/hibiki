@@ -153,10 +153,29 @@ class MpvStreamServerTest {
         assertEquals(206, status)
         assertArrayEquals(segment.copyOfRange(1000, 2000), part)
         val listed = "data:application/vnd.apple.mpegurl,%23EXTM3U%0A%23EXTINF%3A6%2C%0A" + java.net.URLEncoder.encode(page, "UTF-8")
-        val text = String(get(server.address(stream, listed, true)).second)
-        assertArrayEquals(segment, get(text.lines().first { it.startsWith("http") }).second)
+        // One file behind a playlist is handed over as the file.
+        assertArrayEquals(segment, get(server.address(stream, listed, true)).second)
         val address = server.address(stream, page, false)
         assertEquals(404, get(address.replace(Regex("(\\d+)/[^/]+/"), "$1/guess/")).first)
+    }
+
+    @Test
+    fun `a seek loads its segments at once, and mpv's requests join them`() {
+        val together = CountDownLatch(3)
+        answer = { session ->
+            if (session.uri.endsWith(".m3u8")) NanoHTTPD.newFixedLengthResponse("#EXTM3U\n" + (0 until 20).joinToString("") { "#EXTINF:6.0,\n$it.ts\n" } + "#EXT-X-ENDLIST\n")
+            else {
+                together.countDown()
+                // Each is only answered once all three were asked for.
+                if (together.await(5, TimeUnit.SECONDS)) bytes(segment) else NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, "text/plain", "")
+            }
+        }
+        val text = String(get(server.address(stream, origin("/old/list.m3u8"), true)).second)
+        val addresses = text.lines().filter { it.startsWith("http") }
+        // From 51 s to 61 s: segments 8, 9 and 10.
+        server.prepare(stream, 60.0)
+        for (index in 8..10) assertArrayEquals(segment, get(addresses[index]).second)
+        assertEquals(listOf("/old/10.ts", "/old/8.ts", "/old/9.ts"), requests.map { it.substringBefore(' ') }.filter { it.endsWith(".ts") }.sorted())
     }
 
     @Test

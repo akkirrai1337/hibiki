@@ -59,4 +59,12 @@ class PlaylistsTest {
         assertTrue(Playlists.isPlaylist("\uFEFF#EXTM3U\n"))
         assertFalse(Playlists.isPlaylist("<html>"))
     }
+
+    @Test
+    fun `a playlist of one file is that file, unless it needs the playlist`() {
+        val one = "#EXTM3U\n#EXTINF:1483,\nhttps://localhost/a.ts\n#EXT-X-ENDLIST\n"
+        assertEquals("https://localhost/a.ts", Playlists.onlyFile(one))
+        assertEquals(null, Playlists.onlyFile(one.replace("#EXTINF", "#EXT-X-MAP:URI=\"i.mp4\"\n#EXTINF")))
+        assertEquals(null, Playlists.onlyFile(one.replace("#EXT-X-ENDLIST", "#EXTINF:5,\nhttps://localhost/b.ts")))
+    }
 }

@@ -76,6 +76,30 @@ describe("takeOverVideo", () => {
     expect(events.slice(-4)).toEqual(["seeked", "timeupdate", "canplay", "playing"]);
   });
 
+  it("knows after a seek only what is loaded there", () => {
+    const { video, begin, say } = setup();
+    begin();
+    say({ type: "time", position: 1, buffered: 1100 });
+    video.currentTime = 1200;
+    say({ type: "time", position: 1, buffered: 1100 });
+    vi.advanceTimersByTime(500);
+    say({ type: "restart", position: 1200 });
+    say({ type: "time", position: 1200, buffered: 1206 });
+    expect([video.buffered.start(0), video.buffered.end(0)]).toEqual([1200, 1206]);
+    video.currentTime = 200;
+    vi.advanceTimersByTime(500);
+    say({ type: "restart", position: 200 });
+    say({ type: "time", position: 200, buffered: 208 });
+    expect([video.buffered.start(0), video.buffered.end(0)]).toEqual([200, 208]);
+  });
+
+  it("is not taken back to loading by a report that comes late", () => {
+    const { video, say } = setup();
+    say({ type: "restart", position: 0 });
+    say({ type: "loaded", duration: 1400, audioTracks: [] });
+    expect(video.readyState).toBe(4);
+  });
+
   it("waits and goes on with the buffer", () => {
     const { video, events, begin, say } = setup();
     begin();
