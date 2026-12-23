@@ -9,7 +9,9 @@
 // The <video> loads with crossOrigin="anonymous" and every stream answers with CORS headers
 // (desktop playerHeaders.ts, Android's same-origin stream proxy) - a tainted element would play
 // silence through Web Audio.
+import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
+import { nativeVideoOf } from "./source/nativeVideo";
 
 interface Graph {
   source: MediaElementAudioSourceNode;
@@ -42,6 +44,8 @@ function connect(graph: Graph, ctx: AudioContext, enabled: boolean): void {
 }
 
 async function apply(video: HTMLMediaElement, enabled: boolean): Promise<void> {
+  // mpv has its own (MpvPlayer.kt), and before anything plays it is not known which player it will be.
+  if (hibiki.player?.native && (nativeVideoOf(video as HTMLVideoElement) || !video.currentSrc)) return;
   const existing = graphs.get(video);
   if (!existing && !enabled) return;
   const ctx = audioContext();

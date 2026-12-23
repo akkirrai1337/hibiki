@@ -28,4 +28,6 @@ export interface PlaybackTrace {
 export interface HlsAudioState {
   labels: string[];
   selected: number;
+  /** Switches to one of them where it is not hls.js that plays (the phone's mpv). */
+  pick?: (index: number) => void;
 }

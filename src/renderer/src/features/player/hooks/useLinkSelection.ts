@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type Dispatch, type RefObject, type S
 import type { PlayerLink } from "@shared/types";
 import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLinkForQuality, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
 import { log } from "@/lib/log";
-import type { PendingSourceSwitch } from "../types";
+import type { HlsAudioState, PendingSourceSwitch } from "../types";
 
 export function useLinkSelection({
   link, availableLinks, onSelectLink, sourceSwitching, switchingSource, videoRef, currentTime, duration, playing,
@@ -41,7 +41,7 @@ export function useLinkSelection({
   const audioTrackValues = link ? audioTrackOptions(links, link) : [];
   // Audio tracks inside the HLS stream itself (lib/hlsAudio) - offered in the same menu when the
   // links don't already split the sound into streams of their own.
-  const [hlsAudio, setHlsAudio] = useState<{ labels: string[]; selected: number } | null>(null);
+  const [hlsAudio, setHlsAudio] = useState<HlsAudioState | null>(null);
   useEffect(() => setHlsAudio(null), [link?.url]);
   const hlsAudioInMenu = audioTrackValues.length <= 1 && hlsAudio !== null ? hlsAudio : null;
   const beginSourceSwitch = useCallback((target?: PlayerLink): boolean => {

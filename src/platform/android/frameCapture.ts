@@ -8,6 +8,8 @@
 // Here only the frame is grabbed (createImageBitmap, which does not block); drawing it at thumbnail
 // size and encoding go to a worker. Same size, same JPEG quality as before.
 
+import { HibikiMpv } from "./native";
+
 const THUMBNAIL_WIDTH = 400;
 
 let worker: Worker | null = null;
@@ -56,6 +58,8 @@ async function captureInWorker(video: HTMLVideoElement): Promise<string | null> 
 
 /** A JPEG data URL of the largest video on screen, or null when none can be read. */
 export async function captureVideoFrame(): Promise<string | null> {
+  // mpv has the picture (features/player/source/nativeVideo.ts): it is not on the page to be drawn.
+  if (document.querySelector("video[data-native-player]")) return (await HibikiMpv.capture({ width: THUMBNAIL_WIDTH })).dataUrl ?? null;
   const offThread = typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap === "function";
   for (const video of playingVideos()) {
     try {

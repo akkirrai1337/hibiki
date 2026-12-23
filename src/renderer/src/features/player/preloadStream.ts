@@ -7,6 +7,8 @@ import { hibiki } from "@/lib/hibiki";
 import { playbackUrl } from "@/lib/playbackUrl";
 import { streamRequestUrl } from "@/lib/streamProxy";
 import { countVideoBytes } from "@/lib/trafficStats";
+import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
+import { playsNatively } from "./source/nativeSource";
 import { OBJECT_LIMIT_BYTES, segmentKey, videoCache } from "@/lib/videoCache";
 
 const PRELOAD_SECONDS = 12;
@@ -82,6 +84,12 @@ export async function preloadStream(link: PlayerLink, startAtSeconds: number, si
     };
     const playlist = await load(streamUrl, PLAYLIST_LIMIT_BYTES);
     const segments = openingSegments(new TextDecoder().decode(playlist.bytes), playlist.url, startAtSeconds) ?? [];
+    // mpv reads from a cache of its own.
+    if (hibiki.player.native && playsNatively(link, usePlayerPrefsStore.getState().upscale)) {
+      const { bytes } = await hibiki.player.native.preload({ session, urls: segments });
+      countVideoBytes(bytes, playlist.url);
+      return bytes;
+    }
     let loaded = 0;
     for (const url of segments) {
       // As the player asks for it: hls.js gives every whole segment the range 0-0.

@@ -2,9 +2,10 @@
 // the fingers, together go back. The picture is followed directly on the <video>'s style while the
 // fingers move (no React state per touchmove); the fill choice is kept in the player prefs.
 import { useCallback, useEffect, useRef, useState, type RefObject, type TouchList, type TouchEvent } from "react";
-import { FILL_VIEW, FIT_VIEW, pinchView, viewTransform, type ZoomView } from "@/lib/pinchZoom";
+import { FILL_VIEW, FIT_VIEW, pinchView, type ZoomView } from "@/lib/pinchZoom";
 import { barsCropScale, readBars, type Bars } from "@/lib/letterbox";
 import { isMobile } from "@/lib/mobile";
+import { nativeVideoOf, showView } from "../source/nativeVideo";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 
 export interface PinchZoomInput {
@@ -38,28 +39,33 @@ export function usePinchZoom({ videoRef, containerRef, linkUrl, endPointerHold }
   const showZoomView = useCallback((view: ZoomView) => {
     zoomViewRef.current = view;
     const video = videoRef.current;
-    if (video) video.style.transform = viewTransform(view, barsCropRef.current);
+    const box = containerRef.current;
+    if (video) showView(video, view, barsCropRef.current, { width: box?.clientWidth ?? 0, height: box?.clientHeight ?? 0 });
   }, []);
   useEffect(() => {
     barsCropRef.current = 1;
     showZoomView(zoomViewRef.current);
     if (!isMobile || !videoFill) return;
+    let stopped = false;
     let previous: Bars | null = null;
-    const read = () => {
+    const interval = window.setInterval(() => {
       const video = videoRef.current;
+      if (!video || video.paused) return;
+      const native = nativeVideoOf(video);
+      if (native) void native.readBars().then((bars) => { if (!stopped) take(video, bars); }, () => undefined);
+      else take(video, readBars(video));
+    }, 2500);
+    const take = (video: HTMLVideoElement, bars: Bars | null) => {
       const box = containerRef.current;
-      if (!video || !box || video.paused) return false;
-      const bars = readBars(video);
-      if (!bars) return false;
+      if (!bars || !box) return;
       const agreed = previous && Math.abs(previous.x - bars.x) < 0.006 && Math.abs(previous.y - bars.y) < 0.006;
       previous = bars;
-      if (!agreed) return false;
+      if (!agreed) return;
       barsCropRef.current = barsCropScale(bars, video.videoWidth, video.videoHeight, box.clientWidth, box.clientHeight);
       showZoomView(zoomViewRef.current);
-      return true;
+      window.clearInterval(interval);
     };
-    const interval = window.setInterval(() => { if (read()) window.clearInterval(interval); }, 2500);
-    return () => window.clearInterval(interval);
+    return () => { stopped = true; window.clearInterval(interval); };
   }, [linkUrl, videoFill, showZoomView]);
   // A new episode, or the screen turning: back to plain fill (or fit), no zoom left over.
   useEffect(() => {

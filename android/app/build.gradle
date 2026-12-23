@@ -43,6 +43,14 @@ android {
             }
         }
     }
+    packaging {
+        jniLibs {
+            // mpv for phones only; on an x86 device it is not found and the web view plays (MpvPlayer.create).
+            excludes += ["lib/x86/lib{mpv,player,av*,sw*}.so", "lib/x86_64/lib{mpv,player,av*,sw*}.so"]
+            // Compressed in the package: half the download, which is what an update from GitHub costs.
+            useLegacyPackaging = true
+        }
+    }
     buildTypes {
         // Its own package, so a debug install sits next to the release one instead of blocking it
         // (the two are signed with different keys and cannot update each other).
@@ -84,6 +92,8 @@ dependencies {
     implementation "org.nanohttpd:nanohttpd:2.3.1"
     implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"
     implementation "com.squareup.okhttp3:okhttp-brotli:4.12.0"
+    // The player: mpv and FFmpeg built for Android (GPL-3.0-or-later as built, this app being GPL-3.0).
+    implementation "dev.jdtech.mpv:libmpv:1.1.0"
     implementation "org.jsoup:jsoup:1.23.2"
     implementation "androidx.preference:preference-ktx:1.2.1"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
