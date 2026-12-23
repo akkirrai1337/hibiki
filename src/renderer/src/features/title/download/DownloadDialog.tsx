@@ -88,7 +88,7 @@ export function DownloadDialog({
           <h2 className="mt-1 line-clamp-2 text-lg font-bold leading-snug tracking-[-.01em] text-text">{animeTitle}</h2>
           {probe && <p className="mt-1 truncate text-sm text-text/70">
             {[
-              episode ? labelOf(episode) : t("detail.downloadDialog.episodeSummary", { list: episodeRanges(targets) }),
+              targets.length === 1 ? labelOf(probe) : t("detail.downloadDialog.episodeSummary", { list: episodeRanges(targets) }),
               groups.length > 1 || !isGenericDubTitle(groups.find((group) => group.id === groupId)?.title ?? "") ? groups.find((group) => group.id === groupId)?.title : null,
             ].filter(Boolean).join(" · ")}
           </p>}
@@ -157,20 +157,20 @@ export function DownloadDialog({
       )}
 
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        {/* On mobile data the choice is between the two downloads, sharing the row's width (one under the
+        {/* On mobile data the choice is between the two downloads, half the row each (one under the
             other where a language's words do not fit); the window's own cross is the way out. */}
         {!askNetwork && <button onClick={onClose} className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white">{t("common.cancel")}</button>}
         {askNetwork && <button
           onClick={(event) => onConfirm(event, true)}
           disabled={!linksQuery.isSuccess || unsupported}
-          className="h-11 grow whitespace-nowrap rounded-full border border-white/15 bg-white/[.07] px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white disabled:opacity-40"
+          className="h-11 min-w-max flex-1 whitespace-nowrap rounded-full border border-white/15 bg-white/[.07] px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white disabled:opacity-40"
         >
           {t("detail.downloadDialog.downloadNow")}
         </button>}
         {probe && <button
           onClick={(event) => onConfirm(event)}
           disabled={!linksQuery.isSuccess || unsupported}
-          className={cn("flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40", askNetwork ? "grow px-4" : "px-6")}
+          className={cn("flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40", askNetwork ? "min-w-max flex-1 px-4" : "px-6")}
         >
           {!askNetwork && <Download className="h-4 w-4" strokeWidth={2.25} />}
           {askNetwork ? t("detail.downloadDialog.waitForWifi") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
