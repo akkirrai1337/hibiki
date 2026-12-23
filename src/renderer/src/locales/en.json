@@ -1,5 +1,6 @@
 {
   "nav": {
+    "toggleSidebar": "Show or hide the sidebar",
     "browse": "Browse",
     "home": "Home",
     "catalog": "Catalog",

@@ -1,5 +1,6 @@
 {
   "nav": {
+    "toggleSidebar": "Mostrar ou ocultar a barra lateral",
     "browse": "Explorar",
     "home": "Início",
     "catalog": "Catálogo",

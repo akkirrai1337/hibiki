@@ -461,6 +461,12 @@ textarea {
   background: rgb(var(--color-text) / .25) content-box;
 }
 .slim-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--color-text) / .4); }
+/* A page's tint ends where its scrollbar begins: the bar's lane is tinted by itself, or the background
+   theme shows there at full brightness. The first pair is the slim bar, the second the system one. */
+.bg-theme-active [data-page-scroll]::-webkit-scrollbar-track { background: rgb(var(--color-bg) / 0.8); }
+.bg-theme-active [data-scroll-restoration-id="app-main"]::-webkit-scrollbar-track { background: rgb(0 0 0 / 0.7); }
+.bg-theme-active [data-page-scroll] { scrollbar-color: rgb(var(--color-text) / .25) rgb(var(--color-bg) / 0.8); }
+.bg-theme-active [data-scroll-restoration-id="app-main"] { scrollbar-color: rgb(var(--color-text) / .25) rgb(0 0 0 / 0.7); }
 /* The phone keeps its bars hidden - the slim bar above is a desktop affordance. The mobile rules
    need `!important` too: they compete with the `!important`s of the base class. */
 .mobile .slim-scrollbar { scrollbar-width: none !important; }

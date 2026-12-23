@@ -1,7 +1,7 @@
 // Keyboard of the player: space (tap = play/pause, hold = 2x), F fullscreen, Escape leaves, left/right
 // seek, up/down volume, M mute, Z/X subtitle timing. One pair of window listeners, re-attached only
 // when an action it calls changes.
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { SUBTITLE_DELAY_STEP_MS } from "@/lib/subtitleDelay";
 import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, SEEK_STEP_SECONDS, VOLUME_STEP } from "../constants";
 
@@ -25,19 +25,39 @@ export function useKeyboardShortcuts({
   menusOpen: boolean;
   closeMenus: () => void;
 }): void {
+  // Outlives the effect: a menu opened while Space is held re-attaches the listeners, and the release
+  // still has to end the hold it began. `down` - the player took this press, so its release is the player's.
+  const spaceHoldRef = useRef({ timer: null as ReturnType<typeof setTimeout> | null, active: false, down: false });
+  // Whether the focus was moved with the keyboard. Not `:focus-visible`: Chromium turns that on for a
+  // mouse-focused control too, as soon as any key is pressed.
+  const keyboardFocusRef = useRef(false);
+  useEffect(() => {
+    const onPointer = () => { keyboardFocusRef.current = false; };
+    const onTab = (e: KeyboardEvent) => { if (e.code === "Tab") keyboardFocusRef.current = true; };
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onTab, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onTab, true);
+    };
+  }, []);
   useEffect(() => {
     // Refs, not state - this only ever needs to be read/written from key handlers, and re-running
     // the whole effect (which state would trigger) on every hold-start/hold-end would keep
     // tearing down and re-attaching both listeners for no reason.
-    const spaceHold = { timer: null as ReturnType<typeof setTimeout> | null, active: false };
-    // Keys belong to whatever has focus: a field keeps its own typing, and Space on a focused
-    // button must press that button (the gear, a menu row) instead of toggling playback.
+    const spaceHold = spaceHoldRef.current;
+    // A field keeps its own typing. A button or a slider keeps its keys only when it was reached with
+    // the keyboard: a mouse click leaves the focus on it too, and Space after a click on "next episode",
+    // or an arrow after dragging the volume, is still meant for the player.
     const belongsToFocusedControl = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target) return false;
       if (target.isContentEditable) return true;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
-      return e.code === "Space" && (target.tagName === "BUTTON" || target.tagName === "A");
+      if (target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
+      const slider = target.tagName === "INPUT" && (target as HTMLInputElement).type === "range";
+      if (target.tagName === "INPUT" && !slider) return true;
+      if (slider) return e.code.startsWith("Arrow") && keyboardFocusRef.current;
+      return e.code === "Space" && (target.tagName === "BUTTON" || target.tagName === "A") && keyboardFocusRef.current;
     };
     const onKeyDown = (e: KeyboardEvent) => {
       const video = videoRef.current;
@@ -54,10 +74,13 @@ export function useKeyboardShortcuts({
         return;
       }
       if (menusOpen || belongsToFocusedControl(e)) return;
+      // Alt+Left/Right goes back and forward in the app (useDesktopShortcuts).
+      if (e.altKey && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
       switch (e.code) {
         case "Space":
           e.preventDefault();
           if (e.repeat) break; // the browser auto-repeats keydown while held - only the first matters
+          spaceHold.down = true;
           wake();
           spaceHold.timer = setTimeout(() => {
             spaceHold.active = true;
@@ -113,7 +136,8 @@ export function useKeyboardShortcuts({
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
-      if (menusOpen || belongsToFocusedControl(e)) return;
+      if (!spaceHold.down && (menusOpen || belongsToFocusedControl(e))) return;
+      spaceHold.down = false;
       e.preventDefault();
       if (spaceHold.timer) {
         clearTimeout(spaceHold.timer);

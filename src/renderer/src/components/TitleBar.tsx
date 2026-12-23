@@ -153,14 +153,16 @@ export function TitleBar() {
  * brought back with the mouse after it is hidden - the shortcut alone would be the only way out.
  */
 function SidebarToggle() {
+  const { t } = useTranslation();
+  const shortcuts = useUiStore((s) => s.desktopShortcuts);
   const hidden = useUiStore((s) => s.sidebarHidden);
   const toggle = useUiStore((s) => s.toggleSidebar);
   return (
     <button
       onClick={toggle}
-      aria-label="Toggle sidebar"
+      aria-label={t("nav.toggleSidebar")}
       aria-pressed={!hidden}
-      title="Toggle sidebar (Ctrl+B)"
+      title={shortcuts ? `${t("nav.toggleSidebar")} (Ctrl+B)` : t("nav.toggleSidebar")}
       className={cn("app-no-drag flex h-6 w-6 items-center justify-center rounded-full transition-colors", hidden ? "text-muted/50 hover:bg-text/10 hover:text-text" : "text-muted hover:bg-text/10 hover:text-text")}
     >
       <PanelLeft className="h-4 w-4" strokeWidth={2.25} />

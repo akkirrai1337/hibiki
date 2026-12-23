@@ -43,6 +43,18 @@ function release(code: string): KeyboardEvent {
   window.dispatchEvent(event);
   return event;
 }
+/** An element holding the focus. Call after setup(): the player notes how the focus got there. */
+function focusedBy<T extends HTMLElement>(how: "mouse" | "keyboard", element: T): T {
+  document.body.append(element);
+  if (how === "keyboard") press("Tab");
+  else element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  return element;
+}
+function range(): HTMLInputElement {
+  const input = document.createElement("input");
+  input.type = "range";
+  return input;
+}
 /** Both listeners live on window; a key pressed on an element bubbles up to them. */
 function pressOn(target: EventTarget, code: string): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true });
@@ -192,10 +204,9 @@ describe("F, M, Escape", () => {
 });
 
 describe("focus and open menus", () => {
-  it("space on a focused button belongs to the button, not the player", () => {
+  it("space on a button reached with the keyboard belongs to the button, not the player", () => {
     const { actions } = setup();
-    const button = document.createElement("button");
-    document.body.append(button);
+    const button = focusedBy("keyboard", document.createElement("button"));
     try {
       pressOn(button, "Space");
       expect(actions.togglePlay).not.toHaveBeenCalled();
@@ -203,6 +214,64 @@ describe("focus and open menus", () => {
     } finally {
       button.remove();
     }
+  });
+
+  it("space after a mouse click on a button is still the player's", () => {
+    const { actions } = setup();
+    const button = focusedBy("mouse", document.createElement("button"));
+    pressOn(button, "Space");
+    button.remove();
+    expect(actions.togglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it("every key still works after the volume was dragged with the mouse", () => {
+    const { actions } = setup();
+    const slider = focusedBy("mouse", range());
+    for (const code of ["Space", "KeyF", "KeyM", "ArrowLeft"]) pressOn(slider, code);
+    slider.remove();
+    expect(actions.togglePlay).toHaveBeenCalledTimes(1);
+    expect(actions.toggleFullscreenNow).toHaveBeenCalledTimes(1);
+    expect(actions.toggleMute).toHaveBeenCalledTimes(1);
+    expect(actions.flashSeek).toHaveBeenCalledTimes(1);
+  });
+
+  it("a slider reached with the keyboard keeps its arrows, and only them", () => {
+    const { actions } = setup();
+    const slider = focusedBy("keyboard", range());
+    pressOn(slider, "ArrowLeft");
+    pressOn(slider, "KeyM");
+    slider.remove();
+    expect(actions.flashSeek).not.toHaveBeenCalled();
+    expect(actions.toggleMute).toHaveBeenCalledTimes(1);
+  });
+
+  it("Alt+arrows are the app's back and forward, not a seek", () => {
+    const { actions } = setup();
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowLeft", altKey: true }));
+    expect(actions.flashSeek).not.toHaveBeenCalled();
+  });
+
+  it("the release ends a hold even when a menu opened during it", () => {
+    let menusOpen = false;
+    const setFastForwardActive = vi.fn();
+    const togglePlay = vi.fn();
+    const video = { playbackRate: 1 } as HTMLVideoElement;
+    const videoRef = { current: video };
+    const selectedSubtitleIdRef = { current: null };
+    const other = vi.fn();
+    const hook = renderHook(() => useKeyboardShortcuts({
+      videoRef, selectedSubtitleIdRef, playbackSpeed: 1, togglePlay, setFastForwardActive, menusOpen,
+      toggleMute: other, toggleFullscreenNow: other, onBack: other, wake: other, flashSeek: other, changeSubtitleDelay: other, closeMenus: other,
+    }));
+    press("Space");
+    vi.advanceTimersByTime(HOLD_TO_FAST_FORWARD_MS + 1);
+    expect(video.playbackRate).toBe(FAST_FORWARD_SPEED);
+    menusOpen = true;
+    hook.rerender();
+    release("Space");
+    expect(video.playbackRate).toBe(1);
+    expect(setFastForwardActive).toHaveBeenLastCalledWith(false);
+    expect(togglePlay).not.toHaveBeenCalled();
   });
 
   it("keeps the player's keys while a menu is open", () => {

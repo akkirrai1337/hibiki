@@ -328,7 +328,8 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
   const { t } = useTranslation();
   // The badge row under the poster: how far the viewer got, with the score as its own badge (the
   // same shape the source cards use) rather than folded into the text.
-  const meta = progressText(entry, t);
+  // The phone draws no badges, so there the score stays in the text.
+  const meta = isMobile ? [progressText(entry, t), entry.score != null && `★ ${entry.score}`].filter(Boolean).join(" · ") : progressText(entry, t);
   // A column from the top: a plain button centres its content, and a card beside one with a longer name
   // stood lower than it.
   return (
@@ -340,6 +341,7 @@ function EntryCard({ entry, onOpen }: { entry: TrackerListEntry; onOpen: () => v
         year={entry.year}
         rating={entry.score}
         meta={meta}
+        progress={entry.episodes ? (entry.progress / entry.episodes) * 100 : undefined}
       />
     </button>
   );

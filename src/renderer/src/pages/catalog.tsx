@@ -146,25 +146,25 @@ export function CatalogBrowsePage() {
   </CatalogFilters>;
 
   return (
-    <div ref={page} className="relative min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
+    <div ref={page} className="relative min-h-full overflow-x-clip mobile:overflow-x-visible bg-app-bg px-(--page-pad-x) py-8 pb-16 mobile:px-4 mobile:pb-6 mobile:pt-3">
       <PullToRefresh onRefresh={() => (source ? refetchFromFirstPage(queryClient, browseKey) : sources.refetch())} />
       <PageWidth>
-        {sources.isLoading && <PosterGridSkeleton count={15} />}
+        {sources.isLoading && <PosterGridSkeleton detailed count={15} />}
         {sources.isError && <ErrorBanner message={(sources.error as Error).message} />}
         {sources.data?.length === 0 && <EmptySources />}
         {source && (
           <>
             <h1 className="sr-only">{t("nav.catalog")}</h1>
-            <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-8 mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
+            <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-[100vw] mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
 
             {isLoading ? (
-              <PosterGridSkeleton count={15} />
+              <PosterGridSkeleton detailed count={15} />
             ) : items.length === 0 ? (
               <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
             ) : (
               <>
                 <VirtualPosterGrid items={items} layout="catalog">
-                  {item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />}
+                  {item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} detailed />}
                 </VirtualPosterGrid>
                 {hasNextPage && (
                   <div ref={loadMoreRef} className="mt-8 flex justify-center">
