@@ -827,7 +827,7 @@
       "dubSearch": "Cari di daftar dub yang panjang",
       "dubSearchHint": "Filter muncul saat judul punya lebih dari delapan dub atau grup subtitle.",
       "posterColumns": "Ukuran poster",
-      "posterColumnsHint": "Kartu per baris di Beranda, Katalog, Perpustakaan, dan Pelacak"
+      "posterColumnsHint": "Semakin besar angkanya, semakin besar posternya - di Beranda, Katalog, Perpustakaan, dan Pelacak"
     },
     "subtitle": "Atur tampilan dan pemutaran hibiki",
     "navBar": {

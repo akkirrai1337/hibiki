@@ -7,7 +7,7 @@ import { AnimatePresence } from "motion/react";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink, ListChecks, Loader2, LogIn, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import type { SourceInfo, TrackerId, TrackerListEntry, TrackerStatus } from "@shared/types";
-import { useUiStore } from "@/stores/uiStore";
+import { posterColumnsForSize, useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
@@ -166,7 +166,7 @@ function SignInAgainBanner({ tracker }: { tracker: TrackerId }) {
 }
 
 function GridSkeleton() {
-  const columns = useUiStore((s) => s.posterColumns);
+  const columns = posterColumnsForSize(useUiStore((s) => s.posterSize));
   return (
     <div
       className="grid gap-x-4 gap-y-6 mobile:grid-cols-3 mobile:gap-x-3 mobile:gap-y-5"

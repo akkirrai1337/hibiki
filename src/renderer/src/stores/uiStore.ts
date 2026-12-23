@@ -4,14 +4,20 @@ import { normalizeZoom } from "@/lib/zoom";
 import { clearSectionTitle } from "@/lib/sectionTitleMemory";
 import type { TrackerId } from "@shared/types";
 
-// Poster grids (Home, Catalog, Library, Trackers): how many cards one row holds on desktop. Six is
-// the size the tracker list had on its own, now the shared default everywhere.
-export const POSTER_COLUMNS_MIN = 4;
-export const POSTER_COLUMNS_MAX = 8;
-export const POSTER_COLUMNS_DEFAULT = 6;
-export function clampPosterColumns(columns: number): number {
-  if (!Number.isFinite(columns)) return POSTER_COLUMNS_DEFAULT;
-  return Math.round(Math.min(POSTER_COLUMNS_MAX, Math.max(POSTER_COLUMNS_MIN, columns)));
+// Poster grids (Home, Catalog, Library, Trackers): the row holds 4-8 cards on desktop. The
+// setting counts the other way - it is a "poster size" level, so dragging it right must make the
+// cards bigger, not smaller - hence the mirror mapping below. Six columns (the tracker list's own
+// old size) is the default.
+export const POSTER_SIZE_MIN = 4;
+export const POSTER_SIZE_MAX = 8;
+export const POSTER_SIZE_DEFAULT = 6;
+export function clampPosterSize(size: number): number {
+  if (!Number.isFinite(size)) return POSTER_SIZE_DEFAULT;
+  return Math.round(Math.min(POSTER_SIZE_MAX, Math.max(POSTER_SIZE_MIN, size)));
+}
+/** The columns a poster-size level gives: 4 -> 8 columns ... 8 -> 4 columns. */
+export function posterColumnsForSize(size: number): number {
+  return POSTER_SIZE_MIN + POSTER_SIZE_MAX - clampPosterSize(size);
 }
 
 interface UiState {
@@ -85,9 +91,9 @@ interface UiState {
   centeredLayout: boolean;
   trackerSearchSort: boolean;
   dubListSearch: boolean;
-  // Cards per row in the poster grids (see POSTER_COLUMNS_MIN above).
-  posterColumns: number;
-  setPosterColumns: (columns: number) => void;
+  // Poster size level in the poster grids (see POSTER_SIZE_MIN above).
+  posterSize: number;
+  setPosterSize: (size: number) => void;
   setShowScrollbars: (enabled: boolean) => void;
   setDesktopShortcuts: (enabled: boolean) => void;
   setCenteredLayout: (enabled: boolean) => void;
@@ -159,7 +165,7 @@ export const useUiStore = create<UiState>()(
       centeredLayout: true,
       trackerSearchSort: true,
       dubListSearch: true,
-      posterColumns: POSTER_COLUMNS_DEFAULT,
+      posterSize: POSTER_SIZE_DEFAULT,
       autoUpdate: false,
       homeSortBySource: {},
       homePersonalized: true,
@@ -199,7 +205,7 @@ export const useUiStore = create<UiState>()(
       setCenteredLayout: (centeredLayout) => set({ centeredLayout }),
       setTrackerSearchSort: (trackerSearchSort) => set({ trackerSearchSort }),
       setDubListSearch: (dubListSearch) => set({ dubListSearch }),
-      setPosterColumns: (posterColumns) => set({ posterColumns: clampPosterColumns(posterColumns) }),
+      setPosterSize: (posterSize) => set({ posterSize: clampPosterSize(posterSize) }),
       setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
       setHomeSort: (sourceId, sortId) =>
         set((state) => {

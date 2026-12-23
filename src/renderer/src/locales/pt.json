@@ -853,7 +853,7 @@
       "dubSearch": "Buscar em listas longas de dublagens",
       "dubSearchHint": "Um filtro aparece quando um título tem mais de oito dublagens ou grupos de legendas.",
       "posterColumns": "Tamanho dos pôsteres",
-      "posterColumnsHint": "Cards por linha em Início, Catálogo, Biblioteca e Rastreadores"
+      "posterColumnsHint": "Quanto maior o número, maiores os pôsteres - em Início, Catálogo, Biblioteca e Rastreadores"
     },
     "subtitle": "Ajuste a aparência e a reprodução do hibiki",
     "navBar": {

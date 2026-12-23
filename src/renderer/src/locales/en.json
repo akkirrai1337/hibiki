@@ -840,7 +840,7 @@
       "dubSearch": "Search in long dub lists",
       "dubSearchHint": "A filter appears when a title has more than eight dubs or subtitle groups.",
       "posterColumns": "Poster size",
-      "posterColumnsHint": "Cards per row on Home, Catalog, Library and Trackers"
+      "posterColumnsHint": "Bigger number, bigger posters - on Home, Catalog, Library and Trackers"
     },
     "subtitle": "Fine-tune how hibiki looks and plays",
     "navBar": {

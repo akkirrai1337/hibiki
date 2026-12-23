@@ -853,7 +853,7 @@
       "dubSearch": "Rechercher dans les longues listes de doublages",
       "dubSearchHint": "Un filtre apparaît quand un titre a plus de huit doublages ou groupes de sous-titres.",
       "posterColumns": "Taille des affiches",
-      "posterColumnsHint": "Cartes par ligne sur l'accueil, le catalogue, la bibliothèque et le suivi"
+      "posterColumnsHint": "Plus le nombre est grand, plus les affiches le sont - sur l'accueil, le catalogue, la bibliothèque et le suivi"
     },
     "subtitle": "Réglez l’apparence et la lecture de hibiki",
     "navBar": {

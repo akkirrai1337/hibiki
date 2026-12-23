@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AppWindow, Columns3, Keyboard, LayoutGrid, Mic, MoveVertical, Search } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
-import { SettingsGroup, SettingsRow, SettingsSection, SettingsToggleRow, PosterColumnsControl } from "./primitives";
+import { SettingsGroup, SettingsRow, SettingsSection, SettingsToggleRow, PosterSizeControl } from "./primitives";
 
 /**
  * The desktop quality-of-life switches (Settings > Desktop). Each one gates a behavior that is on
@@ -22,8 +22,8 @@ export function DesktopSection() {
   const setTrackerSearchSort = useUiStore((s) => s.setTrackerSearchSort);
   const dubListSearch = useUiStore((s) => s.dubListSearch);
   const setDubListSearch = useUiStore((s) => s.setDubListSearch);
-  const posterColumns = useUiStore((s) => s.posterColumns);
-  const setPosterColumns = useUiStore((s) => s.setPosterColumns);
+  const posterSize = useUiStore((s) => s.posterSize);
+  const setPosterSize = useUiStore((s) => s.setPosterSize);
   // Main-process value (it must be known before the window exists): read once, then written back.
   const [rememberWindow, setRememberWindow] = useState<boolean | null>(null);
   useEffect(() => {
@@ -82,11 +82,11 @@ export function DesktopSection() {
         />
       </SettingsGroup>
       <SettingsRow icon={<LayoutGrid className="h-[18px] w-[18px]" strokeWidth={2} />}>
-        <PosterColumnsControl
+        <PosterSizeControl
           label={t("settings.desktop.posterColumns")}
           hint={t("settings.desktop.posterColumnsHint")}
-          value={posterColumns}
-          onChange={setPosterColumns}
+          value={posterSize}
+          onChange={setPosterSize}
         />
       </SettingsRow>
     </SettingsSection>

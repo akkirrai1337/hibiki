@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Radio, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isMobile } from "@/lib/mobile";
-import { useUiStore } from "@/stores/uiStore";
+import { posterColumnsForSize, useUiStore } from "@/stores/uiStore";
 import { prettifyTypeLabel } from "@/lib/searchFilters";
 import type { AnimeTitle } from "@shared/types";
 
@@ -29,7 +29,7 @@ function formatRating(value: number): string {
  * the same one the virtual grids use.
  */
 export function PosterGrid({ children, detailed }: { children: React.ReactNode; detailed?: boolean }) {
-  const columns = useUiStore((s) => s.posterColumns);
+  const columns = posterColumnsForSize(useUiStore((s) => s.posterSize));
   return <div
     className={cn("grid gap-x-4 gap-y-6 mobile:gap-x-3", detailed ? "mobile:grid-cols-2 mobile:gap-y-6" : "mobile:grid-cols-3 mobile:gap-y-5")}
     style={isMobile ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
