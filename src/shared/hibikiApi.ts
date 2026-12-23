@@ -267,7 +267,7 @@ export interface HibikiApi {
     /** Opens connections (DNS, TCP, TLS - no content) to these origins ahead of playback, kept in
      * the network client's pool for its idle lifetime. Fire and forget. */
     preconnect(origins: string[]): void;
-    /** The phone's native player (mpv). Absent on desktop, where the page plays everything itself. */
+    /** The native player (mpv), on the phone and on Windows. Absent elsewhere, where the page plays everything itself. */
     native?: NativePlayer;
   };
   discord: {

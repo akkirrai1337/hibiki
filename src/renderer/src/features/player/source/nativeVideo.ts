@@ -1,9 +1,11 @@
-// The page's <video> element while the phone's native player (mpv) plays in its place. The element
-// stays where it is, empty, and for that time answers for mpv: its time, state and controls are taken
+// The page's <video> element while the native player (mpv) plays in its place. On the phone the element
+// stays where it is, empty, with the picture behind the page; on Windows it shows mpv's pictures (as a live
+// stream: `attach`), and knows nothing else of them. For that time it answers for mpv: its time, state and controls are taken
 // over and its events come from there. So everything built on the element - the controls, progress,
 // skipping, subtitles' <track>s, picture in picture - works on either player without knowing which.
 import type { NativePlayer, NativePlayerEvent } from "@shared/nativePlayer";
 import { viewTransform, type ZoomView } from "@/lib/pinchZoom";
+import { holdSystemControls } from "./systemControls";
 import type { Bars } from "@/lib/letterbox";
 import { barsFromLuma } from "@/lib/letterbox";
 
@@ -25,6 +27,8 @@ export interface NativeStart {
 }
 
 export interface NativeVideo {
+  /** The element shows mpv's picture itself; else that is behind the page. */
+  onPage: boolean;
   handle(event: NativePlayerEvent): void;
   /** The picture's place on screen (lib/pinchZoom); `box` is the player's. */
   setView(view: ZoomView, crop: number, box: { width: number; height: number }): void;
@@ -37,6 +41,12 @@ export interface NativeVideo {
   started(): boolean;
   release(): void;
 }
+
+const ELEMENT_EVENTS = [
+  "loadstart", "progress", "suspend", "abort", "error", "emptied", "stalled", "loadedmetadata", "loadeddata", "canplay", "canplaythrough",
+  "playing", "waiting", "seeking", "seeked", "ended", "durationchange", "timeupdate", "play", "pause", "ratechange", "resize", "volumechange",
+];
+const waitingToDetach = new WeakMap<HTMLVideoElement, () => void>();
 
 const active = new WeakMap<HTMLVideoElement, NativeVideo>();
 
@@ -78,7 +88,29 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
   let view: Parameters<NativePlayer["setView"]>[0] | null = null;
   let seekTimer: number | undefined;
 
-  const emit = (name: string) => { if (!released) video.dispatchEvent(new Event(name)); };
+  // What the element itself has to say is of the live stream of pictures, not of the episode. Caught on the
+  // window, before any listener of the element's hears it; what is told here is not "trusted".
+  const attach = player.attach?.bind(player);
+  const hush = (event: Event) => {
+    if (event.target !== video || !event.isTrusted) return;
+    event.stopImmediatePropagation();
+    // Stopped by something other than the player's own controls (the system's picture in picture window).
+    if (event.type === "pause" && !released) attach?.(video);
+  };
+  let detach: (() => void) | undefined;
+  let controls: ReturnType<typeof holdSystemControls> | undefined;
+  if (attach) {
+    for (const name of ELEMENT_EVENTS) window.addEventListener(name, hush, true);
+    controls = holdSystemControls();
+    waitingToDetach.delete(video);
+    detach = attach(video);
+  }
+
+  const emit = (name: string) => {
+    if (released) return;
+    controls?.update({ paused, position: now(), duration, speed });
+    video.dispatchEvent(new Event(name));
+  };
   const running = () => !paused && !waiting && !seeking && !ended && shown;
   const now = () => {
     if (!running()) return position;
@@ -161,7 +193,7 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
   Object.defineProperties(video, overrides);
 
   const seenThrough: Element[] = [];
-  for (let element: Element | null = video; element; element = element.parentElement) {
+  for (let element: Element | null = attach ? null : video; element; element = element.parentElement) {
     element.setAttribute(SEE_THROUGH, "");
     seenThrough.push(element);
   }
@@ -172,6 +204,7 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
 
   const sendBuffer = () => void player.setBuffer(buffer);
   const handle: NativeVideo = {
+    onPage: !!attach,
     handle(event) {
       if (released) return;
       switch (event.type) {
@@ -298,11 +331,19 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
       if (released) return;
       emit("emptied");
       released = true;
+      controls?.release();
       window.clearTimeout(seekTimer);
       window.clearInterval(statisticsTimer);
       for (const name of Object.keys(overrides)) delete (video as unknown as Record<string, unknown>)[name];
       for (const element of seenThrough) element.removeAttribute(SEE_THROUGH);
       if (active.get(video) === handle) active.delete(video);
+      for (const name of ELEMENT_EVENTS) window.removeEventListener(name, hush, true);
+      // Another stream of mpv's takes the element over at once, and the last picture stays till its first.
+      if (detach) {
+        const off = detach;
+        waitingToDetach.set(video, off);
+        queueMicrotask(() => { if (waitingToDetach.get(video) === off) { waitingToDetach.delete(video); off(); } });
+      }
     },
   };
   active.set(video, handle);
@@ -321,6 +362,8 @@ export function wholeBars(seen: Bars, [left, top, width, height]: number[]): Bar
 /** Shows `view` on whichever player has the picture. */
 export function showView(video: HTMLVideoElement, view: ZoomView, crop: number, box: { width: number; height: number }): void {
   const native = nativeVideoOf(video);
-  video.style.transform = native ? "" : viewTransform(view, crop);
-  native?.setView(view, crop, box);
+  // Where the element shows the picture itself, it is moved as any other.
+  const behind = native && !native.onPage;
+  video.style.transform = behind ? "" : viewTransform(view, crop);
+  if (behind) native.setView(view, crop, box);
 }

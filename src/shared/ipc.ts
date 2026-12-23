@@ -121,6 +121,10 @@ export const IPC = {
   playerUnregisterHeaders: "player:unregisterHeaders",
   playerResolveStreamUrl: "player:resolveStreamUrl",
   playerCaptureFrame: "player:captureFrame",
+  /** mpv in its own process (main/mpv): a call by name, its events, and the way its pictures come. */
+  playerNative: "player:native",
+  playerNativeEvent: "player:nativeEvent",
+  playerNativeFrames: "player:nativeFrames",
 
   discordSetEnabled: "discord:setEnabled",
   discordUpdatePresence: "discord:updatePresence",

@@ -47,6 +47,7 @@ describe("playsNatively", () => {
     expect(playsNatively(link, "off")).toBe(true);
     expect(playsNatively({ ...link, type: "DIRECT_MP4", url: "//cdn.test/a.mp4" }, "off")).toBe(true);
     expect(playsNatively({ ...link, type: "DIRECT_DASH" }, "off")).toBe(false);
+    expect(playsNatively({ ...link, type: "DIRECT_MP4", url: "hibiki-download://local/a.mp4" }, "off")).toBe(true);
     hoisted.hibiki.player.native = undefined;
     expect(playsNatively(link, "off")).toBe(false);
   });

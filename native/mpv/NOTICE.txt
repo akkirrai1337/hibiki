@@ -1,0 +1,4 @@
+libmpv-2.dll is mpv (https://mpv.io) with FFmpeg and the libraries they use, built from commit
+af4a2cd749 of https://github.com/mpv-player/mpv by https://github.com/zhongfly/mpv-winbuild
+(release 2026-12-23-af4a2cd749), where the build scripts are. It is licensed under the GNU General
+Public License, version 3 or later; hibiki itself is GPL-3.0, https://github.com/akkirrai1337/hibiki.

@@ -37,6 +37,7 @@ import { logger } from "../core/logger";
 import { initLogger } from "./logFile";
 import { isHardwareAccelerationEnabled } from "./hardwareAcceleration";
 import { getPlatform, installPlatform } from "../core/platform";
+import { isMpvAvailable, registerMpvPlayer } from "./mpv/player";
 import { createElectronPlatform } from "../platform/electron";
 import { APK_IMAGE_SCHEME, getApkHost } from "../platform/electron/apkHost";
 import { cleanUpdateLeftovers } from "../core/updates";
@@ -182,6 +183,7 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: isMpvAvailable() ? ["--hibiki-mpv"] : [],
       ...(snapshotPlan ? { backgroundThrottling: false } : {}),
       ...(snapshotPlan?.offscreen ? { offscreen: true } : {}),
     },
@@ -396,6 +398,7 @@ app.whenReady().then(async () => {
   installPlayerHeaderInjector();
   installImageStats();
   registerPlayerHandlers(() => mainWindow);
+  registerMpvPlayer(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null));
   registerDiscordHandlers();
   registerWindowHandlers(() => mainWindow);
   registerNetworkHandlers();

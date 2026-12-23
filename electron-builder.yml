@@ -23,6 +23,11 @@ protocols:
     - hibiki
 win:
   target: nsis
+  # mpv and the module that shows its pictures (native/mpv/prepare.mjs). Absent in a build made without
+  # them, which plays everything in the page's own player.
+  extraResources:
+    - from: native/mpv/bin
+      to: mpv
   icon: electron-builder-resources/hibiki.ico
 nsis:
   # Overrides the default "${productName} Setup ${version}.exe". Two reasons: a space-separated
