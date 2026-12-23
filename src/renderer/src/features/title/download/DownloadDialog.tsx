@@ -70,6 +70,7 @@ export function DownloadDialog({
   // "Downloads only on Wi-Fi" (Settings > Network): on mobile data they wait for it, unless started
   // right away with the button beside.
   const onMobileData = useNetworkPrefsStore((s) => s.wifiOnlyDownloads) && isCellular();
+  const askNetwork = onMobileData && probe !== null;
 
   const onConfirm = (event: React.MouseEvent<HTMLButtonElement>, anyNetwork = false) => {
     startDownloads({ sourceId, animeId, groupId, animeTitle, posterUrl, episodes: targets, variant: selected, from: event.currentTarget.getBoundingClientRect(), anyNetwork, t });
@@ -151,26 +152,28 @@ export function DownloadDialog({
         )}
       </div>}
 
-      {onMobileData && probe && (
+      {askNetwork && (
         <p className="mt-5 rounded-xl bg-white/5 px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t("detail.downloadDialog.mobileData")}</p>
       )}
 
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button onClick={onClose} className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white">{t("common.cancel")}</button>
-        {probe && onMobileData && <button
+        {/* On mobile data the choice is between the two downloads, sharing the row's width (one under the
+            other where a language's words do not fit); the window's own cross is the way out. */}
+        {!askNetwork && <button onClick={onClose} className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white">{t("common.cancel")}</button>}
+        {askNetwork && <button
           onClick={(event) => onConfirm(event, true)}
           disabled={!linksQuery.isSuccess || unsupported}
-          className="h-11 rounded-full border border-white/15 bg-white/[.07] px-5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white disabled:opacity-40"
+          className="h-11 grow whitespace-nowrap rounded-full border border-white/15 bg-white/[.07] px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/[.14] hover:text-white disabled:opacity-40"
         >
           {t("detail.downloadDialog.downloadNow")}
         </button>}
         {probe && <button
           onClick={(event) => onConfirm(event)}
           disabled={!linksQuery.isSuccess || unsupported}
-          className="flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
+          className={cn("flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white text-sm font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-40", askNetwork ? "grow px-4" : "px-6")}
         >
-          <Download className="h-4 w-4" strokeWidth={2.25} />
-          {onMobileData ? t("detail.downloadDialog.waitForWifi") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
+          {!askNetwork && <Download className="h-4 w-4" strokeWidth={2.25} />}
+          {askNetwork ? t("detail.downloadDialog.waitForWifi") : episode ? t("detail.episodeMenu.download") : t("detail.downloadDialog.downloadCount", { count: targets.length })}
         </button>}
       </div>
     </Modal>
