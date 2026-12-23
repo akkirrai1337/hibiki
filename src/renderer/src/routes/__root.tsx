@@ -33,6 +33,7 @@ import { hibiki } from "@/lib/hibiki";
 import { invalidateDownloads } from "@/lib/downloadQueries";
 import { installGlobalErrorLogging } from "@/lib/log";
 import { useAppZoom } from "@/lib/useAppZoom";
+import { useDesktopShortcuts } from "@/lib/useDesktopShortcuts";
 import { cn } from "@/lib/cn";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { SignInPromptProvider } from "@/components/SignInPrompt";
@@ -213,6 +214,14 @@ function RootLayoutContent() {
 
   // Ctrl/Cmd +/-/0, and re-applying the saved factor on launch.
   useAppZoom();
+  // Ctrl/Cmd+1..6, Ctrl+, and Ctrl+B, Alt+Left/Right - the desktop shell's shortcuts.
+  useDesktopShortcuts();
+  const sidebarHidden = useUiStore((s) => s.sidebarHidden);
+  // The rail normally publishes its own width (Sidebar.tsx); hidden, there is no rail left to do
+  // it, so the pages that stop short of it (the title page's backdrop) get told it is gone.
+  useEffect(() => {
+    if (sidebarHidden) document.documentElement.style.setProperty("--sidebar-width", "0px");
+  }, [sidebarHidden]);
 
   // No pick yet: the CSS pink on desktop, white on the phone (black in its light theme).
   useEffect(() => {
@@ -404,7 +413,7 @@ function RootLayoutContent() {
     <SearchSpotlight />
     {!isMobile && <SettingsModal />}
     <div className="flex min-h-0 flex-1">
-      {!isMobile && <Sidebar />}
+      {!isMobile && !sidebarHidden && <Sidebar />}
       <main className="app-main-area relative flex min-h-0 min-w-0 flex-1 flex-col" data-home-behind-title={keepHomeLayer ? "" : undefined}>
         {/* The router destroys a route's whole component tree on navigating away, which was silently
             resetting anything living in its component state one piece at a time (a carousel's slide,

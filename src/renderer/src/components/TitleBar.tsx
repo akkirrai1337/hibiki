@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, RotateCw, Minus, Square, Copy, X, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCw, Minus, Square, Copy, X, Search, PanelLeft } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { useUiStore } from "@/stores/uiStore";
 import { useSpotlightStore } from "@/stores/spotlightStore";
@@ -103,6 +103,7 @@ export function TitleBar() {
     <div className={cn("app-drag relative flex h-10 shrink-0 items-center bg-app-surface", mac && !fullScreen ? MAC_LIGHTS_INSET : "pl-3")} onMouseDown={onBarMouseDown} onDoubleClick={onBarDoubleClick}>
       <div className="flex shrink-0 items-center gap-1">
         <img src={appIcon} alt="" className="mr-1.5 h-6 w-6 rounded-[7px]" />
+        <SidebarToggle />
         <button
           onClick={() => router.history.back()}
           disabled={!canGoBack}
@@ -144,6 +145,26 @@ export function TitleBar() {
         <WindowControls />
       </div>
     </div>
+  );
+}
+
+/**
+ * Shows/hides the icon rail (same action as Ctrl+B). Kept in the title bar so the rail can still be
+ * brought back with the mouse after it is hidden - the shortcut alone would be the only way out.
+ */
+function SidebarToggle() {
+  const hidden = useUiStore((s) => s.sidebarHidden);
+  const toggle = useUiStore((s) => s.toggleSidebar);
+  return (
+    <button
+      onClick={toggle}
+      aria-label="Toggle sidebar"
+      aria-pressed={!hidden}
+      title="Toggle sidebar (Ctrl+B)"
+      className={cn("app-no-drag flex h-6 w-6 items-center justify-center rounded-full transition-colors", hidden ? "text-muted/50 hover:bg-text/10 hover:text-text" : "text-muted hover:bg-text/10 hover:text-text")}
+    >
+      <PanelLeft className="h-4 w-4" strokeWidth={2.25} />
+    </button>
   );
 }
 

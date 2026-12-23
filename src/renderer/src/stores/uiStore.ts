@@ -8,6 +8,9 @@ interface UiState {
   theme: "light" | "dark";
   activeSourceId: string | null;
   sidebarWidth: number;
+  // Desktop: the icon rail hidden entirely (Ctrl+B, or the title bar's own toggle), to give the
+  // page the full window width. Persisted like the rest of this store.
+  sidebarHidden: boolean;
   // Sidebar entries the user hid from its context menu, by route. Settings can never be in here: it is
   // the way back to everything else.
   hiddenNav: string[];
@@ -80,6 +83,7 @@ interface UiState {
   setTheme: (theme: "light" | "dark") => void;
   setActiveSourceId: (id: string | null) => void;
   setSidebarWidth: (width: number) => void;
+  toggleSidebar: () => void;
   setNavHidden: (to: string, hidden: boolean) => void;
   setMobileTabs: (tabs: string[] | null) => void;
   setMobileTabIconsOnly: (iconsOnly: boolean) => void;
@@ -105,6 +109,7 @@ export const useUiStore = create<UiState>()(
       theme: "dark",
       activeSourceId: null,
       sidebarWidth: 236,
+      sidebarHidden: false,
       hiddenNav: [],
       mobileTabs: null,
       trackersTab: null,
@@ -141,6 +146,7 @@ export const useUiStore = create<UiState>()(
           return { activeSourceId };
         }),
       setSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
+      toggleSidebar: () => set((state) => ({ sidebarHidden: !state.sidebarHidden })),
       setMobileTabs: (mobileTabs) => set({ mobileTabs }),
       setTrackersTab: (trackersTab) => set({ trackersTab }),
       setMobileTabIconsOnly: (mobileTabIconsOnly) => set({ mobileTabIconsOnly }),
