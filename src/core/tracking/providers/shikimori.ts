@@ -5,6 +5,17 @@
 // The site requires a User-Agent naming the application and allows 5 requests a second / 90 a
 // minute, so every request goes through one queue spaced for the minute limit. Access tokens live a
 // day; the refresh token renews them.
+//
+// Hot-fix (Shikimori sign-in):
+// 1) shikimori.one now 301/308-redirects to shikimori.io. Node/undici fetch follows redirects but
+//    STRIPS the Authorization header on cross-origin redirects, so API calls sent to shikimori.one
+//    arrived at shikimori.io without Bearer token. Token exchange still looked successful (POST body
+//    is preserved on 308), but whoami/currentUser saw an unauthenticated request and returned
+//    200 + JSON null, which the UI surfaced as "no data in the answer"/"token not accepted".
+//    Fix: use the canonical https://shikimori.io base to avoid redirects.
+// 2) /api/v1/users/whoami and /api/v1/animes no longer exist (404). Use /api/users/whoami and
+//    /api/animes. Profile is fetched via GraphQL currentUser first, with REST whoami as fallback,
+//    and 200+null is treated as an auth rejection (not malformed data).
 import type { TrackerEntryChange, TrackerMediaDetails, TrackerStatus } from "@shared/types";
 import { logger } from "../../logger";
 import { createJsonClient, type JsonResponse } from "../http";
@@ -13,14 +24,16 @@ import { TrackerAuthError, TrackerNotFoundError, clampScore, parseCodeRedirect, 
 declare const __SHIKIMORI_CLIENT_ID__: string | undefined;
 declare const __SHIKIMORI_CLIENT_SECRET__: string | undefined;
 
-const BASE = "https://shikimori.one";
+// Canonical host (see hot-fix note above): avoids shikimori.one -> shikimori.io redirect.
+const BASE = "https://shikimori.io";
 export const SHIKIMORI_REDIRECT = "hibiki://shikimori-auth";
 /** The GraphQL API's page size. */
 const BATCH = 50;
 /** The v2 rates index's largest page. */
 const RATES_PAGE = 1000;
 
-const request = createJsonClient({ name: "Shikimori", minGapMs: 700, userAgent: "hibiki" });
+// Shikimori requires a User-Agent naming the OAuth2 application.
+const request = createJsonClient({ name: "Shikimori", minGapMs: 700, userAgent: "Hibiki" });
 
 function clientId(): string {
   return typeof __SHIKIMORI_CLIENT_ID__ === "string" ? __SHIKIMORI_CLIENT_ID__.trim() : "";
@@ -191,7 +204,7 @@ export async function shikimoriNamesByMalIds(malIds: number[]): Promise<Map<numb
   const names = new Map<number, string[]>();
   for (const batch of chunks(malIds, BATCH)) {
     try {
-      const response = await request<ShikimoriAnime[]>({ url: `${BASE}/api/v1/animes?ids=${batch.join(",")}&limit=${BATCH}` });
+      const response = await request<ShikimoriAnime[]>({ url: `${BASE}/api/animes?ids=${batch.join(",")}&limit=${BATCH}` });
       if (response.status < 200 || response.status >= 300 || !Array.isArray(response.data)) {
         logger.warn("tracking", `Shikimori names for an import: HTTP ${response.status}`);
         break;
@@ -211,7 +224,7 @@ async function animesByIds(token: string, ids: number[]): Promise<Map<number, Sh
   const animes = new Map<number, ShikimoriAnime>();
   for (const batch of chunks(ids, BATCH)) {
     const page = ensureOk(await request<ShikimoriAnime[]>({
-      url: `${BASE}/api/v1/animes?ids=${batch.join(",")}&limit=${BATCH}`,
+      url: `${BASE}/api/animes?ids=${batch.join(",")}&limit=${BATCH}`,
       headers: bearer(token),
     }), "titles");
     for (const anime of page) animes.set(anime.id, anime);
@@ -253,10 +266,30 @@ export const shikimoriProvider: TrackerProvider = {
   refreshTokens: (refreshToken) => tokenCall({ grant_type: "refresh_token", refresh_token: refreshToken }, "refresh token"),
 
   async viewer(token) {
-    const user = ensureOk(await request<{ id: number; nickname: string; avatar?: string | null; image?: { x160?: string | null } | null }>({
-      url: `${BASE}/api/v1/users/whoami`,
+    // Prefer GraphQL: the REST whoami endpoint has changed paths over time and returns 200 + JSON
+    // null (not 401) when the token is not accepted, which would be misread as "no data".
+    const gql = await request<{ data?: { currentUser?: { id: string | number; nickname: string; avatarUrl?: string | null } | null } | null; errors?: unknown[] }>({
+      url: `${BASE}/api/graphql`,
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "{ currentUser { id nickname avatarUrl } }" }),
+    });
+    if (gql.status === 401) throw new TrackerAuthError("Shikimori refused the token (profile)");
+    const current = gql.data?.data?.currentUser;
+    if (gql.status >= 200 && gql.status < 300 && current?.id) {
+      return { id: Number(current.id), name: current.nickname, avatarUrl: absolute(current.avatarUrl) };
+    }
+
+    // Fallback to REST whoami for older API behavior.
+    const response = await request<{ id: number; nickname: string; avatar?: string | null; image?: { x160?: string | null } | null }>({
+      url: `${BASE}/api/users/whoami`,
       headers: bearer(token),
-    }), "profile");
+    });
+    if (response.status === 401) throw new TrackerAuthError("Shikimori refused the token (profile)");
+    if (response.status >= 200 && response.status < 300 && response.data == null) {
+      throw new TrackerAuthError("Shikimori did not accept the token (profile)");
+    }
+    const user = ensureOk(response, "profile");
     return { id: user.id, name: user.nickname, avatarUrl: absolute(user.image?.x160 ?? user.avatar) };
   },
 

@@ -29,8 +29,8 @@ describe("tracker covers", () => {
   it("uses absolute Shikimori previews and reserves original images for the card", async () => {
     const title = { ...anime, image: { preview: "/preview.jpg", original: "/original.jpg" } };
     respond([rate], [title], facts, [title], facts);
-    expect((await shiki.library("token", 7))[0].media.coverUrl).toBe("https://shikimori.one/preview.jpg");
-    expect((await shiki.media("token", 1, "card")).coverUrl).toBe("https://shikimori.one/original.jpg");
+    expect((await shiki.library("token", 7))[0].media.coverUrl).toBe("https://shikimori.io/preview.jpg");
+    expect((await shiki.media("token", 1, "card")).coverUrl).toBe("https://shikimori.io/original.jpg");
   });
 
   it("never pulls the full-size cover into the grid when a thumbnail is missing", async () => {
