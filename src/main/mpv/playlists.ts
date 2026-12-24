@@ -78,6 +78,22 @@ function variant(info: string, uri: string): Variant {
   };
 }
 
+function pickVariant(variants: Variant[], maxHeight: number): Variant | undefined {
+  const withPicture = variants.filter((item) => !item.soundOnly);
+  const pictures = (withPicture.length ? withPicture : [...variants])
+    .sort((a, b) => a.height - b.height || a.codecRank - b.codecRank || a.bandwidth - b.bandwidth);
+  const allowed = pictures.filter((item) => maxHeight <= 0 || (item.height > 0 && item.height <= maxHeight));
+  // Every one taller than the limit: the lowest, as with separate quality links.
+  return allowed.at(-1) ?? pictures[0];
+}
+
+/** The heights a master playlist offers and the one rewritePlaylist leaves of them; null for any other. */
+export function heightsOf(text: string, maxHeight: number): { heights: number[]; height: number } | null {
+  const variants = [...text.matchAll(/^#EXT-X-STREAM-INF.*/gm)].map(([info]) => variant(info.trim(), ""));
+  const height = pickVariant(variants, maxHeight)?.height;
+  return height ? { heights: [...new Set(variants.map((item) => item.height).filter((item) => item > 0))], height } : null;
+}
+
 function keepOneVariant(lines: string[], maxHeight: number): string[] {
   const variants: Variant[] = [];
   const rest: string[] = [];
@@ -90,12 +106,7 @@ function keepOneVariant(lines: string[], maxHeight: number): string[] {
       info = null;
     } else rest.push(line);
   }
-  const withPicture = variants.filter((item) => !item.soundOnly);
-  const pictures = (withPicture.length ? withPicture : variants)
-    .sort((a, b) => a.height - b.height || a.codecRank - b.codecRank || a.bandwidth - b.bandwidth);
-  const allowed = pictures.filter((item) => maxHeight <= 0 || (item.height > 0 && item.height <= maxHeight));
-  // Every one taller than the limit: the lowest, as with separate quality links.
-  const pick = allowed.at(-1) ?? pictures[0];
+  const pick = pickVariant(variants, maxHeight);
   if (!pick) return lines;
   const sound = attribute(pick.info, "AUDIO");
   // Subtitles are the app's own; another group's sound belongs to a rendition that is gone.

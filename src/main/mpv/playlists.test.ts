@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlaylist, onlyFile, rewritePlaylist } from "./playlists";
+import { heightsOf, isPlaylist, onlyFile, rewritePlaylist } from "./playlists";
 
 const base = "https://cdn.test/a/b/720.mp4:hls:manifest.m3u8?token=1";
 const rewrite = (text: string, maxHeight = 0) => rewritePlaylist(text, base, maxHeight, (url, kind) => `${kind}<${url}>`);
@@ -54,4 +54,11 @@ describe("playlists for mpv", () => {
     expect(onlyFile(one.replace("#EXTINF", '#EXT-X-MAP:URI="i.mp4"\n#EXTINF'))).toBeNull();
     expect(onlyFile(one.replace("#EXT-X-ENDLIST", "#EXTINF:5,\nhibiki-download://local/b.ts"))).toBeNull();
   });
+});
+
+it("tells the heights of a master playlist and the one it leaves", () => {
+  const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\na\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1280x720\nb\n";
+  expect(heightsOf(master, 0)).toEqual({ heights: [1080, 720], height: 1080 });
+  expect(heightsOf(master, 800)?.height).toBe(720);
+  expect(heightsOf("#EXTM3U\n#EXTINF:6,\n1.ts\n", 0)).toBeNull();
 });

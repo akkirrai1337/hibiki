@@ -54,7 +54,11 @@ let mpv: MpvModule | null = null;
 let frames: MessagePortMain | null = null;
 
 let load = 0;
+let hls = false;
 let early = 0;
+/** As the page wants it; while a seek waits for its place, mpv stands still all the same. */
+let paused = false;
+let holding = false;
 let position = 0;
 let buffered = 0;
 let buffer = { seconds: 40, hold: false };
@@ -155,14 +159,18 @@ function applyVolume(value: number, muted: boolean): void {
 
 function play(player: MpvModule, request: HostPlay): void {
   load = request.load;
+  hls = request.early > 0;
   early = request.early;
+  paused = request.paused;
+  holding = false;
   position = buffered = request.start;
   showing = false;
   buffer = { seconds: request.bufferSeconds, hold: false };
   applyBuffer();
   player.set("start", request.start > 0 ? request.start.toFixed(3) : "none");
   // An HLS segment need not begin with a keyframe - Kodik's are 6 s long with one every 7.5 - so a seek
-  // sets out this much earlier and decodes on to the exact place, instead of starting past it.
+  // sets out this much earlier and decodes on to the exact place, instead of starting past it. Where the
+  // keyframes are the stream server finds out (its prepare), and says how early is enough.
   player.set("hr-seek-demuxer-offset", early);
   player.set("speed", request.speed);
   applyVolume(request.volume, request.muted);
@@ -185,6 +193,16 @@ function cachedTo(player: MpvModule, seconds: number): number | null {
   }
 }
 
+/** To `position`, reading from `offset` before it. */
+function seek(player: MpvModule, bufferedTo: number, offset: number): void {
+  buffered = bufferedTo;
+  player.set("hr-seek-demuxer-offset", offset);
+  player.command("seek", position.toFixed(3), "absolute+exact");
+  if (!holding) return;
+  holding = false;
+  player.set("pause", paused ? "yes" : "no");
+}
+
 function handle(player: MpvModule, request: HostRequest): void {
   switch (request.type) {
     case "play": return play(player, request);
@@ -192,15 +210,27 @@ function handle(player: MpvModule, request: HostRequest): void {
       load = 0;
       showing = false;
       return player.command("stop");
-    case "paused": return player.set("pause", request.value ? "yes" : "no");
+    case "paused":
+      paused = request.value;
+      if (!holding) player.set("pause", paused ? "yes" : "no");
+      return;
+    case "early":
+      // Of the start; a seek since then has its own.
+      if (starting > 0 || !showing) player.set("hr-seek-demuxer-offset", request.value);
+      return;
     case "seek": {
       position = request.position;
       const cached = cachedTo(player, position);
       // What mpv holds it knows the keyframes of: no need to set out early there.
-      player.set("hr-seek-demuxer-offset", cached === null ? early : 0);
-      buffered = cached ?? position;
-      return player.command("seek", position.toFixed(3), "absolute+exact");
+      if (cached !== null || !hls) return seek(player, cached ?? position, cached === null ? early : 0);
+      // What played goes silent at once, not when the new place has been found.
+      holding = true;
+      player.set("pause", "yes");
+      return say({ type: "wanted", turn: request.turn, position });
     }
+    case "go":
+      position = request.position;
+      return seek(player, position, request.early);
     case "speed": return player.set("speed", request.value);
     case "volume": return applyVolume(request.value, request.muted);
     case "stableVolume": return player.set("af", request.value ? STABLE_VOLUME : "");

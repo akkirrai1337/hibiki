@@ -15,11 +15,18 @@ import fs, { type FileHandle } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expandFragments } from "./fragments";
-import { directoryOf, isPlaylist, onlyFile, playlistSegments, rewritePlaylist, type Segment } from "./playlists";
+import { directoryOf, heightsOf, isPlaylist, onlyFile, playlistSegments, rewritePlaylist, type Segment } from "./playlists";
+import { FirstKeyframe } from "./tsKeyframes";
 import { OBJECT_LIMIT_BYTES, SegmentCache } from "./segmentCache";
 
-/** How far before the wanted place an HLS stream is read from (HostPlay.early); prepare() loads that at once. */
+/** How far before the wanted place an HLS stream is read from where its keyframes are not known. */
 export const EARLY_SECONDS = 9;
+/** For one segment. */
+const SLOW_MS = 1_000;
+/** A line is not judged by less. */
+const MEASURE_MS = 100;
+/** A keyframe this close before the place may turn out to be after it. */
+const KEYFRAME_MARGIN = 0.3;
 /** Of one playlist, for one seek. */
 const PREPARE_AT_MOST = 6;
 const PLAYLIST = "p.m3u8";
@@ -33,6 +40,10 @@ const STALLED_MS = 20_000;
 export interface StreamEvents {
   /** `bytes` of the stream arrived over `ms`, which is 0 where the time says nothing of the line. */
   onReceived(stream: string, url: string, bytes: number, ms: number, cached: boolean): void;
+  /** A stream that comes in several heights, and which of them mpv is given. */
+  onRenditions(stream: string, heights: number[], height: number): void;
+  /** How much before its starting place a stream just opened has to be read from. */
+  onStart(stream: string, early: number): void;
   /** A request the server refused (`status`) or that never got through (0). It waits until renew or close. */
   onRefused(stream: string, url: string, status: number, reason: string, playlist: boolean): void;
 }
@@ -47,7 +58,90 @@ export interface StreamServerOptions {
   retryDelaysMs?: number[];
 }
 
-interface Preparation { done: Promise<void>; abort: AbortController }
+/** A segment on its way before mpv asks for it; mpv reads it from here while it still arrives. */
+class Preparation {
+  readonly abort = new AbortController();
+  readonly chunks: Uint8Array[] = [];
+  /** Set once the server has answered. */
+  response: Response | null = null;
+  length = -1;
+  complete = false;
+  /** Not read on until then: another one needs the line more. */
+  held: Promise<void> | null = null;
+  readonly nearlyDone: Promise<void>;
+  markNearlyDone!: () => void;
+  private readonly scanner = new FirstKeyframe();
+  /** Seconds from its start to its first keyframe; null where that cannot be told, undefined while not come. */
+  private keyframe: number | null | undefined;
+  private finished = false;
+  private waiting: Array<() => void> = [];
+
+  constructor() {
+    this.nearlyDone = new Promise((resolve) => { this.markNearlyDone = resolve; });
+  }
+
+  scan(chunk: Uint8Array): void {
+    if (this.keyframe === undefined) this.keyframe = this.scanner.push(chunk);
+  }
+
+  begin(response: Response, length: number): void {
+    this.response = response;
+    this.length = length;
+    this.wake();
+  }
+
+  add(chunk: Uint8Array): void {
+    this.chunks.push(chunk);
+    this.scan(chunk);
+    this.wake();
+  }
+
+  /** Nothing more comes, whether it is whole or not. */
+  finish(): void {
+    this.finished = true;
+    this.markNearlyDone();
+    this.wake();
+  }
+
+  private wake(): void {
+    for (const go of this.waiting.splice(0)) go();
+  }
+
+  private async change(): Promise<void> {
+    if (!this.finished) await new Promise<void>((resolve) => { this.waiting.push(resolve); });
+  }
+
+  /** Whether a keyframe stands before `seconds` from its start, known as soon as that much has come; null
+   * where it cannot be told. */
+  async hasKeyframeBefore(seconds: number): Promise<boolean | null> {
+    while (this.keyframe === undefined && !this.finished && this.scanner.reached <= seconds) await this.change();
+    if (this.keyframe === undefined) return this.complete || this.scanner.reached > seconds ? false : null;
+    return this.keyframe === null ? null : this.keyframe <= seconds;
+  }
+
+  /** From its first byte on; null where it has to be had otherwise. */
+  async read(signal: AbortSignal): Promise<Upstream | null> {
+    const stop = () => this.wake();
+    signal.addEventListener("abort", stop, { once: true });
+    while (!this.response && !this.finished && !signal.aborted) await this.change();
+    // Of an answer of unknown length nobody can tell where it broke off.
+    if (this.response && this.length < 0) while (!this.finished && !signal.aborted) await this.change();
+    if (!this.response || (this.length < 0 && !this.complete)) return null;
+    let next = 0;
+    return {
+      response: this.response,
+      length: this.length,
+      read: async () => {
+        while (next >= this.chunks.length && !this.finished) {
+          signal.throwIfAborted();
+          await this.change();
+        }
+        return this.chunks[next++] ?? null;
+      },
+      close: () => signal.removeEventListener("abort", stop),
+    };
+  }
+}
 
 class Stream {
   readonly timelines = new Map<string, Segment[]>();
@@ -57,6 +151,16 @@ class Stream {
   from: string | null = null;
   to: string | null = null;
   renewals = 0;
+  /** Counts the places prepared for: only the last one matters. */
+  turn = 0;
+  /** The last segment came in less time than its server took to answer: loading one more holds up nothing. */
+  fastLine = false;
+  /** It took long enough for two at a time to hold each other up. */
+  slowLine = false;
+  /** While the place of the last seek is being looked for. */
+  seeking: Promise<unknown> | null = null;
+  /** Aborted by a seek on a slow line. */
+  place = new AbortController();
   /** Directory of the first playlist as it was answered, after redirects: what its segments lie under. */
   landed: string | null = null;
   readonly waiting = new Set<() => void>();
@@ -174,27 +278,127 @@ export class StreamServer {
   clearCache(): Promise<void> { return this.cache.clear(); }
 
   /**
-   * mpv is about to read from a little before `seconds`: all the segments up to there are loaded at once,
-   * where it would ask for one after the other and wait for each. Those of an earlier place are dropped.
+   * mpv is about to go to `seconds`: what it will read there is loaded at once, where it would ask for one
+   * segment after the other and wait for each. What an earlier place needed is dropped.
+   * The answer is how much earlier than `seconds` it has to set out: from the start of the segment that has
+   * a keyframe before the place, or EARLY_SECONDS where that cannot be told.
    */
-  prepare(stream: string, seconds: number): void {
+  async prepare(stream: string, seconds: number): Promise<number> {
     const state = this.streams.get(stream);
-    if (!state) return;
-    const wanted = new Set([...state.timelines.values()].flatMap((segments) =>
-      segments.filter((segment) => segment.end > seconds - EARLY_SECONDS && segment.start <= seconds + 1).slice(0, PREPARE_AT_MOST)).map((segment) => segment.url));
+    if (!state) return EARLY_SECONDS;
+    const found = this.prepareAt(state, seconds);
+    state.seeking = found;
+    if (state.slowLine) {
+      state.place.abort();
+      state.place = new AbortController();
+    }
+    void found.finally(() => { if (state.seeking === found) state.seeking = null; });
+    return found;
+  }
+
+  private async prepareAt(state: Stream, seconds: number): Promise<number> {
+    const turn = ++state.turn;
+    const [segments, ...others] = state.timelines.values();
+    const at = segments?.findIndex((segment) => seconds < segment.end) ?? -1;
+    const early = others.length || at < 0 ? null : await this.exactStart(state, segments, at, seconds, turn);
+    if (early !== null || state.turn !== turn) return early ?? EARLY_SECONDS;
+    this.want(state, [...state.timelines.values()].flatMap((list) =>
+      list.filter((segment) => segment.end > seconds - EARLY_SECONDS && segment.start <= seconds + 1).slice(0, PREPARE_AT_MOST)));
+    return EARLY_SECONDS;
+  }
+
+  private async exactStart(state: Stream, segments: Segment[], at: number, seconds: number, turn: number): Promise<number | null> {
+    // The one before is needed for about every third place: asked for along with it and dropped if not,
+    // unless the line is so slow that it would only hold this one up.
+    this.want(state, segments.slice(Math.max(0, state.slowLine ? at : at - 1), at + 1));
+    // mpv shows nothing until the following one begins to arrive.
+    const next = segments[at + 1];
+    if (next && state.fastLine) this.load(state, next.url);
+    void state.preparing.get(segments[at].url)?.nearlyDone.then(() => { if (next && state.turn === turn) this.load(state, next.url); });
+    for (let index = at; index >= Math.max(0, at - 2); index--) {
+      const segment = segments[index];
+      const found = await this.load(state, segment.url)?.hasKeyframeBefore(seconds - segment.start - KEYFRAME_MARGIN);
+      if (state.turn !== turn || found === undefined || found === null) return null;
+      if (!found && index > 0) {
+        // The one before comes first now, the rest of this one after it.
+        const before = this.load(state, segments[index - 1].url);
+        const here = state.preparing.get(segment.url);
+        if (state.slowLine && before && here) here.held = before.nearlyDone;
+        continue;
+      }
+      const needed = new Set(segments.slice(index, at + 2).map((item) => item.url));
+      for (const [url, preparation] of state.preparing) if (!needed.has(url)) preparation.abort.abort();
+      // Half a second into it: the times of a playlist are not exact.
+      return Math.max(0, seconds - segment.start - 0.5);
+    }
+    return null;
+  }
+
+  /** Loads `segments`, and nothing else any more. */
+  private want(state: Stream, segments: Segment[]): void {
+    const wanted = new Set(segments.map((segment) => segment.url));
     for (const [url, preparation] of state.preparing) if (!wanted.has(url)) preparation.abort.abort();
-    for (const url of wanted) {
-      if (!/^https?:/i.test(url) || state.preparing.has(url)) continue;
-      const abort = new AbortController();
-      const done = (async () => {
-        if (await this.cache.get(url)) return;
-        const bytes = await this.store(state.session, url, state.rewrite(url), abort.signal);
-        this.options.events.onReceived(state.id, url, bytes, 0, false);
-      })()
-        // mpv's own request follows, with all the patience there is.
-        .catch(() => undefined)
-        .finally(() => state.preparing.delete(url));
-      state.preparing.set(url, { done, abort });
+    for (const url of wanted) this.load(state, url);
+  }
+
+  private load(state: Stream, url: string): Preparation | null {
+    if (!/^https?:/i.test(url)) return null;
+    const known = state.preparing.get(url);
+    if (known && !known.abort.signal.aborted) return known;
+    const preparation = new Preparation();
+    state.preparing.set(url, preparation);
+    void this.fill(state, url, preparation)
+      // mpv's own request follows, with all the patience there is.
+      .catch(() => undefined)
+      .finally(() => {
+        preparation.finish();
+        if (state.preparing.get(url) === preparation) state.preparing.delete(url);
+      });
+    return preparation;
+  }
+
+  private async fill(state: Stream, url: string, preparation: Preparation): Promise<void> {
+    const cached = await this.cache.get(url);
+    if (cached) {
+      preparation.scan(await fs.readFile(cached.path));
+      preparation.complete = true;
+      return;
+    }
+    const askedAt = performance.now();
+    const upstream = await this.fetch(state.session, state.rewrite(url), null, preparation.abort.signal);
+    try {
+      const { response, length } = upstream;
+      if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+      const startedAt = performance.now();
+      preparation.begin(response, length);
+      let total = 0;
+      let first = 0;
+      for (let chunk = await upstream.read(); chunk; chunk = await upstream.read()) {
+        total += chunk.length;
+        if (total > OBJECT_LIMIT_BYTES) throw new Error("too large");
+        preparation.add(chunk);
+        // As long before the end as an answer takes to begin. What came along with the answer tells
+        // nothing of the line.
+        const reading = performance.now() - startedAt;
+        if (reading < MEASURE_MS) first = total;
+        else if (length >= 0 && ((length - total) * reading) / (total - first) <= startedAt - askedAt) preparation.markNearlyDone();
+        await preparation.held;
+      }
+      if (length >= 0 && length !== total) throw new Error("cut short");
+      preparation.complete = true;
+      const reading = performance.now() - startedAt;
+      state.fastLine = reading <= startedAt - askedAt;
+      state.slowLine = reading >= SLOW_MS;
+      const part = this.cache.newPart();
+      try {
+        await fs.writeFile(part, preparation.chunks);
+        await this.cache.commit(part, url);
+      } finally {
+        await fs.rm(part, { force: true });
+      }
+      this.options.events.onReceived(state.id, url, total, 0, false);
+    } finally {
+      upstream.close();
     }
   }
 
@@ -243,20 +447,21 @@ export class StreamServer {
     const gone = new AbortController();
     response.on("close", () => { if (!response.writableFinished) gone.abort(); });
     const signal = AbortSignal.any([gone.signal, stream.closing.signal]);
+    const place = stream.place.signal;
     if (name === PLAYLIST) return this.playlist(stream, url, response, signal);
     const range = request.headers.range ?? null;
     const local = await this.options.localFile(url).catch(() => "");
     if (local === "") return end(response, 404);
     if (local) return sendFile(local, range, request, response);
-    if (name !== SEGMENT) return this.relay(stream, url, range, false, request, response, signal);
+    if (name !== SEGMENT) return this.relay(stream, url, range, false, request, response, signal, place);
     // ffmpeg asks for a segment from its first byte on, which is all of it.
     const whole = range === null || range === "bytes=0-";
-    if (!whole) return this.relay(stream, url, range, false, request, response, signal);
-    const preparation = stream.preparing.get(url);
-    await preparation?.done;
+    if (!whole) return this.relay(stream, url, range, false, request, response, signal, place);
+    const prepared = await stream.preparing.get(url)?.read(signal);
+    if (prepared) return this.relay(stream, url, null, false, request, response, signal, place, prepared);
     const cached = await this.cache.get(url);
-    if (!cached) return this.relay(stream, url, null, true, request, response, signal);
-    if (!preparation) this.options.events.onReceived(stream.id, url, cached.size, 0, true);
+    if (!cached) return this.relay(stream, url, null, true, request, response, signal, place);
+    this.options.events.onReceived(stream.id, url, cached.size, 0, true);
     return sendFile(cached.path, null, request, response);
   }
 
@@ -291,21 +496,31 @@ export class StreamServer {
       this.options.events.onRefused(stream.id, url, 200, "not a playlist", true);
       return end(response, 502);
     }
+    const renditions = heightsOf(text, stream.maxHeight);
+    if (renditions) this.options.events.onRenditions(stream.id, renditions.heights, renditions.height);
     const segments = playlistSegments(text, base);
     if (segments.length) {
       stream.timelines.set(url, segments);
-      if (stream.start > 0) this.prepare(stream.id, stream.start);
+      if (stream.start > 0) void this.prepareAt(stream, stream.start).then((early) => { if (!stream.closed) this.options.events.onStart(stream.id, early); });
     }
     const body = Buffer.from(rewritePlaylist(text, base, stream.maxHeight, (target, kind) => this.addressOf(stream.id, target, kind === "playlist" ? PLAYLIST : SEGMENT)));
     response.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": body.length });
     response.end(body);
   }
 
-  /** `keep`: a segment asked for as a whole, kept for the next time. A film-sized file is not. */
-  private async relay(stream: Stream, url: string, range: string | null, keep: boolean, request: IncomingMessage, response: ServerResponse, signal: AbortSignal): Promise<void> {
-    let upstream = await this.fetchPatiently(stream, url, range, false, signal);
+  /** `keep`: a segment asked for as a whole, kept for the next time. A film-sized file is not.
+   * `prepared`: one on its way already, which is kept and told of there. */
+  private async relay(stream: Stream, url: string, range: string | null, keep: boolean, request: IncomingMessage, response: ServerResponse, signal: AbortSignal, place: AbortSignal, prepared?: Upstream): Promise<void> {
+    let upstream = prepared ?? await this.fetchPatiently(stream, url, range, false, signal);
     if (!upstream) return end(response, 502);
     const { length } = upstream;
+    // On a slow line what mpv still reads at the old place is broken off while a seek looks for the new one.
+    // It goes on right after: mpv cannot leave while it waits for an answer.
+    const breakOff = () => upstream?.close();
+    if (length >= 0) {
+      if (place.aborted) breakOff();
+      else place.addEventListener("abort", breakOff, { once: true });
+    }
     const { status, headers } = upstream.response;
     const contentRange = headers.get("content-range");
     const kept = keep && status === 200 && length > 0 && length <= OBJECT_LIMIT_BYTES && request.method === "GET";
@@ -348,7 +563,7 @@ export class StreamServer {
           if (!response.write(chunk)) await drained(response, signal);
           sent += chunk.length;
           // A long file never ends: what it brings is told as it comes.
-          if (!kept && sent - reported >= REPORT_EVERY) {
+          if (!kept && !prepared && sent - reported >= REPORT_EVERY) {
             this.options.events.onReceived(stream.id, url, sent - reported, 0, false);
             reported = sent;
           }
@@ -357,20 +572,22 @@ export class StreamServer {
         if (length < 0) break;
         // Cut off in the middle: on from here, instead of a hole in the picture.
         upstream.close();
-        await stream.waitForRenewal(stream.renewals, this.retryDelays[0], signal);
+        if (stream.seeking) await stream.seeking;
+        else if (!place.aborted) await stream.waitForRenewal(stream.renewals, this.retryDelays[0], signal);
         upstream = await this.fetchPatiently(stream, url, `bytes=${first + sent}-${first + length - 1}`, false, signal);
         if (!upstream) return void response.destroy();
         // Ranges are not known there: from the start again, up to where it stopped.
         skip = upstream.response.status === 206 ? 0 : first + sent;
       }
       response.end();
-      this.options.events.onReceived(stream.id, url, sent - reported, kept ? Math.round(receivedMs) : 0, false);
+      if (!prepared) this.options.events.onReceived(stream.id, url, sent - reported, kept ? Math.round(receivedMs) : 0, false);
       if (part && copy) {
         await copy.close();
         copy = null;
         await this.cache.commit(part, url);
       }
     } finally {
+      place.removeEventListener("abort", breakOff);
       upstream?.close();
       await copy?.close();
       if (part) await fs.rm(part, { force: true });

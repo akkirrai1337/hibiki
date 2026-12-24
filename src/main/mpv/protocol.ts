@@ -21,7 +21,7 @@ export interface HostPlay {
   load: number;
   address: string;
   audioAddress: string | null;
-  /** How much earlier than the wanted place a seek sets out, in seconds. */
+  /** How much earlier than the wanted place a seek sets out, in seconds; 0 for a stream that is no HLS. */
   early: number;
   start: number;
   paused: boolean;
@@ -39,7 +39,12 @@ export type HostRequest =
   | { type: "stop" }
   | { type: "quit" }
   | { type: "paused"; value: boolean }
-  | { type: "seek"; position: number }
+  /** `turn` numbers the seeks; answered by "wanted" where the place has to be loaded. */
+  | { type: "seek"; position: number; turn: number }
+  /** The answer to "wanted": the place is on its way, to be read from `early` seconds before it. */
+  | { type: "go"; position: number; early: number }
+  /** The same for the place a stream starts at. */
+  | { type: "early"; value: number }
   | { type: "speed"; value: number }
   | { type: "volume"; value: number; muted: boolean }
   | { type: "stableVolume"; value: boolean }
@@ -52,6 +57,8 @@ export interface HostStatistics { dropped: number; shown: number; decoder: strin
 export type HostAnswer =
   | { type: "event"; event: NativePlayerEvent }
   | { type: "failed"; reason: string }
+  /** A seek to what mpv does not hold: it stands still until "go". */
+  | { type: "wanted"; turn: number; position: number }
   | { type: "statistics"; id: number; value: HostStatistics };
 
 /** A picture on its way to the page, which answers with `{ release: slot }` when it is done with it. */

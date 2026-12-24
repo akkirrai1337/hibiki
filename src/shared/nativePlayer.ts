@@ -27,6 +27,8 @@ export type NativePlayerEvent = { load: number } & (
   | { type: "received"; url: string; bytes: number; ms: number; cached: boolean }
   /** The server refused a request (`status`, 0: never got through), which now waits for renew(). */
   | { type: "refused"; status: number; reason: string; playlist: boolean }
+  /** The heights a stream comes in, where there are several, and the one that plays (Windows only). */
+  | { type: "renditions"; heights: number[]; height: number }
   | { type: "log"; message: string }
 );
 

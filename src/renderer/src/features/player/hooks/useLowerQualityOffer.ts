@@ -1,6 +1,6 @@
 // Offers a lighter quality when the line cannot carry the one playing, or the phone went over to mobile
 // data with one above its limit. Only offers: here every quality is a stream of its own, and moving to
-// another one reloads the picture. A stream of several renditions moves by itself (hls.js), a quality
+// another one reloads the picture. A stream of several renditions moves by itself (hls.js, nativeSource.ts), a quality
 // picked by hand is left alone, and so is everything with data saver off. Log scope: player:quality.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type Hls from "hls.js";
@@ -9,12 +9,12 @@ import { autoQualityCap, isCellular, subscribeConnection } from "@/lib/connectio
 import { isTallerThan, pickLighterLink } from "@/lib/playerLinks";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
-import { StallTracker } from "../stallTracker";
+import { playbackUrl } from "@/lib/playbackUrl";
+import { lowersByItself } from "../source/nativeSource";
+import { watchStalls } from "../stallTracker";
 
 /** An offer nobody takes goes away by itself. */
 const OFFER_MS = 20_000;
-/** A wait this soon after a seek is the seek's. */
-const AFTER_SEEK_MS = 3_000;
 
 export interface LowerQualityOffer {
   reason: "stalls" | "mobile";
@@ -41,7 +41,7 @@ export function useLowerQualityOffer({ videoRef, hlsInstanceRef, link, links, pi
   const propose = useCallback((reason: LowerQualityOffer["reason"]) => {
     const state = stateRef.current;
     if (dismissedRef.current || !state.link || !state.links || state.offline || (state.pickedByHand && !loweredRef.current)) return;
-    if (usePlayerPrefsStore.getState().dataSaver === "off" || (hlsInstanceRef.current?.levels.length ?? 0) > 1) return;
+    if (usePlayerPrefsStore.getState().dataSaver === "off" || (hlsInstanceRef.current?.levels.length ?? 0) > 1 || lowersByItself(playbackUrl(state.link.url))) return;
     const cap = autoQualityCap(state.link.url);
     if (reason === "mobile" && (cap === null || !isTallerThan(state.link, cap))) return;
     const lighter = pickLighterLink(state.links, state.link, reason === "mobile" || (cap !== null && isTallerThan(state.link, cap)) ? cap : null);
@@ -54,34 +54,7 @@ export function useLowerQualityOffer({ videoRef, hlsInstanceRef, link, links, pi
     setOffer(null);
     const video = videoRef.current;
     if (!video || !link?.url) return;
-    const tracker = new StallTracker();
-    let started = false;
-    let seekedAt = 0;
-    let timer: number | undefined;
-    const check = () => { if (tracker.tooMany(Date.now())) { tracker.reset(); propose("stalls"); } };
-    const onWaiting = () => {
-      if (!started || video.paused || video.seeking || Date.now() - seekedAt < AFTER_SEEK_MS) return;
-      tracker.start(Date.now());
-      // Looked at while it lasts, too: one long wait is as bad as several.
-      window.clearInterval(timer);
-      timer = window.setInterval(check, 1_000);
-    };
-    const onPlaying = () => {
-      started = true;
-      window.clearInterval(timer);
-      tracker.end(Date.now());
-      check();
-    };
-    const onSeeking = () => { seekedAt = Date.now(); window.clearInterval(timer); tracker.forget(); };
-    video.addEventListener("waiting", onWaiting);
-    video.addEventListener("playing", onPlaying);
-    video.addEventListener("seeking", onSeeking);
-    return () => {
-      video.removeEventListener("waiting", onWaiting);
-      video.removeEventListener("playing", onPlaying);
-      video.removeEventListener("seeking", onSeeking);
-      window.clearInterval(timer);
-    };
+    return watchStalls(video, () => propose("stalls"));
   }, [videoRef, link?.url, propose]);
 
   useEffect(() => {

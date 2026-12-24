@@ -12,6 +12,7 @@ import { playbackUrl } from "@/lib/playbackUrl";
 import { countVideoBytes, countVideoCacheHit } from "@/lib/trafficStats";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { playbackUrlLabel } from "../playerUtils";
+import { watchStalls } from "../stallTracker";
 import { startPosition } from "../streamPolicy";
 import { isWebGpuAvailable, type UpscaleMode } from "../upscaler";
 import { takeOverVideo, type NativeVideo } from "./nativeVideo";
@@ -27,6 +28,11 @@ let engineMissing = false;
 /** Streams mpv could not open, left to the web view for this session. */
 const refusedStreams = new Set<string>();
 let loads = 0;
+/** The stream that plays, where it has a lighter rendition to go over to. */
+let lowering: string | null = null;
+
+/** Whether `url` goes to a lighter picture by itself when the line cannot carry it. */
+export const lowersByItself = (url: string) => lowering === url;
 
 /**
  * Whether `link` plays on mpv. DASH stays with dash.js - ffmpeg's reading of it is not up to it - and so
@@ -67,7 +73,8 @@ export function startNativeSource(ctx: NativeSourceContext, prepared: ReturnType
   } = ctx;
   const player = hibiki.player.native!;
   const { start, element } = prepared;
-  const load = ++loads;
+  let load = ++loads;
+  let renditions: { heights: number[]; height: number } | null = null;
   let over = false;
   let renewals = 0;
   let renewing = false;
@@ -77,6 +84,8 @@ export function startNativeSource(ctx: NativeSourceContext, prepared: ReturnType
     offEvents();
     offConnection();
     offPrefs();
+    offStalls();
+    if (lowersByItself(streamUrl)) lowering = null;
     void player.stop({ load });
   };
   register({ stopTimers: () => {}, destroy: () => { trace(`detaching mpv: ${playbackUrlLabel(streamUrl)}`); stop(); element.release(); } });
@@ -125,6 +134,10 @@ export function startNativeSource(ctx: NativeSourceContext, prepared: ReturnType
       case "refused":
         log.info("player:mpv", `[${traceId}] ${event.playlist ? "playlist" : "segment"} refused: ${event.reason}`);
         renew(event.status, event.reason);
+        return;
+      case "renditions":
+        renditions = event;
+        lowering = event.heights.some((height) => height < event.height) ? streamUrl : null;
         return;
       case "log":
         log.info("player:mpv", `[${traceId}] ${event.message}`);
@@ -177,14 +190,29 @@ export function startNativeSource(ctx: NativeSourceContext, prepared: ReturnType
 
   const bufferSeconds = playerBufferSeconds();
   const maxHeight = hls ? autoQualityCap(streamUrl) ?? 0 : 0;
+  const open = (position: number, limit: number) => player.load({
+    load, session: sessionId, url: streamUrl, hls, ...(audioUrl ? { audioUrl } : {}), maxHeight: limit, start: position,
+    // As they are by now: the person may have paused, or changed the speed, while the headers were set up.
+    paused: video.paused, speed: video.playbackRate, volume: video.volume, muted: video.muted, bufferSeconds: playerBufferSeconds(),
+    stableVolume: usePlayerPrefsStore.getState().stableVolume,
+  });
+  // mpv keeps to one rendition. Where the line cannot carry it the stream is opened again at a lighter
+  // one, from the same place; the picture stands still by then anyway.
+  const offStalls = watchStalls(video, () => {
+    if (over || isCancelled() || !renditions || usePlayerPrefsStore.getState().dataSaver === "off") return;
+    const { heights, height } = renditions;
+    const lighter = heights.filter((item) => item < height).sort((a, b) => b - a);
+    if (!lighter.length) return;
+    const cap = autoQualityCap(streamUrl) ?? Infinity;
+    const next = lighter.find((item) => item <= cap) ?? lighter[lighter.length - 1];
+    log.info("player:quality", `[${traceId}] ${height}p keeps stopping; going on in ${next}p from ${video.currentTime.toFixed(1)}s`);
+    load = ++loads;
+    renditions = null;
+    open(video.currentTime, next).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+  });
   trace(`starting mpv at ${start.position.toFixed(1)}s; buffer ahead: ${bufferSeconds}s${maxHeight ? `; limit ${maxHeight}p` : ""}`);
   element.setBuffer(bufferSeconds);
-  player.load({
-    load, session: sessionId, url: streamUrl, hls, ...(audioUrl ? { audioUrl } : {}), maxHeight, start: start.position,
-    // As they are by now: the person may have paused, or changed the speed, while the headers were set up.
-    paused: video.paused, speed: video.playbackRate, volume: video.volume, muted: video.muted, bufferSeconds,
-    stableVolume: usePlayerPrefsStore.getState().stableVolume,
-  }).catch((error: unknown) => {
+  open(start.position, maxHeight).catch((error: unknown) => {
     if (over || isCancelled()) return;
     engineMissing = true;
     log.error("player:mpv", `[${traceId}] mpv is not available:`, error);

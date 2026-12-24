@@ -58,6 +58,8 @@ class MpvPlayer {
   private awake: number | null = null;
   private questions = new Map<number, (value: HostStatistics | null) => void>();
   private asked = 0;
+  /** The last seek: those before it no longer matter. */
+  private turn = 0;
   private card: ReturnType<typeof graphicsCard> | null = null;
   private servers: StreamServer | null = null;
 
@@ -73,6 +75,8 @@ class MpvPlayer {
       localFile: downloadedFile,
       events: {
         onReceived: (stream, url, bytes, ms, cached) => { if (stream === this.stream) this.emit({ type: "received", url, bytes, ms, cached }); },
+        onRenditions: (stream, heights, height) => { if (stream === this.stream) this.emit({ type: "renditions", heights, height }); },
+        onStart: (stream, early) => { if (stream === this.stream) this.tell({ type: "early", value: early }); },
         onRefused: (stream, _url, status, reason, playlist) => { if (stream === this.stream) this.emit({ type: "refused", status, reason, playlist }); },
       },
     }));
@@ -114,6 +118,13 @@ class MpvPlayer {
   private onAnswer(answer: HostAnswer): void {
     if (answer.type === "event") {
       if (answer.event.load === this.load) this.pass(answer.event);
+    } else if (answer.type === "wanted") {
+      const { turn, position } = answer;
+      const { stream } = this;
+      if (turn !== this.turn || !stream) return;
+      void this.server().prepare(stream, position).then((early) => {
+        if (turn === this.turn && stream === this.stream) this.tell({ type: "go", position, early });
+      });
     } else if (answer.type === "statistics") {
       this.questions.get(answer.id)?.(answer.value);
       this.questions.delete(answer.id);
@@ -208,8 +219,7 @@ class MpvPlayer {
       this.keepAwake();
     },
     seek: async ({ position }) => {
-      if (this.stream) this.server().prepare(this.stream, position);
-      this.tell({ type: "seek", position });
+      this.tell({ type: "seek", position, turn: ++this.turn });
     },
     setSpeed: async ({ value }) => this.tell({ type: "speed", value }),
     setVolume: async ({ value, muted }) => this.tell({ type: "volume", value, muted }),

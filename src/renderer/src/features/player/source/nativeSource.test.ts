@@ -16,7 +16,7 @@ const hoisted = vi.hoisted(() => {
 vi.mock("@/lib/hibiki", () => ({ hibiki: hoisted.hibiki }));
 vi.mock("@/lib/log", () => ({ log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const { playsNatively, prepareNativeSource, resetNativeSource, startNativeSource } = await import("./nativeSource");
+const { lowersByItself, playsNatively, prepareNativeSource, resetNativeSource, startNativeSource } = await import("./nativeSource");
 type Context = Parameters<typeof startNativeSource>[0];
 
 const link = { url: "https://cdn.test/a/list.m3u8", type: "DIRECT_HLS", translation: "English" } as PlayerLink;
@@ -115,6 +115,35 @@ describe("startNativeSource", () => {
     expect(state.selected).toBe(1);
     state.pick(0);
     expect(native.setAudioTrack).toHaveBeenLastCalledWith({ id: 1 });
+  });
+
+  it("goes on in a lighter rendition, from the same place, when the picture keeps stopping", () => {
+    vi.useFakeTimers();
+    const { ctx, video, say, play, load } = start();
+    say({ type: "renditions", heights: [1080, 480, 720], height: 1080 });
+    play();
+    expect(lowersByItself(link.url)).toBe(true);
+    vi.advanceTimersByTime(5_000);
+    say({ type: "time", position: 75, buffered: 75 });
+    say({ type: "buffering", value: true });
+    vi.advanceTimersByTime(11_000);
+    expect(native.load).toHaveBeenCalledTimes(2);
+    expect(native.load.mock.lastCall![0]).toMatchObject({ load: load + 1, maxHeight: 720, start: video.currentTime });
+    expect(video.currentTime).toBeCloseTo(75, 0);
+    say({ type: "error", reason: "old", engine: true });
+    expect(ctx.useWebPlayer).not.toHaveBeenCalled();
+  });
+
+  it("stays with the only rendition there is", () => {
+    vi.useFakeTimers();
+    const { say, play } = start();
+    say({ type: "renditions", heights: [720], height: 720 });
+    play();
+    vi.advanceTimersByTime(5_000);
+    say({ type: "buffering", value: true });
+    vi.advanceTimersByTime(11_000);
+    expect(lowersByItself(link.url)).toBe(false);
+    expect(native.load).toHaveBeenCalledOnce();
   });
 
   it("hears nothing of another load", () => {
