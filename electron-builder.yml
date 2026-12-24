@@ -4,7 +4,10 @@ directories:
   output: release
 files:
   - dist
-  - dist-electron
+  # Everything the code imports is bundled into these. Only what cannot be (better-sqlite3, undici) is in
+  # package.json's "dependencies", which are packed whole; a new library goes into devDependencies.
+  - dist-electron/main
+  - dist-electron/preload
 extraResources:
   # The APK source host (apk-host/): its jars and a trimmed Java to run them, one build per architecture
   # (`gradlew bundle -PbundleName=<arch>`, see release.yml). Absent in a build made without it, which

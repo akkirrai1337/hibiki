@@ -135,7 +135,8 @@ it("loads the segments of a seek at once, and mpv's requests join them", async (
   // Nothing in these tells of keyframes: from a segment early.
   expect(await server.prepare(stream, 60)).toBe(9);
   for (const index of [8, 9, 10]) expect((await get(addresses[index])).body.equals(segment)).toBe(true);
-  expect(requests.map((line) => line.split(" ")[0]).filter((url) => url.endsWith(".ts")).sort()).toEqual(["/old/10.ts", "/old/8.ts", "/old/9.ts"]);
+  // The one after may be on its way as well: that depends on how fast these came.
+  expect(fetched().filter((url) => url !== "/old/11.ts")).toEqual(["/old/10.ts", "/old/8.ts", "/old/9.ts"]);
 });
 
 it("needs no request for what was prepared ahead", async () => {
