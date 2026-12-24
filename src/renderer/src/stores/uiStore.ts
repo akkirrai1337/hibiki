@@ -98,8 +98,8 @@ interface UiState {
   // is the number a person would recognise, and because the ladder in lib/zoom.ts is defined in
   // those terms.
   zoomFactor: number;
-  // The desktop quality-of-life switches, all on by default (the behavior without any of them is
-  // exactly how the app worked before Settings offered them). See Settings > Desktop.
+  // The desktop quality-of-life switches, on by default except centeredLayout: on a 2K monitor its
+  // 1400px column read as a cropped page. See Settings > Desktop.
   scrollbarMode: ScrollbarMode;
   pagePadding: number;
   desktopShortcuts: boolean;
@@ -150,6 +150,12 @@ interface UiState {
   setHomeSort: (sourceId: string, sortId: string | null) => void;
 }
 
+/** Version 3 turned centeredLayout off by default. It had been on, and so saved as on, for everyone. */
+export function migrateUiState(persisted: unknown, version: number): UiState {
+  const state = persisted as UiState;
+  return version < 3 ? { ...state, centeredLayout: false } : state;
+}
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
@@ -179,7 +185,7 @@ export const useUiStore = create<UiState>()(
       scrollbarMode: "thin",
       pagePadding: PAGE_PADDING_DEFAULT,
       desktopShortcuts: true,
-      centeredLayout: true,
+      centeredLayout: false,
       trackerSearchSort: true,
       dubListSearch: true,
       posterSize: POSTER_SIZE_DEFAULT,
@@ -235,7 +241,8 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "hibiki-ui",
-      version: 2,
+      version: 3,
+      migrate: migrateUiState,
       // Version 2 removed the aggregator browsing preference, and the aggregator metadata settings went
       // with the feature itself. Persisted profiles may retain those keys safely; nothing reads them.
     },
