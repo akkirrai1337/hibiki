@@ -1,5 +1,5 @@
 // Only public artwork hosts. Never override a server policy or cache a personalized response.
-const publicHosts = new Set(["cdn.myanimelist.net", "s4.anilist.co", "wsrv.nl", "images.metahub.space", "shikimori.one", "desu.shikimori.one"]);
+const publicHosts = new Set(["cdn.myanimelist.net", "s4.anilist.co", "wsrv.nl", "images.metahub.space", "shikimori.one", "desu.shikimori.one", "shikimori.io", "desu.shikimori.io"]);
 export function imageCachePolicy(url: string, headers: Record<string, string[]>) {
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || !publicHosts.has(parsed.hostname) || parsed.username || parsed.password) return;

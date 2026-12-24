@@ -5,7 +5,7 @@ import { countDataBytes } from "./networkConfig";
 const buckets = new Map<string, TrafficBucket>();
 const services = new Map([
   ["graphql.anilist.co", "anilist"], ["api.myanimelist.net", "mal"], ["myanimelist.net", "mal"],
-  ["shikimori.one", "shikimori"], ["api.aniskip.com", "aniskip"],
+  ["shikimori.one", "shikimori"], ["shikimori.io", "shikimori"], ["api.aniskip.com", "aniskip"],
   ["anime-kitsu.strem.fun", "art"], ["v3-cinemeta.strem.io", "art"],
 ]);
 
