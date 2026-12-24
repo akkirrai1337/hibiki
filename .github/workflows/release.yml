@@ -167,13 +167,28 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
 
-          {
-            echo "## What's changed"
-            echo
-            git log --reverse --pretty=format:'%s' "$COMMIT_RANGE" |
-              awk -v version="$TARGET_VERSION" '$0 != version && $0 != "v" version { print "- " $0 }'
-            echo
-          } > release-notes.md
+          # A release says what changelog.txt has under "## hibiki <version>"; the app shows the same text
+          # in About. A prerelease lists its commits: what is new since the one before it.
+          if [ "$IS_PRERELEASE" = true ]; then
+            {
+              echo "## What's changed"
+              echo
+              git log --reverse --pretty=format:'%s' "$COMMIT_RANGE" |
+                awk -v version="$TARGET_VERSION" '$0 != version && $0 != "v" version { print "- " $0 }'
+              echo
+            } > release-notes.md
+          else
+            awk -v heading="## hibiki ${TARGET_VERSION}" '
+              { sub(/\r$/, "") }
+              /^## / { inside = ($0 == heading); next }
+              inside && (started || NF) { started = 1; print }
+            ' changelog.txt > release-notes.md
+            if [ ! -s release-notes.md ]; then
+              echo "changelog.txt has nothing under \"## hibiki ${TARGET_VERSION}\"."
+              echo "Add that section before running the workflow."
+              exit 1
+            fi
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
