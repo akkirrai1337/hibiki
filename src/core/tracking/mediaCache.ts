@@ -2,7 +2,7 @@ import type { TrackerId, TrackerMediaDetails } from "@shared/types";
 import { DAY, readMetadata, readPublicBatch, writeMetadata } from "../metadata";
 import { cacheHit } from "../traffic";
 
-const hosts = { anilist: "https://graphql.anilist.co", mal: "https://api.myanimelist.net", shikimori: "https://shikimori.one" };
+const hosts = { anilist: "https://graphql.anilist.co", mal: "https://api.myanimelist.net", shikimori: "https://shikimori.io" };
 export type Names = Pick<TrackerMediaDetails, "names" | "year" | "format">;
 export const titleLifetime = (finished?: boolean) => finished ? 90 * DAY : DAY / 2;
 

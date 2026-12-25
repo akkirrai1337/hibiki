@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 export const TRACKERS: { id: TrackerId; name: string; site: string }[] = [
   { id: "anilist", name: "AniList", site: "anilist.co" },
   { id: "mal", name: "MyAnimeList", site: "myanimelist.net" },
-  { id: "shikimori", name: "Shikimori", site: "shikimori.one" },
+  { id: "shikimori", name: "Shikimori", site: "shikimori.io" },
 ];
 
 export function trackerName(id: TrackerId): string {

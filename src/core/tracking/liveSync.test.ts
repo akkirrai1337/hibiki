@@ -111,7 +111,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith("token", 7, 1, { progress: 26, status: "completed" }));
     expect(request).toHaveBeenCalledTimes(1);
     const [input] = request.mock.calls[0];
-    expect(input.url).toBe("https://shikimori.one/api/graphql");
+    expect(input.url).toBe("https://shikimori.io/api/graphql");
     expect(input.headers.Authorization).toBe("Bearer token");
     expect(JSON.parse(input.body)).toEqual({ query: expect.stringContaining("id episodes userRate { id status episodes score }"), variables: { ids: "1" } });
     expect(input.body).not.toContain("description");

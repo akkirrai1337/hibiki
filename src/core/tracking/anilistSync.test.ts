@@ -107,7 +107,7 @@ installPlatform({
   events: { emit: (channel: string) => void emitted.push(channel) },
   http: {
     request: async (request: { url: string; body: string; headers: Record<string, string> }) => {
-      if (request.url.startsWith("https://shikimori.one/api/v1/animes?ids=")) {
+      if (request.url.startsWith("https://shikimori.io/api/animes?ids=")) {
         const ids = new URL(request.url).searchParams.get("ids")!.split(",").map(Number);
         const known = ids.filter((id) => server.russian[id]).map((id) => ({ id, name: "", russian: server.russian[id] }));
         return { status: 200, headers: {}, body: JSON.stringify(known) };
