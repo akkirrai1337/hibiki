@@ -74,6 +74,17 @@ jobs:
           echo "No platform was picked."
           exit 1
 
+      # AniList's id is a short number; its secret put there by mistake builds fine and only fails in
+      # AniList's sign-in ("invalid_client"). Left unset, the build goes on with that sign-in hidden.
+      - name: Refuse an AniList id that is not one
+        env:
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+        run: |
+          if [ -n "$ANILIST_CLIENT_ID" ] && [[ ! "$ANILIST_CLIENT_ID" =~ ^[0-9]+$ ]]; then
+            echo "The secret ANILIST_CLIENT_ID is not a number. Put the application's ID there, not its secret."
+            exit 1
+          fi
+
       - name: Determine release version
         id: release
         shell: bash
