@@ -1,3 +1,8 @@
+## hibiki 4.0.1
+
+**Fixes**
+- Signing in to Shikimori works again, as do its lists and progress: the site moved to shikimori.io and dropped the addresses the app used.
+
 ## hibiki 4.0.0
 
 **A new look**
