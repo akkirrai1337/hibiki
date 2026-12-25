@@ -2,7 +2,7 @@
 
 **Fixes**
 - Signing in to Shikimori works again, as do its lists and progress: the site moved to shikimori.io and dropped the addresses the app used.
-- Signing in to AniList may work again for those who got "invalid_client": the released builds seem to have carried a wrong application id.
+- Signing in to AniList may work again for those who got "invalid_client": the released builds seem to have carried a wrong application id (#26).
 
 ## hibiki 4.0.0
 
