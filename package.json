@@ -1,7 +1,7 @@
 {
   "name": "hibiki-desktop",
   "version": "4.0.1",
-  "description": "hibiki is a anime client: browse installable sources, search with filters, watch in a built-in player, download episodes for offline viewing, and keep a library with progress and achievements.",
+  "description": "Anime client",
   "private": true,
   "type": "module",
   "main": "dist-electron/main/index.js",
