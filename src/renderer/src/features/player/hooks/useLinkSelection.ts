@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type Dispatch, type RefObject, type S
 import type { PlayerLink } from "@shared/types";
 import { audioTrackOptions, pickLinkForAudioTrack, pickLinkForDimension, pickLinkForQuality, playerOptions, qualityOptions, translationOptions } from "@/lib/playerLinks";
 import { log } from "@/lib/log";
+import { streamKey } from "../streamPolicy";
 import type { HlsAudioState, PendingSourceSwitch } from "../types";
 
 export function useLinkSelection({
@@ -45,12 +46,12 @@ export function useLinkSelection({
   useEffect(() => setHlsAudio(null), [link?.url]);
   const hlsAudioInMenu = audioTrackValues.length <= 1 && hlsAudio !== null ? hlsAudio : null;
   const beginSourceSwitch = useCallback((target?: PlayerLink): boolean => {
-    if (target && link && target.type === link.type && target.url === link.url) return false;
+    if (target && link && target.type === link.type && streamKey(target) === streamKey(link)) return false;
 
     const video = videoRef.current;
     const position = video && Number.isFinite(video.currentTime) ? video.currentTime : currentTime;
     pendingSourceSwitchRef.current = {
-      fromUrl: link?.url ?? null,
+      from: streamKey(link) ?? null,
       position,
       resume: video ? !video.paused : playing,
     };

@@ -92,16 +92,16 @@ describe("dash error policy", () => {
 
 describe("start position", () => {
   it("a switch carries the old stream's position over", () => {
-    expect(startPosition("b", { fromUrl: "a", position: 42, resume: true }, null, 10_000)).toEqual({ seconds: 42, from: "switch" });
+    expect(startPosition({ url: "b" }, { from: "a", position: 42, resume: true }, null, 10_000)).toEqual({ seconds: 42, from: "switch" });
   });
 
   it("a retry of the same stream goes back to where it failed, not the saved progress", () => {
-    expect(startPosition("a", { fromUrl: "a", position: 42, resume: true }, 30_000, 10_000)).toEqual({ seconds: 30, from: "retry" });
+    expect(startPosition({ url: "a" }, { from: "a", position: 42, resume: true }, 30_000, 10_000)).toEqual({ seconds: 30, from: "retry" });
   });
 
   it("otherwise the saved progress", () => {
-    expect(startPosition("a", null, null, 10_000)).toEqual({ seconds: 10, from: "progress" });
-    expect(startPosition("a", null, null, undefined)).toEqual({ seconds: 0, from: "progress" });
+    expect(startPosition({ url: "a" }, null, null, 10_000)).toEqual({ seconds: 10, from: "progress" });
+    expect(startPosition({ url: "a" }, null, null, undefined)).toEqual({ seconds: 0, from: "progress" });
   });
 
   it("never lands past the end", () => {

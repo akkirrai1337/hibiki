@@ -140,14 +140,14 @@ describe("loadedmetadata", () => {
   });
 
   it("carries the old stream's position over a source switch, and stays paused if it was", () => {
-    const { video } = setup({ pendingSourceSwitchRef: { current: { fromUrl: "https://old", position: 300, resume: false } } });
+    const { video } = setup({ pendingSourceSwitchRef: { current: { from: "https://old", position: 300, resume: false } } });
     video.fire("loadedmetadata");
     expect(video.currentTime).toBe(300);
     expect(video.pause).toHaveBeenCalled();
   });
 
   it("a switch that was playing is not paused", () => {
-    const { video } = setup({ pendingSourceSwitchRef: { current: { fromUrl: "https://old", position: 300, resume: true } } });
+    const { video } = setup({ pendingSourceSwitchRef: { current: { from: "https://old", position: 300, resume: true } } });
     video.fire("loadedmetadata");
     expect(video.currentTime).toBe(300);
     expect(video.pause).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe("play, pause, waiting, canplay, playing", () => {
 });
 
 describe("a replacement stream becoming playable (source switch)", () => {
-  const pending = (resume: boolean, fromUrl: string | null = "https://old") => ({ current: { fromUrl, position: 10, resume } as { fromUrl: string | null; position: number; resume: boolean } | null });
+  const pending = (resume: boolean, from: string | null = "https://old") => ({ current: { from, position: 10, resume } as { from: string | null; position: number; resume: boolean } | null });
 
   it("one that was playing is started again, and the state follows the element", async () => {
     const pendingRef = pending(true);

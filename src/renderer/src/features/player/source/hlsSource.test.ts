@@ -216,7 +216,7 @@ describe("where it starts playing", () => {
   it("at the old stream's position after a switch, which wins over the saved one", async () => {
     const { hls } = await start({
       startPositionMsRef: { current: 40_000 },
-      pendingSourceSwitchRef: { current: { fromUrl: "https://other", position: 300, resume: true } },
+      pendingSourceSwitchRef: { current: { from: "https://other", position: 300, resume: true } },
     });
     expect(hls.config.startPosition).toBe(300);
   });

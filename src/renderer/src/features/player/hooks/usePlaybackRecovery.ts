@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import type { PlayerLink } from "@shared/types";
 import type { LoadActivity } from "@/lib/loadActivity";
 import { log } from "@/lib/log";
-import { stallVerdict } from "../streamPolicy";
+import { stallVerdict, streamKey } from "../streamPolicy";
 import type { PendingSourceSwitch, PlaybackTrace } from "../types";
 
 const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
@@ -110,7 +110,7 @@ export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, pla
         const position = video && Number.isFinite(video.currentTime) ? video.currentTime : 0;
         const mediaDuration = video && Number.isFinite(video.duration) ? video.duration : 0;
         const resume = video ? !video.paused : true;
-        pendingSourceSwitchRef.current = { fromUrl: failedLink.url, position, resume };
+        pendingSourceSwitchRef.current = { from: streamKey(failedLink) ?? null, position, resume };
         frozenDisplayRef.current = { time: position, duration: mediaDuration };
         // Same as beginSourceSwitch: stop the dying stream itself, rather than leaving it running
         // (silently, off both the visible frame and the frozen clock above it) until the replacement

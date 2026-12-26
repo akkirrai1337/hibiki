@@ -12,7 +12,8 @@ export interface SubtitleOption {
 
 /** A deliberate switch to another stream (player / quality / dub): where to resume, and whether it was playing. */
 export interface PendingSourceSwitch {
-  fromUrl: string | null;
+  /** The stream it left (streamPolicy.streamKey). */
+  from: string | null;
   position: number;
   resume: boolean;
 }

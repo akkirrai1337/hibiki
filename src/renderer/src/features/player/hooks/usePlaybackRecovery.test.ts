@@ -94,7 +94,7 @@ describe("usePlaybackRecovery: the load timeout", () => {
     expect(setPlaybackError).not.toHaveBeenCalled();
     expect(setSwitchingSource).toHaveBeenCalledWith(true);
     expect(pause).toHaveBeenCalled();
-    expect(refs.pendingSourceSwitchRef.current).toMatchObject({ fromUrl: link.url });
+    expect(refs.pendingSourceSwitchRef.current).toMatchObject({ from: link.url });
   });
 
   it("re-arming replaces the earlier timer", () => {
@@ -119,7 +119,7 @@ describe("usePlaybackRecovery: reportPlaybackFailure", () => {
     const { result, video, refs } = setup(() => true);
     video.currentTime = 42;
     expect(result.current.reportPlaybackFailure(link, "fatal")).toBe(true);
-    expect(refs.pendingSourceSwitchRef.current).toEqual({ fromUrl: link.url, position: 42, resume: false });
+    expect(refs.pendingSourceSwitchRef.current).toEqual({ from: link.url, position: 42, resume: false });
     expect(refs.frozenDisplayRef.current).toEqual({ time: 42, duration: 0 });
   });
 });

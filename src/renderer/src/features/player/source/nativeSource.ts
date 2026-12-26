@@ -54,7 +54,7 @@ export interface NativeSourceContext extends HlsSourceContext {
 /** Takes the element over at once; the stream itself starts when the returned function is called. */
 export function prepareNativeSource(video: HTMLVideoElement, options: Pick<NativeSourceContext, "link" | "streamUrl" | "pendingSourceSwitchRef" | "retryPositionMsRef" | "startPositionMsRef">) {
   const pending = options.pendingSourceSwitchRef.current;
-  const from = startPosition(options.link.url, pending, options.retryPositionMsRef.current, options.startPositionMsRef.current);
+  const from = startPosition(options.link, pending, options.retryPositionMsRef.current, options.startPositionMsRef.current);
   const prefs = usePlayerPrefsStore.getState();
   const start = {
     position: from.seconds,

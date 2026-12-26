@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
 import type { Episode, PlayerLink, VideoSegment, WatchProgress } from "@shared/types";
+import type { PendingSourceSwitch } from "./types";
 import { cn } from "@/lib/cn";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -206,7 +207,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   // frame paused under the loading veil while an EMBED resolver works, then carry both the exact
   // position and the user's play/pause intent over to the replacement stream.
   const [switchingSource, setSwitchingSource] = useState(false);
-  const pendingSourceSwitchRef = useRef<{ fromUrl: string | null; position: number; resume: boolean } | null>(null);
+  const pendingSourceSwitchRef = useRef<PendingSourceSwitch | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [playbackRetryKey, setPlaybackRetryKey] = useState(0);
   const retryPositionMsRef = useRef<number | null>(null);

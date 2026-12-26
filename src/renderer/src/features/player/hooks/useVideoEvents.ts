@@ -11,7 +11,7 @@ import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { startPlaybackHealthMonitor } from "../playbackHealth";
 import { logPlayRequestFailure, playbackUrlLabel } from "../playerUtils";
 import { sleepTimerTakesEpisodeEnd } from "../sleepTimer";
-import { clampToDuration, startPosition } from "../streamPolicy";
+import { clampToDuration, startPosition, streamKey } from "../streamPolicy";
 import type { PendingSourceSwitch, PlaybackTrace } from "../types";
 
 export interface VideoEventsInput {
@@ -105,7 +105,7 @@ export function useVideoEvents({
       observe("loadedmetadata", { elapsedMs: playbackStartedAtRef.current > 0 ? Date.now() - playbackStartedAtRef.current : null });
       // The same start hls.js was told up front (streamPolicy.startPosition), for the paths that can't be.
       const pendingSwitch = pendingSourceSwitchRef.current;
-      const start = startPosition(link?.url, pendingSwitch, retryPositionMsRef.current, startPositionMs);
+      const start = startPosition(link, pendingSwitch, retryPositionMsRef.current, startPositionMs);
       if (video.duration) {
         if (start.seconds > 0) video.currentTime = clampToDuration(start.seconds, video.duration);
         if (start.from === "switch" && !pendingSwitch!.resume) video.pause();
@@ -173,7 +173,7 @@ export function useVideoEvents({
       setPlaybackError(null);
       setBuffering(false);
       const pendingSwitch = pendingSourceSwitchRef.current;
-      if (!pendingSwitch || pendingSwitch.fromUrl === link?.url) return;
+      if (!pendingSwitch || pendingSwitch.from === streamKey(link)) return;
 
       // Explicitly synced afterwards rather than left to the element's own "play"/"pause" events:
       // this <video> can carry leftover listeners/state from the stream that just failed (an

@@ -5,6 +5,7 @@
  * to these and does what they say; the rules themselves are plain functions with tests
  * (streamPolicy.test.ts), since each of them was once a bug seen live.
  */
+import type { PlayerLink } from "@shared/types";
 
 /** Statuses a CDN answers an expired stream token with. */
 export const TOKEN_EXPIRED_STATUSES: ReadonlySet<number> = new Set([401, 403, 410]);
@@ -147,9 +148,17 @@ export class DashErrorPolicy {
   }
 }
 
-/** A switch to another stream in flight: where the old one was, and whether it was playing. */
+/**
+ * What tells one stream from another. Not its `url` alone: the audio tracks of one video can be links
+ * that share it and differ only in the sound beside it (`audioUrl`).
+ */
+export function streamKey(link: Pick<PlayerLink, "url" | "audioUrl"> | undefined): string | undefined {
+  return link?.audioUrl ? `${link.url} ${link.audioUrl}` : link?.url;
+}
+
+/** A switch to another stream in flight: which one it left (streamKey), where that was, and whether it was playing. */
 export interface PendingSwitch {
-  fromUrl: string | null;
+  from: string | null;
   position: number;
   resume: boolean;
 }
@@ -161,12 +170,12 @@ export interface PendingSwitch {
  * the element seeks to it once the metadata is in, so both must agree.
  */
 export function startPosition(
-  linkUrl: string | undefined,
+  link: Pick<PlayerLink, "url" | "audioUrl"> | undefined,
   pendingSwitch: PendingSwitch | null,
   retryPositionMs: number | null,
   startPositionMs: number | null | undefined,
 ): { seconds: number; from: "switch" | "retry" | "progress" } {
-  if (pendingSwitch && pendingSwitch.fromUrl !== linkUrl) return { seconds: pendingSwitch.position, from: "switch" };
+  if (pendingSwitch && pendingSwitch.from !== streamKey(link)) return { seconds: pendingSwitch.position, from: "switch" };
   if (retryPositionMs !== null) return { seconds: retryPositionMs / 1000, from: "retry" };
   return { seconds: (startPositionMs ?? 0) / 1000, from: "progress" };
 }

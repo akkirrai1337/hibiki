@@ -76,7 +76,7 @@ export async function startHlsSource(ctx: HlsSourceContext, earlier?: { from: nu
   // it hls.js always fetched segment 1 first and only then the one the seek needed: seen
   // live, 871 KB downloaded and thrown away before resuming at 0:40, on every resume, retry
   // and fallback - on mobile data that one wasted segment was seconds of the startup.
-  const target = earlier?.target ?? startPosition(link.url, pendingSourceSwitchRef.current, retryPositionMsRef.current, startPositionMsRef.current).seconds;
+  const target = earlier?.target ?? startPosition(link, pendingSourceSwitchRef.current, retryPositionMsRef.current, startPositionMsRef.current).seconds;
   const startAt = earlier?.from ?? target;
   if (startAt > 0) trace(`starting hls.js at ${startAt.toFixed(1)}s`);
   const bufferSeconds = playerBufferSeconds();
