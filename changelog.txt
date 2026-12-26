@@ -1,3 +1,9 @@
+## hibiki 4.0.2
+
+**Fixes**
+- Another audio track can now be picked in the player where a source gives one video with several tracks, as Re:ANIME does: picking English did nothing before. The episode goes on from the same place (#26).
+- On a system in a language hibiki is not translated into, the app starts in English instead of Russian.
+
 ## hibiki 4.0.1
 
 **Fixes**
