@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // Every translation against the English one: no string lost, no placeholder dropped or misspelt.
+// Only English and Russian have to be complete at any time. The other languages are caught up before a
+// release (`npm run i18n:missing` lists what they lack) and show English (Ukrainian: Russian) until then.
 // The types don't catch it: a missing key just shows another language's text.
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "./i18n";
 
+const ALWAYS_COMPLETE = ["en", "ru"];
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 function flatten(messages: object, prefix = ""): [string, string][] {
@@ -20,7 +23,12 @@ const baseKeys = (map: Map<string, string>) => [...new Set([...map.keys()].map((
 describe.each(LOCALES.map(({ code }) => code))("%s", (code) => {
   const own = strings.get(code)!;
 
-  it("has the same strings as English", () => {
+  it("has no strings English lacks", () => {
+    const known = new Set(baseKeys(reference));
+    expect(baseKeys(own).filter((key) => !known.has(key))).toEqual([]);
+  });
+
+  it.runIf(ALWAYS_COMPLETE.includes(code))("has every string", () => {
     expect(baseKeys(own)).toEqual(baseKeys(reference));
   });
 
@@ -29,7 +37,8 @@ describe.each(LOCALES.map(({ code }) => code))("%s", (code) => {
     const rules = new Intl.PluralRules(code);
     const forms = [...new Set([...Array(200).keys(), 1_000_000].map((n) => rules.select(n)))];
     const plurals = [...reference.keys()].filter((key) => key.endsWith("_other")).map((key) => key.replace(PLURAL, ""));
-    const missing = plurals.flatMap((key) => forms.map((form) => `${key}_${form}`)).filter((key) => !own.has(key));
+    const started = new Set(baseKeys(own));
+    const missing = plurals.filter((key) => started.has(key)).flatMap((key) => forms.map((form) => `${key}_${form}`)).filter((key) => !own.has(key));
     expect(missing).toEqual([]);
   });
 

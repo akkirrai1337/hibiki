@@ -14,6 +14,7 @@
     "build:unpack": "tsc -b && vite build && electron-builder --dir",
     "preview": "vite preview",
     "lint": "oxlint",
+    "i18n:missing": "node scripts/missing-translations.mjs",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:main": "vitest run --config vitest.main.config.ts",

@@ -34,7 +34,7 @@ function detectInitialLocale(): Locale {
   if (stored && isLocale(stored)) return stored;
   const browserLang = navigator.language.slice(0, 2).toLowerCase();
   if (isLocale(browserLang)) return browserLang;
-  return "ru";
+  return "en";
 }
 
 i18n.use(initReactI18next).init({
