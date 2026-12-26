@@ -46,7 +46,7 @@ export function qualityVariant(quality: string | null | undefined, playerName?: 
  * play a third-party page, so it is never a default and never something to fall back to. */
 export function pickDefaultLink<T extends { type: string }>(links: T[] | undefined): T | undefined {
   if (!links) return undefined;
-  return [...links.filter((link) => link.type !== "EMBED")].sort((a, b) => (LINK_TYPE_PRIORITY[a.type] ?? 0) - (LINK_TYPE_PRIORITY[b.type] ?? 0))[0];
+  return links.filter((link) => link.type !== "EMBED").sort((a, b) => (LINK_TYPE_PRIORITY[a.type] ?? 0) - (LINK_TYPE_PRIORITY[b.type] ?? 0))[0];
 }
 
 /**

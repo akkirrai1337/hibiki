@@ -23,6 +23,7 @@ function setup(from: number, target: number, audioTracks: { url?: string }[] = [
   Object.defineProperty(video, "buffered", { get: () => state.buffered });
   const onTooLate = vi.fn();
   const undo = guardHlsStart({ engine: engine as never, hls: hls as never, video, from, target, onTooLate });
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener may add or remove others meanwhile
   const emit = (event: string, data: unknown) => { for (const fn of [...(handlers.get(event) ?? [])]) fn(event, data); };
   return {
     state, video, onTooLate, undo,

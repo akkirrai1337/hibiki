@@ -3,9 +3,9 @@
 window.hibiki = new Proxy(
   {},
   {
-    get(_t, prop) {
+    get() {
       return new Proxy(() => Promise.resolve([]), {
-        get(_t2, p2) {
+        get() {
           return () => Promise.resolve([]);
         },
       });

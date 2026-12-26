@@ -8,7 +8,7 @@ export type CommentPart =
 // only its web client ever turned it back into a name. Left as raw brackets it was the first thing
 // the eye landed on in a thread ("[ник]Rus921k[/ник] самое интересное уже прошло").
 const MENTION = /\[ник\]([^[]+)\[\/ник\]/g;
-const SPOILER = /\[спойлер(?:\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\]]*)))?\s*\]([\s\S]*?)\[\/спойлер\s*\]/gi;
+const SPOILER = /\[спойлер(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\s*\]([\s\S]*?)\[\/спойлер\s*\]/gi;
 
 /**
  * Splits a comment into text, mentions, and YummyAnime spoiler blocks.

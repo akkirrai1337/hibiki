@@ -176,7 +176,7 @@ class Stream {
   }
 
   wake(): void {
-    for (const go of [...this.waiting]) go();
+    for (const go of this.waiting) go();
   }
 
   /** Until a renewed link, the end of the stream or of the request, or `ms`. */
@@ -269,7 +269,7 @@ export class StreamServer {
   }
 
   shutdown(): void {
-    for (const id of [...this.streams.keys()]) this.close(id);
+    for (const id of this.streams.keys()) this.close(id);
     this.server.close();
     this.server.closeAllConnections();
   }

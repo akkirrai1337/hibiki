@@ -110,7 +110,7 @@ export async function saveSession(tracker: TrackerId, session: TrackerSession): 
  * reading and setting, so two changes at once (a refresh, syncing turned off) both stay. */
 export async function updateSession(tracker: TrackerId, change: Partial<TrackerSession>): Promise<TrackerSession> {
   await loadSession(tracker);
-  const next = { ...(sessions.get(tracker) ?? {}), ...change };
+  const next = { ...sessions.get(tracker), ...change };
   sessions.set(tracker, next);
   await persist(tracker);
   return next;

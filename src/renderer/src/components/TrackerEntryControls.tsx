@@ -95,7 +95,7 @@ export function TrackerEntryControls({ tracker, entry, episodes, version, save, 
       const progressDelta = queuedDelta.current;
       queuedDelta.current = 0;
       if (progressDelta) mutation.mutate({ progressDelta });
-      else setDraft(({ progress: _, ...rest }) => rest);
+      else setDraft(({ progress: _progress, ...rest }) => rest);
     }, PROGRESS_SETTLE_MS);
   };
   const release = () => {

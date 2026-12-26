@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    // A missing dependency may be left out on purpose (the player's effects run per stream): looked at one by one.
+    "react/exhaustive-deps": "warn",
+    // React Compiler's rules. The app is not compiled by it, and reads refs and sets state in effects on purpose.
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/purity": "off",
+    "react/incompatible-library": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/use-memo": "off"
+  },
+  "ignorePatterns": ["/android", "/apk-host", "/native", "/temp"]
+}

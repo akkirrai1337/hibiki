@@ -182,7 +182,7 @@ export async function fillMissingCodecs(mpd: string, baseUrl: string, loadInit: 
 function initializationUrl(representation: Element): string | null {
   for (const scope of [representation, representation.parentElement]) {
     if (!scope) continue;
-    for (const element of [...scope.children]) {
+    for (const element of scope.children) {
       if (element.localName === "SegmentList" || element.localName === "SegmentBase") {
         const initialization = [...element.children].find((c) => c.localName === "Initialization");
         const url = initialization?.getAttribute("sourceURL");

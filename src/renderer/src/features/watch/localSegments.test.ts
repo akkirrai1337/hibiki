@@ -5,7 +5,7 @@ const PACKET = 188;
 
 function packet(pid: number, start: boolean, payload: number[] = []): number[] {
   const bytes = [0x47, (start ? 0x40 : 0) | (pid >> 8), pid & 0xff, 0x10, ...payload];
-  return [...bytes, ...new Array<number>(PACKET - bytes.length).fill(0xff)];
+  return [...bytes, ...Array.from({ length: PACKET - bytes.length }, () => 0xff)];
 }
 
 /** A video packet opening a picture at `seconds`; a key one starts with H.264 parameter sets. */

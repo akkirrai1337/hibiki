@@ -215,7 +215,7 @@ const downloadFiles = (state: { outFile: string; parts: DownloadedParts }) => [s
 async function downloadDirect(state: DownloadState, onProgress: (percent: number) => void): Promise<void> {
   const { link, controller } = state;
   const resuming = state.bytesReceived > 0;
-  const headers = { ...(link.headers ?? {}), ...(resuming ? { Range: `bytes=${state.bytesReceived}-` } : {}) };
+  const headers = { ...link.headers, ...(resuming ? { Range: `bytes=${state.bytesReceived}-` } : {}) };
   let rangeHonored = false;
   let base = 0;
   await getPlatform().downloads.fetchToFile({

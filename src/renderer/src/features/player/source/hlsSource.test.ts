@@ -45,7 +45,7 @@ const fake = vi.hoisted(() => {
     off(event: string, handler: (event: string, data: unknown) => void) {
       this.listeners.set(event, (this.listeners.get(event) ?? []).filter((other) => other !== handler));
     }
-    emit(event: string, data: unknown = {}) { for (const handler of [...(this.listeners.get(event) ?? [])]) handler(event, data); }
+    emit(event: string, data: unknown = {}) { for (const handler of this.listeners.get(event) ?? []) handler(event, data); }
   }
   return { FakeHls };
 });

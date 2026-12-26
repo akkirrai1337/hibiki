@@ -20,7 +20,7 @@ beforeEach(async () => {
       mkdir: async () => {},
       readText: async (p: string) => { if (!files.has(p)) throw new Error("ENOENT"); return files.get(p)!; },
       writeText: async (p: string, t: string) => { files.set(p, t); },
-      remove: async (p: string) => { for (const k of [...files.keys()]) if (k === p || k.startsWith(`${p}/`)) files.delete(k); },
+      remove: async (p: string) => { for (const k of files.keys()) if (k === p || k.startsWith(`${p}/`)) files.delete(k); },
     },
     http: { request: (request: HttpRequest) => { requests.push(request); return handler(request); } },
   } as unknown as Platform);

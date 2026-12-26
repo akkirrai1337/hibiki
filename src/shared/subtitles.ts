@@ -57,7 +57,7 @@ export function assToVtt(ass: string): string {
   const cues: string[] = [];
   for (let i = eventsStart + 1; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\[/.test(line.trim())) break; // next section
+    if (line.trim().startsWith("[")) break; // next section
     const formatMatch = /^Format:\s*(.+)$/i.exec(line);
     if (formatMatch) {
       format = formatMatch[1].split(",").map((field) => field.trim().toLowerCase());
@@ -103,7 +103,7 @@ export function toVtt(format: SubtitleFormat, text: string): string {
  */
 export function subtitleTextToVtt(text: string): string | null {
   const body = text.replace(/^﻿/, "");
-  if (/^WEBVTT/.test(body)) return body;
+  if (body.startsWith("WEBVTT")) return body;
   if (/\[Script Info\]|\[Events\]/i.test(body)) return assToVtt(body);
   // Cues without a header: SRT, or a WebVTT body missing its first line - srtToVtt makes either right.
   if (/\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/.test(body)) return srtToVtt(body);

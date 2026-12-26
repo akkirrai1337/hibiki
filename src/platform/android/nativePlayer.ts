@@ -5,6 +5,7 @@ import { HibikiMpv } from "./native";
 
 export function androidNativePlayer(): NativePlayer {
   const listeners = new Set<(event: NativePlayerEvent) => void>();
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener may add or remove others meanwhile
   void HibikiMpv.addListener("mpv", (event) => { for (const listener of [...listeners]) listener(event); });
   return {
     load: (options) => HibikiMpv.load(options),

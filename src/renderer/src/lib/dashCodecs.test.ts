@@ -15,8 +15,8 @@ function initSegment(entry: Uint8Array): Uint8Array {
 }
 
 // The fixed part of a VisualSampleEntry (78 bytes) and of an AudioSampleEntry (28 bytes).
-const visual = new Array(78).fill(0);
-const audio = new Array(28).fill(0);
+const visual = Array.from({ length: 78 }, () => 0);
+const audio = Array.from({ length: 28 }, () => 0);
 
 describe("codecFromInitSegment", () => {
   it("reads VP9 from vpcC", () => {

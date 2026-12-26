@@ -5,6 +5,6 @@
   try {
     var stored = JSON.parse(localStorage.getItem("hibiki-ui") || "null");
     if (stored && stored.state && stored.state.theme === "light") return;
-  } catch (e) {}
+  } catch {}
   document.documentElement.classList.add("dark");
 })();

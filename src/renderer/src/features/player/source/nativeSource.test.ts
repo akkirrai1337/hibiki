@@ -34,6 +34,7 @@ function start(overrides: Partial<Context> = {}) {
   } as unknown as Context;
   startNativeSource(ctx, prepareNativeSource(video, ctx));
   const load = native.load.mock.lastCall![0].load as number;
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener may add or remove others meanwhile
   const say = (event: Record<string, unknown>, of = load) => { for (const listener of [...listeners]) listener({ load: of, ...event } as unknown as NativePlayerEvent); };
   const play = () => { say({ type: "loaded", duration: 1400, audioTracks: [] }); say({ type: "restart", position: 60 }); };
   return { ctx, video, say, play, load, destroy: () => handle!.destroy() };

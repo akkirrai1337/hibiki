@@ -143,7 +143,7 @@ export async function findLocalSegments(url: string, durationMs: number): Promis
   if (count < 2) return null;
   const { size, read } = await openRanges(url);
   const wanted = Array.from({ length: count }, (_, i) => Math.floor((size / count) * i));
-  const found: (Cut | null)[] = new Array(count).fill(null);
+  const found: (Cut | null)[] = Array.from({ length: count }, () => null);
   let next = 0;
   await Promise.all(Array.from({ length: PARALLEL_READS }, async () => {
     while (next < count) {

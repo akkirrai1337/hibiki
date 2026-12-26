@@ -96,7 +96,7 @@ export function isTrustedDownloadUrl(url: string): boolean {
 
 /** This project's own release pages - the only thing "open the release" may be pointed at. */
 export function isReleasePageUrl(url: string): boolean {
-  return /^https:\/\/github\.com\/akkirrai1337\/hibiki\/releases\//.test(url);
+  return url.startsWith("https://github.com/akkirrai1337/hibiki/releases/");
 }
 
 export interface CandidateRelease {

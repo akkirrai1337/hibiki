@@ -22,6 +22,7 @@ export function mpvPlayer(): NativePlayer | undefined {
   const call = <K extends keyof NativePlayer>(name: K) => ((options?: unknown) => ipcRenderer.invoke(IPC.playerNative, name, options)) as unknown as NativePlayer[K];
 
   const listeners = new Set<(event: NativePlayerEvent) => void>();
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener may add or remove others meanwhile
   const tell = (event: NativePlayerEvent) => { for (const listener of [...listeners]) listener(event); };
   let load = 0;
   ipcRenderer.on(IPC.playerNativeEvent, (_event, event: NativePlayerEvent) => tell(event));

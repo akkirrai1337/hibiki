@@ -65,7 +65,7 @@ beforeEach(() => {
       list: async (dir: string) => [...disk.keys()].filter((path) => path.startsWith(`${dir}/`)).map((path) => path.slice(dir.length + 1)),
       mkdir: async () => {},
       remove: async (path: string) => {
-        for (const key of [...disk.keys()]) if (key === path || key.startsWith(`${path}/`)) disk.delete(key);
+        for (const key of disk.keys()) if (key === path || key.startsWith(`${path}/`)) disk.delete(key);
       },
       rename: async (from: string, to: string) => {
         disk.set(to, disk.get(from)!);

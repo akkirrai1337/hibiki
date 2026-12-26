@@ -20,7 +20,7 @@ export function useTitleExtras(sourceId: string, animeId: string, title: AnimeTi
         queryClient.setQueryData<AnimeTitle>(["anime", sourceId, animeId], (current) => {
           if (!current || current.extrasPending !== true) return current;
           // Pending no more even when the source had nothing to add - or it would be asked again.
-          return { ...current, ...(extras ?? {}), extrasPending: false };
+          return { ...current, ...extras, extrasPending: false };
         });
       },
       () => undefined,
