@@ -70,3 +70,7 @@ linux:
   artifactName: ${productName}-v${version}-linux-x64.${ext}
   icon: electron-builder-resources/hibiki.png
   category: AudioVideo
+# The AppImage runtime with FUSE built in: the default one needs libfuse2 on the system, which newer
+# distributions no longer install (#28).
+toolsets:
+  appimage: "1.0.3"
