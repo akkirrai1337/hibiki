@@ -71,7 +71,7 @@ Unduh dari halaman [Releases](https://github.com/akkirrai1337/hibiki/releases), 
   curl -fsSL https://raw.githubusercontent.com/akkirrai1337/hibiki/main/scripts/install.sh | sh
   ```
 
-  Skrip ini memilih build untuk sistemmu (macOS Apple Silicon atau Intel, Linux x64), mencocokkannya dengan checksum rilis, lalu menginstalnya: `hibiki.app` ke `/Applications`, atau AppImage sebagai `~/.local/bin/hibiki` dengan entri menu. AppImage di Linux memerlukan FUSE 2 (`sudo apt install libfuse2` di Debian/Ubuntu).
+  Skrip ini memilih build untuk sistemmu (macOS Apple Silicon atau Intel, Linux x64), mencocokkannya dengan checksum rilis, lalu menginstalnya: `hibiki.app` ke `/Applications`, atau AppImage sebagai `~/.local/bin/hibiki` dengan entri menu.
 
   **macOS dan Gatekeeper.** Aplikasi ini tidak ditandatangani dengan sertifikat Apple Developer, sehingga salinan yang diunduh lewat browser diblokir saat pertama kali dibuka. Menginstal dengan perintah di atas menghindari hal itu. Jika kamu memakai `.dmg`: seret aplikasi ke Applications, lalu jalankan `xattr -cr /Applications/hibiki.app` sekali (atau, di macOS 15, izinkan di System Settings → Privacy & Security → "Open Anyway").
 

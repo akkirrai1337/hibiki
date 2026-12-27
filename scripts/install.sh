@@ -93,5 +93,4 @@ MimeType=x-scheme-handler/hibiki;
 DESKTOP
   say "Installed $DEST/hibiki and a menu entry."
   case ":$PATH:" in *":$DEST:"*) ;; *) say "Note: $DEST is not in your PATH; start it from the menu or with $DEST/hibiki." ;; esac
-  say "If it does not start, an AppImage needs FUSE 2 (Debian/Ubuntu: sudo apt install libfuse2)."
 fi

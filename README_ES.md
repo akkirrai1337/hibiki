@@ -71,7 +71,7 @@ Descárgala desde la página de [Releases](https://github.com/akkirrai1337/hibik
   curl -fsSL https://raw.githubusercontent.com/akkirrai1337/hibiki/main/scripts/install.sh | sh
   ```
 
-  El script elige la versión para tu sistema (macOS Apple Silicon o Intel, Linux x64), la comprueba con la suma de verificación de la publicación y la instala: `hibiki.app` en `/Applications`, o una AppImage como `~/.local/bin/hibiki` con una entrada en el menú. En Linux, la AppImage necesita FUSE 2 (`sudo apt install libfuse2` en Debian/Ubuntu).
+  El script elige la versión para tu sistema (macOS Apple Silicon o Intel, Linux x64), la comprueba con la suma de verificación de la publicación y la instala: `hibiki.app` en `/Applications`, o una AppImage como `~/.local/bin/hibiki` con una entrada en el menú.
 
   **macOS y Gatekeeper.** La aplicación no está firmada con un certificado de Apple Developer, por lo que una copia descargada con el navegador se bloquea en el primer inicio. Instalarla con el comando anterior lo evita. Si usaste el `.dmg`: arrastra la aplicación a Aplicaciones y ejecuta una vez `xattr -cr /Applications/hibiki.app` (o, en macOS 15, permítela en Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente»).
 

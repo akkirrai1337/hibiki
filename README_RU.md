@@ -71,7 +71,7 @@
   curl -fsSL https://raw.githubusercontent.com/akkirrai1337/hibiki/main/scripts/install.sh | sh
   ```
 
-  Скрипт сам выберет сборку под вашу систему (macOS Apple Silicon или Intel, Linux x64), сверит её с контрольной суммой релиза и установит: `hibiki.app` в `/Applications` либо AppImage как `~/.local/bin/hibiki` с записью в меню. Для AppImage на Linux нужен FUSE 2 (`sudo apt install libfuse2` в Debian/Ubuntu).
+  Скрипт сам выберет сборку под вашу систему (macOS Apple Silicon или Intel, Linux x64), сверит её с контрольной суммой релиза и установит: `hibiki.app` в `/Applications` либо AppImage как `~/.local/bin/hibiki` с записью в меню.
 
   **macOS и Gatekeeper.** Приложение не подписано сертификатом Apple Developer, поэтому скачанную в браузере копию система блокирует при первом запуске. Установка командой выше этого избегает. Если вы поставили из `.dmg`: перетащите приложение в «Программы» и один раз выполните `xattr -cr /Applications/hibiki.app` (или в macOS 15 разрешите запуск в «Системные настройки → Конфиденциальность и безопасность» кнопкой «Всё равно открыть»).
 
