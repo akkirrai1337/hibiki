@@ -199,6 +199,7 @@ function applyWatchingPresence(presence: DiscordPresence): void {
   client.user
     .setActivity({
       type: ActivityType.Watching,
+      name: presence.animeTitle.slice(0, 128),
       details: presence.animeTitle.slice(0, 128),
       state: state ? state.slice(0, 128) : undefined,
       startTimestamp: presence.isPlaying ? nowMs - presence.positionMs : undefined,
