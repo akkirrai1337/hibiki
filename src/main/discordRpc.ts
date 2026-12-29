@@ -1,4 +1,4 @@
-import { Client } from "@xhayper/discord-rpc";
+import { Client, StatusDisplayType } from "@xhayper/discord-rpc";
 import { ActivityType } from "discord-api-types/v10";
 import type { DiscordPresence } from "@shared/types";
 import { buildWatchDeepLink } from "../core/deepLink";
@@ -199,8 +199,8 @@ function applyWatchingPresence(presence: DiscordPresence): void {
   client.user
     .setActivity({
       type: ActivityType.Watching,
-      name: presence.animeTitle.slice(0, 128),
       details: presence.animeTitle.slice(0, 128),
+      statusDisplayType: StatusDisplayType.DETAILS,
       state: state ? state.slice(0, 128) : undefined,
       startTimestamp: presence.isPlaying ? nowMs - presence.positionMs : undefined,
       endTimestamp: presence.isPlaying && hasValidDuration ? nowMs - presence.positionMs + presence.durationMs : undefined,
