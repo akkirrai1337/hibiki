@@ -1,3 +1,9 @@
+## hibiki 4.0.3
+
+**Fixes**
+- Linux: the AppImage starts without libfuse2 installed (#28).
+- Discord: the member list shows the title of the anime being watched instead of "hibiki". The activity card itself looks the same (#29).
+
 ## hibiki 4.0.2
 
 **Fixes**
