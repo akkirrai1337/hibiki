@@ -1,7 +1,7 @@
 // What a source's site tells its signed-in account (new episodes of the dubs it follows, answers to its
 // comments): the list behind the bell, and on the phone the system notices about what is new in it.
 import { useEffect, useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { SourceInfo, SourceNotification } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
@@ -16,14 +16,15 @@ const TOLD_KEY = "hibiki-site-notices";
 /** The source whose site has notices for whoever is signed in to it; null when there is none. */
 export function useNotifyingAccount(): { source: SourceInfo; accountId: string } | null {
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
-  const source = sources.data?.find((candidate) => candidate.capabilities.includes("NOTIFICATIONS"));
-  const account = useQuery({
-    queryKey: ["sourceAccount", source?.id],
-    queryFn: () => hibiki.sources.account.get(source!.id),
-    enabled: !!source,
+  const candidates = sources.data?.filter((candidate) => candidate.capabilities.includes("NOTIFICATIONS")) ?? [];
+  const accounts = useQueries({ queries: candidates.map((source) => ({
+    queryKey: ["sourceAccount", source.id],
+    queryFn: () => hibiki.sources.account.get(source.id),
     staleTime: 5 * 60_000,
-  });
-  const accountId = account.data?.id;
+  })) });
+  const signedIn = accounts.findIndex((account) => !!account.data?.id);
+  const source = candidates[signedIn];
+  const accountId = accounts[signedIn]?.data?.id;
   return useMemo(() => (source && accountId ? { source, accountId } : null), [source, accountId]);
 }
 

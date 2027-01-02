@@ -134,6 +134,7 @@ export function PullToRefresh({ onRefresh, disabled = false, offset = 0 }: {
  * rather than refetching each page loaded so far one after another.
  */
 export async function refetchFromFirstPage(queryClient: QueryClient, queryKey: QueryKey): Promise<void> {
+  await queryClient.cancelQueries({ queryKey, exact: true });
   queryClient.setQueryData<InfiniteData<unknown, unknown>>(queryKey, (data) => (
     data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }
   ));

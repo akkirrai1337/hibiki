@@ -45,16 +45,8 @@ connection?.addEventListener?.("change", () => {
 let hostMetered: boolean | null = null;
 /** Whether that word is still to come: until it does, nobody knows this is not mobile data. */
 let awaitingHost = false;
-const HOST_ANSWER_MS = 5_000;
 try {
-  if (hibiki?.network?.onMeteredChange) {
-    awaitingHost = true;
-    setTimeout(() => {
-      if (!awaitingHost) return;
-      awaitingHost = false;
-      notify();
-    }, HOST_ANSWER_MS);
-  }
+  awaitingHost = !!hibiki?.network?.onMeteredChange;
   hibiki?.network?.onMeteredChange?.((metered) => {
     awaitingHost = false;
     if (hostMetered === metered) return;
@@ -173,7 +165,7 @@ function subscribe(listener: () => void) {
 
 // Another limit picked in the settings is another verdict.
 useNetworkPrefsStore.subscribe((state, previous) => {
-  if (state.wifiMaxHeight !== previous.wifiMaxHeight || state.mobileMaxHeight !== previous.mobileMaxHeight) notify();
+  if (state.wifiMaxHeight !== previous.wifiMaxHeight || state.mobileMaxHeight !== previous.mobileMaxHeight || state.bufferMode !== previous.bufferMode) notify();
 });
 usePlayerPrefsStore.subscribe((state, previous) => {
   if (state.dataSaver !== previous.dataSaver) notify();

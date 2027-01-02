@@ -188,6 +188,11 @@ describe("checkForUpdate", () => {
     expect((await checkForUpdate())?.version).toBe("3.0.5");
   });
 
+  it("reports a check failure if the only manifest is valid JSON with missing fields", async () => {
+    serve([releaseOf("v3.1.0", [apkAsset, manifestAsset])], JSON.stringify({ version: "3.1.0" }));
+    await expect(checkForUpdate()).rejects.toThrow();
+  });
+
   it("does not pass for the latest version when GitHub fails or sends nonsense", async () => {
     respond = () => ({ status: 403, body: "" });
     await expect(checkForUpdate()).rejects.toThrow("403");

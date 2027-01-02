@@ -4,8 +4,7 @@ import { persist } from "zustand/middleware";
 // The highest library-based figures the profile has ever reached. "First title", "Collector",
 // "Finisher" and the genre families are read off the current library, so removing titles would
 // take an earned achievement away again; an achievement is earned for good, so the best figure
-// seen is kept and used whenever the library is smaller than it once was (see withRecordedBest in
-// achievements.ts). The Android app keeps the same three numbers, so both behave alike.
+// seen is kept independently for each measure when the library changes.
 interface AchievementMarksState {
   titles: number;
   completed: number;

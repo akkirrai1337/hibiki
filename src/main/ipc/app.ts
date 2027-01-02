@@ -1,7 +1,8 @@
 import { app, ipcMain, session } from "electron";
 import { IPC } from "@shared/ipc";
 import { log } from "../../core/logger";
-import { createBackup, restoreBackup } from "../backup";
+import { chooseBackupDestination, createBackup, restoreBackup } from "../backup";
+import { holdPendingPushesForRestore } from "../../core/tracking/pendingSync";
 import { isHardwareAccelerationEnabled, setHardwareAccelerationEnabled } from "../hardwareAcceleration";
 import { isRememberWindowEnabled, setRememberWindowEnabled } from "../windowState";
 import { collectMemorySnapshot, formatMemorySnapshot } from "../memoryDiagnostics";
@@ -32,8 +33,19 @@ export function registerAppHandlers(): void {
     if (record) log("info", "memory", formatMemorySnapshot(snapshot));
     return snapshot;
   });
-  ipcMain.handle(IPC.backupCreate, (_e, localStorageEntries: Record<string, string>) => createBackup(localStorageEntries));
-  ipcMain.handle(IPC.backupRestore, () => restoreBackup());
+  const approvedDestinations = new Map<number, string>();
+  ipcMain.handle(IPC.backupChooseDestination, async (event) => {
+    const destination = await chooseBackupDestination();
+    if (destination) approvedDestinations.set(event.sender.id, destination);
+    else approvedDestinations.delete(event.sender.id);
+    return destination;
+  });
+  ipcMain.handle(IPC.backupCreate, (event, localStorageEntries: Record<string, string>, destination?: string) => {
+    if (destination !== undefined && destination !== approvedDestinations.get(event.sender.id)) throw new Error("No backup destination was selected");
+    approvedDestinations.delete(event.sender.id);
+    return createBackup(localStorageEntries, destination);
+  });
+  ipcMain.handle(IPC.backupRestore, (_event, labels?: Parameters<typeof restoreBackup>[0]) => restoreBackup(labels, holdPendingPushesForRestore));
   // Restoring a backup replaces hibiki.db and the extensions directory out from under this same
   // running process (see backup.ts) - relaunching is simpler and more robust than trying to
   // reopen the DB and re-run ExtensionRuntime.reload() live mid-session, and matches how a restore

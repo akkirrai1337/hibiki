@@ -174,10 +174,11 @@ export function CatalogPage() {
     queryKey: ["recommendations", source?.id, sortMode ?? "", libraryKey],
     enabled: !!source && settingsReady && (hasHistory || hasLibrary) && personalized,
     queryFn: () => hibiki.sources.recommendations(source!.id, sortMode),
-    staleTime: 5 * 60 * 1000,
+    staleTime: (query) => query.state.data?.seedCount === 0 ? 0 : 5 * 60 * 1000,
+    refetchOnReconnect: "always",
   });
   // With the setting off nothing personal shows, even what an earlier answer left in the cache.
-  const personalData = personalized ? recommendations.data : undefined;
+  const personalData = personalized && (hasHistory || hasLibrary) ? recommendations.data : undefined;
   const picks = useMemo(() => personalData?.picks ?? [], [personalData]);
   const continuations = personalData?.continuations ?? [];
   const becauseRows = personalData?.becauseYouWatched ?? [];
@@ -247,14 +248,14 @@ export function CatalogPage() {
           instead of a missing hero over an empty section under a raw error. What is local - the
           continue-watching row - still shows below. (The previous visit's titles used to be painted
           from disk meanwhile; they were always different titles, swapped out a second later.) */}
-      {hero.isError && pool.isError ? <SourceUnavailable name={source.name} error={hero.error} retrying={hero.isFetching || pool.isFetching} onRetry={() => void refreshHome()} /> : heroSlides.length > 0
+      {hero.isError && pool.isError && heroSlides.length === 0 && poolTitles.length === 0 ? <SourceUnavailable name={source.name} error={hero.error} retrying={hero.isFetching || pool.isFetching} onRetry={() => void refreshHome()} /> : heroSlides.length > 0
         ? isMobile
           ? <MobileHero slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
           : <HeroCarousel slides={slides} label={t("catalog.trendingOnPrefix")} sourceName={source.name} onSlideChange={onSlideChange} />
         : hero.isPending && <HeroSkeleton />}
       {/* The hero stays full-bleed; the rows under it follow the page-width setting. */}
       <div className={cn("relative space-y-14 px-(--page-pad-x) pt-4 mobile:space-y-8 mobile:px-4 mobile:pt-5", centeredLayout && "mx-auto w-full max-w-[1400px]")}>
-        {pool.isError && !hero.isError && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
+        {pool.isError && (!hero.isError || poolTitles.length > 0 || heroSlides.length > 0) && <ErrorBanner message={(pool.error as Error).message} error={pool.error} onRetry={() => void pool.refetch()} />}
         {/* Always the frame row: swapping to poster cards below a threshold meant the section
             changed shape as history filled up, and a single captured frame still reads as "here's
             where you left off" better than a poster does. */}
@@ -270,11 +271,11 @@ export function CatalogPage() {
         {picks.length > 0 && <Section title={t("catalog.forYou", { source: source.name })}>
           <HomeTitles layout="grid">{picks.map(({ anime }) => <AnimeCard key={anime.id} anime={anime} />)}</HomeTitles>
         </Section>}
-        {hasLatest && !latest.isError && (latest.isPending || (latest.data?.length ?? 0) > 0) && <Section title={t("catalog.latestReleases")}>
+        {hasLatest && (latest.isPending || (latest.data?.length ?? 0) > 0) && <Section title={t("catalog.latestReleases")}>
           {latest.isPending ? (isMobile ? <PosterRowSkeleton /> : <PosterGridSkeleton count={15} />) : <HomeTitles>{(latest.data ?? []).map(item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}</HomeTitles>}
         </Section>}
         {/* The pool is what is popular on the source, nothing more - personal picks are above. */}
-        {!pool.isError && <Section title={t("catalog.popularNow")} action={t("catalog.openCatalog")} to="/catalog">
+        {(pool.isPending || poolTitles.length > 0) && <Section title={t("catalog.popularNow")} action={t("catalog.openCatalog")} to="/catalog">
           {pool.isPending ? <PosterGridSkeleton count={isMobile ? MOBILE_GRID_COUNT : 15} /> : <HomeTitles layout="grid">{recommended.map(item => <AnimeCard key={`${item.sourceId}:${item.id}`} anime={item} />)}</HomeTitles>}
         </Section>}
         {genreSection && <Section title={t("catalog.genreSection", { genre: genreSection.genre })} action={t("catalog.openCatalog")} to="/catalog">

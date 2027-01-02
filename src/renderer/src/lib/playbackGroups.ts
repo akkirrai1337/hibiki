@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
-import type { PlaybackGroup } from "@shared/types";
+import type { Episode, PlaybackGroup } from "@shared/types";
 
 export function playbackGroupsQueryOptions(sourceId: string, animeId: string, staleTime?: number) {
   return queryOptions({
     queryKey: ["playbackGroups", sourceId, animeId],
     queryFn: () => hibiki.sources.playbackGroups(sourceId, animeId),
-    staleTime,
+    staleTime: staleTime ?? 0,
     gcTime: Math.min(30 * 60 * 1000, Math.max(5 * 60 * 1000, staleTime ?? 0)),
   });
 }
@@ -31,9 +31,9 @@ export function usePlaybackGroups(sourceId: string, animeId: string, staleTime?:
     enabled: true,
   });
 
-  return useQuery({
+  return useQuery<PlaybackGroup[], Error, PlaybackGroup[], string[]>({
     ...playbackGroupsQueryOptions(sourceId, animeId, staleTime),
-    placeholderData: cached.data?.groups,
+    placeholderData: () => cached.data?.groups ?? undefined,
     enabled,
   });
 }
@@ -47,11 +47,11 @@ export function usePendingGroup(sourceId: string, animeId: string, group: Playba
   const queryClient = useQueryClient();
   const groupId = group?.id;
   const pending = group?.pending === true;
-  const query = useQuery({
+  const query = useQuery<Episode[]>({
     queryKey: ["groupEpisodes", sourceId, animeId, groupId],
     queryFn: () => hibiki.sources.groupEpisodes(sourceId, animeId, groupId!),
     enabled: pending && groupId !== undefined,
-    staleTime,
+    staleTime: staleTime ?? 0,
   });
   const episodes = query.data;
   useEffect(() => {

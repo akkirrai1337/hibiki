@@ -527,6 +527,7 @@ class MpvPlayer(private val context: Context, private val webView: View, private
     }
 
     private fun pauseForSystem(resumeLater: Boolean) {
+        if (!resumeLater) resumeOnFocus = false
         if (paused) return
         paused = true
         resumeOnFocus = resumeLater

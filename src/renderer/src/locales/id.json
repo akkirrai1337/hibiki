@@ -58,6 +58,7 @@
     "step": "Langkah {{current}} dari {{total}}"
   },
   "common": {
+    "playbackBufferTimeout": "Pemutaran terhenti di {{time}}. Periksa koneksi atau pilih aliran lain.",
     "secondsShort": "{{count}} dtk",
     "loadFailed": "Gagal memuat: {{message}}",
     "playbackTimeout": "Video tidak mulai diputar dalam 15 detik. Periksa koneksi atau pilih pemutar lain.",
@@ -121,8 +122,8 @@
     "remainingMinutes": "Sisa {{minutes}} mnt",
     "remainingUnderMinute": "Sisa kurang dari semenit",
     "playbackFinished": "Selesai ditonton",
-    "continueRemaining": "Lanjutkan · sisa {{minutes}} mnt",
-    "continueLessThanMinute": "Lanjutkan · sisa kurang dari semenit",
+    "continueRemaining": "sisa {{minutes}} mnt",
+    "continueLessThanMinute": "sisa kurang dari semenit",
     "continueNext": "Lanjutkan · Ep. {{number}}",
     "rewatch": "Tonton lagi",
     "noEpisodes": "Tidak ada episode",
@@ -213,6 +214,7 @@
     "rating": {
       "rate": "Beri nilai",
       "clear": "Hapus nilai",
+      "clearLocal": "Hapus nilai di hibiki",
       "votes": "{{count}} suara",
       "pick": "Pilih nilai",
       "yours": "Nilaimu: {{rating}}",
@@ -266,10 +268,18 @@
     }
   },
   "watch": {
+    "chooseSubtitlesAgain": "Aliran ini memiliki takarir berbeda. Pilih kembali trek takarir.",
+    "checkingNextEpisode": "Memeriksa episode berikutnya…",
+    "resumePositionTitle": "Pilih posisi untuk melanjutkan",
+    "resumePositionHint": "Perangkat yang disinkronkan menyimpan posisi berbeda untuk episode ini.",
+    "resumeAt": "Lanjutkan dari {{time}}",
+    "chooseAlternative": "Pilih aliran lain",
     "loadingLink": "Memuat tautan…",
     "linkError": "Gagal mendapatkan tautan: {{message}}",
     "unsupportedPlayer": "Pemutar ini tidak didukung. Pilih yang lain di pengaturan pemutar.",
     "playerUnavailable": "Situs pemutar ini sedang tidak merespons. Coba lagi, atau pilih sulih suara atau pemutar lain di pengaturan.",
+    "dubEpisodeMissing": "Episode {{episode}} belum tersedia di {{dub}}.",
+    "dubLoadFailed": "Gagal memuat episode untuk {{dub}}.",
     "noLinks": "Sumber ini tidak punya tautan yang bisa diputar untuk episode ini",
     "lowerQuality": {
       "stalls": "Koneksi tidak sanggup untuk kualitas ini.",
@@ -307,7 +317,10 @@
       "autoPlayNextEpisode": "Putar otomatis episode berikutnya",
       "translation": "Suara",
       "dub": "Sulih suara",
+      "watchOnline": "Tonton online",
+      "downloadedCopy": "Salinan unduhan",
       "player": "Pemutar",
+      "qualityForEpisode": "Kualitas untuk episode ini",
       "quality": "Kualitas",
       "audioTrack": "Trek audio",
       "subtitles": "Subtitel",
@@ -372,6 +385,7 @@
     }
   },
   "search": {
+    "filtersChanged": "Beberapa filter yang dipilih tidak lagi tersedia di sumber ini.",
     "prompt": "Mulai ketik judul anime",
     "minChars": "Ketik minimal {{count}} karakter untuk mencari",
     "empty": "Tidak ada hasil untuk “{{query}}”",
@@ -468,6 +482,11 @@
     }
   },
   "downloads": {
+    "redownload": "Unduh ulang",
+    "missingSubtitles": "Takarir tidak tersedia secara luring: {{tracks}}",
+    "retrySubtitles": "Unduh takarir yang belum tersimpan",
+    "retrySubtitlesFailed": "Takarir masih belum tersedia. Coba lagi saat koneksi dan antrean unduhan memungkinkan.",
+    "fileUnavailable": "File tidak tersedia",
     "title": "Episode yang diunduh",
     "empty": "Belum ada episode yang diunduh",
     "remove": "Hapus",
@@ -530,6 +549,8 @@
   "history": {
     "title": "Riwayat tontonan",
     "empty": "Riwayat kosong",
+    "loadFailed": "Gagal memuat riwayat tontonan.",
+    "removeFailed": "Gagal menghapus progres ({{message}}).",
     "deleteEntry": "Hapus dari riwayat"
   },
   "sources": {
@@ -618,11 +639,11 @@
     "statLibrarySize": "Di pustakamu",
     "streakBest": "Rekor beruntun: {{count}} hari",
     "streakAtRisk": "Tonton sesuatu hari ini agar hari beruntunmu tidak putus",
-    "xpHistoryTitle": "Riwayat XP",
+    "xpHistoryTitle": "Hadiah pencapaian",
     "xpHistoryEmpty": "Belum ada apa-apa di sini",
     "xpHistoryClear": "Hapus riwayat",
     "xpHistoryClearConfirmTitle": "Hapus riwayat XP?",
-    "xpHistoryClearConfirmMessage": "Ini hanya menghapus catatan di bawah; level dan XP kamu tetap sama.",
+    "xpHistoryClearConfirmMessage": "Semua entri dalam riwayat hadiah akan dihapus. Level dan XP kamu tetap sama.",
     "xpHistoryCount_other": "{{count}} entri",
     "statWatchTime": "Waktu menonton",
     "statPace": "Laju mingguan",
@@ -698,15 +719,15 @@
       },
       "episodes_50": {
         "title": "Penonton",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "episodes_100": {
         "title": "Seratus",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "episodes_300": {
         "title": "Sinefil",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "genre_explorer": {
         "title": "Penjelajah genre",
@@ -758,19 +779,19 @@
       },
       "episodes_10": {
         "title": "Pendatang baru",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "episodes_25": {
         "title": "Penggemar",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "episodes_200": {
         "title": "Tukang maraton",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       },
       "episodes_500": {
         "title": "Lima ratus",
-        "description": "{{target}} episode ditonton"
+        "description": "{{target}} × 20 menit waktu tonton"
       }
     },
     "achievementLevels": "Level",
@@ -813,6 +834,7 @@
     "freshHint": "Tonton episode pertamamu: waktu, episode, dan gaya menonton dihitung dari sana."
   },
   "settings": {
+    "uiSaveFailed": "Pengaturan gagal disimpan. Perubahan ini bersifat sementara.",
     "desktop": {
       "title": "Desktop",
       "scrollbars": "Tampilkan bilah gulir di halaman",
@@ -826,6 +848,7 @@
       "shortcutsHint": "Ctrl+1-6 pindah bagian, Ctrl+, membuka Pengaturan, Ctrl+B menyembunyikan bilah samping, Alt+←/→ mundur dan maju.",
       "rememberWindow": "Ingat ukuran dan posisi jendela",
       "rememberWindowHint": "Aplikasi terbuka lagi seperti saat ditinggalkan.",
+      "rememberWindowFailed": "Pengaturan ini gagal disimpan. Coba lagi.",
       "centeredLayout": "Pusatkan halaman di layar lebar",
       "centeredLayoutHint": "Menjaga daftar tetap selebar yang nyaman di monitor besar.",
       "trackerSearchSort": "Cari dan urutkan di daftar pelacak",
@@ -926,9 +949,13 @@
       "sortAuto": "Otomatis"
     },
     "data": {
+      "currentProfile": "Profil saat ini",
+      "backupLibraryTitles": "Judul di pustaka",
+      "backupUnavailableDownloads": "Unduhan tidak tersedia",
+      "backupPairedDevices": "Perangkat tertaut",
       "title": "Data",
       "backup": "Cadangan",
-      "backupHint": "Pustaka, riwayat, dan pengaturan. Sumber tidak disertakan: setelah pemulihan, aplikasi akan menawarkan untuk memasang yang diperlukan",
+      "backupHint": "Mencakup pustaka, riwayat, pengaturan, banner profil, dan file ekstensi yang terpasang. Video yang diunduh disimpan terpisah.",
       "backupAction": "Buat cadangan",
       "backupCreated": "Cadangan disimpan: {{path}}",
       "restore": "Pulihkan",
@@ -1139,6 +1166,12 @@
     "notConfigured": "Versi ini tidak punya kunci {{name}}, jadi tidak bisa masuk.",
     "signedOutHint": "Masuk untuk melihat dan mengubah daftar {{name}} di layar Tracker serta mengimpornya ke pustaka.",
     "push": {
+      "heldAfterRestore": "Perubahan ditahan setelah pemulihan untuk akun #{{account}} ({{count}})",
+      "heldSignIn": "Masuk ke akun ini untuk menghitung ulang perubahannya.",
+      "recalculateHeld": "Hitung ulang dari profil yang dipulihkan",
+      "discardHeld": "Buang perubahan yang ditahan",
+      "discardHeldConfirm": "Buang perubahan yang ditahan untuk akun ini?",
+      "heldFailed": "Pilihan gagal disimpan. Coba lagi.",
       "sending": "Mengirim…",
       "lastSent": "Terakhir dikirim: {{when}}",
       "nothing": "Belum ada yang perlu dikirim",
@@ -1189,6 +1222,7 @@
       "notPairing": "Perangkat lain tidak sedang menampilkan kode. Buka dulu kodenya.",
       "tooMany": "Terlalu banyak kode salah. Mulai lagi proses menghubungkan di komputer.",
       "version": "Versi kedua aplikasi berbeda. Perbarui keduanya.",
+      "replacementConflict": "Data berubah setelah penggantian dikonfirmasi. Sandingkan ulang perangkat dan pilih cara sinkronisasi.",
       "generic": "Terjadi kesalahan. Coba lagi."
     },
     "title": "Perangkat",
@@ -1220,6 +1254,7 @@
     }
   },
   "newEpisodes": {
+    "several": "Episode {{numbers}}",
     "one": "Episode {{number}} sudah rilis",
     "range": "Episode {{from}}–{{to}} sudah rilis",
     "channel": "Episode baru",
@@ -1236,6 +1271,7 @@
     }
   },
   "downloadsPanel": {
+    "playlistChanged": "Aliran berubah. Batalkan unduhan ini untuk memulainya kembali.",
     "waitingWifi": "Menunggu Wi-Fi",
     "waitingPlayer": "Mengalah untuk pemutar",
     "title": "Unduhan",

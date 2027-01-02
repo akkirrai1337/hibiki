@@ -1,0 +1,1 @@
+ALTER TABLE `watch_progress` ADD `thumbnail_position_ms` integer;

@@ -1,5 +1,5 @@
 import { eq, and, or } from "drizzle-orm";
-import type { AnimeTitle, CachedAnimeEntry, CachedPlaybackGroupsEntry, DownloadedEpisode, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, PlaybackGroup } from "@shared/types";
+import type { AnimeTitle, CachedAnimeEntry, CachedPlaybackGroupsEntry, DownloadedEpisode, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadKey, MissingDownloadSubtitle, PlaybackGroup } from "@shared/types";
 import { getPlatform } from "./platform";
 import { cachedAnime, cachedPlaybackGroups, downloadedEpisodes } from "./db/schema";
 import { isApkSource } from "./extensions/apkIds";
@@ -108,7 +108,7 @@ export async function recordDownloadedEpisode(entry: {
   fileSizeBytes: number;
   durationMs: number | null;
   quality: string | null;
-  subtitles: DownloadedSubtitle[];
+  subtitles: Array<DownloadedSubtitle | MissingDownloadSubtitle>;
   parts: DownloadedParts;
 }): Promise<void> {
   const subtitles = entry.subtitles.length > 0 ? JSON.stringify(entry.subtitles) : null;
@@ -146,8 +146,12 @@ export async function listDownloadedEpisodes(): Promise<DownloadedEpisode[]> {
     .from(downloadedEpisodes)
     .all();
   const cached = await getCachedAnimeMany(rows.map((row) => ({ sourceId: row.sourceId, animeId: row.animeId })));
-  return rows.map((r) => {
+  const result: DownloadedEpisode[] = [];
+  for (let index = 0; index < rows.length; index += 16) {
+    result.push(...await Promise.all(rows.slice(index, index + 16).map(async (r): Promise<DownloadedEpisode> => {
     const anime = cached[`${r.sourceId}:${r.animeId}`]?.title ?? null;
+    const size = await downloadedVideoBytes(r.filePath, parseParts(r.parts)).catch(() => null);
+    const missingSubtitles = parseStoredSubtitles(r.subtitles).filter(isMissingSubtitle).map((track) => track.label);
     return {
       sourceId: r.sourceId,
       animeId: r.animeId,
@@ -156,25 +160,71 @@ export async function listDownloadedEpisodes(): Promise<DownloadedEpisode[]> {
       episodeNumber: r.episodeNumber,
       episodeLabel: r.episodeLabel,
       filePath: r.filePath,
-      fileSizeBytes: r.fileSizeBytes,
+      fileSizeBytes: size ?? 0,
+      ...(size === null ? { missing: true } : {}),
+      ...(missingSubtitles.length > 0 ? { missingSubtitles } : {}),
       durationMs: r.durationMs,
       downloadedAt: r.downloadedAt,
       animeTitle: titleFor(anime, r.animeId),
       animePosterUrl: anime?.posterUrl ?? null,
     };
-  });
+    })));
+  }
+  return result;
+}
+
+/** A saved video and all its required tracks must be readable and nonempty. */
+export async function downloadedVideoBytes(filePath: string, parts: DownloadedParts): Promise<number | null> {
+  const stats = await Promise.all([filePath, ...Object.values(parts)].map((path) => getPlatform().files.stat(path)));
+  let total = 0;
+  for (const stat of stats) {
+    if (!stat || stat.isDirectory || stat.size <= 0) return null;
+    total += stat.size;
+  }
+  return total;
 }
 
 /** The stored subtitle list; anything unreadable (a row written by hand, a future shape) is none. */
-function parseSubtitles(raw: string | null): DownloadedSubtitle[] {
+function parseStoredSubtitles(raw: string | null): unknown[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is DownloadedSubtitle => typeof entry?.filePath === "string" && typeof entry?.label === "string");
+    return parsed;
   } catch {
     return [];
   }
+}
+
+function isSavedSubtitle(entry: unknown): entry is DownloadedSubtitle {
+  const track = entry as Partial<DownloadedSubtitle> | null;
+  return typeof track?.filePath === "string" && typeof track.label === "string";
+}
+
+function isMissingSubtitle(entry: unknown): entry is MissingDownloadSubtitle {
+  const track = entry as Partial<MissingDownloadSubtitle> | null;
+  return typeof track?.index === "number" && Number.isSafeInteger(track.index) && track.index >= 0
+    && typeof track.label === "string" && !isSavedSubtitle(entry);
+}
+
+export async function getDownloadSubtitleRetry(key: DownloadKey) {
+  const row = await getDb().select({
+    filePath: downloadedEpisodes.filePath, quality: downloadedEpisodes.quality,
+    groupId: downloadedEpisodes.groupId, subtitles: downloadedEpisodes.subtitles,
+  }).from(downloadedEpisodes).where(and(
+    eq(downloadedEpisodes.sourceId, key.sourceId), eq(downloadedEpisodes.animeId, key.animeId),
+    eq(downloadedEpisodes.episodeId, key.episodeId),
+  )).get();
+  if (!row) return null;
+  return { ...row, subtitles: parseStoredSubtitles(row.subtitles).filter((track): track is DownloadedSubtitle | MissingDownloadSubtitle =>
+    isSavedSubtitle(track) || isMissingSubtitle(track)) };
+}
+
+export async function updateDownloadSubtitles(key: DownloadKey, filePath: string, subtitles: Array<DownloadedSubtitle | MissingDownloadSubtitle>): Promise<void> {
+  await getDb().update(downloadedEpisodes).set({ subtitles: JSON.stringify(subtitles) }).where(and(
+    eq(downloadedEpisodes.sourceId, key.sourceId), eq(downloadedEpisodes.animeId, key.animeId),
+    eq(downloadedEpisodes.episodeId, key.episodeId), eq(downloadedEpisodes.filePath, filePath),
+  )).run();
 }
 
 /** The stored extra files; anything unreadable is none, leaving the episode its main file. */
@@ -200,7 +250,7 @@ export async function getDownloadedEpisode(sourceId: string, animeId: string, ep
     .from(downloadedEpisodes)
     .where(and(eq(downloadedEpisodes.sourceId, sourceId), eq(downloadedEpisodes.animeId, animeId), eq(downloadedEpisodes.episodeId, episodeId)))
     .get();
-  return row ? { ...row, subtitles: parseSubtitles(row.subtitles), parts: parseParts(row.parts) } : null;
+  return row ? { ...row, subtitles: parseStoredSubtitles(row.subtitles).filter(isSavedSubtitle), parts: parseParts(row.parts) } : null;
 }
 
 export async function deleteDownloadedEpisodeRow(sourceId: string, animeId: string, episodeId: string): Promise<void> {

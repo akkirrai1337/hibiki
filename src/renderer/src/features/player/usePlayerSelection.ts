@@ -12,7 +12,7 @@ const BROKEN_WITHIN_MS = 30 * 1000;
 
 // What PlayerSwitchToast shows for one end of the switch.
 function playerSwitchLabel(link: PlayerLink): string {
-  return link.quality ? `${link.playerName ?? "?"} (${link.quality})` : (link.playerName ?? "?");
+  return [link.playerName ?? "?", link.quality, link.translation, link.audioTrack].filter(Boolean).join(" · ");
 }
 
 export interface PlayerSelectionOptions {
@@ -80,8 +80,10 @@ export function usePlayerSelection({ sourceId, animeId, groupId, episodeId, auto
       return true;
     }
     const candidates = menuLinks(queryClient.getQueryData<PlayerLink[]>(listKey), machine.getState().expansions) ?? [];
-    const fallback = pickPlaybackFallback(candidates, failed, machine.failedUrls);
-    if (!fallback) return false;
+    const route = pickPlaybackFallback(candidates, failed, machine.failedUrls);
+    if (!route) return false;
+    const fallback = route.type === "EMBED" ? route : deps.withDataSaver(
+      candidates.filter((link) => !machine.failedUrls.has(link.url)), route);
     log.warn("player", `stream failed (${reason}); falling back ${failed.playerName ?? "?"}/${failed.quality ?? "?"} -> ${fallback.playerName ?? "?"}/${fallback.quality ?? "?"}`);
     setSwitchToast({ fromLabel: playerSwitchLabel(failed), toLabel: playerSwitchLabel(fallback) });
     void runPick(machine, deps, "fallback", fallback);
@@ -99,7 +101,7 @@ export function usePlayerSelection({ sourceId, animeId, groupId, episodeId, auto
 
   return {
     // One made ahead waits for the page to know where to start it, and that no downloaded copy plays instead.
-    link: early && !autoReady ? undefined : state.link ?? undefined,
+    link: early && !autoReady && state.linkOwner === "auto" ? undefined : state.link ?? undefined,
     linkOwner: state.linkOwner,
     /** The menu's list: the source's, with every player resolved so far shown as its qualities. */
     links: useMemo(() => menuLinks(listQuery.data, state.expansions), [listQuery.data, state.expansions]),

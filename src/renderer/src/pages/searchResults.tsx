@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PullToRefresh, refetchFromFirstPage } from "@/components/PullToRefresh";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
@@ -13,9 +13,10 @@ import { pickedCount } from "@/lib/liveFilters";
 import { useUiStore } from "@/stores/uiStore";
 import { useSearchFiltersStore } from "@/stores/searchFiltersStore";
 import { useSearchHistoryStore } from "@/stores/searchHistoryStore";
-import { activeFilterCount, toSearchRequestFilters } from "@/lib/searchFilters";
+import { activeFilterCount, EMPTY_SEARCH_FILTERS, supportedSearchFilters, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
 import { isMobile, mobileSearchMemory } from "@/lib/mobile";
 import { useFilterCatalog } from "@/lib/persistedQuery";
+import { nextTitleOffset, uniqueTitles } from "@/lib/titlePages";
 
 const PAGE_SIZE = 30;
 const MIN_QUERY_LENGTH = 3;
@@ -32,7 +33,10 @@ function useSearchResults(query: string) {
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const activeSourceId = useUiStore((s) => s.activeSourceId);
   const source = sources.data?.find((s) => s.id === activeSourceId) ?? sources.data?.[0];
-  const filters = useSearchFiltersStore((s) => s.filters);
+  const savedFilters = useSearchFiltersStore((s) => s.sourceId === (source?.id ?? null) ? s.filters : EMPTY_SEARCH_FILTERS);
+  const catalog = useFilterCatalog(source?.id);
+  const filters = useMemo(() => supportedSearchFilters(savedFilters, catalog.data?.filters), [savedFilters, catalog.data]);
+  const filtersChanged = filters !== savedFilters;
   const hasFilters = activeFilterCount(filters) > 0;
 
   const queryClient = useQueryClient();
@@ -47,36 +51,39 @@ function useSearchResults(query: string) {
     gcTime: 15 * 60 * 1000,
     queryFn: ({ pageParam, signal }) =>
       searchSource(source!.id, { query: longEnough ? query : undefined, offset: pageParam, limit: PAGE_SIZE, ...toSearchRequestFilters(filters) }, signal),
-    getNextPageParam: (lastPage, allPages) => (lastPage.length < PAGE_SIZE ? undefined : allPages.reduce((offset, page) => offset + page.length, 0)),
+    getNextPageParam: (lastPage, allPages) => nextTitleOffset(PAGE_SIZE, lastPage, allPages),
   });
-  const items = results.data?.pages.flat() ?? [];
+  const items = uniqueTitles(results.data?.pages ?? []);
 
-  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = results;
+  const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = results;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
     // Not after a page that failed: it would fail and be asked for again without end. Retrying is a click.
-    if (!el || !hasNextPage || isFetchNextPageError) return;
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage(); }, { rootMargin: "400px" });
+    if (!el || !hasNextPage || isFetchNextPageError || isFetching) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { rootMargin: "400px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, items.length]);
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, items.length]);
 
   const refresh = () => refetchFromFirstPage(queryClient, resultsKey);
 
-  return { source, results, items, longEnough, hasFilters, sentinel, refresh };
+  return { source, filters, filtersChanged, results, items, longEnough, hasFilters, sentinel, refresh };
 }
 
 function DesktopSearchResults() {
   const { t } = useTranslation();
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const query = (typeof search.q === "string" ? search.q : "").trim();
-  const { source, results, items, longEnough, sentinel } = useSearchResults(query);
+  const { source, results, items, longEnough, filtersChanged, sentinel } = useSearchResults(query);
 
   return (
     <div className="min-h-full bg-app-bg px-(--page-pad-x) py-8 pb-16">
       <PageWidth>
         <h1 className="mb-5 select-text text-lg font-bold text-text">{longEnough ? t("search.resultsFor", { query }) : t("search.filteredResults")}</h1>
+        {filtersChanged && <p role="status" className="mb-4 text-sm text-muted">{t("search.filtersChanged")}</p>}
         {results.isLoading && <PosterGridSkeleton count={12} />}
         {results.isError && !results.isFetchNextPageError && <ErrorBanner message={t("search.errorGeneric", { source: source?.name ?? t("search.source") })} error={results.error} />}
         {results.isSuccess && items.length === 0 && <div className="py-16 text-center text-sm text-muted">{longEnough ? t("search.empty", { query }) : t("search.filteredEmpty")}</div>}
@@ -105,7 +112,7 @@ function MobileSearchPage() {
   const urlQuery = typeof search.q === "string" ? search.q : "";
   const [value, setValue] = useState(urlQuery);
   const query = urlQuery.trim();
-  const { source, results, items, longEnough, hasFilters, sentinel, refresh } = useSearchResults(query);
+  const { source, filters, filtersChanged, results, items, longEnough, hasFilters, sentinel, refresh } = useSearchResults(query);
 
   // Typing settles into the URL after a pause; replace, so each keystroke is not a step for Back.
   // A URL changed from elsewhere (Back, a link) is taken into the field instead of overwritten.
@@ -130,8 +137,11 @@ function MobileSearchPage() {
   const removeRecent = useSearchHistoryStore((s) => s.remove);
   const clearRecent = useSearchHistoryStore((s) => s.clear);
 
-  const filters = useSearchFiltersStore((s) => s.filters);
-  const setFilters = useSearchFiltersStore((s) => s.setFilters);
+  const filterSourceId = source?.id ?? null;
+  const setFilters = useCallback((next: SearchFilters) => {
+    const active = useUiStore.getState().activeSourceId;
+    if (active === null || active === filterSourceId) useSearchFiltersStore.getState().setFilters(next, filterSourceId);
+  }, [filterSourceId]);
   const filterCatalog = useFilterCatalog(source?.id);
   const filterDefs = filterCatalog.data?.filters ?? [];
   const count = pickedCount(filterDefs, filters);
@@ -219,7 +229,8 @@ function MobileSearchPage() {
         </div>
       )}
 
-      <MobileFilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} defs={filterDefs} filters={filters} onChange={setFilters} loading={filterCatalog.isLoading} />
+      <MobileFilterSheet key={filterSourceId} open={filtersOpen} onClose={() => setFiltersOpen(false)} defs={filterDefs} filters={filters} onChange={setFilters} loading={filterCatalog.isLoading} />
+      {filtersChanged && <p role="status" className="mt-3 text-sm text-muted">{t("search.filtersChanged")}</p>}
     </div>
   );
 }

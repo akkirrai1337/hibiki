@@ -30,13 +30,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("plays online and takes the download off the list when its file is gone", async () => {
+it("plays online while keeping the download record when its file is unavailable", async () => {
   api.downloads.getForEpisode.mockResolvedValue({ ...file, missing: true });
   const { result } = open();
   await waitFor(() => expect(result.current.downloadedQuery.isSuccess).toBe(true));
   expect(result.current.downloadedQuery.data).toBeNull();
   expect(result.current.downloadMissing).toBe(true);
-  expect(api.downloads.remove).toHaveBeenCalledWith("s", "a", "e");
+  expect(api.downloads.remove).not.toHaveBeenCalled();
 });
 
 it("sees an episode downloaded since the player was last open", async () => {

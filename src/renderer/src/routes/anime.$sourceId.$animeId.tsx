@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
 import { createFileRoute, useElementScrollRestoration, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { CommentsSection } from "@/components/CommentsSection";
@@ -29,6 +29,7 @@ import { GroupDropdown } from "@/components/GroupDropdown";
 import { FilmDownloadButton } from "@/features/title/episodes/FilmDownloadButton";
 import { MobilePickerBar } from "@/features/title/episodes/PickerBars";
 import { useEpisodePicking } from "@/features/title/episodes/useEpisodePicking";
+import { clock } from "@/features/watch/clock";
 import { ErrorBanner } from "@/features/title/ErrorBanner";
 import { MobileTitleChrome } from "@/features/title/header/MobileTitleChrome";
 import { Overview } from "@/features/title/header/Overview";
@@ -118,6 +119,16 @@ function AnimeDetailPage() {
   const activeGroup = openGroup.group;
   const setActiveGroupId = (id: string) => navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, search: { group: id }, replace: true });
   const continueTarget = resolveContinue(activeGroup, progressByEpisode, t);
+  const lastProgress = [...progressByEpisode.values()].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const lastGroup = lastProgress?.groupId && !lastProgress.watched && lastProgress.groupId !== activeGroup?.id
+    ? groups.find((item) => item.id === lastProgress.groupId) : undefined;
+  const lastEpisode = lastGroup && lastProgress && (lastGroup.episodes.find((item) => item.id === lastProgress.episodeId)
+    ?? (lastGroup.pending ? { id: lastProgress.episodeId, number: lastProgress.episodeNumber } : undefined));
+  const resume = lastGroup && lastEpisode && lastProgress ? {
+    episode: lastEpisode,
+    label: `${t("detail.continueNext", { number: lastEpisode.number })} · ${lastGroup.title} · ${clock(lastProgress.positionMs)}`,
+  } : continueTarget;
+  const resumeGroup = lastEpisode ? lastGroup : activeGroup;
   // Nothing to list for a film; while its dubs are asked for, the Watch button says so.
   const film = !groupsQuery.isError && !openGroup.error && (groups.length > 0 || groupsQuery.isLoading) && isSingleFilm(shown, animeId, groups);
   const episodesNewestFirst = useUiStore((s) => s.episodesNewestFirst);
@@ -146,7 +157,7 @@ function AnimeDetailPage() {
     ? (() => {
         const merged = dedupeById([...(anime.franchiseAnime ?? []), ...(anime.relatedAnime ?? [])]);
         if (merged.length === 0 || merged.some((r) => r.id === animeId)) return merged;
-        return [{ id: animeId, title: animeTitle(anime), posterUrl: anime.posterUrl, type: anime.type, year: anime.year, episodeCount: anime.availableEpisodeCount, status: anime.status }, ...merged];
+        return [{ id: animeId, title: animeTitle(anime), posterUrl: anime.posterUrl ?? null, type: anime.type ?? null, year: anime.year ?? null, episodeCount: anime.availableEpisodeCount ?? null, status: anime.status ?? null }, ...merged];
       })()
     : [];
   const relatedIds = new Set(related.map((r) => r.id));
@@ -160,15 +171,18 @@ function AnimeDetailPage() {
   const similar = anime ? dedupeById(anime.similarAnime ?? []).filter((r) => r.id !== animeId && !relatedIds.has(r.id)) : [];
 
   const libraryEntry = libraryQuery.data?.find((e) => e.sourceId === sourceId && e.animeId === animeId);
-  const setLibraryCategory = async (category: LibraryCategory) => {
-    if (!anime) return;
-    await hibiki.library.upsert({ sourceId, animeId, category, addedAt: libraryEntry?.addedAt ?? Date.now(), anime });
-    queryClient.invalidateQueries({ queryKey: ["library"] });
-  };
-  const removeFromLibrary = async () => {
-    await hibiki.library.remove(sourceId, animeId);
-    queryClient.invalidateQueries({ queryKey: ["library"] });
-  };
+  const libraryMutation = useMutation({
+    mutationFn: async (category: LibraryCategory | null) => {
+      if (category === null) {
+        await hibiki.library.remove(sourceId, animeId);
+      } else if (anime) {
+        await hibiki.library.upsert({ sourceId, animeId, category, addedAt: libraryEntry?.addedAt ?? Date.now(), anime });
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["library"] }),
+  });
+  const setLibraryCategory = (category: LibraryCategory) => libraryMutation.mutate(category);
+  const removeFromLibrary = () => libraryMutation.mutate(null);
 
   const bell = anime && (
     <NewEpisodesBell
@@ -243,8 +257,9 @@ function AnimeDetailPage() {
     )}
     {animeQuery.isLoading && <DetailSkeleton />}
     {animeQuery.isError && <div className="p-8"><ErrorBanner message={(animeQuery.error as Error).message} /></div>}
+    {libraryMutation.isError && <div className="p-8"><ErrorBanner message={libraryMutation.error.message} /></div>}
     {anime && <>
-      <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={continueTarget ? { groupId: activeGroup!.id, episodeId: continueTarget.episode.id, label: continueTarget.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} download={filmDownload} />
+      <Overview anime={shown ?? anime} logo={titleArt.logo} libraryCategory={libraryEntry?.category ?? null} onSetLibraryCategory={setLibraryCategory} onRemoveFromLibrary={removeFromLibrary} onPosterClick={() => setPosterPreviewOpen(true)} continueTarget={resume && resumeGroup ? { groupId: resumeGroup.id, episodeId: resume.episode.id, label: resume.label } : undefined} episodesLoading={groupsQuery.isLoading} sourceId={sourceId} animeId={animeId} source={source} related={related} bell={bell} download={filmDownload} />
       {/* A film has no episode list: only its dubs, when there is a choice. `relative`, as the list is: painted
           after the header's layer, not under its dark wash. */}
       {film ? activeGroup && groups.length > 1 && <div className="relative px-(--page-pad-x) pt-6 mobile:px-4 mobile:pt-5"><GroupDropdown groups={groups} activeGroupId={activeGroup.id} onSelect={setActiveGroupId} align="left" /></div> : <EpisodesSection
@@ -291,7 +306,7 @@ function AnimeDetailPage() {
           transition moves the page's box, which carries fixed children along with it - they blinked
           out and back on every switch between titles. */}
       {isMobile && selecting && activeGroup && <MobilePickerBar picking={picking} orderedEpisodes={orderedEpisodes} setDownloadEpisode={setDownloadEpisode} />}
-      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={continueTarget} activeGroup={activeGroup} episodesLoading={groupsQuery.isLoading} hidden={atComments} download={filmDownload} />}
+      {isMobile && !selecting && <MobileActionBar sourceId={sourceId} animeId={animeId} libraryEntry={libraryEntry} setLibraryCategory={setLibraryCategory} removeFromLibrary={removeFromLibrary} continueTarget={resume} activeGroup={resumeGroup} episodesLoading={groupsQuery.isLoading} hidden={atComments} download={filmDownload} />}
       <AnimatePresence>
         {downloadEpisode && (
           <DownloadDialog

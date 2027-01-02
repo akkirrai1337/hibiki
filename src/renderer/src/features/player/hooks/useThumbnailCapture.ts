@@ -10,7 +10,7 @@ import { log } from "@/lib/log";
 export function useThumbnailCapture({ videoRef, link, onCaptureThumbnail }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   link: PlayerLink | undefined;
-  onCaptureThumbnail?: (dataUrl: string) => void;
+  onCaptureThumbnail?: ((dataUrl: string, positionMs: number) => void) | undefined;
 }): void {
   useEffect(() => {
     let cancelled = false;
@@ -32,8 +32,8 @@ export function useThumbnailCapture({ videoRef, link, onCaptureThumbnail }: {
       const position = video.currentTime;
       try {
         const dataUrl = await hibiki.player.captureFrame({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-        if (!cancelled && surface.isConnected && dataUrl) {
-          onCaptureThumbnail(dataUrl);
+        if (!cancelled && surface.isConnected && dataUrl && !video.seeking && Math.abs(video.currentTime - position) <= 2) {
+          onCaptureThumbnail(dataUrl, Math.round(position * 1000));
           // Taken while playing, the frame may be a moment later than `position`: only a still one counts.
           capturedAt = video.paused && video.currentTime === position ? position : null;
         }

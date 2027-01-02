@@ -50,3 +50,11 @@ describe.each(LOCALES.map(({ code }) => code))("%s", (code) => {
     expect(broken).toEqual([]);
   });
 });
+
+// The title page's button joins the two: "Continue · Ep. 3" and "11 min left".
+it.each(LOCALES.map(({ code }) => code))("%s says \"Continue\" once on the title page's button", (code) => {
+  const own = strings.get(code)!;
+  const verb = own.get("detail.continueNext")!.split(" · ")[0]!;
+  expect(own.get("detail.continueRemaining")).not.toContain(verb);
+  expect(own.get("detail.continueLessThanMinute")).not.toContain(verb);
+});

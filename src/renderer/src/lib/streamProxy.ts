@@ -25,7 +25,7 @@ export function proxiedHlsLoader(Base: LoaderClass, sessionId: string): LoaderCl
   return class ProxiedLoader extends (Base as new (config: HlsConfig) => Loader<LoaderContext> & {
     load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void;
   }) {
-    load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
+    override load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
       const upstream = context.url;
       context.url = streamRequestUrl(sessionId, upstream);
       super.load(context, config, {

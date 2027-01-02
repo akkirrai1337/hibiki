@@ -74,21 +74,40 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
   const queryClient = useQueryClient();
   const promptSignIn = useSignInPrompt();
   const sectionRef = useRef<HTMLElement>(null);
-  const [target, setTarget] = useState<CommentTarget | null>(null);
+  const viewerId = account.data?.id ?? null;
+  const [selection, setSelection] = useState<{ owner: string | null; target: CommentTarget } | null>(null);
+  const target = selection?.owner === viewerId ? selection.target : null;
   // One draft for each thing being written, so answering someone does not lose a comment half written.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftVersions = useRef(new Map<string, number>());
   const [openReplies, setOpenReplies] = useState<ReadonlySet<string>>(() => new Set());
-  const text = drafts[draftKey(target)] ?? (target?.kind === "edit" ? target.comment.text : "");
+  const key = JSON.stringify([viewerId, draftKey(target)]);
+  const guestKey = JSON.stringify([null, "new"]);
+  useEffect(() => {
+    if (!viewerId) return;
+    const viewerKey = JSON.stringify([viewerId, "new"]);
+    setDrafts((current) => {
+      const { [guestKey]: guest, ...rest } = current;
+      return guest === undefined ? current : { ...rest, [viewerKey]: rest[viewerKey] ?? guest };
+    });
+  }, [viewerId, guestKey]);
+  useEffect(() => {
+    if (selection && selection.owner !== viewerId) setSelection(null);
+  }, [viewerId, selection]);
+  const text = drafts[key] ?? (target?.kind === "edit" ? target.comment.text : "");
 
   const post = useMutation({
-    mutationFn: async ({ target, text }: { target: CommentTarget | null; text: string }) => {
+    mutationFn: async ({ target, text }: { target: CommentTarget | null; text: string; key: string; version: number }) => {
       if (target?.kind === "edit") await hibiki.sources.comments.edit(sourceId, { commentId: target.comment.id, text });
       else await hibiki.sources.comments.post(sourceId, { animeId, text, parentId: target?.comment.id ?? null });
     },
     onSuccess: async (_, sent) => {
-      setDrafts(({ [draftKey(sent.target)]: _sent, ...rest }) => rest);
-      setTarget((current) => (draftKey(current) === draftKey(sent.target) ? null : current));
-      if (sent.target?.kind === "reply") setOpenReplies((open) => new Set(open).add(sent.target!.comment.id));
+      if ((draftVersions.current.get(sent.key) ?? 0) === sent.version) {
+        setDrafts(({ [sent.key]: _sent, ...rest }) => rest);
+        setSelection((current) => current?.target === sent.target && JSON.stringify([current.owner, draftKey(current.target)]) === sent.key ? null : current);
+      }
+      const reply = sent.target?.kind === "reply" ? sent.target.comment.id : undefined;
+      if (reply) setOpenReplies((open) => new Set(open).add(reply));
       // Refetched rather than spliced in: the source assigns the id, the timestamp and the author
       // name, and a locally invented row would differ from the one everyone else sees.
       await queryClient.invalidateQueries({ queryKey: ["comments", sourceId, animeId] });
@@ -96,7 +115,7 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
   });
   const chooseTarget = (next: CommentTarget | null) => {
     post.reset();
-    setTarget(next);
+    setSelection(next ? { owner: viewerId, target: next } : null);
   };
 
   // The field is there from the moment the section's top is well clear of the screen's bottom edge.
@@ -141,7 +160,6 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
   // A source with comments but no account of its own has nobody to sign in as: there is nothing to
   // prompt for, so its actions go straight through and it answers for them itself.
   const signedIn = !!account.data || !source.capabilities.includes("ACCOUNT");
-  const viewerId = account.data?.id ?? null;
   const shared: ThreadProps = {
     source,
     animeId,
@@ -207,11 +225,19 @@ export function CommentsSection({ source, animeId, fieldHidden = false, onFieldS
         text={text}
         pending={post.isPending}
         error={post.isError ? (post.error as Error).message : null}
-        onChange={(value) => setDrafts((current) => ({ ...current, [draftKey(target)]: value }))}
-        onSubmit={() => (signedIn ? post.mutate({ target, text: text.trim() }) : promptSignIn(source))}
+        onChange={(value) => {
+          draftVersions.current.set(key, (draftVersions.current.get(key) ?? 0) + 1);
+          setDrafts((current) => ({ ...current, [key]: value }));
+        }}
+        onSubmit={() => {
+          if (!signedIn) return promptSignIn(source);
+          if (target?.kind === "edit" && target.comment.authorId !== viewerId) return;
+          post.mutate({ target, text: text.trim(), key, version: draftVersions.current.get(key) ?? 0 });
+        }}
         onCancelTarget={() => {
           // An edit taken back starts from the comment's own text the next time.
-          setDrafts(({ [draftKey(target)]: _dropped, ...rest }) => rest);
+          draftVersions.current.set(key, (draftVersions.current.get(key) ?? 0) + 1);
+          setDrafts(({ [key]: _dropped, ...rest }) => rest);
           chooseTarget(null);
         }}
       />

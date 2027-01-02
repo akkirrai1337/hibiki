@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
 import type { AnimeTitle, CachedAnimeEntry, EpisodeKey, HistoryRow, WatchProgress } from "@shared/types";
 
@@ -81,15 +81,8 @@ export function cardTitleQuery({ sourceId, titleId }: WatchProgress, entry?: Cac
     // title bar sat blank for a beat while it redid the exact getById this row just made.
     queryKey: ["anime", sourceId, titleId],
     // Each title resolves independently - a slow or dead source shouldn't block the others.
-    queryFn: async (): Promise<AnimeTitle | null> => {
-      try {
-        return await hibiki.sources.getById(sourceId, titleId);
-      } catch {
-        return null;
-      }
-    },
-    initialData: entry?.title,
-    initialDataUpdatedAt: entry?.cachedAt,
+    queryFn: () => hibiki.sources.getById(sourceId, titleId),
+    ...(entry ? { initialData: entry.title, initialDataUpdatedAt: entry.cachedAt } : {}),
     staleTime: CARD_METADATA_STALE_MS,
   };
 }
@@ -102,13 +95,14 @@ function useCardTitles(rows: WatchProgress[]): Record<string, AnimeTitle | null 
   });
   const result: Record<string, AnimeTitle | null | undefined> = {};
   active.forEach((row, index) => {
-    result[`${row.sourceId}:${row.titleId}`] = queries[index].data;
+    const query = queries[index];
+    result[`${row.sourceId}:${row.titleId}`] = query?.data ?? (query?.isError ? null : undefined);
   });
   return result;
 }
 
 export function useContinueWatching(limit: number = RECENT_FETCH_LIMIT, enabled = true): { slots: ContinueWatchingSlot[]; hasHistory: boolean } {
-  const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit), enabled });
+  const recent = useQuery({ queryKey: ["recent-progress", limit], queryFn: () => hibiki.progress.listRecent(limit), enabled, networkMode: "always" });
   // Progress is tracked per episode, so recently-watched episodes of the same title show up as
   // separate rows - dedupe on the title identity alone, before firing any network calls.
   const recentUnique = useMemo(() => enabled ? distinctTitles(recent.data ?? []) : [], [recent.data, enabled]);
@@ -154,8 +148,29 @@ function createTitleReader() {
 }
 
 export function useWatchHistory(limit: number) {
-  const recent = useQuery({ queryKey: ["recent-progress", "history", limit], queryFn: () => hibiki.progress.listHistory(limit) });
+  const recent = useQuery({ queryKey: ["recent-progress", "history", limit], queryFn: () => hibiki.progress.listHistory(limit), placeholderData: keepPreviousData, networkMode: "always" });
   const readTitle = useMemo(createTitleReader, []);
   const rows = useMemo(() => groupHistory(recent.data ?? []), [recent.data]);
-  return { rows, loading: recent.isLoading, readTitle };
+  return { rows, loading: recent.isLoading, error: recent.isError, retry: recent.refetch, readTitle, canLoadMore: rows.length >= limit && !recent.isPlaceholderData };
+}
+
+export function useRemoveWatchProgress(sourceId: string, titleId: string, episodeId?: string) {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async () => {
+      if (episodeId !== undefined) await hibiki.progress.removeEpisode(sourceId, titleId, episodeId);
+      else await hibiki.progress.removeForAnime(sourceId, titleId);
+      const recentKey = ["recent-progress"];
+      const titleKey = ["progress-all", sourceId, titleId];
+      const episodeKey = episodeId === undefined ? ["progress", sourceId, titleId] : ["progress", sourceId, titleId, episodeId];
+      await Promise.all([recentKey, titleKey, episodeKey].map((queryKey) => client.cancelQueries({ queryKey })));
+      const removeFrom = (rows: WatchProgress[] | undefined) => rows?.filter((row) =>
+        row.sourceId !== sourceId || row.titleId !== titleId || (episodeId !== undefined && row.episodeId !== episodeId));
+      client.setQueriesData<WatchProgress[]>({ queryKey: recentKey, predicate: (query) => query.queryKey[1] !== "frames" }, removeFrom);
+      client.setQueriesData<WatchProgress[]>({ queryKey: titleKey }, removeFrom);
+      client.setQueriesData({ queryKey: episodeKey }, () => null);
+      for (const queryKey of [recentKey, titleKey, episodeKey, ["recommendations", sourceId]]) void client.invalidateQueries({ queryKey });
+    },
+  });
 }

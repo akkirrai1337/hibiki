@@ -12,24 +12,49 @@ import { log } from "@/lib/log";
 import { nativeVideoOf } from "../source/nativeVideo";
 import type { SubtitleOption } from "../types";
 
+function sourceTracks(link: PlayerLink | undefined) {
+  const tracks = link?.subtitles ?? [];
+  const identities = tracks.map((track) => JSON.stringify([
+    track.url.split(/[?#]/, 1)[0], track.label ?? null, track.language ?? null,
+    ...(link?.videoId ? [link.videoId] : []),
+  ]));
+  return tracks.map((track, index) => {
+    const identity = identities[index];
+    const id = identity && identities.indexOf(identity) === identities.lastIndexOf(identity)
+      ? `source:${identity}` : `source:${index}:${track.url}`;
+    return { track, id };
+  });
+}
+
 export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined; videoRef: RefObject<HTMLVideoElement | null> }) {
   // A locally picked file (see the settings menu's "add subtitle file" action) stays around
   // regardless of dub/quality/player switches - unlike a source-supplied track it was never tied to
   // `link` in the first place, and its `url` is already a converted, ready-to-play blob.
   const [customSubtitles, setCustomSubtitles] = useState<SubtitleOption[]>([]);
-  const customSubtitlesRef = useRef(customSubtitles);
-  customSubtitlesRef.current = customSubtitles;
+  const customUrls = useRef(new Set<string>());
+  const mounted = useRef(false);
   // Revokes every locally-added subtitle's blob URL once, on the player's actual teardown - not
   // keyed to `customSubtitles` itself, which would revoke (and break) a URL the moment a *second*
   // file gets added right after the first.
-  useEffect(() => () => { customSubtitlesRef.current.forEach((subtitle) => URL.revokeObjectURL(subtitle.url)); }, []);
+  useEffect(() => {
+    const urls = customUrls.current;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
   const [selectedSubtitleId, setSelectedSubtitleId] = useState<string | null>(null);
+  const [subtitleNeedsSelection, setSubtitleNeedsSelection] = useState(false);
   const subtitleFileInputRef = useRef<HTMLInputElement>(null);
   const addCustomSubtitleFile = async (file: File) => {
     try {
       const text = await file.text();
+      if (!mounted.current) return;
       const vtt = subtitleTextToVtt(text) ?? toVtt(subtitleFormatFromUrl(file.name), text);
       const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+      customUrls.current.add(url);
       const id = `custom:${crypto.randomUUID()}`;
       setCustomSubtitles((prev) => [...prev, { id, url, label: file.name.replace(/\.[^./]+$/, "") }]);
       setSelectedSubtitleId(id);
@@ -43,9 +68,11 @@ export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined;
   // WebVTT blob; a track that cannot be is left out, with the reason in the log. Keyed on `link` itself (stable across renders that don't actually change it, same as
   // every other effect in this component that reads off it) rather than `link?.subtitles`, which
   // would be a fresh array on every render and re-run this on every keystroke of unrelated state.
-  const [resolvedSourceSubtitles, setResolvedSourceSubtitles] = useState<SubtitleOption[]>([]);
+  const [resolved, setResolved] = useState<{ link: PlayerLink | undefined; tracks: SubtitleOption[] } | null>(null);
+  const tracks = useMemo(() => sourceTracks(link), [link]);
   useEffect(() => {
-    let cancelled = false;
+    const abort = new AbortController();
+    const { signal } = abort;
     const blobUrls: string[] = [];
     const proxySessions: string[] = [];
     // On a host with a stream proxy (Android) a subtitle file on another origin is out of reach for
@@ -55,48 +82,56 @@ export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined;
       const url = playbackUrl(subtitle.url);
       if (!usesStreamProxy()) return url;
       const sessionId = await hibiki.player.registerHeaders(url, subtitle.headers ?? link?.headers ?? null);
-      if (cancelled) void hibiki.player.unregisterHeaders(sessionId);
+      if (signal.aborted) void hibiki.player.unregisterHeaders(sessionId);
       else proxySessions.push(sessionId);
       return streamRequestUrl(sessionId, url);
     };
-    void (async () => {
-      const resolved = await Promise.all((link?.subtitles ?? []).map(async (subtitle) => {
+    const ready = new Map<number, SubtitleOption>();
+    const publish = () => setResolved({ link, tracks: [...ready].sort(([a], [b]) => a - b).map(([, track]) => track) });
+    publish();
+    void Promise.all(tracks.map(async ({ track: subtitle, id }, index) => {
         const label = subtitle.label ?? subtitle.language ?? "?";
         try {
-          const response = await fetch(await subtitleSource(subtitle));
+          const urlToFetch = await subtitleSource(subtitle);
+          if (signal.aborted) return;
+          const response = await fetch(urlToFetch, { signal });
           if (!response.ok) throw new Error(`HTTP ${response.status}${response.headers.get("X-Hibiki-Error") ? ` (${response.headers.get("X-Hibiki-Error")})` : ""}`);
           const text = await response.text();
+          if (signal.aborted) return;
           const vtt = subtitleTextToVtt(text);
           if (!vtt) throw new Error(`not a subtitle file (${text.length} bytes, ${response.headers.get("Content-Type") ?? "no type"}): ${JSON.stringify(text.slice(0, 80))}`);
           const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
           blobUrls.push(url);
-          return { id: subtitle.url, url, label, language: subtitle.language ?? undefined };
+          ready.set(index, { id, url, label, ...(subtitle.language ? { language: subtitle.language } : {}) });
+          publish();
         } catch (error) {
-          log.error("player:sub", `subtitle "${label}" failed to load/convert:`, error instanceof Error ? error.message : String(error));
-          return null;
+          if (!signal.aborted) log.error("player:sub", `subtitle "${label}" failed to load/convert:`, error instanceof Error ? error.message : String(error));
         }
-      }));
-      const usable = resolved.filter((entry) => entry !== null);
-      if ((link?.subtitles?.length ?? 0) > 0) {
-        log.info("player:sub", `subtitles ready: ${usable.length}/${link?.subtitles?.length ?? 0}${usable.length ? ` (${usable.map((entry) => entry.label).join(", ")})` : ""}`);
+    })).then(() => {
+      if (!signal.aborted && tracks.length > 0) {
+        log.info("player:sub", `subtitles ready: ${ready.size}/${tracks.length}`);
       }
-      if (!cancelled) setResolvedSourceSubtitles(usable);
-    })();
+    });
     return () => {
-      cancelled = true;
+      abort.abort();
       blobUrls.forEach((url) => URL.revokeObjectURL(url));
       proxySessions.forEach((sessionId) => void hibiki.player.unregisterHeaders(sessionId));
     };
-  }, [link]);
+  }, [link, tracks]);
   // Memoized so the two effects below - one of them syncing native <track> state on every change -
   // don't refire on every unrelated render just because a fresh array literal compares unequal.
-  const subtitleOptions = useMemo(() => [...resolvedSourceSubtitles, ...customSubtitles], [resolvedSourceSubtitles, customSubtitles]);
-  // A pick stops being valid the moment it's no longer in the list backing it - almost always a
-  // dub/quality/player switch replacing `link`'s own subtitle tracks wholesale. A locally added
-  // file survives this: it lives in `customSubtitles`, untouched by any of that.
+  const subtitleOptions = useMemo(() => [...(resolved?.link === link ? resolved?.tracks ?? [] : []), ...customSubtitles], [resolved, link, customSubtitles]);
   useEffect(() => {
-    if (selectedSubtitleId && !subtitleOptions.some((option) => option.id === selectedSubtitleId)) setSelectedSubtitleId(null);
-  }, [subtitleOptions, selectedSubtitleId]);
+    if (selectedSubtitleId?.startsWith("source:") && link && !tracks.some((track) => track.id === selectedSubtitleId)) {
+      setSelectedSubtitleId(null);
+      setSubtitleNeedsSelection(tracks.length > 0);
+    }
+  }, [link, selectedSubtitleId, tracks]);
+  useEffect(() => {
+    if (!subtitleNeedsSelection) return;
+    const timer = window.setTimeout(() => setSubtitleNeedsSelection(false), 5_000);
+    return () => clearTimeout(timer);
+  }, [subtitleNeedsSelection]);
   // The only way to actually turn a <track> on/off once it's mounted - matched by DOM order against
   // subtitleOptions, which is exactly the order the <track> elements below are rendered in. The
   // selected one goes to "hidden", not "showing" - active enough to load its cues and fire
@@ -234,6 +269,7 @@ export function useSubtitles({ link, videoRef }: { link: PlayerLink | undefined;
   }, [selectedSubtitleId, subtitleOptions, selectedSubtitleDelay]);
   return {
     subtitleOptions,
+    subtitleNeedsSelection: subtitleNeedsSelection && selectedSubtitleId === null,
     selectedSubtitleId,
     setSelectedSubtitleId,
     subtitleFileInputRef,

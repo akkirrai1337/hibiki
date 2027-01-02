@@ -42,6 +42,7 @@ import { formatSubtitleDelay, SUBTITLE_DELAY_STEPS_MS } from "@/lib/subtitleDela
 import { cn } from "@/lib/cn";
 import { PLAYBACK_SPEED_MAX, PLAYBACK_SPEED_MIN, PLAYBACK_SPEED_PRESETS, PLAYBACK_SPEED_STEP, usePlayerPrefsStore, type PlaybackSpeed, type PlayerOrientation } from "@/stores/playerPrefsStore";
 import { isMobile } from "@/lib/mobile";
+import { QUALITY_LIMITS, useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { minutesLeft, SLEEP_TIMER_CHOICES, useSleepTimerStore, type SleepTimerChoice } from "../sleepTimer";
 import { isWebGpuAvailable, type UpscaleMode } from "../upscaler";
 
@@ -77,7 +78,8 @@ function ToggleRow({ icon, label, checked, onChange }: { icon: typeof Gauge; lab
 // used for the quality row during offline playback, where there's nothing to actually switch to
 // (see PlayerSettingsMenu's `qualityLocked`): shows what quality the file is without inviting a
 // tap into a picker for it.
-function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: string; value: string; onClick?: () => void }) {
+/** `wrap`: a value too wide for its row goes onto a second line instead of past the menu's edge. */
+function MenuRow({ icon, label, value, onClick, wrap }: { icon: typeof Gauge; label: string; value: string; onClick?: () => void; wrap?: boolean }) {
   if (!onClick) {
     return <div className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-500">
       <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
@@ -86,8 +88,8 @@ function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: s
   }
   return <button onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6">
     <span className="flex items-center gap-2.5"><RowIcon icon={icon} />{label}</span>
-    <span className="flex items-center gap-1 text-zinc-200">
-      <span className="max-w-28 truncate text-xs mobile:max-w-44 mobile:text-sm">{value}</span>
+    <span className={cn("flex items-center gap-1 text-zinc-200", wrap && "min-w-0")}>
+      <span className={cn("max-w-28 text-xs mobile:max-w-44 mobile:text-sm", wrap ? "text-right" : "truncate")}>{value}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.5} />
     </span>
   </button>;
@@ -95,11 +97,31 @@ function MenuRow({ icon, label, value, onClick }: { icon: typeof Gauge; label: s
 
 /** The qualities, each with about how much the episode weighs in it, where its stream tells. */
 function QualityPage({ linkOf, ...page }: { linkOf: (quality: string) => PlayerLink | undefined } & Omit<Parameters<typeof ListPage>[0], "notes">) {
+  const { t } = useTranslation();
   const sizes = useQueries({ queries: page.options.map((quality) => streamSizeQuery(linkOf(quality))) });
-  return <ListPage {...page} notes={sizes.map((size) => roughSize(size.data))} />;
+  const mode = usePlayerPrefsStore((state) => state.dataSaver);
+  const { wifiMaxHeight, mobileMaxHeight, setWifiMaxHeight, setMobileMaxHeight } = useNetworkPrefsStore();
+  const limits = [
+    { label: t(isMobile ? "settings.network.qualityWifi" : "settings.network.qualityMax"), value: wifiMaxHeight, set: setWifiMaxHeight },
+    ...(isMobile ? [{ label: t("settings.network.qualityMobile"), value: mobileMaxHeight, set: setMobileMaxHeight }] : []),
+  ];
+  return <>
+    <ListPage {...page} notes={sizes.map((size) => roughSize(size.data))} />
+    {mode !== "off" && <div className="space-y-2 border-t border-white/10 p-2.5">
+      {limits.map(({ label, value, set }) => <label key={label} className="flex items-center justify-between gap-2 text-xs text-zinc-300">
+        {label}
+        <select value={value} className="rounded-md bg-zinc-800 px-2 py-1 text-zinc-100" onChange={(event) => {
+          const selected = QUALITY_LIMITS.find((height) => height === Number(event.currentTarget.value));
+          if (selected !== undefined) set(selected);
+        }}>
+          {QUALITY_LIMITS.map((height) => <option key={height} value={height}>{height === 0 ? t("settings.network.qualityNoLimit") : `${height}p`}</option>)}
+        </select>
+      </label>)}
+    </div>}
+  </>;
 }
 
-function ListPage({ title, options, notes, selected, onSelect, onBack }: { title: string; options: string[]; /** A remark beside each option, in their order. */ notes?: Array<string | null>; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
+function ListPage({ title, options, labels, notes, selected, onSelect, onBack }: { title: string; options: string[]; labels?: string[]; /** A remark beside each option, in their order. */ notes?: Array<string | null>; selected: string | undefined; onSelect: (value: string) => void; onBack: () => void }) {
   return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
     <button onClick={onBack} className="mb-1 flex w-full items-center gap-1 rounded-lg px-1.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] font-semibold text-white transition-colors hover:bg-white/6">
       <ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
@@ -112,7 +134,7 @@ function ListPage({ title, options, notes, selected, onSelect, onBack }: { title
           onClick={() => onSelect(option)}
           className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm mobile:py-3 mobile:text-[15px] text-zinc-200 transition-colors hover:bg-white/6"
         >
-          <span className="truncate">{option}</span>
+          <span className="truncate">{labels?.[index] ?? option}</span>
           <span className="flex shrink-0 items-center gap-2">
             {notes?.[index] && <span className="text-xs tabular-nums text-zinc-500">{notes[index]}</span>}
             {selected === option && <Check className="h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />}
@@ -507,14 +529,17 @@ export function PlayerSettingsMenu({
     />;
   }
   if (page === "dub") {
-    // Keyed by title, like every other ListPage - two groups sharing a title would be
-    // indistinguishable in the list anyway, so picking the first match loses nothing.
     if (dubLoading) return <div className="w-56 p-1.5 mobile:w-full mobile:p-2"><div className="mb-1 flex items-center gap-1 px-1.5 py-2 text-sm font-semibold text-white">{t("watch.settings.dub")}</div><div className="space-y-1.5 p-1">{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-8 animate-shimmer rounded-lg" />)}</div></div>;
+    const labels = dubOptions.map((dub) => {
+      const namesakes = dubOptions.filter(({ title }) => title === dub.title);
+      return namesakes.length === 1 ? dub.title : `${dub.title} (${namesakes.indexOf(dub) + 1})`;
+    });
     return <ListPage
       title={t("watch.settings.dub")}
-      options={dubOptions.map((d) => d.title)}
-      selected={selectedDub?.title}
-      onSelect={(v) => { const picked = dubOptions.find((d) => d.title === v); if (picked) onSelectDub(picked.id); setPage("main"); }}
+      options={dubOptions.map((d) => d.id)}
+      labels={labels}
+      selected={selectedDubId}
+      onSelect={(id) => { onSelectDub(id); setPage("main"); }}
       onBack={() => setPage("main")}
     />;
   }
@@ -522,10 +547,10 @@ export function PlayerSettingsMenu({
     return <ListPage title={t("watch.settings.translation")} options={translationOptions} selected={selectedTranslation} onSelect={(v) => { onSelectTranslation(v); setPage("main"); }} onBack={() => setPage("main")} />;
   }
   if (page === "player") {
-    return <ListPage title={t("watch.settings.player")} options={playerOptions} selected={selectedPlayerName} onSelect={(v) => { onSelectPlayerName(v); setPage("main"); }} onBack={() => setPage("main")} />;
+    return <ListPage title={t(qualityLocked ? "watch.settings.watchOnline" : "watch.settings.player")} options={playerOptions} selected={selectedPlayerName} onSelect={(v) => { onSelectPlayerName(v); setPage("main"); }} onBack={() => setPage("main")} />;
   }
   if (page === "quality") {
-    return <QualityPage linkOf={linkOfQuality} title={t("watch.settings.quality")} options={qualityOptions} selected={selectedQuality} onSelect={(v) => { onSelectQuality(v); setPage("main"); }} onBack={() => setPage("main")} />;
+    return <QualityPage linkOf={linkOfQuality} title={t("watch.settings.qualityForEpisode")} options={qualityOptions} selected={selectedQuality} onSelect={(v) => { onSelectQuality(v); setPage("main"); }} onBack={() => setPage("main")} />;
   }
   if (page === "audio") {
     return <ListPage title={t("watch.settings.audioTrack")} options={audioTrackOptions} selected={selectedAudioTrack} onSelect={(v) => { onSelectAudioTrack(v); setPage("main"); }} onBack={() => setPage("main")} />;
@@ -585,7 +610,11 @@ export function PlayerSettingsMenu({
   return <div className="w-56 p-1.5 mobile:w-full mobile:p-2">
     {!hideDubRow && <MenuRow icon={Mic} label={t("watch.settings.dub")} value={selectedDub?.title ?? "—"} onClick={() => { onOpenDub(); setPage("dub"); }} />}
     {translationOptions.length > 1 && <MenuRow icon={Languages} label={t("watch.settings.translation")} value={selectedTranslation ?? "—"} onClick={() => setPage("translation")} />}
-    {playerOptions.length > 0 && <MenuRow icon={MonitorPlay} label={t("watch.settings.player")} value={selectedPlayerName ?? "—"} onClick={playerOptions.length > 1 ? () => setPage("player") : undefined} />}
+    {playerOptions.length > 0 && <MenuRow icon={MonitorPlay}
+      label={t(qualityLocked ? "watch.settings.watchOnline" : "watch.settings.player")}
+      value={qualityLocked ? t("watch.settings.downloadedCopy") : selectedPlayerName ?? "—"}
+      wrap={qualityLocked}
+      {...(qualityLocked || playerOptions.length > 1 ? { onClick: () => setPage("player") } : {})} />}
     {qualityLocked
       ? selectedQuality && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality} />
       : qualityOptions.length > 1 && <MenuRow icon={SlidersHorizontal} label={t("watch.settings.quality")} value={selectedQuality ?? "—"} onClick={() => setPage("quality")} />}

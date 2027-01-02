@@ -38,11 +38,17 @@ export function useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVi
     if (!video || delta === 0) return;
     video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
   }, []);
-  useEffect(() => () => {
+  const cancelMobileSeek = useCallback(() => {
     const tap = mobileTapRef.current;
     if (tap.timer) clearTimeout(tap.timer);
     if (tap.commit) clearTimeout(tap.commit);
+    tap.timer = null;
+    tap.commit = null;
+    tap.side = null;
+    tap.seekUntil = 0;
+    tap.pendingSeconds = 0;
   }, []);
+  useEffect(() => cancelMobileSeek, [cancelMobileSeek]);
   const onMobileTap = (e: MouseEvent) => {
     const box = containerRef.current?.getBoundingClientRect();
     if (!box) return;
@@ -74,5 +80,5 @@ export function useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVi
       setControlsVisible((visible) => !visible);
     }, DOUBLE_TAP_MS);
   };
-  return { onMobileTap };
+  return { onMobileTap, cancelMobileSeek };
 }

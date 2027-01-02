@@ -4,10 +4,10 @@ import { LibrarySegments } from "@/components/MobilePageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { PageWidth } from "@/components/PageWidth";
 import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronRight, Clapperboard, Clock, Download, HardDrive, Play, Trash2 } from "lucide-react";
+import { Captions, Check, ChevronRight, Clapperboard, Clock, Download, HardDrive, Play, RotateCw, Trash2 } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
 import { invalidateDownloads } from "@/lib/downloadQueries";
 import { cn } from "@/lib/cn";
@@ -15,6 +15,10 @@ import { Modal } from "@/components/Modal";
 import { PosterImage } from "@/components/PosterImage";
 import type { DownloadedEpisode, WatchProgress } from "@shared/types";
 import { formatDate } from "@/lib/dateFormat";
+import { DownloadDialog } from "@/features/title/download/DownloadDialog";
+import { useActiveDownloadsStore } from "@/stores/activeDownloadsStore";
+
+const EMPTY_EPISODE_IDS = new Set<string>();
 
 // Rendered persistently from __root.tsx instead - see index.tsx for why.
 function formatBytes(bytes: number): string {
@@ -152,8 +156,16 @@ function TitleCard({ group, locale, onRemoveEpisode, onRemoveTitle }: {
   );
 }
 
-function EpisodeRow({ episode, progress, locale, onRemove }: { episode: DownloadedEpisode; progress?: WatchProgress; locale: string; onRemove: () => void }) {
+function EpisodeRow({ episode, progress, locale, onRemove }: { episode: DownloadedEpisode; progress?: WatchProgress | undefined; locale: string; onRemove: () => void }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [redownload, setRedownload] = useState(false);
+  const active = useActiveDownloadsStore((state) => state.items.some((item) =>
+    item.sourceId === episode.sourceId && item.animeId === episode.animeId && item.episodeId === episode.episodeId));
+  const retrySubtitles = useMutation({
+    mutationFn: () => hibiki.downloads.retrySubtitles({ sourceId: episode.sourceId, animeId: episode.animeId, episodeId: episode.episodeId }),
+    onSettled: () => invalidateDownloads(queryClient),
+  });
   const watched = progress?.watched ?? false;
   const percent = !watched && progress && progress.durationMs > 0 ? Math.min(100, (progress.positionMs / progress.durationMs) * 100) : 0;
   const minutes = episode.durationMs ? Math.max(1, Math.round(episode.durationMs / 60_000)) : null;
@@ -181,9 +193,14 @@ function EpisodeRow({ episode, progress, locale, onRemove }: { episode: Download
           <span className={cn("block truncate text-[14px] font-semibold", watched ? "text-text/60" : "text-text/90")}>{episode.episodeLabel}</span>
           <span className="mt-0.5 flex items-center gap-2.5 text-[12px] tabular-nums text-muted">
             {minutes !== null && <span className="flex items-center gap-1"><Clock className="h-3 w-3" strokeWidth={2.2} />{t("downloads.minutes", { count: minutes })}</span>}
-            <span>{formatBytes(episode.fileSizeBytes)}</span>
+            <span>{episode.missing ? t("downloads.fileUnavailable") : formatBytes(episode.fileSizeBytes)}</span>
             <span className="truncate">{formatDate(episode.downloadedAt, locale, { day: "numeric", month: "short" })}</span>
           </span>
+          {!!episode.missingSubtitles?.length && <span className="block text-xs text-amber-600 dark:text-amber-400">
+            {t("downloads.missingSubtitles", { tracks: episode.missingSubtitles.join(", ") })}
+          </span>}
+          {(retrySubtitles.isError || retrySubtitles.data === false) && !!episode.missingSubtitles?.length
+            && <span role="status" className="block text-xs text-muted">{t("downloads.retrySubtitlesFailed")}</span>}
           {/* Laid over the row's bottom padding, so a row with progress is as tall as one without. */}
           {percent > 0 && (
             <span className="absolute inset-x-0 bottom-[-7px] block h-[3px] overflow-hidden rounded-full bg-text/8">
@@ -195,9 +212,34 @@ function EpisodeRow({ episode, progress, locale, onRemove }: { episode: Download
           <Play className="ml-px h-3.5 w-3.5 fill-current" strokeWidth={0} />
         </span>
       </Link>
+      {!!episode.missingSubtitles?.length && !episode.missing && <button
+        type="button"
+        onClick={() => retrySubtitles.mutate()}
+        disabled={retrySubtitles.isPending}
+        aria-label={t("downloads.retrySubtitles")}
+        title={t("downloads.retrySubtitles")}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-text/8 hover:text-text disabled:opacity-50"
+      ><Captions className="h-4 w-4" /></button>}
+      {episode.missing && !active && <IconButton label={t("downloads.redownload")} onClick={() => setRedownload(true)}>
+        <RotateCw className="h-4 w-4" />
+      </IconButton>}
       <IconButton label={t("downloads.remove")} onClick={onRemove} danger>
         <Trash2 className="h-[15px] w-[15px]" strokeWidth={2} />
       </IconButton>
+      {redownload && <DownloadDialog
+        sourceId={episode.sourceId}
+        animeId={episode.animeId}
+        animeTitle={episode.animeTitle}
+        posterUrl={episode.animePosterUrl}
+        episode={{ id: episode.episodeId, number: episode.episodeNumber, title: episode.episodeLabel }}
+        picked={null}
+        groups={[]}
+        defaultGroupId={episode.groupId}
+        downloadedIds={EMPTY_EPISODE_IDS}
+        watchedIds={EMPTY_EPISODE_IDS}
+        onClose={() => setRedownload(false)}
+        onStarted={() => setRedownload(false)}
+      />}
     </motion.div>
   );
 }

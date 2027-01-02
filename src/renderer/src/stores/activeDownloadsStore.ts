@@ -29,10 +29,19 @@ export const useActiveDownloadsStore = create<ActiveDownloadsState>((set, get) =
   retry: (key) => {
     const entry = get().failed.find((item) => downloadKeyId(item) === key);
     if (!entry) return;
-    set((state) => ({ failed: state.failed.filter((item) => item !== entry) }));
-    void hibiki.downloads.start(entry);
+    void hibiki.downloads.start(entry).then(() => {
+      restoredWaiting.delete(key);
+      set((state) => ({ failed: state.failed.filter((item) => item !== entry) }));
+      saveWaiting(get().items);
+    }, (error: unknown) => {
+      set((state) => ({ failed: state.failed.map((item) => item === entry ? { ...item, message: String(error) } : item) }));
+    });
   },
-  dismiss: (key) => set((state) => ({ failed: state.failed.filter((item) => downloadKeyId(item) !== key) })),
+  dismiss: (key) => {
+    restoredWaiting.delete(key);
+    set((state) => ({ failed: state.failed.filter((item) => downloadKeyId(item) !== key) }));
+    saveWaiting(get().items);
+  },
 }));
 
 let started = false;
@@ -40,6 +49,7 @@ let started = false;
 // Downloads waiting for Wi-Fi outlive the app: the queue is in memory only, and by the time there is
 // Wi-Fi the phone has often ended the app. Asked for again at the next start, from the beginning.
 const WAITING_KEY = "hibiki-waiting-downloads";
+const restoredWaiting = new Map<string, ActiveDownload>();
 
 function savedWaiting(): ActiveDownload[] {
   try {
@@ -51,9 +61,10 @@ function savedWaiting(): ActiveDownload[] {
 }
 
 function saveWaiting(items: ActiveDownload[]): void {
-  const waiting = items.filter((item) => item.waiting === "wifi");
+  const waiting = new Map(restoredWaiting);
+  for (const item of items) if (item.waiting === "wifi") waiting.set(downloadKeyId(item), item);
   try {
-    if (waiting.length > 0) localStorage.setItem(WAITING_KEY, JSON.stringify(waiting));
+    if (waiting.size > 0) localStorage.setItem(WAITING_KEY, JSON.stringify([...waiting.values()]));
     else localStorage.removeItem(WAITING_KEY);
   } catch {
     // Not kept: they still wait for as long as the app runs.
@@ -69,7 +80,7 @@ function saveWaiting(items: ActiveDownload[]): void {
 export function startActiveDownloads(): void {
   if (started) return;
   started = true;
-  for (const item of savedWaiting()) void hibiki.downloads.start(item).catch(() => undefined);
+  for (const item of savedWaiting()) restoredWaiting.set(downloadKeyId(item), item);
   let waitingNow: ActiveDownload[] | null = null;
   useActiveDownloadsStore.subscribe(({ items }) => {
     if (items === waitingNow) return;
@@ -77,28 +88,62 @@ export function startActiveDownloads(): void {
     saveWaiting(items);
   });
   let refreshTimer: number | undefined;
+  let refreshing = false;
+  let refreshAgain = false;
+  let modifiedSinceRequest: Set<string> | null = null;
   const refresh = () => {
+    if (refreshing) {
+      refreshAgain = true;
+      return;
+    }
     window.clearTimeout(refreshTimer);
     refreshTimer = window.setTimeout(() => {
-      void hibiki.downloads.active().then((items) => {
+      refreshing = true;
+      const modified = new Set<string>();
+      modifiedSinceRequest = modified;
+      void hibiki.downloads.active().then((snapshot) => {
+        for (const item of snapshot) restoredWaiting.delete(downloadKeyId(item));
         useActiveDownloadsStore.setState((state) => {
+          const items = [
+            ...snapshot.filter((item) => !modified.has(downloadKeyId(item))),
+            ...state.items.filter((item) => modified.has(downloadKeyId(item))),
+          ];
           const wasEmpty = state.items.length === 0;
           return { items, ...(wasEmpty && items.length > 0 ? { completed: 0, finishedAt: null } : {}) };
         });
-      }).catch(() => undefined);
+      }).catch(() => undefined).finally(() => {
+        modifiedSinceRequest = null;
+        refreshing = false;
+        if (refreshAgain) {
+          refreshAgain = false;
+          refresh();
+        }
+      });
     }, 120);
   };
   refresh();
 
   hibiki.downloads.onProgress((progress: DownloadProgress) => {
     const key = downloadKeyId(progress);
+    modifiedSinceRequest?.add(key);
+    restoredWaiting.delete(key);
     const { items } = useActiveDownloadsStore.getState();
     const current = items.find((item) => downloadKeyId(item) === key);
     const status = progress.status;
     if (status === "queued" || status === "downloading" || status === "paused") {
-      if (!current) return refresh();
+      const next: ActiveDownload | undefined = current ?? (progress.request ? {
+        ...progress.request, quality: progress.request.quality ?? null, playerName: progress.request.playerName ?? null,
+        status, percent: 0,
+      } : undefined);
+      if (!next) return refresh();
+      const { waiting: _previousWaiting, playlistChanged: _previousPlaylistChanged, ...job } = next;
+      const updated: ActiveDownload = { ...job, status, percent: progress.percent ?? next.percent,
+        ...(progress.waiting ? { waiting: progress.waiting } : {}),
+        ...(progress.playlistChanged ? { playlistChanged: true } : {}),
+      };
       useActiveDownloadsStore.setState({
-        items: items.map((item) => (item === current ? { ...item, status, percent: progress.percent ?? item.percent, waiting: progress.waiting } : item)),
+        ...(items.length === 0 ? { completed: 0, finishedAt: null } : {}),
+        items: current ? items.map((item) => item === current ? updated : item) : [...items, updated],
       });
       return;
     }
@@ -113,4 +158,12 @@ export function startActiveDownloads(): void {
       finishedAt: rest.length === 0 ? Date.now() : null,
     }));
   });
+  for (const [key, item] of restoredWaiting) {
+    void hibiki.downloads.start(item).catch((error: unknown) => {
+      if (!restoredWaiting.has(key)) return;
+      useActiveDownloadsStore.setState((state) => ({
+        failed: [...state.failed.filter((entry) => downloadKeyId(entry) !== key), { ...item, message: String(error) }],
+      }));
+    });
+  }
 }

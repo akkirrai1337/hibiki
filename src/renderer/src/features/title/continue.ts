@@ -11,13 +11,17 @@ export function resolveContinue(group: PlaybackGroup | undefined, progressByEpis
   if (!group || group.episodes.length === 0) return null;
   const withProgress = group.episodes.map((ep) => ({ ep, progress: progressByEpisode.get(ep.id) }));
 
-  const inProgress = withProgress
-    .filter((x) => x.progress && !x.progress.watched)
+  const last = withProgress
+    .filter((x) => x.progress)
     .sort((a, b) => b.progress!.updatedAt - a.progress!.updatedAt)[0];
-  if (inProgress) {
-    const remainingMs = Math.max(0, inProgress.progress!.durationMs - inProgress.progress!.positionMs);
-    const minutes = Math.round(remainingMs / 60000);
-    return { episode: inProgress.ep, label: minutes > 0 ? t("detail.continueRemaining", { minutes }) : t("detail.continueLessThanMinute") };
+  if (last?.progress?.watched) {
+    const next = withProgress.slice(withProgress.indexOf(last) + 1).find((item) => !item.progress?.watched);
+    if (next) return { episode: next.ep, label: t("detail.continueNext", { number: next.ep.number }) };
+  }
+  const inProgress = withProgress.filter((x) => x.progress && !x.progress.watched)
+    .sort((a, b) => b.progress!.updatedAt - a.progress!.updatedAt)[0];
+  if (inProgress?.progress) {
+    return resumeTarget(inProgress.ep, inProgress.progress, t);
   }
 
   const anyWatched = withProgress.some((x) => x.progress?.watched);
@@ -25,6 +29,12 @@ export function resolveContinue(group: PlaybackGroup | undefined, progressByEpis
   if (nextUnwatched) return { episode: nextUnwatched.ep, label: anyWatched ? t("detail.continueNext", { number: nextUnwatched.ep.number }) : t("detail.watch") };
 
   return { episode: withProgress[0].ep, label: t("detail.rewatch") };
+}
+
+export function resumeTarget(episode: Episode, progress: WatchProgress, t: TFunction): ContinueTarget {
+  const minutes = Math.round(Math.max(0, progress.durationMs - progress.positionMs) / 60_000);
+  const remaining = minutes > 0 ? t("detail.continueRemaining", { minutes }) : t("detail.continueLessThanMinute");
+  return { episode, label: `${t("detail.continueNext", { number: episode.number })} · ${remaining}` };
 }
 
 /** Mirrors Android's next-episode countdown on the title page: today/tomorrow/"in N days"/a date. */

@@ -133,6 +133,7 @@ function Field({ target, text, pending, error, onChange, onSubmit, onCancelTarge
             value={text}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               // Enter sends, Shift+Enter breaks the line - the shape every comment box has. Without
               // it the only way to send is a mouse trip to a corner of the field.
               if (event.key === "Enter" && !event.shiftKey) {

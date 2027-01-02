@@ -407,6 +407,7 @@ function EpisodeRow({ item }: { item: ActiveDownload }) {
               style={{ width: `${item.status === "queued" ? item.percent : Math.max(2, item.percent)}%` }}
             />
           </div>
+          {item.playlistChanged && <p className="mt-1 text-xs text-muted">{t("downloadsPanel.playlistChanged")}</p>}
         </div>
         {item.waiting === "wifi" ? (
           <RowButton label={t("detail.downloadDialog.downloadNow")} onClick={() => void hibiki.downloads.resume(item.sourceId, item.animeId, item.episodeId)}>

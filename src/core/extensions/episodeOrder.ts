@@ -9,7 +9,12 @@ import type { PlaybackGroup } from "@shared/types";
 export function chronologicalGroups(groups: PlaybackGroup[]): PlaybackGroup[] {
   return groups.map((group) => {
     const { episodes } = group;
-    if (episodes.length < 2 || !(episodes[0].number > episodes[episodes.length - 1].number)) return group;
+    const numbered = episodes.filter((episode) => episode.number > 0);
+    const first = numbered[0];
+    const last = numbered.at(-1);
+    const descending = first && last && first.number > last.number
+      && numbered.every((episode, index) => episode.number <= (numbered[index - 1]?.number ?? Infinity));
+    if (!descending) return group;
     return { ...group, episodes: [...episodes].reverse() };
   });
 }

@@ -132,9 +132,16 @@ export interface DownloadTransferPort {
  * always awaits its queries, which works for both. */
 export type HibikiDatabase = BaseSQLiteDatabase<"sync" | "async", unknown, typeof schema>;
 
+export interface DbStatement {
+  sql: string;
+  params: unknown[];
+}
+
 export interface DbPort {
   /** Opens (once) and migrates the database. */
   get(): HibikiDatabase;
+  /** Runs related writes in a single transaction on the native connection. */
+  writeBatch(statements: DbStatement[]): Promise<void>;
   /** Folds pending writes into the main file so it can be copied as one self-contained snapshot. */
   checkpoint(): Promise<void>;
   /** Releases the file - before a backup restore overwrites it. The next get() reopens. */

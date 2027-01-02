@@ -87,7 +87,7 @@ export interface AchievementTier {
 // first_title is a single, untiered achievement everywhere else in this file, but the XP-history
 // feature (see tiersClearedInRange) needs every family - tiered or not - addressable the same
 // way, so it gets a one-entry "family" of its own here too.
-const FIRST_TITLE_TIER: AchievementTier[] = [{ id: "first_title", icon: Flag, target: 1, xp: 5 }];
+const FIRST_TITLE_TIER: [AchievementTier] = [{ id: "first_title", icon: Flag, target: 1, xp: 5 }];
 const COLLECTOR_TIERS: AchievementTier[] = [
   { id: "collector_10", icon: Library, target: 10, xp: 10 },
   { id: "collector_25", icon: BookMarked, target: 25, xp: 20 },
@@ -218,39 +218,29 @@ export interface AchievementMarks {
   genres: number;
 }
 
-// Tops the library up to the best figures ever recorded, so a library that has since shrunk does not
-// un-earn library-based achievements. Neutral stand-in entries are used, so computeAchievements and its
-// shared vectors stay exactly as they are.
-export function withRecordedBest(entries: LibraryEntry[], marks: AchievementMarks): LibraryEntry[] {
-  const completedPad = Math.max(0, marks.completed - entries.filter((e) => e.category === "completed").length);
-  const genrePad = Math.max(0, marks.genres - new Set(entries.flatMap((e) => e.anime.genres ?? [])).size);
-  const padding: LibraryEntry[] = [];
-  for (let i = 0; i < completedPad; i++) {
-    padding.push({ category: "completed", anime: { genres: [] } } as unknown as LibraryEntry);
-  }
-  if (genrePad > 0) {
-    const genres = Array.from({ length: genrePad }, (_, i) => `\u0000best-${i}`);
-    padding.push({ category: "other", anime: { genres } } as unknown as LibraryEntry);
-  }
-  for (let i = entries.length + padding.length; i < marks.titles; i++) {
-    padding.push({ category: "other", anime: { genres: [] } } as unknown as LibraryEntry);
-  }
-  return padding.length ? [...entries, ...padding] : entries;
+export function libraryAchievementMarks(entries: LibraryEntry[]): AchievementMarks {
+  return {
+    titles: entries.length,
+    completed: entries.filter((entry) => entry.category === "completed").length,
+    genres: new Set(entries.flatMap((entry) => entry.anime.genres ?? [])).size,
+  };
 }
 
 // Computed entirely from data already loaded elsewhere on this page (library entries, a lifetime
 // activity query, the same streak math the stat cards use) - no separate achievements table, just
 // thresholds read off state that already exists for other reasons.
-export function computeAchievements({ entries, lifetimeWatchedMs, bestStreak }: AchievementInput): Achievement[] {
-  const completedCount = entries.filter((e) => e.category === "completed").length;
-  const genreCount = new Set(entries.flatMap((e) => e.anime.genres ?? [])).size;
+export function computeAchievements({ entries, lifetimeWatchedMs, bestStreak, marks }: AchievementInput & { marks?: AchievementMarks }): Achievement[] {
+  const current = libraryAchievementMarks(entries);
+  const titleCount = Math.max(current.titles, marks?.titles ?? 0);
+  const completedCount = Math.max(current.completed, marks?.completed ?? 0);
+  const genreCount = Math.max(current.genres, marks?.genres ?? 0);
   const watchedHours = watchedHoursFrom(lifetimeWatchedMs);
   const watchedEpisodeEquivalent = Math.floor(lifetimeWatchedMs / (MINUTES_PER_COUNTED_EPISODE * 60_000));
 
   return [
-    single("first_title", Flag, entries.length, FIRST_TITLE_TIER[0].target, FIRST_TITLE_TIER[0].xp),
+    single("first_title", Flag, titleCount, FIRST_TITLE_TIER[0].target, FIRST_TITLE_TIER[0].xp),
     // Just adding titles to a list - no watching required, trivially fast even at 50.
-    leveled("collector", COLLECTOR_TIERS, entries.length),
+    leveled("collector", COLLECTOR_TIERS, titleCount),
     // Real watching, ~4-5h per average title - 10 completions is ~2 work-weeks of anime, 50 is a
     // serious hobby's worth of hours.
     leveled("finisher", FINISHER_TIERS, completedCount),

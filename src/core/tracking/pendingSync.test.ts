@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../../platform/types";
 import { installPlatform } from "../platform";
-import { pendingStatus, pushDone, pushFailed, resetPendingForTests, takeDue } from "./pendingSync";
+import { heldPendingAccounts, holdPendingPushesForRestore, pendingStatus, pushDone, pushFailed, resetPendingForTests, resolveHeldPushes, takeDue } from "./pendingSync";
 
 const account = vi.hoisted(() => ({ id: 7 as number | null }));
 vi.mock("./session", () => ({ loadSession: async () => (account.id === null ? {} : { accessToken: "t", user: { id: account.id } }) }));
@@ -15,6 +15,10 @@ installPlatform({
     exists: async (path: string) => files.has(path),
     readText: async (path: string) => files.get(path) ?? "",
     writeText: async (path: string, text: string) => void files.set(path, text),
+    rename: async (from: string, to: string) => {
+      files.set(to, files.get(from) ?? "");
+      files.delete(from);
+    },
     mkdir: async () => undefined,
   },
 } as unknown as Platform);
@@ -28,6 +32,30 @@ beforeEach(() => {
 });
 
 describe("pending pushes", () => {
+  it("holds the previous profile's queue across restart until it is recalculated or discarded", async () => {
+    await pushFailed("mal", 7, "src", "1", "dropped");
+    await pushFailed("mal", 8, "src", "2", "completed");
+    await holdPendingPushesForRestore();
+    resetPendingForTests({ unread: true });
+    expect(await takeDue(LATER)).toEqual([]);
+    expect(await heldPendingAccounts("mal")).toEqual([{ userId: 7, count: 1 }, { userId: 8, count: 1 }]);
+    await resolveHeldPushes("mal", 7, async () => "watching");
+    account.id = null;
+    expect(await takeDue(LATER)).toEqual([]);
+    account.id = 7;
+    expect(await takeDue(LATER)).toMatchObject([{ category: "watching", userId: 7 }]);
+    await resolveHeldPushes("mal", 8);
+    expect(await heldPendingAccounts("mal")).toEqual([]);
+  });
+
+  it("restores active pending work when profile installation is rolled back", async () => {
+    await pushFailed("mal", 7, "src", "1", "dropped");
+    const rollback = await holdPendingPushesForRestore();
+    expect(await takeDue(LATER)).toEqual([]);
+    await rollback();
+    expect(await heldPendingAccounts("mal")).toEqual([]);
+    expect(await takeDue(LATER)).toMatchObject([{ category: "dropped", userId: 7 }]);
+  });
   it("keeps a failed push on disk and hands it out once it is due", async () => {
     await pushFailed("mal", 7, "src", "1", "dropped");
     expect(await takeDue(Date.now())).toEqual([]);
@@ -36,6 +64,23 @@ describe("pending pushes", () => {
     expect(JSON.parse(files.get("data/tracking/pending.json") ?? "[]")).toHaveLength(1);
     // Handed out once: not again until the push says how it went.
     expect(await takeDue(LATER)).toEqual([]);
+  });
+
+  it("hands a due push out only once when manual and scheduled retries overlap", async () => {
+    await pushFailed("mal", 7, "src", "1", null);
+    const batches = await Promise.all([takeDue(LATER), takeDue(LATER)]);
+    expect(batches.flat()).toHaveLength(1);
+  });
+
+  it("keeps a newer failed category when a stale retry discards the previous one", async () => {
+    await pushFailed("mal", 7, "src", "1", "dropped");
+    const [stale] = await takeDue(LATER);
+    if (!stale) throw new Error("expected a due retry");
+    await pushFailed("mal", 7, "src", "1", "watching");
+    // hooks.retry sees the library has moved on and discards the old category.
+    await pushDone("mal", 7, "src", "1", stale.category);
+    resetPendingForTests({ unread: true });
+    expect(await takeDue(LATER)).toMatchObject([{ category: "watching" }]);
   });
 
   it("keeps a waiting category when a later push of episodes only fails", async () => {

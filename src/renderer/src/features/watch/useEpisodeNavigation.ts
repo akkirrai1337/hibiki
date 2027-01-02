@@ -1,13 +1,13 @@
 // Moving within the player: the previous / next episode (kept offline while a downloaded copy
 // plays), any episode from the list, another dub, and back out.
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { DownloadedEpisodeFile, Episode, PlaybackGroup } from "@shared/types";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 
-export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups, episodeNumber, prevEpisode, nextEpisode, downloadedQuery }: {
+export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups, episodeNumber, prevEpisode, nextEpisode, downloadedQuery, playingLocal = !!downloadedQuery.data }: {
   sourceId: string;
   animeId: string;
   groupId: string;
@@ -16,9 +16,19 @@ export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups,
   prevEpisode: Episode | undefined;
   nextEpisode: Episode | undefined;
   downloadedQuery: UseQueryResult<DownloadedEpisodeFile | null>;
+  playingLocal?: boolean;
 }) {
   const navigate = useNavigate();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const [dubNotice, setDubNotice] = useState<{ reason: "missing" | "failed"; title: string } | null>(null);
+  const dubRequest = useRef(0);
+  useEffect(() => () => { dubRequest.current++; }, []);
+  useEffect(() => {
+    if (!dubNotice) return;
+    const timer = setTimeout(() => setDubNotice(null), 4500);
+    return () => clearTimeout(timer);
+  }, [dubNotice]);
   // Only checked at all while the *current* episode is itself a downloaded copy - if this episode
   // came from a live link, prev/next should behave exactly as they always have (no reason to
   // second-guess a source that's clearly reachable). Playing from a downloaded copy usually means
@@ -28,14 +38,16 @@ export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups,
   // of downloaded playback.
   const neighborsDownloadedQuery = useQuery({
     queryKey: ["downloadedNeighbors", sourceId, animeId, prevEpisode?.id, nextEpisode?.id],
+    networkMode: "always",
     queryFn: () =>
       Promise.all([
         prevEpisode ? hibiki.downloads.getForEpisode(sourceId, animeId, prevEpisode.id) : null,
         nextEpisode ? hibiki.downloads.getForEpisode(sourceId, animeId, nextEpisode.id) : null,
       ]).then((files) => files.map((file) => (file?.missing ? null : file))),
-    enabled: !!downloadedQuery.data && (!!prevEpisode || !!nextEpisode),
+    enabled: playingLocal && (!!prevEpisode || !!nextEpisode),
   });
   const [prevDownloaded, nextDownloaded] = neighborsDownloadedQuery.data ?? [null, null];
+  const checkingNextDownload = !!nextEpisode && playingLocal && neighborsDownloadedQuery.isPending;
 
   // `replace`, not a push: moving between episodes is staying in the player, not travelling
   // somewhere new. Pushing meant an evening of five episodes left five entries behind it, so
@@ -48,41 +60,47 @@ export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups,
     },
     [navigate, sourceId, animeId, groupId],
   );
-  // Switching dub means switching PlaybackGroup, and groups number their episodes independently
-  // (different ids, sometimes a different count) - match on episode *number* first so "episode 7"
-  // stays episode 7.
-  //
-  // When that misses, the dub is behind the one being watched: it has not released this episode
-  // yet. The nearest episode it does have at or below the current number is a near miss; its
-  // *first* episode, which is where this used to land, is a teleport to the start of the show
-  // dressed up as a dub switch - and that is what made switching dub on a just-released episode
-  // look broken while every earlier episode worked. The positional fallback that used to sit
-  // between the two was a guess either way: a group that lists specials or recaps has every
-  // position shifted, so index 15 is not episode 16.
+  // Lazy groups may only have a name. Verify that the current episode exists before leaving.
   const selectDub = useCallback(
-    (targetGroupId: string) => {
+    async (targetGroupId: string) => {
+      const request = ++dubRequest.current;
+      setDubNotice(null);
       const target = playerGroups?.find((g) => g.id === targetGroupId);
-      if (!target || target.episodes.length === 0) return;
-      const nearestBelow = target.episodes
-        .filter((e) => e.number <= episodeNumber)
-        .sort((a, b) => b.number - a.number)[0];
-      const targetEpisode = target.episodes.find((e) => e.number === episodeNumber) ?? nearestBelow ?? target.episodes[0];
-      if (targetEpisode.number !== episodeNumber) {
-        log.info("player", `${target.title} has no episode ${episodeNumber}, opening episode ${targetEpisode.number} instead`);
+      if (!target || targetGroupId === groupId) return;
+      let episodes = target.episodes;
+      if (target.pending && !episodes.some((episode) => episode.number === episodeNumber)) {
+        try {
+          episodes = await queryClient.fetchQuery({
+            queryKey: ["groupEpisodes", sourceId, animeId, targetGroupId],
+            queryFn: () => hibiki.sources.groupEpisodes(sourceId, animeId, targetGroupId),
+          });
+        } catch {
+          if (request === dubRequest.current) setDubNotice({ reason: "failed", title: target.title });
+          return;
+        }
+      }
+      if (request !== dubRequest.current) return;
+      const targetEpisode = episodes.find((episode) => episode.number === episodeNumber);
+      if (!targetEpisode) {
+        setDubNotice({ reason: "missing", title: target.title });
+        return;
       }
       log.info("player", `switching dub to "${target.title}" (${targetGroupId}), episode ${targetEpisode.number}`);
-      navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: { sourceId, animeId, groupId: targetGroupId, episodeId: targetEpisode.id }, replace: true });
+      await navigate({ to: "/watch/$sourceId/$animeId/$groupId/$episodeId", params: { sourceId, animeId, groupId: targetGroupId, episodeId: targetEpisode.id }, replace: true });
     },
-    [navigate, playerGroups, sourceId, animeId, episodeNumber],
+    [navigate, playerGroups, sourceId, animeId, groupId, episodeNumber, queryClient],
   );
   // A real history.back() (not a push to the detail route) so the titlebar's back/forward arrows
   // stay consistent with "Escape" - otherwise this would push a *new* detail-page entry, leaving
   // the actual previous page one back-click further away than pressing the titlebar's own arrow.
-  const goBack = useCallback(() => router.history.back(), [router]);
+  const goBack = useCallback(() => {
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId, animeId }, replace: true });
+  }, [router, navigate, sourceId, animeId]);
 
   // Currently playing a downloaded copy, and this particular neighbor isn't one itself.
-  const prevBlockedOffline = !!prevEpisode && !!downloadedQuery.data && !prevDownloaded;
-  const nextBlockedOffline = !!nextEpisode && !!downloadedQuery.data && !nextDownloaded;
+  const prevBlockedOffline = !!prevEpisode && playingLocal && !prevDownloaded;
+  const nextBlockedOffline = !!nextEpisode && playingLocal && !nextDownloaded;
   const onPrevEpisode = useMemo(
     () => (prevEpisode && !prevBlockedOffline ? () => goToEpisode(prevEpisode.id) : undefined),
     [prevEpisode, goToEpisode, prevBlockedOffline],
@@ -91,5 +109,5 @@ export function useEpisodeNavigation({ sourceId, animeId, groupId, playerGroups,
     () => (nextEpisode && !nextBlockedOffline ? () => goToEpisode(nextEpisode.id) : undefined),
     [nextEpisode, goToEpisode, nextBlockedOffline],
   );
-  return { goToEpisode, selectDub, goBack, onPrevEpisode, onNextEpisode };
+  return { goToEpisode, selectDub, dubNotice, goBack, onPrevEpisode, onNextEpisode, checkingNextDownload };
 }

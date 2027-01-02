@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyMigrations } from "../db/migrate";
+import { createXpApi } from "../api/xp";
 import { cachedAnime, dailyActivity, library, syncPeers, titleRatings, watchProgress, xpEvents } from "../db/schema";
 import { collectChanges, currentSeq, deviceId, mergeProgress, type ProgressRow } from "./changes";
 import { discover, forgetPeer, pair, syncNow } from "./client";
@@ -23,6 +24,23 @@ const progress = (overrides: Partial<ProgressRow> = {}): ProgressRow => ({
 beforeEach(async () => {
   pc = await openDevice();
   phone = await openDevice();
+});
+
+it("converges on the first unlock of a tier while keeping distinct tiers", async () => {
+  const xp = createXpApi();
+  on(pc);
+  await xp.record("collector_10", 10, 1_000);
+  on(phone);
+  await xp.record("collector_10", 10, 2_000);
+  await xp.record("collector_25", 25, 3_000);
+  await push(pc, phone);
+  await push(phone, pc);
+  for (const db of [pc, phone]) {
+    on(db);
+    expect((await xp.list()).map(({ kind, createdAt }) => [kind, createdAt])).toEqual([
+      ["collector_25", 3_000], ["collector_10", 1_000],
+    ]);
+  }
 });
 
 describe("change tracking", () => {
@@ -169,6 +187,13 @@ describe("mergeProgress", () => {
     expect(mergeProgress(local, progress({ updatedAt: 20 }))?.thumbnailDataUrl).toBe("data:local");
     expect(mergeProgress(local, { ...local })).toBeNull();
   });
+
+  it.each([0, 700_000])("drops a frame from the losing position when resuming at %s", (positionMs) => {
+    const older = progress({ updatedAt: 10, positionMs: 50_000, thumbnailDataUrl: "data:old" });
+    const newer = progress({ updatedAt: 20, positionMs });
+    expect(mergeProgress(older, newer)).toMatchObject({ positionMs, thumbnailDataUrl: null });
+    expect(mergeProgress(newer, older)).toBeNull();
+  });
 });
 
 describe("migration of an existing database", () => {
@@ -195,6 +220,22 @@ describe("migration of an existing database", () => {
     expect(sqlite.prepare("SELECT uid FROM xp_events").get()!.uid).toMatch(/^[0-9a-f]{32}$/);
     const seq = Number(sqlite.prepare("SELECT value FROM sync_state WHERE key = 'seq'").get()!.value);
     expect(seq).toBeGreaterThanOrEqual(2);
+  });
+
+  it("turns a saved position into a resume version without the JSON functions older Android may lack", async () => {
+    const tag = journal.entries.find((entry) => entry.tag.startsWith("0030"))!.tag;
+    expect(Object.values(sqlByTag).filter((text) => /\bjson_\w+\s*\(/i.test(text))).toEqual([]);
+    const sqlite = new DatabaseSync(":memory:");
+    sqlite.exec(`CREATE TABLE sync_state (key text, value text); INSERT INTO sync_state VALUES ('device_id', 'ab12');
+      CREATE TABLE watch_progress (imported integer, position_ms integer, duration_ms integer);
+      INSERT INTO watch_progress VALUES (0, 61000, 1440000), (1, 61000, 1440000), (0, 0, 1440000);`);
+    for (const statement of sqlByTag[tag]!.split("--> statement-breakpoint")) sqlite.exec(statement);
+    const states = sqlite.prepare("SELECT resume_state FROM watch_progress").all().map((row) => row.resume_state);
+    expect(JSON.parse(String(states[0]))).toEqual({
+      versions: [["ab12", 1]],
+      positions: [{ device: "ab12", revision: 1, positionMs: 61000, durationMs: 1440000 }],
+    });
+    expect(states.slice(1)).toEqual([null, null]);
   });
 });
 

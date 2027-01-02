@@ -9,7 +9,7 @@ import { useSpotlightStore } from "@/stores/spotlightStore";
 import { UpdateButton } from "@/components/UpdateButton";
 import { DownloadsButton } from "@/components/DownloadsIndicator";
 import { NotificationsButton } from "@/components/NotificationsButton";
-import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks, StreakBadge } from "@/components/StreakBadge";
+import { LIFETIME_ACTIVITY_DAYS, buildActivitySeries, computeStreaks, StreakBadge } from "@/components/StreakBadge";
 import { cn } from "@/lib/cn";
 import appIcon from "@/assets/app-icon-small.svg";
 
@@ -191,8 +191,8 @@ function TitleBarSearch() {
 
 /** The watch streak, as the profile shows it (StreakBadge), from the same query. Nothing before a first streak day. */
 function TitleBarStreak() {
-  const activity = useQuery({ queryKey: ["dailyActivity", ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(ACTIVITY_DAYS) });
-  const streak = useMemo(() => computeStreaks(buildActivitySeries(activity.data ?? [], ACTIVITY_DAYS)), [activity.data]);
+  const activity = useQuery({ queryKey: ["dailyActivity", LIFETIME_ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(LIFETIME_ACTIVITY_DAYS) });
+  const streak = useMemo(() => computeStreaks(buildActivitySeries(activity.data ?? [], LIFETIME_ACTIVITY_DAYS)), [activity.data]);
   if (streak.current <= 0) return null;
   return (
     <div className="app-no-drag mr-2 origin-right scale-[.85]">

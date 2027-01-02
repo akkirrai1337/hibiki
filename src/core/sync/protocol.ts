@@ -33,7 +33,7 @@ export type SyncRequest =
   /** "Forget me": sealed with the pair's key, so only the paired device can end the pairing. */
   | { v: number; type: "unpair"; from: string; sealed: Sealed };
 
-export type SyncErrorCode = "not-pairing" | "too-many-attempts" | "bad-code" | "unknown-device" | "bad-message" | "version";
+export type SyncErrorCode = "not-pairing" | "too-many-attempts" | "bad-code" | "unknown-device" | "bad-message" | "version" | "replacement-conflict";
 
 export type SyncResponse =
   | { ok: false; error: SyncErrorCode }
@@ -50,6 +50,8 @@ export interface SyncPayload {
    * device clears its own synced data before taking these changes. Sealed, so only a paired device
    * can ask for it. */
   replace?: boolean;
+  /** For an atomic multi-batch replacement, the previous batch's cursor (zero starts over). */
+  replaceAfter?: number;
 }
 
 /** Inside a sealed unpair request. Sealing with the pair's key is what authorises it. `pairedAt` is
@@ -63,6 +65,8 @@ export interface UnpairPayload {
 /** Inside a sealed sync answer. */
 export interface SyncAnswer {
   changes: ChangeSet;
+  atomicReplace?: boolean;
+  replacementUpTo?: number;
 }
 
 /** 4-byte big-endian length, then the UTF-8 JSON. */

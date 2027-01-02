@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { FilterValue, FilterValues } from "@shared/types";
+import type { FilterValue, FilterValues, SearchFilterDef } from "@shared/types";
 
 // The host has no notion of "genre" or "year": a source declares its filters (SearchFilterDef) and
 // this is just the values the user picked, keyed by filter id, in the shape each filter type
@@ -8,6 +8,14 @@ import type { FilterValue, FilterValues } from "@shared/types";
 export type SearchFilters = FilterValues;
 
 export const EMPTY_SEARCH_FILTERS: SearchFilters = {};
+
+export function supportedSearchFilters(filters: SearchFilters, definitions?: SearchFilterDef[]): SearchFilters {
+  if (!definitions) return filters;
+  const available = new Set(definitions.map((definition) => definition.id));
+  const entries = Object.entries(filters);
+  const allowed = entries.filter(([id]) => available.has(id));
+  return allowed.length === entries.length ? filters : Object.fromEntries(allowed);
+}
 
 export type Tristate = { include: string[]; exclude: string[] };
 export type Range = { from?: number; to?: number };

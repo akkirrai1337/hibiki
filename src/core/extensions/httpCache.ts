@@ -6,9 +6,8 @@
 // most others send no validators, and for them nothing changes.
 //
 // A response the server marks fresh (Cache-Control max-age, capped at an hour) is served without
-// asking at all. no-cache is kept but always asked about. no-store is honoured for anything sent
-// with the user's cookies or credentials; on a plain public page (anichi's catalog sends no-store
-// on everything, yet answers 304) it is treated as no-cache: kept, never served without asking.
+// asking at all. no-cache is kept but always asked about. Requests with credentials bypass disk.
+// On public pages no-store is treated as no-cache for sources that support revalidation.
 //
 // Everything here is best effort: a missing directory, a corrupt file, a full disk - any of it just
 // means the request goes out as it would have without this file.
@@ -66,7 +65,21 @@ async function ready(): Promise<boolean> {
     const loaded = new Map<string, IndexEntry>();
     try {
       const raw = JSON.parse(await platform.files.readText(platform.files.join(base, INDEX_FILE))) as Record<string, IndexEntry>;
-      for (const [key, entry] of Object.entries(raw)) loaded.set(key, entry);
+      let removedPersonal = false;
+      for (const [key, entry] of Object.entries(raw)) {
+        // Older releases included the normalized request headers in the persisted key.
+        if (/\["(?:cookie|authorization|proxy-authorization)",/.test(key)) {
+          removedPersonal = true;
+          if (/^[a-f0-9]{16}\.json$/.test(entry.file)) {
+            await platform.files.remove(platform.files.join(base, entry.file)).catch(() => undefined);
+          }
+        } else {
+          loaded.set(key, entry);
+        }
+      }
+      if (removedPersonal) {
+        await platform.files.writeText(platform.files.join(base, INDEX_FILE), JSON.stringify(Object.fromEntries(loaded))).catch(() => undefined);
+      }
     } catch {
       // No index yet, or unreadable: start empty (stray files are overwritten or cleared later).
     }
@@ -108,10 +121,14 @@ export function isFresh(stored: StoredResponse, now = Date.now()): boolean {
   return stored.freshMs > 0 && now - stored.savedAt < stored.freshMs;
 }
 
-function header(headers: Record<string, string>, name: string): string | undefined {
+export function header(headers: Record<string, string>, name: string): string | undefined {
   const wanted = name.toLowerCase();
   for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === wanted) return value;
   return undefined;
+}
+
+export function hasRequestCredentials(headers: Record<string, string>): boolean {
+  return Object.keys(headers).some((name) => /^(cookie|authorization|proxy-authorization)$/i.test(name));
 }
 
 /** What Cache-Control allows: null = don't keep; otherwise how long it is fresh (ms). */
@@ -134,8 +151,8 @@ export async function storeResponse(
 ): Promise<void> {
   try {
     if (response.status !== 200 || response.body.length > MAX_ENTRY_BYTES) return;
-    const personal = header(requestHeaders, "cookie") !== undefined || header(requestHeaders, "authorization") !== undefined;
-    const freshMs = cachePolicy(response.headers, personal);
+    if (hasRequestCredentials(requestHeaders)) return;
+    const freshMs = cachePolicy(response.headers, false);
     if (freshMs === null) return;
     const etag = header(response.headers, "etag");
     const lastModified = header(response.headers, "last-modified");
@@ -163,7 +180,7 @@ export async function refreshStored(
   stored: StoredResponse,
   notModifiedHeaders: Record<string, string>,
   requestHeaders: Record<string, string>,
-): Promise<void> {
+): Promise<Record<string, string>> {
   const merged = { ...stored.headers };
   for (const name of ["cache-control", "etag", "last-modified", "expires", "age"]) {
     const value = header(notModifiedHeaders, name);
@@ -172,6 +189,7 @@ export async function refreshStored(
     merged[name] = value;
   }
   await storeResponse(key, { status: 200, headers: merged, body: stored.body }, requestHeaders);
+  return merged;
 }
 
 async function evict(): Promise<void> {

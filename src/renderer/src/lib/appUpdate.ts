@@ -111,11 +111,12 @@ export function useAppUpdate(): AppUpdate | null {
 /** The update, and the line the settings say about it: "latest" only once GitHub has said so. */
 export function useUpdateStatus(): { update: AppUpdate | null; text: string; failed: boolean; retry: () => void } {
   const { t } = useTranslation();
-  const { data, isError, isFetching, refetch } = useUpdateQuery();
+  const { data, isError, isFetching, isPaused, refetch } = useUpdateQuery();
   const update = data ?? null;
-  const failed = isError && !isFetching;
+  const failed = (isError && !isFetching) || (isPaused && data === undefined);
   const text = update ? t("update.settingsAvailable", { version: update.version })
     : isFetching ? t("update.settingsChecking")
-      : failed ? t("update.settingsCheckFailed") : t("update.settingsLatest");
+      : failed ? t("update.settingsCheckFailed")
+        : data === null ? t("update.settingsLatest") : t("update.settingsChecking");
   return { update, text, failed, retry: () => void refetch() };
 }

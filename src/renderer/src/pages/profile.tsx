@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence } from "motion/react";
 import { Film, Library, Clock, CheckCircle2, Gauge, Trash2 } from "lucide-react";
@@ -12,7 +12,7 @@ import { useAchievementsStore } from "@/stores/achievementsStore";
 import { isMobile } from "@/lib/mobile";
 import { AchievementGrid } from "@/components/AchievementCards";
 import { computeLevelProgress, totalXpEarned } from "@/lib/levelProgress";
-import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
+import { ACTIVITY_DAYS, LIFETIME_ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
 import { WatchStyleCard } from "@/components/WatchStyle";
 import type { DailyActivity, LibraryEntry } from "@shared/types";
 import { computeWatchStats } from "@/lib/watchStats";
@@ -31,7 +31,6 @@ const CONTINUE_LIMIT = 4;
 // without a dedicated lifetime-totals endpoint. Matches useAchievementUnlocks's own copy of this
 // constant - same query key, so react-query serves both from one shared cache entry rather than
 // fetching it twice.
-const LIFETIME_ACTIVITY_DAYS = 3650;
 
 export function ProfilePage() {
   const { t, i18n } = useTranslation();
@@ -62,7 +61,8 @@ export function ProfilePage() {
   // "episodes watched" total next to it (a rate vs. a count), and from the streak badge (which
   // only tracks whether a day had *any* activity, not how much).
   const weeklyPace = useMemo(() => Math.round((totalCompleted / (ACTIVITY_DAYS / 7)) * 10) / 10, [totalCompleted]);
-  const { current: currentStreak, best: bestStreak, atRisk: streakAtRisk } = useMemo(() => computeStreaks(activitySeries), [activitySeries]);
+  const { current: currentStreak, best: bestStreak, atRisk: streakAtRisk } = useMemo(
+    () => computeStreaks(buildActivitySeries(lifetimeActivityQuery.data ?? [], LIFETIME_ACTIVITY_DAYS)), [lifetimeActivityQuery.data]);
 
   // Plays the badge's pop/burst animation once for an increment that happened elsewhere (the watch
   // player) while this page wasn't open to show its own version of it - see profileCelebratedStreak
@@ -75,8 +75,8 @@ export function ProfilePage() {
   const setProfileCelebratedStreak = useUiStore((s) => s.setProfileCelebratedStreak);
   const playStreakOnMount = profileCelebratedStreak !== -1 && currentStreak > profileCelebratedStreak;
   useEffect(() => {
-    if (activityQuery.isSuccess && currentStreak !== profileCelebratedStreak) setProfileCelebratedStreak(currentStreak);
-  }, [activityQuery.isSuccess, currentStreak, profileCelebratedStreak, setProfileCelebratedStreak]);
+    if (lifetimeActivityQuery.isSuccess && currentStreak !== profileCelebratedStreak) setProfileCelebratedStreak(currentStreak);
+  }, [lifetimeActivityQuery.isSuccess, currentStreak, profileCelebratedStreak, setProfileCelebratedStreak]);
 
   const lifetimeRows = lifetimeActivityQuery.data ?? [];
   const lifetimeWatchedMs = useMemo(() => lifetimeRows.reduce((sum, d) => sum + d.watchedMs, 0), [lifetimeRows]);
@@ -90,11 +90,14 @@ export function ProfilePage() {
   const xpEventsQuery = useQuery({ queryKey: ["xpEvents"], queryFn: () => hibiki.xp.list() });
   const queryClient = useQueryClient();
   const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
-  const clearXpHistory = async () => {
-    await hibiki.xp.clear();
-    setClearHistoryOpen(false);
-    void queryClient.invalidateQueries({ queryKey: ["xpEvents"] });
-  };
+  const clearHistory = useMutation({
+    mutationFn: () => hibiki.xp.clear(),
+    onSuccess: () => {
+      setClearHistoryOpen(false);
+      return queryClient.invalidateQueries({ queryKey: ["xpEvents"] });
+    },
+  });
+  const clearXpHistory = () => clearHistory.mutate();
 
   // Mostly watch time, with unlocking (not just accumulating) achievement tiers as the bigger,
   // occasional bumps - see levelProgress.ts for the exact weighting.
@@ -142,7 +145,7 @@ export function ProfilePage() {
           recent={recent}
         />
         <AnimatePresence>
-          {clearHistoryOpen && <ClearXpHistoryDialog entryCount={(xpEventsQuery.data ?? []).length} onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
+          {clearHistoryOpen && <ClearXpHistoryDialog onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
         </AnimatePresence>
       </>
     );
@@ -230,7 +233,7 @@ export function ProfilePage() {
         </div>
       </div>
       <AnimatePresence>
-        {clearHistoryOpen && <ClearXpHistoryDialog entryCount={(xpEventsQuery.data ?? []).length} onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
+        {clearHistoryOpen && <ClearXpHistoryDialog onConfirm={clearXpHistory} onDismiss={() => setClearHistoryOpen(false)} />}
       </AnimatePresence>
     </div>
   );

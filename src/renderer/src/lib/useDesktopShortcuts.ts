@@ -30,7 +30,7 @@ export function useDesktopShortcuts(): void {
   useEffect(() => {
     if (isMobile || !enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTyping(event.target)) return;
+      if (event.defaultPrevented || isTyping(event.target)) return;
       const mod = event.ctrlKey || event.metaKey;
       const plain = !event.altKey && !event.shiftKey;
 
@@ -44,7 +44,7 @@ export function useDesktopShortcuts(): void {
 
       if (mod && plain && event.code === "KeyB") {
         event.preventDefault();
-        useUiStore.getState().toggleSidebar();
+        if (!event.repeat) useUiStore.getState().toggleSidebar();
         return;
       }
 

@@ -69,10 +69,10 @@ export function pickPreferredLink(links: PlayerLink[], preference: PlaybackPrefe
       // The sound (sub or dub, an audio track) outweighs the server: a dub on another server is
       // still the dub that was being watched, a sub on the same server is not.
       score:
-        (translation && link.translation === translation ? 1 : 0) +
+        (translation && link.translation === translation ? 8 : 0) +
         (playerName && link.playerName === playerName ? 1 : 0) +
-        (variant && qualityVariant(link.quality, link.playerName) === variant ? 3 : 0) +
-        (audioTrack && link.audioTrack === audioTrack ? 3 : 0),
+        (variant && qualityVariant(link.quality, link.playerName) === variant ? 2 : 0) +
+        (audioTrack && link.audioTrack === audioTrack ? 4 : 0),
     }))
     .filter((candidate) => candidate.score > 0)
     .sort((a, b) => b.score - a.score)[0]?.link;
@@ -216,10 +216,10 @@ export function pickPlaybackFallback(
       const provider = linkProvider(link.url);
       const score =
         (provider && failedProvider && !failedProviders.has(provider) ? 100 : 0) +
-        (link.translation === failed.translation ? 20 : 0) +
+        (link.translation === failed.translation ? 400 : 0) +
         (link.playerName === failed.playerName ? 10 : 0) +
         (link.type !== "EMBED" ? 5 : 0) +
-        (sameAudioTrack(link, failed) ? 2 : 0);
+        (sameAudioTrack(link, failed) ? 200 : 0);
       return { link, index, score };
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.link;

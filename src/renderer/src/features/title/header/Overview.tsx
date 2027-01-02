@@ -29,7 +29,7 @@ const ART_MASK: React.CSSProperties = {
   WebkitMaskComposite: "source-in",
 };
 
-export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell, download }: { anime: AnimeTitle; logo: TitleLogo | null; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string }; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode; /** A film's download button. */ download?: React.ReactNode }) {
+export function Overview({ anime, logo, libraryCategory, onSetLibraryCategory, onRemoveFromLibrary, onPosterClick, continueTarget, episodesLoading, sourceId, animeId, source, related, bell, download }: { anime: AnimeTitle; logo: TitleLogo | null; libraryCategory: LibraryCategory | null; onSetLibraryCategory: (category: LibraryCategory) => void; onRemoveFromLibrary: () => void; onPosterClick: () => void; continueTarget?: { groupId: string; episodeId: string; label: string } | undefined; episodesLoading: boolean; sourceId: string; animeId: string; source: SourceInfo | undefined; related: RelatedAnimeTitle[]; bell?: React.ReactNode; /** A film's download button. */ download?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const title = animeTitle(anime);
   // "announcement" and "announced" both show up across sources for the same status - see

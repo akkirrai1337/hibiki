@@ -31,6 +31,26 @@ beforeEach(async () => {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("disk revalidation", () => {
+  it("does not persist request credentials in the delayed disk index", async () => {
+    vi.useFakeTimers();
+    try {
+      handler = async () => ({ status: 200, url: "", headers: { etag: ['"v1"'] }, body: "catalog" });
+      await performNetFetch("https://s.example/list", { headers: { Cookie: "sid=test-only", Authorization: "Bearer test-only" } });
+      await vi.advanceTimersByTimeAsync(2100);
+      expect([...files.values()].join("\n")).not.toContain("test-only");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("revalidates a no-cache response even within the memory cache window", async () => {
+    handler = async () => ({ status: 200, url: "", headers: { etag: ['"v1"'], "cache-control": ["no-cache"] }, body: "old" });
+    await performNetFetch("https://s.example/list");
+    await flush();
+    handler = async () => ({ status: 200, url: "", headers: { etag: ['"v2"'] }, body: "new" });
+    expect((await performNetFetch("https://s.example/list")).body).toBe("new");
+  });
+
   it("asks with If-None-Match next time and reuses the body on 304", async () => {
     handler = async () => ({ status: 200, url: "", headers: { etag: ['"v1"'] }, body: "big page" });
     expect((await performNetFetch("https://s.example/list")).body).toBe("big page");

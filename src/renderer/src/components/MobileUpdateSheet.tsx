@@ -29,13 +29,14 @@ export function MobileUpdateSheet({ suppressed }: { suppressed: boolean }) {
   // and not again for a version the person already put off.
   const [offered, setOffered] = useState(false);
   useEffect(() => {
-    if (!update || offered || suppressed || dismissedVersion() === update.version) return;
+    if (!update || offered || sheetOpen || suppressed || dismissedVersion() === update.version) return;
     const timer = window.setTimeout(() => {
+      if (useUpdateFlow.getState().sheetOpen || dismissedVersion() === update.version) return;
       setOffered(true);
       openSheet();
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [update, offered, suppressed, openSheet]);
+  }, [update, offered, sheetOpen, suppressed, openSheet]);
 
   if (!update) return null;
 

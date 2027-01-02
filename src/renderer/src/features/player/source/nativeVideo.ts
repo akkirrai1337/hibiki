@@ -37,6 +37,7 @@ export interface NativeVideo {
   loader: { stopLoad(): void; startLoad(): void };
   setBuffer(seconds: number): void;
   setAudioTrack(id: number): void;
+  setBackgroundPaused(value: boolean): void;
   /** True once a picture has been shown. */
   started(): boolean;
   release(): void;
@@ -69,6 +70,7 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
   let positionAt = performance.now();
   let duration = NaN;
   let paused = start.paused;
+  let backgroundPaused = false;
   let speed = start.speed;
   let volume = start.volume;
   let muted = start.muted;
@@ -121,6 +123,7 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
   const setPosition = (value: number) => { position = value; positionAt = performance.now(); };
 
   const play = async () => {
+    if (backgroundPaused) return;
     if (ended) seek(0);
     if (!paused) return;
     setPosition(now());
@@ -285,6 +288,10 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
           emit("pause");
           return;
         case "resumed":
+          if (backgroundPaused) {
+            void player.setPaused({ value: true });
+            return;
+          }
           if (!paused) return;
           setPosition(position);
           paused = false;
@@ -326,6 +333,15 @@ export function takeOverVideo(video: HTMLVideoElement, player: NativePlayer, lab
       sendBuffer();
     },
     setAudioTrack: (id) => void player.setAudioTrack({ id }),
+    setBackgroundPaused(value) {
+      if (backgroundPaused === value) return;
+      backgroundPaused = value;
+      if (!value) return;
+      // A system pause already changed the element, but the native player may still be
+      // waiting for audio focus. A deliberate pause cancels that pending resume.
+      if (paused) void player.setPaused({ value: true });
+      else pause();
+    },
     started: () => shown,
     release() {
       if (released) return;

@@ -10,6 +10,7 @@ import type { DailyActivity } from "@shared/types";
 // same badge visuals/animation, just mounted in different places.
 
 export const ACTIVITY_DAYS = 30;
+export const LIFETIME_ACTIVITY_DAYS = 3650;
 
 function localDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -31,9 +32,9 @@ export function buildActivitySeries(rows: DailyActivity[], days: number): DailyA
 
 // Achievements only need the best run. Compare active calendar days directly,
 // without constructing ten years of empty chart rows on each progress update.
-export function bestActivityStreak(rows: DailyActivity[], days: number): number {
+export function bestActivityStreak(rows: DailyActivity[], days: number, nowMs = Date.now()): number {
   if (!rows.length) return 0;
-  const now = new Date();
+  const now = new Date(nowMs);
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const dayMs = 86_400_000;
   const active = rows.filter(row => row.watchedMs > 0 || row.completedCount > 0)

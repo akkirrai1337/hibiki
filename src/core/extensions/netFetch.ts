@@ -5,7 +5,7 @@
 import { logger } from "../logger";
 import { countSavedBytes, getNetworkConfig } from "../networkConfig";
 import { cacheHit } from "../traffic";
-import { isFresh, readStored, refreshStored, storeResponse, withValidators, type StoredResponse } from "./httpCache";
+import { hasRequestCredentials, header, isFresh, readStored, refreshStored, storeResponse, withValidators, type StoredResponse } from "./httpCache";
 import { getPlatform } from "../platform";
 import { forgetClearance, isCloudflareChallenge, withClearance } from "./cloudflare";
 
@@ -105,6 +105,8 @@ function readCache(key: string): NetFetchResult | null {
 
 function writeCache(key: string, result: NetFetchResult): void {
   if (!result.ok || result.body.length > CACHE_MAX_BODY_BYTES) return;
+  // Explicit cache directives are handled by the disk policy, including the age of a stored copy.
+  if (header(result.headers, "cache-control") !== undefined) return;
   if (cache.size >= CACHE_MAX_ENTRIES) {
     const oldest = cache.keys().next();
     if (!oldest.done) cache.delete(oldest.value);
@@ -181,8 +183,7 @@ async function fetchRevalidating(url: string, options: NetFetchOptions, headers:
   if (stored && result.status === 304) {
     logger.debug("net", `GET ${url} -> 304, ${stored.body.length}b reused from disk`);
     countSavedBytes(stored.body.length, url);
-    void refreshStored(key, stored, result.headers, headers);
-    return fromStored(stored);
+    return { ...fromStored(stored), headers: await refreshStored(key, stored, result.headers, headers) };
   }
   if (result.ok) void storeResponse(key, result, headers);
   return result;
@@ -211,7 +212,7 @@ export async function performNetFetch(url: string, options: NetFetchOptions = {}
     }
   }
 
-  const request = (cacheable ? fetchRevalidating(url, options, headers, key) : fetchUncached(url, options, headers)).then((result) => {
+  const request = (cacheable && !hasRequestCredentials(headers) ? fetchRevalidating(url, options, headers, key) : fetchUncached(url, options, headers)).then((result) => {
     if (cleared && isCloudflareChallenge(result.status, result.headers, result.body)) forgetClearance(url);
     if (cacheable) writeCache(key, result);
     return result;

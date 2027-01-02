@@ -149,6 +149,7 @@ function syncErrorText(message: string, t: (key: string) => string): string {
     case "not-pairing": return t("deviceSync.error.notPairing");
     case "too-many-attempts": return t("deviceSync.error.tooMany");
     case "version": return t("deviceSync.error.version");
+    case "replacement-conflict": return t("deviceSync.error.replacementConflict");
     default: return t("deviceSync.error.generic");
   }
 }

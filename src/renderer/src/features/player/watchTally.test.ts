@@ -47,9 +47,20 @@ describe("watch tally", () => {
 
   it("watched stays watched after seeking back", () => {
     const tally = new WatchTally();
-    tally.tick(1_300_000, 1_440_000, 0.85);
+    play(tally, 1_300_000, 1_301_000);
     expect(tally.isWatched).toBe(true);
     tally.tick(10_000, 1_440_000, 0.85);
+    expect(tally.isWatched).toBe(true);
+  });
+
+  it("requires playback as well as reaching the watched position", () => {
+    const tally = new WatchTally();
+    tally.tick(0, 1_440_000, 0.85);
+    tally.tick(1_300_000, 1_440_000, 0.85, false);
+    tally.tick(1_301_000, 1_440_000, 0.85, false);
+    expect(tally.isWatched).toBe(false);
+    expect(tally.takePlayedMs()).toBe(0);
+    play(tally, 1_301_000, 1_302_000);
     expect(tally.isWatched).toBe(true);
   });
 

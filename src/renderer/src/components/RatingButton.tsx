@@ -45,7 +45,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
     queryFn: () => hibiki.sources.account.get(sourceId),
     enabled: source.capabilities.includes("ACCOUNT"),
   });
-  const signedIn = !!account.data || !source.capabilities.includes("ACCOUNT");
+  const canOpenRating = account.data !== null;
 
   const rating = useQuery({
     queryKey: ["rating", sourceId, animeId],
@@ -66,7 +66,10 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
       setHovered(null);
     },
     onSuccess: (result, value) => setSync(value == null ? null : result),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["rating", sourceId, animeId] }),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["rating", sourceId, animeId] }),
+      queryClient.invalidateQueries({ queryKey: ["ratings", "all"] }),
+    ]),
   });
 
   // After the hooks, not before: the rules of hooks do not care that this component is about to
@@ -126,6 +129,10 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
           >
             {t("detail.rating.localOnly.signed-out")}
           </button>
+        ) : current != null && sync?.reason === "failed" ? (
+          <button onClick={() => save.mutate(current)} className="rounded-lg px-1 py-0.5 text-left text-[11px] font-semibold text-accent-text hover:bg-text/6">
+            {t("detail.rating.localOnly.failed")} {t("common.retry")}
+          </button>
         ) : (
           <span className="px-1 text-[11px] text-muted">
             {current == null
@@ -140,7 +147,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
             onClick={() => save.mutate(null)}
             className="rounded-lg px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-400"
           >
-            {t("detail.rating.clear")}
+            {t("detail.rating.clearLocal")}
           </button>
         )}
       </div>
@@ -150,7 +157,7 @@ export function RatingButton({ source, animeId }: { source: SourceInfo; animeId:
   return (
     <div className="relative">
       <button
-        onClick={() => (signedIn ? setOpen((value) => !value) : promptSignIn(source))}
+        onClick={() => (canOpenRating ? setOpen((value) => !value) : promptSignIn(source))}
         className={cn(
           "inline-flex h-12 items-center gap-2 rounded-full border px-5 text-sm font-semibold backdrop-blur-md transition-colors",
           // Phone: a chip that sits in the line of scores, not a button of its own.

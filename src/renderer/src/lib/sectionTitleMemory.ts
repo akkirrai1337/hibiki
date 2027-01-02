@@ -5,20 +5,33 @@ export type BrowseSection = "home" | "catalog";
 const STORAGE_KEY = "hibiki.last-title-by-section-v2";
 
 type TitleBySection = Partial<Record<BrowseSection, { sourceId: string; animeId: string }>>;
+let inMemory: TitleBySection = {};
+let writeFailed = false;
 
 function read(): TitleBySection {
+  if (writeFailed) return inMemory;
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}");
     return value && typeof value === "object" ? value as TitleBySection : {};
   } catch {
-    return {};
+    return inMemory;
+  }
+}
+
+function save(titles: TitleBySection): void {
+  inMemory = titles;
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(titles));
+    writeFailed = false;
+  } catch {
+    writeFailed = true;
   }
 }
 
 export function rememberSectionTitle(section: BrowseSection, sourceId: string, animeId: string): void {
   const titles = read();
   titles[section] = { sourceId, animeId };
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(titles));
+  save(titles);
 }
 
 export function getSectionTitle(section: BrowseSection): { sourceId: string; animeId: string } | undefined {
@@ -28,7 +41,7 @@ export function getSectionTitle(section: BrowseSection): { sourceId: string; ani
 export function clearSectionTitle(section: BrowseSection): void {
   const titles = read();
   delete titles[section];
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(titles));
+  save(titles);
 }
 
 export function isRememberedTitlePath(pathname: string, title: { sourceId: string; animeId: string }): boolean {

@@ -31,8 +31,8 @@ export function minutesLeft(endsAt: number, now: number): number {
 /** Whether an episode that just ended should stop here instead of starting the next one. Clears an
  * "end of episode" timer as it fires. */
 export function sleepTimerTakesEpisodeEnd(): boolean {
-  const { choice, clear } = useSleepTimerStore.getState();
-  if (choice !== "episode") return false;
+  const { choice, endsAt, clear } = useSleepTimerStore.getState();
+  if (choice !== "episode" && (endsAt === null || Date.now() < endsAt)) return false;
   clear();
   return true;
 }

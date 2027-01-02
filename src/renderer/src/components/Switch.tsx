@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 // `justify-end`/`justify-start` track with the thumb as its only child) that read as visibly
 // uneven - not flush against the track's edges the way this one is. See the thumb's own comment
 // below for why flow + `translate-x` avoids that in the first place.
-export function Switch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+export function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   // The thumb is a normal-flow child (not `absolute`) positioned purely by `translate-x` from the
   // track's own padding - an `absolute` thumb has to fall back to a browser-computed "static
   // position" for its un-set `left`, which is where an earlier version kept ending up detached
@@ -15,13 +15,14 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (che
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
         // A border on the track always, not just when unchecked - a black or white accent color
         // (see AccentSwatch) otherwise blends straight into the card's own near-black background
         // or the white thumb sitting on top of it, leaving no visible edge to tell the switch is
         // even there, let alone which state it's in.
-        "inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-border p-0.5 transition-colors",
+        "inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-border p-0.5 transition-colors disabled:opacity-50",
         checked ? "bg-accent" : "bg-text/12",
       )}
     >

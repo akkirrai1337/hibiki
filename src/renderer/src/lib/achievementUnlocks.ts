@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
-import { computeAchievements, tiersClearedInRange, withRecordedBest, type Achievement } from "@/lib/achievements";
+import { computeAchievements, libraryAchievementMarks, tiersClearedInRange, type Achievement } from "@/lib/achievements";
 import { useAchievementMarksStore } from "@/stores/achievementMarksStore";
-import { bestActivityStreak } from "@/components/StreakBadge";
+import { bestActivityStreak, LIFETIME_ACTIVITY_DAYS } from "@/components/StreakBadge";
 import { useAchievementsStore } from "@/stores/achievementsStore";
 import { useAchievementToastStore } from "@/stores/achievementToastStore";
 
-// Just needs to be well past any realistic account age - listDailyActivity's own "days" param is
-// a plain cutoff (now - days), not a page size, so this is a cheap way to ask for "everything"
-// without a dedicated lifetime-totals endpoint. Kept in sync with profile.tsx's own copy of this
-// constant (that page still runs its own 30-day ACTIVITY_DAYS query for its activity chart).
-const LIFETIME_ACTIVITY_DAYS = 3650;
 
 // Mounted once, at the app shell level (__root.tsx) rather than on the profile page - achievements
 // can clear from watching an episode, adding to the library, or anything else that touches
@@ -36,25 +31,17 @@ export function useAchievementUnlocks(): void {
   const markedCompleted = useAchievementMarksStore((s) => s.completed);
   const markedGenres = useAchievementMarksStore((s) => s.genres);
   const recordMarks = useAchievementMarksStore((s) => s.record);
-  // The library topped up to its best ever figures, so removing titles never un-earns an achievement.
-  const ruleEntries = useMemo(
-    () => withRecordedBest(entries, { titles: markedTitles, completed: markedCompleted, genres: markedGenres }),
-    [entries, markedTitles, markedCompleted, markedGenres],
-  );
   const achievements = useMemo(
-    () => computeAchievements({ entries: ruleEntries, lifetimeWatchedMs, bestStreak: lifetimeBestStreak }),
-    [ruleEntries, lifetimeWatchedMs, lifetimeBestStreak],
+    () => computeAchievements({ entries, lifetimeWatchedMs, bestStreak: lifetimeBestStreak,
+      marks: { titles: markedTitles, completed: markedCompleted, genres: markedGenres } }),
+    [entries, markedTitles, markedCompleted, markedGenres, lifetimeWatchedMs, lifetimeBestStreak],
   );
 
   // Recorded only once the library has really loaded, so an empty first render never counts as a figure.
   useEffect(() => {
     if (!libraryQuery.isSuccess) return;
-    recordMarks({
-      titles: ruleEntries.length,
-      completed: ruleEntries.filter((e) => e.category === "completed").length,
-      genres: new Set(ruleEntries.flatMap((e) => e.anime.genres ?? [])).size,
-    });
-  }, [libraryQuery.isSuccess, ruleEntries, recordMarks]);
+    recordMarks(libraryAchievementMarks(entries));
+  }, [libraryQuery.isSuccess, entries, recordMarks]);
 
   useEffect(() => { setAchievements(achievements); }, [achievements, setAchievements]);
 

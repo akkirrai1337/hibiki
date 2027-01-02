@@ -2,7 +2,7 @@
 // volume), the first-frame / waiting / playing timeline in the log, the buffering timeout, switching
 // to a replacement stream once it can play, errors of a stream the element itself owns, the end of an
 // episode (sleep timer, autoplay) and the health monitor. Log scopes: player:video, player:health.
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerLink } from "@shared/types";
 import { isCellular } from "@/lib/connectionQuality";
 import type { LoadActivity } from "@/lib/loadActivity";
@@ -10,7 +10,7 @@ import { log } from "@/lib/log";
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { startPlaybackHealthMonitor } from "../playbackHealth";
 import { logPlayRequestFailure, playbackUrlLabel } from "../playerUtils";
-import { sleepTimerTakesEpisodeEnd } from "../sleepTimer";
+import { sleepTimerTakesEpisodeEnd, useSleepTimerStore } from "../sleepTimer";
 import { clampToDuration, startPosition, streamKey } from "../streamPolicy";
 import type { PendingSourceSwitch, PlaybackTrace } from "../types";
 
@@ -21,9 +21,12 @@ export interface VideoEventsInput {
   playbackSpeed: number;
   autoPlayNextEpisode: boolean;
   // Callbacks of the parent.
-  onProgress?: (positionMs: number, durationMs: number) => void;
-  onPlayStateChange?: (playing: boolean) => void;
-  onNextEpisode?: () => void;
+  onProgress?: ((positionMs: number, durationMs: number, playing: boolean) => void) | undefined;
+  onPlayStateChange?: ((playing: boolean) => void) | undefined;
+  onLinkReady?: ((link: PlayerLink) => void) | undefined;
+  onNextEpisode?: (() => void) | undefined;
+  onNeedNextEpisode?: (() => void) | undefined;
+  nextEpisodeResolved?: boolean | undefined;
   reportPlaybackFailure: (failedLink: PlayerLink, reason: string) => boolean;
   armPlaybackTimeout: (stage: "startup" | "buffering") => void;
   checkActiveSegment: (nowMs: number) => void;
@@ -52,11 +55,27 @@ export interface VideoEventsInput {
 
 export function useVideoEvents({
   videoRef, link, startPositionMs, playbackSpeed, autoPlayNextEpisode,
-  onProgress, onPlayStateChange, onNextEpisode, reportPlaybackFailure, armPlaybackTimeout, checkActiveSegment, setStoredVolume,
+  onProgress, onPlayStateChange, onLinkReady, onNextEpisode, onNeedNextEpisode, nextEpisodeResolved, reportPlaybackFailure, armPlaybackTimeout, checkActiveSegment, setStoredVolume,
   setDuration, setCurrentTime, setBuffered, setPlaying, setBuffering, setPlaybackError, setSwitchingSource, setVolume, setMuted,
   playbackStartedAtRef, firstFrameLoggedRef, playbackTraceRef, playbackTimeoutRef, pendingSourceSwitchRef, retryPositionMsRef,
   frozenDisplayRef, loadActivityRef, elementOwnsSourceRef,
-}: VideoEventsInput): void {
+}: VideoEventsInput): boolean {
+  const waitingForNext = useRef<{ video: HTMLVideoElement; link: PlayerLink | undefined; endsAt: number | null } | null>(null);
+  const [checkingNextEpisode, setCheckingNextEpisode] = useState(false);
+  useEffect(() => {
+    const waiting = waitingForNext.current;
+    if (!waiting) return;
+    if (waiting.link !== link || !waiting.video.ended || !autoPlayNextEpisode) {
+      waitingForNext.current = null;
+      setCheckingNextEpisode(false);
+      return;
+    }
+    if (!onNextEpisode && !nextEpisodeResolved) return;
+    waitingForNext.current = null;
+    setCheckingNextEpisode(false);
+    const expired = waiting.endsAt !== null && Date.now() >= waiting.endsAt;
+    if (!expired && !sleepTimerTakesEpisodeEnd() && !(useNetworkPrefsStore.getState().wifiOnlyAutoplay && isCellular())) onNextEpisode?.();
+  }, [link, onNextEpisode, autoPlayNextEpisode, nextEpisodeResolved]);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -121,11 +140,16 @@ export function useVideoEvents({
     const onTimeUpdate = () => {
       setCurrentTime(video.currentTime);
       if (onProgress && Number.isFinite(video.duration)) {
-        onProgress(video.currentTime * 1000, video.duration * 1000);
+        onProgress(video.currentTime * 1000, video.duration * 1000, !video.paused && !video.seeking);
       }
       checkActiveSegment(video.currentTime * 1000);
     };
+    const cancelPendingNext = () => {
+      if (waitingForNext.current) setCheckingNextEpisode(false);
+      waitingForNext.current = null;
+    };
     const onEnded = () => {
+      cancelPendingNext();
       observe("ended");
       // A sleep timer set to "end of episode" stops here.
       const sleepStop = sleepTimerTakesEpisodeEnd();
@@ -133,8 +157,16 @@ export function useVideoEvents({
       // On mobile data with "autoplay only on Wi-Fi" on, the episode just ends: the next one is a tap away.
       const autoPlay = !sleepStop && autoPlayNextEpisode && !(useNetworkPrefsStore.getState().wifiOnlyAutoplay && isCellular());
       if (autoPlay && onNextEpisode) log.info("player:video", "episode ended; playing the next one");
-      if (autoPlay) onNextEpisode?.();
+      if (autoPlay && onNextEpisode) {
+        onNextEpisode();
+      } else if (autoPlay && onNeedNextEpisode && !nextEpisodeResolved) {
+        waitingForNext.current = { video, link, endsAt: useSleepTimerStore.getState().endsAt };
+        setCheckingNextEpisode(true);
+        onNeedNextEpisode();
+      }
     };
+    video.addEventListener("seeking", cancelPendingNext);
+    video.addEventListener("emptied", cancelPendingNext);
     const onProgressEvent = () => {
       // A plain <video src> (MP4) and dash.js have no loader to count bytes in; the element's own
       // progress events are what says their download is still moving.
@@ -149,6 +181,7 @@ export function useVideoEvents({
       }
     };
     const onPlay = () => {
+      cancelPendingNext();
       setPlaying(true);
       observe("play (playback requested)", { elapsedMs: playbackStartedAtRef.current > 0 ? Date.now() - playbackStartedAtRef.current : null });
       onPlayStateChange?.(true);
@@ -168,6 +201,7 @@ export function useVideoEvents({
     };
     const onCanPlay = (event: "canplay" | null = "canplay") => {
       if (event) observe(event);
+      if (event && link) onLinkReady?.(link);
       if (playbackTimeoutRef.current !== null) clearTimeout(playbackTimeoutRef.current);
       playbackTimeoutRef.current = null;
       setPlaybackError(null);
@@ -256,8 +290,11 @@ export function useVideoEvents({
       video.removeEventListener("volumechange", onVolumeChange);
       video.removeEventListener("ended", onEnded);
       video.removeEventListener("error", onError);
+      video.removeEventListener("seeking", cancelPendingNext);
+      video.removeEventListener("emptied", cancelPendingNext);
       for (const [event, handler] of mediaEventHandlers) video.removeEventListener(event, handler);
       stopHealthMonitor();
     };
-  }, [link, startPositionMs, onProgress, onPlayStateChange, reportPlaybackFailure, autoPlayNextEpisode, playbackSpeed, onNextEpisode, setStoredVolume, armPlaybackTimeout]);
+  }, [link, startPositionMs, onProgress, onPlayStateChange, onLinkReady, reportPlaybackFailure, autoPlayNextEpisode, playbackSpeed, onNextEpisode, onNeedNextEpisode, nextEpisodeResolved, setStoredVolume, armPlaybackTimeout]);
+  return checkingNextEpisode;
 }

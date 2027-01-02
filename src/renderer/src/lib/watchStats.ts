@@ -1,4 +1,5 @@
 import type { DailyActivity, LibraryEntry, StatsEpisode, TitleRatingEntry } from "@shared/types";
+import { bestActivityStreak, LIFETIME_ACTIVITY_DAYS } from "@/components/StreakBadge";
 
 // The profile's "watch style": a handful of 0..1 axes for the radar, and the plain numbers they are
 // read from. Everything here comes from what the app itself recorded - episode progress, the daily
@@ -59,26 +60,8 @@ const isNightHour = (hour: number) => hour >= 22 || hour < 5;
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 const titleKey = (sourceId: string, animeId: string) => `${sourceId}\u0000${animeId}`;
 
-function dayOf(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 function dateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** The longest run of consecutive calendar days with any activity. */
-function longestRun(activeKeys: string[]): number {
-  const days = [...new Set(activeKeys)].map((k) => dayOf(k).getTime()).sort((a, b) => a - b);
-  let best = 0;
-  let run = 0;
-  for (let i = 0; i < days.length; i++) {
-    // Rounded: a day across a daylight-saving change is 23 or 25 hours long.
-    run = i > 0 && Math.round((days[i] - days[i - 1]) / 86_400_000) === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  return best;
 }
 
 /** How evenly weight is spread across names: 1 when equal, 0 when it is all one. */
@@ -110,7 +93,7 @@ export function computeWatchStats(input: {
   const episodesPerActiveDay = activeDays ? tallied / activeDays : 0;
   const minutesPerActiveDay = activeDays ? totalWatchedMs / activeDays / 60_000 : 0;
   const bestDayEpisodes = activeRows.reduce((m, d) => Math.max(m, d.completedCount), 0);
-  const longestStreak = longestRun(activeRows.map((d) => d.date));
+  const longestStreak = bestActivityStreak(activeRows, LIFETIME_ACTIVITY_DAYS, now);
 
   const today = new Date(now);
   const windowStart = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (CONSISTENCY_WINDOW_DAYS - 1)));
@@ -126,17 +109,20 @@ export function computeWatchStats(input: {
   const peakHour = byHour[peak] > 0 ? peak : null;
 
   // --- Titles -------------------------------------------------------------------------------------
-  const perTitle = new Map<string, { watched: number; lastAt: number }>();
+  const perTitle = new Map<string, { episodes: Set<string>; lastAt: number }>();
   for (const e of input.episodes) {
     const key = titleKey(e.sourceId, e.titleId);
-    const t = perTitle.get(key) ?? { watched: 0, lastAt: 0 };
-    if (e.watched) t.watched++;
+    const t = perTitle.get(key) ?? { episodes: new Set<string>(), lastAt: 0 };
+    // APK extensions identify separate seasons explicitly. Other playback groups commonly
+    // distinguish alternate dubs of the same numbered episodes.
+    const season = e.sourceId.startsWith("apk:") && /^season-\d+(?:-\d+)*$/.test(e.groupId ?? "") ? e.groupId : "";
+    if (e.watched && e.episodeNumber > 0) t.episodes.add(`${season}/${e.episodeNumber}`);
     t.lastAt = Math.max(t.lastAt, e.updatedAt);
     perTitle.set(key, t);
   }
 
   const startedKeys = new Set<string>();
-  for (const [key, t] of perTitle) if (t.watched > 0) startedKeys.add(key);
+  for (const episode of watched) startedKeys.add(titleKey(episode.sourceId, episode.titleId));
   for (const e of input.library) if (e.category === "completed" || e.category === "dropped") startedKeys.add(titleKey(e.sourceId, e.animeId));
 
   let titlesFinished = 0;
@@ -144,21 +130,22 @@ export function computeWatchStats(input: {
   let settled = 0;
   for (const key of startedKeys) {
     const entry = libraryByKey.get(key);
-    const t = perTitle.get(key) ?? { watched: 0, lastAt: 0 };
+    const t = perTitle.get(key);
+    const episodeCount = t?.episodes.size ?? 0;
     const total = entry?.anime.episodeCount ?? null;
     const available = entry?.anime.availableEpisodeCount ?? null;
     const finished =
       entry?.category === "completed" ||
-      (total != null && total > 0 && t.watched >= total) ||
+      (total != null && total > 0 && episodeCount >= total) ||
       // An ongoing caught up with: as finished as it can be for now.
-      (entry?.anime.status === "ongoing" && available != null && available > 0 && t.watched >= available);
-    if (finished) {
-      titlesFinished++;
-      settled++;
-    } else if (entry?.category === "dropped") {
+      (entry?.anime.status === "ongoing" && available != null && available > 0 && episodeCount >= available);
+    if (entry?.category === "dropped") {
       titlesDropped++;
       settled++;
-    } else if (now - t.lastAt > IN_PROGRESS_MS) {
+    } else if (finished) {
+      titlesFinished++;
+      settled++;
+    } else if (now - (t?.lastAt ?? 0) > IN_PROGRESS_MS) {
       // Left unfinished and untouched: it counts against completion, without being called dropped.
       settled++;
     }
@@ -172,7 +159,7 @@ export function computeWatchStats(input: {
   let knownStatusEpisodes = 0;
   for (const entry of input.library) {
     const key = titleKey(entry.sourceId, entry.animeId);
-    const count = perTitle.get(key)?.watched ?? 0;
+    const count = perTitle.get(key)?.episodes.size ?? 0;
     const weight = count > 0 ? count : entry.category === "completed" ? 1 : 0;
     if (weight === 0) continue;
     for (const raw of new Set((entry.anime.genres ?? []).map((g) => g.trim()).filter(Boolean))) {

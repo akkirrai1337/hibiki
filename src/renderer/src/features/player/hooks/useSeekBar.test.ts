@@ -16,18 +16,45 @@ function setup(duration = 100) {
   return { video, setCurrentTime, ...hook };
 }
 
-const pointer = (clientX: number) => ({ clientX, stopPropagation: () => undefined }) as unknown as React.PointerEvent;
+const pointer = (clientX: number) => ({ clientX, button: 0, pointerId: 1, stopPropagation: () => undefined }) as unknown as React.PointerEvent;
 
 describe("useSeekBar", () => {
+  const startDrag = (pointerId: number) => ({ ...pointer(150), pointerId, button: 0, isPrimary: true });
+  const dispatch = (type: string, pointerId: number, clientX: number) => {
+    act(() => { window.dispatchEvent(Object.assign(new MouseEvent(type, { clientX }), { pointerId })); });
+  };
+
+  it("stops seeking when the system cancels a drag", () => {
+    const { result, video } = setup();
+    act(() => result.current.onSeekPointerDown(startDrag(1)));
+    dispatch("pointercancel", 1, 150);
+    dispatch("pointermove", 1, 290);
+    expect({ time: video.currentTime, seeking: result.current.seeking }).toEqual({ time: 25, seeking: false });
+  });
+
+  it("ignores movement and release of a second finger outside the bar", () => {
+    const { result, video } = setup();
+    act(() => result.current.onSeekPointerDown(startDrag(1)));
+    dispatch("pointermove", 2, 260);
+    dispatch("pointerup", 2, 260);
+    expect({ time: video.currentTime, seeking: result.current.seeking }).toEqual({ time: 25, seeking: true });
+  });
+
+  it("ignores a right click on the timeline", () => {
+    const { result, video } = setup();
+    act(() => result.current.onSeekPointerDown({ ...startDrag(1), button: 2, buttons: 2 }));
+    expect({ time: video.currentTime, seeking: result.current.seeking }).toEqual({ time: 0, seeking: false });
+  });
+
   it("jumps to where the bar is pressed, and follows the pointer until it is let go", () => {
     const { result, video, setCurrentTime } = setup();
     act(() => result.current.onSeekPointerDown(pointer(150)));
     expect(video.currentTime).toBe(25);
     expect(setCurrentTime).toHaveBeenLastCalledWith(25);
     expect(result.current.seeking).toBe(true);
-    act(() => { window.dispatchEvent(new MouseEvent("pointermove", { clientX: 400 })); });
+    act(() => { window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX: 400 }), { pointerId: 1 })); });
     expect(video.currentTime).toBe(100);
-    act(() => { window.dispatchEvent(new MouseEvent("pointerup")); });
+    act(() => { window.dispatchEvent(Object.assign(new MouseEvent("pointerup"), { pointerId: 1 })); });
     expect(result.current.seeking).toBe(false);
     act(() => { window.dispatchEvent(new MouseEvent("pointermove", { clientX: 100 })); });
     expect(video.currentTime).toBe(100);
@@ -60,9 +87,9 @@ describe("useSeekBar", () => {
     result.current.seekBarRef.current = bar;
     video.currentTime = 10;
     act(() => result.current.onSeekPointerDown(pointer(50)));
-    act(() => { window.dispatchEvent(new MouseEvent("pointermove", { clientX: 80 })); });
+    act(() => { window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX: 80 }), { pointerId: 1 })); });
     expect(onSeekEnd).not.toHaveBeenCalled();
-    act(() => { window.dispatchEvent(new MouseEvent("pointerup")); });
+    act(() => { window.dispatchEvent(Object.assign(new MouseEvent("pointerup"), { pointerId: 1 })); });
     expect(onSeekEnd).toHaveBeenCalledExactlyOnceWith(10, 80);
   });
 });

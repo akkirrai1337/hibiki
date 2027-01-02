@@ -26,4 +26,10 @@ describe("sleep timer", () => {
     expect(sleepTimerTakesEpisodeEnd()).toBe(false);
     expect(useSleepTimerStore.getState().choice).toBe(15);
   });
+
+  it("blocks autoplay if the episode ends after the deadline but before the pause callback runs", () => {
+    useSleepTimerStore.setState({ choice: 15, endsAt: Date.now() - 100 });
+    expect(sleepTimerTakesEpisodeEnd()).toBe(true);
+    expect(useSleepTimerStore.getState().choice).toBe("off");
+  });
 });

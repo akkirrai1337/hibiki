@@ -2,7 +2,7 @@
 // Pins what the player does for each event of its <video> element, as it did inside VideoPlayer:
 // the state it feeds, the log timeline, the source switch once a replacement stream can play, the
 // error path, the end of an episode, and exactly when the listeners are re-attached.
-import { cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerLink } from "@shared/types";
 import { useVideoEvents, type VideoEventsInput } from "./useVideoEvents";
@@ -11,7 +11,7 @@ vi.mock("@/lib/log", () => ({ log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(
 const health = vi.hoisted(() => ({ stop: vi.fn(), start: vi.fn() }));
 vi.mock("../playbackHealth", () => ({ startPlaybackHealthMonitor: (...args: unknown[]) => { health.start(...args); return health.stop; } }));
 const sleep = vi.hoisted(() => ({ takesEpisodeEnd: vi.fn(() => false) }));
-vi.mock("../sleepTimer", () => ({ sleepTimerTakesEpisodeEnd: () => sleep.takesEpisodeEnd() }));
+vi.mock("../sleepTimer", () => ({ sleepTimerTakesEpisodeEnd: () => sleep.takesEpisodeEnd(), useSleepTimerStore: { getState: () => ({ endsAt: null }) } }));
 const net = vi.hoisted(() => ({ cellular: false, wifiOnly: false }));
 vi.mock("@/lib/connectionQuality", () => ({ isCellular: () => net.cellular }));
 vi.mock("@/stores/networkPrefsStore", () => ({ useNetworkPrefsStore: { getState: () => ({ wifiOnlyAutoplay: net.wifiOnly }) } }));
@@ -23,6 +23,7 @@ class FakeVideo extends EventTarget {
   volume = 0.5;
   muted = false;
   paused = false;
+  ended = false;
   seeking = false;
   playbackRate = 1;
   readyState = 4;
@@ -103,6 +104,20 @@ beforeEach(() => {
   health.stop.mockClear();
   for (const fn of [log.info, log.warn, log.error]) vi.mocked(fn).mockClear();
 });
+
+it.each([false, true])("waits for the next episode unless the viewer seeks after the end (seek=%s)", (seek) => {
+  const needNext = vi.fn();
+  const next = vi.fn();
+  const { video, input, rerender, result } = setup({ onNextEpisode: undefined, onNeedNextEpisode: needNext });
+  video.ended = true;
+  act(() => video.fire("ended"));
+  expect(needNext).toHaveBeenCalledOnce();
+  expect(result.current).toBe(true);
+  if (seek) act(() => video.fire("seeking"));
+  rerender({ ...input, onNextEpisode: next });
+  expect(next).toHaveBeenCalledTimes(seek ? 0 : 1);
+  expect(result.current).toBe(false);
+});
 afterEach(() => {
   // No `globals` in this project: testing-library does not unmount between tests by itself.
   cleanup();
@@ -168,7 +183,7 @@ describe("timeupdate", () => {
     video.currentTime = 12.5;
     video.fire("timeupdate");
     expect(input.setCurrentTime).toHaveBeenCalledWith(12.5);
-    expect(input.onProgress).toHaveBeenCalledWith(12_500, 1_400_000);
+    expect(input.onProgress).toHaveBeenCalledWith(12_500, 1_400_000, true);
     expect(input.checkActiveSegment).toHaveBeenCalledWith(12_500);
   });
 

@@ -1,4 +1,5 @@
-import { desc } from "drizzle-orm";
+import { and, count, desc, eq, lt, notExists, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { HibikiApi } from "@shared/hibikiApi";
 import type { XpEvent } from "@shared/types";
 import { xpEvents } from "../db/schema";
@@ -14,11 +15,21 @@ const HISTORY_LIMIT = 100;
 export function createXpApi(): HibikiApi["xp"] {
   return {
     async list(): Promise<XpEvent[]> {
-      return await getDb().select().from(xpEvents).orderBy(desc(xpEvents.id)).limit(HISTORY_LIMIT).all();
+      const db = getDb();
+      const earlier = alias(xpEvents, "earlier_xp_event");
+      return await db.select().from(xpEvents).where(notExists(db.select({ id: earlier.id }).from(earlier).where(and(
+        eq(earlier.kind, xpEvents.kind),
+        or(lt(earlier.createdAt, xpEvents.createdAt), and(eq(earlier.createdAt, xpEvents.createdAt), lt(earlier.id, xpEvents.id))),
+      )))).orderBy(desc(xpEvents.createdAt), desc(xpEvents.kind)).limit(HISTORY_LIMIT).all();
+    },
+    async count(): Promise<number> {
+      return (await getDb().select({ total: count() }).from(xpEvents).get())?.total ?? 0;
     },
 
     async record(kind: string, xp: number, createdAt: number): Promise<void> {
-      await getDb().insert(xpEvents).values({ kind, xp, createdAt }).run();
+      const db = getDb();
+      if (await db.select({ id: xpEvents.id }).from(xpEvents).where(eq(xpEvents.kind, kind)).get()) return;
+      await db.insert(xpEvents).values({ kind, xp, createdAt, uid: `achievement:${kind}` }).onConflictDoNothing({ target: xpEvents.uid }).run();
       requestSync();
     },
 

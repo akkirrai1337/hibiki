@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DatabaseBackup, Info, RotateCcw, TriangleAlert } from "lucide-react";
+import { DatabaseBackup, Info, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hibiki } from "@/lib/hibiki";
 import { offerMissingSourcesAfterRestart } from "@/components/MissingSourcesPrompt";
@@ -48,10 +48,9 @@ export type BackupStatus = { kind: "success" | "error"; message: string };
 // downloaded episodes (see main/backup.ts) - those can be many GB and are re-downloadable from the
 // source at any time, unlike a watch history or an installed-but-since-removed source's script.
 export function BackupSection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<BackupStatus | null>(null);
-  const [confirmingRestore, setConfirmingRestore] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => { hibiki.app.getVersion().then(setVersion); }, []);
 
@@ -59,7 +58,9 @@ export function BackupSection() {
     setBusy(true);
     setStatus(null);
     try {
-      const filePath = await hibiki.backup.create(readAllLocalStorage());
+      const destination = hibiki.backup.chooseDestination ? await hibiki.backup.chooseDestination() : undefined;
+      if (destination === null) return;
+      const filePath = await hibiki.backup.create(readAllLocalStorage(), destination);
       if (filePath) setStatus({ kind: "success", message: t("settings.data.backupCreated", { path: filePath }) });
     } catch (error) {
       setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
@@ -69,12 +70,28 @@ export function BackupSection() {
   };
 
   const handleRestore = async () => {
-    setConfirmingRestore(false);
     setBusy(true);
     setStatus(null);
     try {
-      const result = await hibiki.backup.restore();
+      const result = await hibiki.backup.restore({
+        title: t("settings.data.restore"),
+        detail: t("settings.data.restoreConfirm"),
+        cancel: t("common.cancel"),
+        apply: t("settings.data.restoreConfirmAction"),
+        saveCurrent: t("settings.data.backupAction"),
+        archive: t("settings.data.backup"),
+        current: t("settings.data.currentProfile"),
+        titles: t("settings.data.backupLibraryTitles"),
+        watched: t("profile.episodesCompleted"),
+        unavailable: t("settings.data.backupUnavailableDownloads"),
+        pairedDevices: t("settings.data.backupPairedDevices"),
+        locale: i18n.resolvedLanguage ?? i18n.language,
+      });
       if (!result) { setBusy(false); return; }
+      if ("saveCurrentFirst" in result) {
+        await handleCreate();
+        return;
+      }
       // Applied here (not by main/backup.ts itself) - the main process has no access to this
       // origin's localStorage, only the renderer does. `hibiki.app.relaunch()` right after is what
       // actually makes the restored data take effect - see the IPC handler for why a fresh start
@@ -121,30 +138,13 @@ export function BackupSection() {
       <SettingsRow icon={<RotateCcw className="h-[18px] w-[18px]" strokeWidth={2} />}>
         <p className="text-sm font-semibold text-text">{t("settings.data.restore")}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{t("settings.data.restoreHint")}</p>
-        {confirmingRestore ? (
-          <div className="mt-3 rounded-lg border border-rose-400/30 bg-rose-400/10 p-3 dark:border-rose-400/20 dark:bg-rose-400/5">
-            <p className="flex items-start gap-1.5 text-xs leading-relaxed text-rose-700 dark:text-rose-200">
-              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              {t("settings.data.restoreConfirm")}
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <button onClick={handleRestore} disabled={busy} className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50">
-                {t("settings.data.restoreConfirmAction")}
-              </button>
-              <button onClick={() => setConfirmingRestore(false)} disabled={busy} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-text/6 disabled:opacity-50">
-                {t("common.cancel")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => setConfirmingRestore(true)}
-            disabled={busy}
-            className="mt-3 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
-          >
-            {t("settings.data.restoreAction")}
-          </button>
-        )}
+        <button
+          onClick={() => void handleRestore()}
+          disabled={busy}
+          className="mt-3 rounded-lg bg-text/8 px-3 py-1.5 text-sm font-semibold text-text transition-colors hover:bg-text/[.14] disabled:opacity-50"
+        >
+          {t("settings.data.restoreAction")}
+        </button>
       </SettingsRow>
 
       {status && (

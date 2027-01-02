@@ -197,6 +197,34 @@
       "when": 1797548142231,
       "tag": "0027_episode_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798837057419,
+      "tag": "0028_episode_watch_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798881423878,
+      "tag": "0029_daily_completion_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798881732855,
+      "tag": "0030_progress_resume_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798881846859,
+      "tag": "0031_history_thumbnail_position",
+      "breakpoints": true
     }
   ]
 }

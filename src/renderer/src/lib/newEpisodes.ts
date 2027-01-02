@@ -38,7 +38,10 @@ export function noticeText(notice: NewEpisodeNotice): string {
   const numbers = notice.numbers;
   const dub = isGenericDubTitle(notice.groupTitle) ? "" : notice.groupTitle;
   const key = numbers.length === 1 ? "newEpisodes.one" : "newEpisodes.range";
-  const text = i18n.t(key, { number: numbers[0], from: numbers[0], to: numbers[numbers.length - 1] });
+  const consecutive = numbers.every((number, index) => index === 0 || number === (numbers[index - 1] ?? NaN) + 1);
+  const text = consecutive
+    ? i18n.t(key, { number: numbers[0], from: numbers[0], to: numbers[numbers.length - 1] })
+    : i18n.t("newEpisodes.several", { numbers: numbers.join(", ") });
   return dub ? `${text} · ${dub}` : text;
 }
 

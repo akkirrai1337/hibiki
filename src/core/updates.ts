@@ -106,7 +106,8 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
           throw new Error(`HTTP ${manifestResponse.status}`);
         }
         const manifest = parseManifest(JSON.parse(manifestResponse.body));
-        built = manifest ? buildUpdate(candidate, manifest, key) : null;
+        if (!manifest) throw new Error("invalid update manifest");
+        built = buildUpdate(candidate, manifest, key);
       } catch (error) {
         logger.warn("update", `manifest of ${candidate.version} unusable: ${error instanceof Error ? error.message : String(error)}`);
         unread ??= candidate.version;

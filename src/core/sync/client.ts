@@ -4,7 +4,7 @@
 import type { SyncCandidate, SyncDevice, SyncPairMode } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, noChanges, replaceSyncedData, type ChangeSet } from "./changes";
+import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, noChanges, ReplacementConflict, replaceSyncedData, type ChangeSet } from "./changes";
 import { checkProof, deriveSharedKey, keyProof, newPairingKeys, open, seal } from "./crypto";
 import { getPeer, listPeers, peerKey, removePeer, savePeer, toDevice, updatePeer, type PeerRow } from "./peers";
 import { LOCATE_PROBE_PREFIX, PROTOCOL_VERSION, SYNC_PORT, type SyncAnswer, type SyncErrorCode, type SyncPayload, type SyncRequest, type SyncResponse, type UnpairPayload } from "./protocol";
@@ -93,6 +93,7 @@ export async function pair(candidate: SyncCandidate, code: string, mode: SyncPai
 }
 
 async function pairSteps(candidate: SyncCandidate, code: string, mode: SyncPairMode): Promise<SyncDevice> {
+  const localBeforePairing = mode === "take-there" ? await currentSeq() : 0;
   const keys = await newPairingKeys();
   const hello = await request(candidate.host, candidate.port, {
     v: PROTOCOL_VERSION,
@@ -110,7 +111,7 @@ async function pairSteps(candidate: SyncCandidate, code: string, mode: SyncPairM
   const peer = await savePeer(hello.from, hello.name, key, `${candidate.host}:${candidate.port}`, true, {
     replace: mode === "keep-here" ? "send" : mode === "take-there" ? "take" : null,
     // Taking the other device's data: what is here now goes, so none of it is sent.
-    sentSeq: mode === "take-there" ? await currentSeq() : 0,
+    sentSeq: localBeforePairing,
   });
   logger.info("sync", `paired with "${hello.name}" (${hello.from.slice(0, 8)}); this device starts the syncs`);
   notifySyncChanged("devices");
@@ -156,6 +157,42 @@ async function syncWith(peer: PeerRow): Promise<void> {
   const taken: ChangeSet[] = [];
 
   const exchange = async (target: { host: string; port: number }) => {
+    const send = async (payload: SyncPayload): Promise<SyncAnswer> => {
+      const response = await request(target.host, target.port, {
+        v: PROTOCOL_VERSION,
+        type: "sync",
+        from,
+        sealed: await seal(key, payload),
+      });
+      if (response.type !== "sync") throw new SyncError("bad-message");
+      return open<SyncAnswer>(key, response.sealed);
+    };
+    if (pendingReplace === "send") {
+      const capability = await send({ want: 0, changes: noChanges(0) });
+      if (!capability.atomicReplace) throw new SyncError("version", "the receiver does not support atomic replacement");
+      let after = 0;
+      for (let round = 0; round < 10_000; round++) {
+        const changes = await collectChanges(after);
+        const result = await send({ want: 0, changes, replace: true, replaceAfter: after });
+        sentRows += changeCount(changes);
+        if (result.replacementUpTo === undefined && changes.more) {
+          after = changes.upTo;
+          continue;
+        }
+        if (result.replacementUpTo === undefined) throw new SyncError("bad-message", "replacement was not acknowledged");
+        sentSeq = Math.min(result.replacementUpTo, changes.upTo);
+        receivedSeq = 0;
+        await updatePeer(peer.deviceId, { sentSeq, receivedSeq, pendingReplace: null });
+        pendingReplace = null;
+        break;
+      }
+      if (pendingReplace === "send") throw new SyncError("bad-message", "replacement has too many batches");
+    }
+    if (pendingReplace === "take") {
+      if (await currentSeq() !== peer.sentSeq) throw new SyncError("replacement-conflict");
+      taken.length = 0;
+      receivedSeq = 0;
+    }
     // A replacement must come whole in one run (its batches are put in place together), so it is
     // given far more rounds than an ordinary sync, which just carries on next time.
     for (let round = 0; round < (pendingReplace === "take" ? 10_000 : 200); round++) {
@@ -168,14 +205,7 @@ async function syncWith(peer: PeerRow): Promise<void> {
       const probing = !checked && changeCount(outgoing) < changeCount(everything);
       if (probing) outgoing = noChanges(sentSeq);
       logger.debug("sync", `"${peer.name}" round ${round + 1}: ${probing ? "checking the other device first, " : ""}sending ${describeChanges(outgoing)}, asking for changes after ${receivedSeq}`);
-      const response = await request(target.host, target.port, {
-        v: PROTOCOL_VERSION,
-        type: "sync",
-        from,
-        sealed: await seal(key, { want: receivedSeq, changes: outgoing, ...(pendingReplace === "send" ? { replace: true } : {}) } satisfies SyncPayload),
-      });
-      if (response.type !== "sync") throw new SyncError("bad-message");
-      const { changes } = await open<SyncAnswer>(key, response.sealed);
+      const { changes } = await send({ want: receivedSeq, changes: outgoing });
       if (pendingReplace === "take") {
         checked = true;
         known.remember(changes);
@@ -185,10 +215,18 @@ async function syncWith(peer: PeerRow): Promise<void> {
         logger.debug("sync", `"${peer.name}" round ${round + 1}: received ${describeChanges(changes)} to replace this device's data`);
         if (changes.more) continue;
         logger.info("sync", `replacing this device's data with "${peer.name}"'s`);
-        const { changed } = await replaceSyncedData(taken);
+        let changed: number;
+        try {
+          ({ changed } = await replaceSyncedData(taken, {
+            expectedSeq: peer.sentSeq,
+            finish: () => updatePeer(peer.deviceId, { sentSeq, receivedSeq, lastAddress: `${target.host}:${target.port}`, lastSyncAt: Date.now(), pendingReplace: null }),
+          }));
+        } catch (error) {
+          if (error instanceof ReplacementConflict) throw new SyncError("replacement-conflict");
+          throw error;
+        }
         taken.length = 0;
         changedHere += changed + 1;
-        await updatePeer(peer.deviceId, { sentSeq, receivedSeq, lastAddress: `${target.host}:${target.port}`, lastSyncAt: Date.now(), pendingReplace: null });
         pendingReplace = null;
         return;
       }
@@ -210,11 +248,7 @@ async function syncWith(peer: PeerRow): Promise<void> {
       // Both sides have what this round carried: the cursors move on, and stay put if it failed.
       sentSeq = wentBack ? 0 : outgoing.upTo;
       receivedSeq = changes.upTo;
-      // A replacement is done once its first exchange has gone through; the rest is an ordinary sync.
-      if (pendingReplace === "send") logger.info("sync", `"${peer.name}" replaced its data with this device's`);
       await updatePeer(peer.deviceId, { sentSeq, receivedSeq, lastAddress: `${target.host}:${target.port}`, lastSyncAt: Date.now(), pendingReplace: null });
-      if (pendingReplace) changedHere++;
-      pendingReplace = null;
       if (!probing && !wentBack && !outgoing.more && !changes.more) return;
     }
   };

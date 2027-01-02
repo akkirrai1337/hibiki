@@ -61,6 +61,7 @@
     "secondsShort": "{{count}} s",
     "loadFailed": "Failed to load: {{message}}",
     "playbackTimeout": "The stream did not become playable within 15 seconds. Check your connection or choose another player.",
+    "playbackBufferTimeout": "Playback stalled at {{time}}. Check your connection or choose another stream.",
     "offlineHint": "Looks like you're offline — you can watch what's already downloaded.",
     "openDownloads": "Open downloaded episodes",
     "noPoster": "No poster",
@@ -121,8 +122,8 @@
     "remainingMinutes": "{{minutes}} min left",
     "remainingUnderMinute": "Less than a minute left",
     "playbackFinished": "Finished watching",
-    "continueRemaining": "Continue · {{minutes}} min left",
-    "continueLessThanMinute": "Continue · less than a minute left",
+    "continueRemaining": "{{minutes}} min left",
+    "continueLessThanMinute": "less than a minute left",
     "continueNext": "Continue · Ep. {{number}}",
     "rewatch": "Watch again",
     "noEpisodes": "No episodes",
@@ -215,6 +216,7 @@
     "rating": {
       "rate": "Rate",
       "clear": "Remove rating",
+      "clearLocal": "Remove rating in hibiki",
       "votes": "{{count}} votes",
       "pick": "Pick a score",
       "yours": "Your score: {{rating}}",
@@ -269,10 +271,18 @@
     }
   },
   "watch": {
+    "chooseSubtitlesAgain": "This stream has different subtitle tracks. Choose a track again.",
+    "checkingNextEpisode": "Checking for the next episode…",
+    "resumePositionTitle": "Choose where to resume",
+    "resumePositionHint": "Synced devices saved different positions for this episode.",
+    "resumeAt": "Resume at {{time}}",
+    "chooseAlternative": "Choose another stream",
     "loadingLink": "Loading link…",
     "linkError": "Could not get link: {{message}}",
     "unsupportedPlayer": "This player isn't supported. Pick another one in the player settings.",
     "playerUnavailable": "This player's site isn't responding right now. Try again, or pick another dub or player in the settings.",
+    "dubEpisodeMissing": "Episode {{episode}} is not available in {{dub}} yet.",
+    "dubLoadFailed": "Could not load episodes for {{dub}}.",
     "noLinks": "This source has no playable link for this episode",
     "lowerQuality": {
       "stalls": "The connection can't keep up with this quality.",
@@ -310,7 +320,10 @@
       "autoPlayNextEpisode": "Auto-play next episode",
       "translation": "Voiceover",
       "dub": "Dub",
+      "watchOnline": "Watch online",
+      "downloadedCopy": "Downloaded copy",
       "player": "Player",
+      "qualityForEpisode": "Quality for this episode",
       "quality": "Quality",
       "audioTrack": "Audio track",
       "subtitles": "Subtitles",
@@ -375,6 +388,7 @@
     }
   },
   "search": {
+    "filtersChanged": "Some selected filters are no longer available from this source.",
     "prompt": "Start typing an anime title",
     "minChars": "Enter at least {{count}} characters to search",
     "empty": "No results for \"{{query}}\"",
@@ -471,6 +485,11 @@
     }
   },
   "downloads": {
+    "redownload": "Download again",
+    "missingSubtitles": "Subtitles unavailable offline: {{tracks}}",
+    "retrySubtitles": "Download missing subtitles",
+    "retrySubtitlesFailed": "The missing subtitles are still unavailable. Try again when the connection and download queue allow.",
+    "fileUnavailable": "File unavailable",
     "title": "Downloaded episodes",
     "empty": "No downloaded episodes yet",
     "remove": "Remove",
@@ -536,6 +555,8 @@
   "history": {
     "title": "Watch history",
     "empty": "History is empty",
+    "loadFailed": "Could not load watch history.",
+    "removeFailed": "Could not remove progress ({{message}}).",
     "deleteEntry": "Remove from history"
   },
   "sources": {
@@ -625,11 +646,11 @@
     "statLibrarySize": "In your library",
     "streakBest": "Best streak: {{count}} days",
     "streakAtRisk": "Watch something today to keep your streak",
-    "xpHistoryTitle": "XP history",
+    "xpHistoryTitle": "Achievement rewards",
     "xpHistoryEmpty": "Nothing here yet",
     "xpHistoryClear": "Clear history",
     "xpHistoryClearConfirmTitle": "Clear XP history?",
-    "xpHistoryClearConfirmMessage": "This only removes the log below - your level and XP stay exactly as they are.",
+    "xpHistoryClearConfirmMessage": "This removes all entries in the reward history. Your level and XP stay the same.",
     "xpHistoryCount_one": "{{count}} entry",
     "xpHistoryCount_other": "{{count}} entries",
     "statWatchTime": "Watch time",
@@ -706,15 +727,15 @@
       },
       "episodes_50": {
         "title": "Viewer",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "episodes_100": {
         "title": "Century",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "episodes_300": {
         "title": "Cinephile",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "genre_explorer": {
         "title": "Genre explorer",
@@ -766,19 +787,19 @@
       },
       "episodes_10": {
         "title": "Newcomer",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "episodes_25": {
         "title": "Fan",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "episodes_200": {
         "title": "Binge watcher",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       },
       "episodes_500": {
         "title": "Five hundred",
-        "description": "{{target}} episodes watched"
+        "description": "{{target}} × 20 minutes of watch time"
       }
     },
     "achievementLevels": "Levels",
@@ -826,6 +847,7 @@
     "freshHint": "Watch your first episode — time, episodes and your watch style are counted from there."
   },
   "settings": {
+    "uiSaveFailed": "Changes are temporary because settings could not be saved.",
     "desktop": {
       "title": "Desktop",
       "scrollbars": "Show scrollbars on pages",
@@ -839,6 +861,7 @@
       "shortcutsHint": "Ctrl+1-6 switch sections, Ctrl+, opens Settings, Ctrl+B hides the sidebar, Alt+Left/Right goes back and forward.",
       "rememberWindow": "Remember window size and position",
       "rememberWindowHint": "The app reopens the way you left it.",
+      "rememberWindowFailed": "Could not save this setting. Try again.",
       "centeredLayout": "Centre pages on wide screens",
       "centeredLayoutHint": "Keeps lists at a readable width on large monitors.",
       "trackerSearchSort": "Search and sort in tracker lists",
@@ -939,9 +962,13 @@
       "sortAuto": "Auto"
     },
     "data": {
+      "currentProfile": "Current profile",
+      "backupLibraryTitles": "Library titles",
+      "backupUnavailableDownloads": "Unavailable downloads",
+      "backupPairedDevices": "Paired devices",
       "title": "Data",
       "backup": "Backup",
-      "backupHint": "Library, history, and settings. Sources aren't included: after restoring, the app will offer to install the ones you need",
+      "backupHint": "Includes library, history, settings, profile banner, and installed extension files. Downloaded videos are stored separately.",
       "backupAction": "Create backup",
       "backupCreated": "Backup saved: {{path}}",
       "restore": "Restore",
@@ -1153,6 +1180,12 @@
     "notConfigured": "This build has no {{name}} key, so signing in isn't available.",
     "signedOutHint": "Sign in to see and change your {{name}} list on the Trackers screen and import it into the library.",
     "push": {
+      "heldAfterRestore": "Held after restore for account #{{account}} ({{count}})",
+      "heldSignIn": "Sign in to this account to recalculate its changes.",
+      "recalculateHeld": "Recalculate from restored profile",
+      "discardHeld": "Discard held changes",
+      "discardHeldConfirm": "Discard this account’s held changes?",
+      "heldFailed": "Could not save your choice. Try again.",
       "sending": "Sending…",
       "lastSent": "Last sent {{when}}",
       "nothing": "Nothing to send yet",
@@ -1206,6 +1239,7 @@
       "notPairing": "The other device isn't showing a code. Open its code first.",
       "tooMany": "Too many wrong codes. Start connecting on the computer again.",
       "version": "The two apps are different versions. Update both.",
+      "replacementConflict": "Data changed after replacement was confirmed. Pair the devices again to choose how to sync.",
       "generic": "Something went wrong. Try again."
     },
     "title": "Devices",
@@ -1238,6 +1272,7 @@
     }
   },
   "newEpisodes": {
+    "several": "Episodes {{numbers}}",
     "one": "Episode {{number}} is out",
     "range": "Episodes {{from}}–{{to}} are out",
     "channel": "New episodes",
@@ -1255,6 +1290,7 @@
     }
   },
   "downloadsPanel": {
+    "playlistChanged": "The stream changed. Cancel this download to restart it.",
     "waitingWifi": "Waiting for Wi-Fi",
     "waitingPlayer": "Making room for the player",
     "title": "Downloads",

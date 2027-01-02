@@ -12,7 +12,7 @@ interface EpisodeFavoritesState {
 }
 
 export function episodeFavoriteKey(sourceId: string, animeId: string, episodeId: string): string {
-  return `${sourceId}:${animeId}:${episodeId}`;
+  return JSON.stringify([sourceId, animeId, episodeId]);
 }
 
 export const useEpisodeFavoritesStore = create<EpisodeFavoritesState>()(
@@ -27,6 +27,21 @@ export const useEpisodeFavoritesStore = create<EpisodeFavoritesState>()(
           return { favorites: next };
         }),
     }),
-    { name: "hibiki-episode-favorites" },
+    {
+      name: "hibiki-episode-favorites",
+      version: 1,
+      migrate: (persisted) => {
+        const state = persisted as Pick<EpisodeFavoritesState, "favorites">;
+        const favorites: Record<string, true> = {};
+        for (const key of Object.keys(state.favorites ?? {})) {
+          const parts = key.split(":");
+          const [sourceId, animeId, episodeId] = parts;
+          // Preserve ambiguous legacy entries verbatim instead of assigning them to the wrong episode.
+          favorites[parts.length === 3 && sourceId !== undefined && animeId !== undefined && episodeId !== undefined
+            ? episodeFavoriteKey(sourceId, animeId, episodeId) : key] = true;
+        }
+        return { favorites };
+      },
+    },
   ),
 );

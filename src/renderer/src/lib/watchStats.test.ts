@@ -43,7 +43,7 @@ describe("computeWatchStats", () => {
     expect(stats.activeDays).toBe(4);
     expect(stats.episodesPerActiveDay).toBe(3);
     expect(stats.bestDayEpisodes).toBe(6);
-    expect(stats.longestStreak).toBe(3);
+    expect(stats.longestStreak).toBe(4);
     expect(axis(stats, "binge").value).toBeCloseTo(0.5);
     expect(axis(stats, "consistency").raw).toBe(4);
   });

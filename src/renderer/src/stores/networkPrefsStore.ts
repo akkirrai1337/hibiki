@@ -15,6 +15,7 @@ export const LIGHT_BUFFER_SECONDS: Record<BufferMode, number> = { low: 10, norma
 
 /** The tallest picture picked by itself on a kind of network; 0 for no limit. */
 export type QualityLimit = 0 | 1080 | 720 | 480 | 360;
+export const QUALITY_LIMITS: readonly QualityLimit[] = [0, 1080, 720, 480, 360];
 
 interface NetworkPrefsState {
   homeRefresh: HomeRefreshMode;

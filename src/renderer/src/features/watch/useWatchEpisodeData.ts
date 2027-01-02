@@ -6,7 +6,6 @@ import type { PlaybackGroup } from "@shared/types";
 import { fetchSkipTimes } from "@/lib/skipTimes";
 import { usePendingGroup, usePlaybackGroups } from "@/lib/playbackGroups";
 import { hibiki } from "@/lib/hibiki";
-import { invalidateDownloads } from "@/lib/downloadQueries";
 import { log } from "@/lib/log";
 
 export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, groupsRequested }: {
@@ -25,14 +24,14 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   const [downloadMissing, setDownloadMissing] = useState(false);
   const downloadedQuery = useQuery({
     queryKey: ["downloadedEpisode", sourceId, animeId, episodeId],
+    networkMode: "always",
     queryFn: async () => {
       const file = await hibiki.downloads.getForEpisode(sourceId, animeId, episodeId);
       if (!file?.missing) return file;
-      // Its file is gone from the disk: the episode plays online, and stops counting as downloaded.
+      // A removable drive may return. Keep the record while falling back to online playback.
       log.warn("player", `downloaded file is missing, playing online: ${file.filePath}`);
       setDownloadMissing(true);
-      await hibiki.downloads.remove(sourceId, animeId, episodeId).catch((error) => log.error("player", "missing download not taken off the list:", error));
-      invalidateDownloads(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["downloadedEpisodes"] });
       return null;
     },
     staleTime: Infinity,
@@ -44,6 +43,7 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   // otherwise change that number and, through the source-setup effect, reset the player mid-episode.
   const progressQuery = useQuery({
     queryKey: ["progress", sourceId, animeId, episodeId],
+    networkMode: "always",
     queryFn: () => hibiki.progress.get(sourceId, animeId, episodeId),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -60,7 +60,8 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
   // the picker stays lazy, so title/episode text and prev/next paint without another source call.
   const cachedGroups = queryClient.getQueryData<PlaybackGroup[]>(["playbackGroups", sourceId, animeId]);
   const playerGroups = groupsQuery.data ?? cachedGroups;
-  const group = usePendingGroup(sourceId, animeId, playerGroups?.find((g) => g.id === groupId), Infinity).group;
+  const groupQuery = usePendingGroup(sourceId, animeId, playerGroups?.find((g) => g.id === groupId), Infinity);
+  const group = groupQuery.group;
   const episodeIndex = group?.episodes.findIndex((e) => e.id === episodeId) ?? -1;
   const episode = episodeIndex >= 0 ? group!.episodes[episodeIndex] : undefined;
   const prevEpisode = episodeIndex > 0 ? group!.episodes[episodeIndex - 1] : undefined;
@@ -74,5 +75,5 @@ export function useWatchEpisodeData({ sourceId, animeId, groupId, episodeId, gro
     [sourceId, animeId, episodeNumber],
   );
 
-  return { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes };
+  return { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, groupLoading: groupQuery.loading, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes };
 }

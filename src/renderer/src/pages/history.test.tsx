@@ -44,6 +44,38 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it("calls a late watch yesterday once local midnight has passed", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(new Date(2026, 10, 12, 0, 5).getTime());
+  api.sources.cachedTitles.mockResolvedValueOnce({ "s:title-0": { title: { id: "cached" }, cachedAt: Date.now() } });
+  api.progress.listHistory.mockResolvedValue([{ ...rows[0], updatedAt: new Date(2026, 10, 11, 23, 55).getTime() }]);
+  const view = mount();
+  await view.findByText("cached");
+  expect(view.queryByText("profile.yesterday")).not.toBeNull();
+});
+
+it("does not report an empty history when reading it failed", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  api.progress.listHistory.mockRejectedValue(new Error("database unavailable"));
+  const view = mount(client);
+  await waitFor(() => expect(client.getQueryState(["recent-progress", "history", 200])?.status).toBe("error"));
+  expect(view.queryByText("history.empty")).toBeNull();
+});
+
+it("removes the deleted episode even if refreshing the list afterwards fails", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  api.progress.listHistory.mockResolvedValueOnce(rows.slice(0, 2)).mockRejectedValueOnce(new Error("refresh failed"));
+  api.progress.removeEpisode.mockResolvedValueOnce(undefined);
+  const view = mount(client);
+  const titles = await view.findAllByText("cached");
+  const second = titles[1];
+  if (!second) throw new Error("expected two episodes");
+  fireEvent.contextMenu(second);
+  fireEvent.click(await view.findByText("history.deleteEntry"));
+  await waitFor(() => expect(client.getQueryState(["recent-progress", "history", 200])?.status).toBe("error"));
+  expect(api.progress.removeEpisode).toHaveBeenCalledWith("s", "title-0", "1");
+  expect(view.queryAllByText("cached")).toHaveLength(1);
+});
+
 it("shares cached and live titles across episodes and only fetches mounted rows", async () => {
   const view = mount();
   await view.findAllByText("title-1");

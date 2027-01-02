@@ -49,13 +49,14 @@ export function useLinkSelection({
     if (target && link && target.type === link.type && streamKey(target) === streamKey(link)) return false;
 
     const video = videoRef.current;
-    const position = video && Number.isFinite(video.currentTime) ? video.currentTime : currentTime;
+    const pending = pendingSourceSwitchRef.current;
+    const position = pending?.position ?? (video && Number.isFinite(video.currentTime) ? video.currentTime : currentTime);
     pendingSourceSwitchRef.current = {
       from: streamKey(link) ?? null,
       position,
-      resume: video ? !video.paused : playing,
+      resume: pending?.resume ?? (video ? !video.paused : playing),
     };
-    frozenDisplayRef.current = { time: position, duration };
+    frozenDisplayRef.current ??= { time: position, duration };
     video?.pause();
     setSettingsOpen(false);
     setBuffering(true);

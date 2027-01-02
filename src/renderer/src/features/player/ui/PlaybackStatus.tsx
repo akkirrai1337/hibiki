@@ -14,12 +14,13 @@ export interface PlaybackStatusProps {
   unplayable: boolean | undefined;
   unplayableReason: "failed" | "unsupported" | undefined;
   onRetryUnplayable: (() => void) | undefined;
+  onChooseAlternative?: (() => void) | undefined;
   sourceSwitching: boolean | undefined;
   switchingSource: boolean;
   buffering: boolean;
 }
 
-export function PlaybackStatus({ playbackError, link, videoRef, retryPositionMsRef, setPlaybackError, setBuffering, setPlaybackRetryKey, unplayable, unplayableReason, onRetryUnplayable, sourceSwitching, switchingSource, buffering }: PlaybackStatusProps) {
+export function PlaybackStatus({ playbackError, link, videoRef, retryPositionMsRef, setPlaybackError, setBuffering, setPlaybackRetryKey, unplayable, unplayableReason, onRetryUnplayable, onChooseAlternative, sourceSwitching, switchingSource, buffering }: PlaybackStatusProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -42,6 +43,9 @@ export function PlaybackStatus({ playbackError, link, videoRef, retryPositionMsR
               {t("common.retry")}
             </button>
           )}
+          {onChooseAlternative && <button type="button" onClick={onChooseAlternative} className="rounded-full bg-white/10 px-5 py-2 text-sm font-semibold text-white hover:bg-white/20">
+            {t("watch.chooseAlternative")}
+          </button>}
         </div>
       ) : unplayable ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">

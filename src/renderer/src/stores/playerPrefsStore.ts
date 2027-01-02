@@ -43,6 +43,10 @@ function clampWatchedThreshold(percent: number): number {
   return Math.round(Math.min(WATCHED_THRESHOLD_MAX_PERCENT, Math.max(WATCHED_THRESHOLD_MIN_PERCENT, percent)));
 }
 
+function normalizeVolume(volume: number): number {
+  return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+}
+
 /** Data saver: on by itself on a slow connection ("auto"), always, or never. */
 export type DataSaverMode = "auto" | "on" | "off";
 
@@ -143,7 +147,7 @@ export const usePlayerPrefsStore = create<PlayerPrefsState>()(
       setAutoSkipDelaySeconds: (seconds) => set({ autoSkipDelaySeconds: clampSkipTimer(seconds) }),
       setSkipButtonTimeoutSeconds: (seconds) => set({ skipButtonTimeoutSeconds: clampSkipTimer(seconds) }),
       setWatchedThresholdPercent: (percent) => set({ watchedThresholdPercent: clampWatchedThreshold(percent) }),
-      setVolume: (volume, muted) => set({ volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1, muted }),
+      setVolume: (volume, muted) => set({ volume: normalizeVolume(volume), muted }),
       toggleRemainingTime: () => set((state) => ({ showRemainingTime: !state.showRemainingTime })),
       setSubtitlePosition: (offset, offsetX) =>
         set({ subtitleOffset: Number.isFinite(offset) ? Math.max(0, offset) : 72, subtitleOffsetX: Number.isFinite(offsetX) ? offsetX : 0 }),
@@ -153,7 +157,16 @@ export const usePlayerPrefsStore = create<PlayerPrefsState>()(
       // A stored style from before a choice existed (or after one was removed) falls back per field.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<PlayerPrefsState>;
-        return { ...current, ...saved, subtitleStyle: normalizeSubtitleStyle(saved.subtitleStyle) };
+        return {
+          ...current,
+          ...saved,
+          playbackSpeed: normalizePlaybackSpeed(saved.playbackSpeed ?? current.playbackSpeed),
+          volume: normalizeVolume(saved.volume ?? current.volume),
+          watchedThresholdPercent: clampWatchedThreshold(saved.watchedThresholdPercent ?? current.watchedThresholdPercent),
+          autoSkipDelaySeconds: clampSkipTimer(saved.autoSkipDelaySeconds ?? current.autoSkipDelaySeconds),
+          skipButtonTimeoutSeconds: clampSkipTimer(saved.skipButtonTimeoutSeconds ?? current.skipButtonTimeoutSeconds),
+          subtitleStyle: normalizeSubtitleStyle(saved.subtitleStyle),
+        };
       },
     },
   ),

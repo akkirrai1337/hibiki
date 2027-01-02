@@ -32,7 +32,7 @@ export function MobilePageHeader({ title, parent, onBack, actions }: {
           // Reached some other way than from its tab (a link, the app restored onto it): to the tab.
           const index = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
           if (index > 0) router.history.back();
-          else if (parent) void navigate({ to: parent });
+          else if (parent) void navigate({ to: parent, replace: true });
         }}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text active:bg-text/8"
       >

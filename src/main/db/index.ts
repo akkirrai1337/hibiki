@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { app } from "electron";
 import * as schema from "../../core/db/schema";
+import type { DbStatement } from "../../platform/types";
 
 let dbInstance: ReturnType<typeof drizzle<typeof schema>> | null = null;
 let sqliteInstance: Database.Database | null = null;
@@ -29,7 +30,8 @@ export function getDb() {
 // TRUNCATE folds everything back into the main file and empties the WAL, rather than the default
 // PASSIVE checkpoint, which only does that opportunistically when nothing else has the WAL open.
 export function checkpointDb(): void {
-  sqliteInstance?.pragma("wal_checkpoint(TRUNCATE)");
+  const result = sqliteInstance?.pragma("wal_checkpoint(TRUNCATE)") as { busy: number }[] | undefined;
+  if (result?.[0]?.busy) throw new Error("SQLite WAL checkpoint is busy");
 }
 
 // Restoring a backup overwrites hibiki.db out from under this open handle - closing it first
@@ -39,4 +41,11 @@ export function closeDb(): void {
   sqliteInstance?.close();
   sqliteInstance = null;
   dbInstance = null;
+}
+
+export function writeBatch(statements: DbStatement[]): void {
+  const sqlite = getDb().$client;
+  sqlite.transaction(() => {
+    for (const { sql, params } of statements) sqlite.prepare(sql).run(...params);
+  })();
 }

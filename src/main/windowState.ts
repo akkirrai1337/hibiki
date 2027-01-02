@@ -74,8 +74,12 @@ export function fitWindowState(state: WindowState | null, workAreas: Area[]): Wi
   if (state?.x === undefined || state.y === undefined) return fitted;
   const x = state.x;
   const y = state.y;
-  const visible = workAreas.some((area) =>
-    x < area.x + area.width && x + width > area.x && y < area.y + area.height && y + height > area.y);
+  const visible = workAreas.some((area) => {
+    const visibleWidth = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+    const visibleTitleBar = Math.min(y + 40, area.y + area.height) - Math.max(y, area.y);
+    return visibleWidth >= Math.min(120, width, area.width)
+      && visibleTitleBar >= Math.min(24, area.height);
+  });
   if (visible) {
     fitted.x = x;
     fitted.y = y;
@@ -118,10 +122,6 @@ export function isRememberWindowEnabled(): boolean {
 }
 
 export function setRememberWindowEnabled(enabled: boolean): void {
-  try {
-    const saved = readSavedWindow();
-    fs.writeFileSync(filePath(), JSON.stringify({ enabled, bounds: saved.bounds }));
-  } catch {
-    // A read-only data folder keeps remembering on/off at its last value; nothing else breaks.
-  }
+  const saved = readSavedWindow();
+  fs.writeFileSync(filePath(), JSON.stringify({ enabled, bounds: saved.bounds }));
 }

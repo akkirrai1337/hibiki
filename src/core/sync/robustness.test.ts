@@ -597,14 +597,33 @@ describe("a line that breaks", () => {
     const net = connect(pc, phone);
     await phone.insert(library).values(libRow("mine", "watching", 1000)).run();
     await pc.insert(library).values(libRow("theirs", "planned", 1000)).run();
-    net.state.loseAnswerOf = "sync";
+    // Allow capability negotiation and the replacement itself. Lose its confirmation.
+    net.state.budget = 4;
+    net.state.loseAnswerAt = 4;
     await pairWith(net, "keep-here");
+    expect(await libraryIds(pc)).toEqual(["mine"]);
+    await pc.insert(library).values(libRow("computer-late", "planned", 2000)).run();
+    await phone.insert(library).values(libRow("phone-late", "watching", 2000)).run();
 
-    net.state.loseAnswerOf = null;
+    net.state.budget = null;
     net.asPhone();
     await syncNow();
-    expect(await libraryIds(phone)).toEqual(["mine"]);
-    expect(await libraryIds(pc)).toEqual(["mine"]);
+    expect(await libraryIds(phone)).toEqual(["computer-late", "mine", "phone-late"]);
+    expect(await libraryIds(pc)).toEqual(["computer-late", "mine", "phone-late"]);
+  });
+
+  it("keeps the receiver's library until the last replacement batch arrives", async () => {
+    const net = connect(pc, phone);
+    await pc.insert(library).values(libRow("theirs", "planned", 1000)).run();
+    for (let i = 0; i < 450; i++) await phone.insert(library).values(libRow(`t${i}`, "watching", 1000)).run();
+    net.state.budget = 4;
+    await pairWith(net, "keep-here");
+    expect(await libraryIds(pc)).toEqual(["theirs"]);
+    net.state.budget = null;
+    net.asPhone();
+    await syncNow();
+    expect(await libraryIds(pc)).toEqual(await libraryIds(phone));
+    expect(await libraryIds(pc)).toHaveLength(450);
   });
 
   it("leaves this device's data as it was when taking the other's is cut short between batches", async () => {
@@ -624,7 +643,7 @@ describe("a line that breaks", () => {
     expect(ids).not.toContain("mine");
   });
 
-  it("sends nothing from here while taking the other device's data, edits made meanwhile included", async () => {
+  it("preserves edits made after choosing to take the other device's data", async () => {
     const net = connect(pc, phone);
     await phone.insert(library).values(libRow("mine", "watching", 1000)).run();
     await pc.insert(library).values(libRow("theirs", "planned", 1000)).run();
@@ -634,8 +653,8 @@ describe("a line that breaks", () => {
     await phone.insert(library).values(libRow("late", "watching", 2000)).run();
 
     net.state.failType = null;
-    await syncNow();
-    expect(await libraryIds(phone)).toEqual(["theirs"]);
+    await expect(syncNow()).rejects.toThrow("replacement-conflict");
+    expect(await libraryIds(phone)).toEqual(["late", "mine"]);
     expect(await libraryIds(pc)).toEqual(["theirs"]);
   });
 

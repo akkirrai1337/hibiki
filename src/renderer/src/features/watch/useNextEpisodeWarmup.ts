@@ -37,11 +37,19 @@ export function useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, 
   inputRef.current = { nextEpisode, offline };
   const workRef = useRef<{ episodeId: string; ready: { link: PlayerLink; startAt: number } | null; videoStarted: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const preloadRef = useRef<AbortController | null>(null);
   useEffect(() => {
     const abort = new AbortController();
     abortRef.current = abort;
+    const unsubscribe = usePlayerPrefsStore.subscribe((state) => {
+      if (!state.autoPlayNextEpisode) preloadRef.current?.abort();
+    });
     // Left, for the next episode or for good: its player loads from here on.
-    return () => abort.abort();
+    return () => {
+      unsubscribe();
+      abort.abort();
+      preloadRef.current?.abort();
+    };
   }, []);
 
   return useCallback((positionMs, durationMs) => {
@@ -54,6 +62,7 @@ export function useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, 
     const signal = abortRef.current!.signal;
 
     if (workRef.current?.episodeId !== next.id) {
+      preloadRef.current?.abort();
       const work: NonNullable<typeof workRef.current> = { episodeId: next.id, ready: null, videoStarted: false };
       workRef.current = work;
       void (async () => {
@@ -81,9 +90,14 @@ export function useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, 
     // Nobody asked for that episode yet: only where bytes cost nothing and nothing else needs them.
     if (!autoPlayNextEpisode || maybeCellular() || isDataSaverActive() || playerNeedsNetwork()) return;
     work.videoStarted = true;
-    void preloadStream(work.ready.link, work.ready.startAt, signal).then(
+    const preload = new AbortController();
+    preloadRef.current = preload;
+    void preloadStream(work.ready.link, work.ready.startAt, preload.signal).then(
       (bytes) => { if (bytes > 0) log.info("player:next", `first seconds loaded: ${Math.round(bytes / 1024)} KB`); },
-      (error: unknown) => { if (!signal.aborted) log.info("player:next", "first seconds not loaded:", error); },
-    );
+      (error: unknown) => { if (!preload.signal.aborted) log.info("player:next", "first seconds not loaded:", error); },
+    ).finally(() => {
+      if (preload.signal.aborted) work.videoStarted = false;
+      if (preloadRef.current === preload) preloadRef.current = null;
+    });
   }, [queryClient, sourceId, animeId, groupId]);
 }

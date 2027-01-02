@@ -116,32 +116,55 @@ function TrackerAccountRow({ tracker }: { tracker: TrackerId }) {
           <Switch checked={data.sync} onChange={(on) => setSync.mutate(on)} />
         </div>
       )}
-      {user && !data.needsSignIn && data.sync && <PushStatus tracker={tracker} />}
+      <PushStatus tracker={tracker} accountId={user && !data.needsSignIn ? user.id : null} showActivity={!!user && !data.needsSignIn && data.sync} />
     </SettingsRow>
   );
 }
 
 /** Whether what is watched here has reached the service: when it last did, or what waits and why. */
-function PushStatus({ tracker }: { tracker: TrackerId }) {
+function PushStatus({ tracker, accountId, showActivity }: { tracker: TrackerId; accountId: number | null; showActivity: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const relative = useRelativeTime();
   const key = [TRACKING_KEY, tracker, "pushStatus"];
   // Looked at again while on screen: a push goes and comes back without anything here being touched.
-  const { data } = useQuery({ queryKey: key, queryFn: () => hibiki.tracking.pushStatus(tracker), staleTime: 0, refetchInterval: (query) => (query.state.data?.sending ? 700 : 5_000) });
+  const { data } = useQuery({ queryKey: key, queryFn: () => hibiki.tracking.pushStatus(tracker), staleTime: 0, refetchInterval: (query) => (query.state.data?.sending ? 700 : showActivity ? 5_000 : false) });
   const retry = useMutation({ mutationFn: () => hibiki.tracking.retryPushes(tracker), onSettled: () => queryClient.invalidateQueries({ queryKey: key }) });
+  const resolve = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: "discard" | "recalculate" }) => hibiki.tracking.resolveHeldPushes(tracker, id, action),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
   if (!data) return null;
   const sending = data.sending || retry.isPending;
   const minutes = data.nextAt === null ? null : Math.max(1, Math.ceil((data.nextAt - Date.now()) / 60_000));
 
+  const held = data.heldAccounts?.map(({ userId, count }) => (
+    <div key={userId} className="mt-2 rounded-xl border border-amber-400/25 bg-amber-400/6 px-3 py-2.5 text-xs">
+      <p className="font-semibold text-text">{t("tracking.push.heldAfterRestore", { account: userId, count })}</p>
+      {accountId !== userId && <p className="mt-1 text-muted">{t("tracking.push.heldSignIn")}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {accountId === userId && <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: userId, action: "recalculate" })}
+          className="rounded-lg bg-text/8 px-3 py-1.5 font-semibold text-text hover:bg-text/[.14] disabled:opacity-50">{t("tracking.push.recalculateHeld")}</button>}
+        <button type="button" disabled={resolve.isPending} onClick={() => {
+          if (window.confirm(t("tracking.push.discardHeldConfirm"))) resolve.mutate({ id: userId, action: "discard" });
+        }} className="rounded-lg px-3 py-1.5 font-semibold text-muted hover:bg-text/8 disabled:opacity-50">{t("tracking.push.discardHeld")}</button>
+      </div>
+      {resolve.isError && resolve.variables?.id === userId && <p role="alert" className="mt-1 text-rose-500">{t("tracking.push.heldFailed")}</p>}
+    </div>
+  ));
+
+  if (!showActivity) return <>{held}</>;
   if (data.pending === 0) {
-    return (
+    return <>
+      {held}
       <p className="mt-2 px-3 text-xs leading-relaxed text-muted">
         {sending ? t("tracking.push.sending") : data.lastSentAt ? t("tracking.push.lastSent", { when: relative(data.lastSentAt) }) : t("tracking.push.nothing")}
       </p>
-    );
+    </>;
   }
   return (
+    <>
+    {held}
     <div className="mt-2 flex items-center gap-3 rounded-xl border border-amber-400/25 bg-amber-400/6 px-3 py-2.5">
       <div className="min-w-0 flex-1 text-xs leading-relaxed">
         <p className="font-semibold text-text">{t("tracking.push.waiting", { count: data.pending })}</p>
@@ -163,6 +186,7 @@ function PushStatus({ tracker }: { tracker: TrackerId }) {
         {t("tracking.push.retry")}
       </button>
     </div>
+    </>
   );
 }
 

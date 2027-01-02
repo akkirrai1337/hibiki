@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as schema from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
 import { setNetworkConfig } from "../networkConfig";
-import { installPlatform } from "../platform";
+import { getPlatform, installPlatform } from "../platform";
 import type { Platform } from "../../platform/types";
 import type { DownloadProgress, PlayerLink } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
@@ -305,6 +305,133 @@ describe("downloads that wait for something besides their turn", () => {
   const hold = () => { let release!: () => void; const gate = new Promise<void>((resolve) => { release = resolve; }); return { gate, release }; };
   const at = [request.sourceId, request.animeId, request.episodeId] as const;
   afterEach(() => setNetworkConfig(nowhere));
+
+  it("keeps a partial HLS download and refuses to append from a changed playlist", async () => {
+    const responses = { ...remote };
+    const { api, files, settled } = await setup(hls, responses);
+    const transport = getPlatform().downloads;
+    const fetch = transport.fetchToFile.bind(transport);
+    const transfer = vi.spyOn(transport, "fetchToFile").mockImplementation(async (req) => {
+      if (req.url.endsWith("/2.ts")) throw new Error("network connection lost");
+      return fetch(req);
+    });
+    const paused = settled("a1", ["paused"]);
+    await api.start(request);
+    expect(await paused).toMatchObject({ percent: 50 });
+    expect([...files.values()]).toEqual(["V1"]);
+    responses["https://cdn.test/v.m3u8"] = responses["https://cdn.test/v.m3u8"].replace("1.ts", "replacement.ts");
+    transfer.mockClear();
+    const changed = settled("a1", ["paused"]);
+    await api.resume(...at);
+    expect(await changed).toMatchObject({ playlistChanged: true, percent: 50 });
+    expect(transfer).not.toHaveBeenCalled();
+    expect([...files.values()]).toEqual(["V1"]);
+    await api.cancel(...at);
+    expect(files.size).toBe(0);
+  });
+
+  it("continues a partial HLS download when only the host and the signature of its segments changed", async () => {
+    const playlist = (host: string, sign: string) => `#EXTM3U\n#EXTINF:4,\n${host}/1.ts?sign=${sign}\n#EXTINF:4,\n${host}/2.ts?sign=${sign}\n#EXT-X-ENDLIST\n`;
+    const responses = { [hls.url]: playlist("https://a.test", "old"), "https://a.test/1.ts?sign=old": "V1", "https://b.test/2.ts?sign=new": "V2" };
+    const { api, files, settled } = await setup(hls, responses);
+    const transport = getPlatform().downloads;
+    const fetch = transport.fetchToFile.bind(transport);
+    vi.spyOn(transport, "fetchToFile").mockImplementation(async (req) => {
+      if (req.url.includes("sign=old") && req.url.includes("/2.ts")) throw new Error("network connection lost");
+      return fetch(req);
+    });
+    const paused = settled("a1", ["paused"]);
+    await api.start(request);
+    expect(await paused).toMatchObject({ percent: 50 });
+    responses[hls.url] = playlist("https://b.test", "new");
+    const done = settled("a1");
+    await api.resume(...at);
+    expect((await done).status).toBe("done");
+    expect([...files.values()]).toEqual(["V1V2"]);
+  });
+
+  it("reports missing subtitles and retries only the failed track", async () => {
+    const good = "https://cdn.test/en.vtt";
+    const failed = "https://cdn.test/ru.vtt";
+    const vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n";
+    const remote = { [good]: vtt, "https://cdn.test/video.mp4": "video" };
+    const { api, files, settled } = await setup({
+      type: "DIRECT_MP4", url: "https://cdn.test/video.mp4",
+      subtitles: [{ url: good, label: "EN" }, { url: failed, label: "RU" }],
+    }, remote);
+    const http = vi.spyOn(getPlatform().http, "request");
+    const video = vi.spyOn(getPlatform().downloads, "fetchToFile");
+    const outcome = settled("a1");
+    await api.start(request);
+    expect(await outcome).toMatchObject({ status: "done", missingSubtitles: ["RU"] });
+    expect(await api.list()).toEqual([expect.objectContaining({ missingSubtitles: ["RU"] })]);
+    Object.assign(remote, { [failed]: vtt });
+    http.mockClear();
+    video.mockClear();
+    expect(await api.retrySubtitles({ sourceId: request.sourceId, animeId: request.animeId, episodeId: request.episodeId })).toBe(true);
+    expect(http).toHaveBeenCalledOnce();
+    expect(video).not.toHaveBeenCalled();
+    expect([...files.keys()].filter((name) => name.endsWith(".vtt"))).toHaveLength(2);
+    expect((await api.list())[0]?.missingSubtitles).toBeUndefined();
+  });
+
+  it("keeps the completed MP4 when resuming interrupted subtitles", async () => {
+    const subtitles = hold();
+    const url = "https://cdn.test/sub.vtt";
+    const { api, files, settled } = await setup(
+      { type: "DIRECT_MP4", url: "https://cdn.test/video.mp4", subtitles: [{ url }] },
+      { [url]: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n" },
+    );
+    vi.spyOn(getPlatform().downloads, "fetchToFile").mockImplementation(async (req) => {
+      if (req.headers?.Range === "bytes=5-") throw new Error("HTTP 416");
+      if (typeof req.append === "function") req.append({ status: 200, headers: { "accept-ranges": ["bytes"] } });
+      files.set(req.filePath, "video");
+      req.onProgress?.(5, 5);
+      return { status: 200, headers: {}, bytesWritten: 5 };
+    });
+    vi.spyOn(getPlatform().http, "request").mockImplementationOnce(({ signal }) => new Promise((_, reject) => {
+      signal?.addEventListener("abort", () => reject(new DOMException("Paused", "AbortError")));
+      subtitles.release();
+    }));
+    await api.start(request);
+    await subtitles.gate;
+    const paused = settled("a1", ["paused"]);
+    await api.pause(...at);
+    await paused;
+    const outcome = settled("a1");
+    await api.resume(...at);
+    const result = await outcome;
+    expect({ result, files: [...files.values()] }).toMatchObject({ result: { status: "done" }, files: expect.arrayContaining(["video"]) });
+  });
+
+  it("honours cancel while the episode folder is being created", async () => {
+    const folder = hold();
+    const entered = hold();
+    const { api, settled, files } = await setup(hls, remote);
+    vi.spyOn(getPlatform().files, "mkdir").mockImplementationOnce(() => {
+      entered.release();
+      return folder.gate;
+    });
+    const outcome = settled("a1");
+    await api.start(request);
+    await entered.gate;
+    await api.cancel(...at);
+    folder.release();
+    expect((await outcome).status).toBe("cancelled");
+    expect(files.size).toBe(0);
+  });
+
+  it("honours resume before the source returns its links", async () => {
+    const links = hold();
+    const { api, settled } = await setup(hls, remote, undefined, links.gate);
+    await api.start(request);
+    await api.pause(...at);
+    expect(await api.active()).toMatchObject([{ status: "paused" }]);
+    await api.resume(...at);
+    const outcome = settled("a1", ["paused", "done", "error"]);
+    links.release();
+    expect((await outcome).status).toBe("done");
+  });
 
   it("begin once there is Wi-Fi", async () => {
     setNetworkConfig({ downloadsWaitForWifi: true });

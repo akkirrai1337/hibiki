@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   downloads: { getForEpisode: vi.fn() }, progress: { get: vi.fn() }, sources: { playerLinks: vi.fn(), resolvePlayerLink: vi.fn() },
 }));
 const net = vi.hoisted(() => ({ cellular: false }));
-const preload = vi.hoisted(() => vi.fn(async () => 0));
+const preload = vi.hoisted(() => vi.fn<typeof import("@/features/player/preloadStream").preloadStream>(async () => 0));
 vi.mock("@/lib/hibiki", () => ({ hibiki: api }));
 vi.mock("@/lib/log", () => ({ log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/connectionQuality", () => ({ autoQualityCap: () => null, describeConnection: () => "", isCellular: () => net.cellular, maybeCellular: () => net.cellular, isDataSaverActive: () => false }));
@@ -108,6 +108,22 @@ it("spends no traffic on video over mobile data or without autoplay", async () =
   }
   expect(api.sources.resolvePlayerLink).toHaveBeenCalledTimes(2);
   expect(preload).not.toHaveBeenCalled();
+});
+
+it("cancels an in-flight video preload when autoplay is turned off", async () => {
+  const { result } = warm();
+  result.current(22 * MIN, 24 * MIN);
+  await settle();
+  let signal: AbortSignal | undefined;
+  preload.mockImplementationOnce((_link, _start, abort) => {
+    signal = abort;
+    return new Promise<number>((resolve) => abort.addEventListener("abort", () => resolve(0)));
+  });
+  result.current(23.2 * MIN, 24 * MIN);
+  expect(signal?.aborted).toBe(false);
+  await act(async () => usePlayerPrefsStore.setState({ autoPlayNextEpisode: false }));
+  result.current(23.3 * MIN, 24 * MIN);
+  expect(signal?.aborted).toBe(true);
 });
 
 it("prepares nothing for a downloaded episode, or when the sleep timer stops before it", async () => {

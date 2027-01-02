@@ -42,6 +42,7 @@ export interface HibikiDbPlugin {
   open(options: { path: string }): Promise<void>;
   close(): Promise<void>;
   exec(options: { sql: string }): Promise<void>;
+  writeBatch(options: { statements: import("../types").DbStatement[] }): Promise<void>;
   query(options: { sql: string; params: unknown[]; method: "run" | "all" | "values" | "get" }): Promise<{ rows: unknown[][] }>;
 }
 

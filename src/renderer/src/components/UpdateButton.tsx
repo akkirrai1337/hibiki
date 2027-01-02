@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownToLine, ExternalLink, TriangleAlert } from "lucide-react";
@@ -32,6 +32,7 @@ export function UpdateButton() {
   const setOpen = (value: boolean) => useUpdateFlow.setState({ sheetOpen: value });
   const [progress, setProgress] = useState<{ received: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const installing = useRef(false);
 
   const update = useAppUpdate();
 
@@ -40,6 +41,7 @@ export function UpdateButton() {
   }), []);
 
   const install = useCallback(async (target: AppUpdate) => {
+    if (installing.current) return;
     setError(null);
     // Nothing to download or quit for: the person installs it from the release page themselves.
     if (target.kind === "manual") {
@@ -47,6 +49,7 @@ export function UpdateButton() {
       await hibiki.updates.openRelease(target.releaseUrl);
       return;
     }
+    installing.current = true;
     setProgress({ received: 0, total: target.sizeBytes });
     log.info("update", `downloading ${target.version} (${target.sizeBytes} bytes)`);
     try {
@@ -57,6 +60,8 @@ export function UpdateButton() {
       log.error("update", `update to ${target.version} failed:`, message);
       setError(message);
       setProgress(null);
+    } finally {
+      installing.current = false;
     }
   }, []);
 

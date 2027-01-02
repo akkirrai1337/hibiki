@@ -6,6 +6,23 @@ import type { UpdateKind } from "./appUpdateSelection";
 export type AnimeType = "tv" | "ova" | "ona" | "movie" | "special" | string;
 export type AnimeStatus = "ongoing" | "released" | "announced" | string;
 
+export interface BackupRestoreLabels {
+  title: string;
+  detail: string;
+  cancel: string;
+  apply: string;
+  saveCurrent: string;
+  archive: string;
+  current: string;
+  titles: string;
+  watched: string;
+  unavailable: string;
+  pairedDevices: string;
+  locale: string;
+}
+
+export type BackupRestoreResult = { localStorage: Record<string, string> } | { saveCurrentFirst: true };
+
 // A lightweight cross-reference to another title on the *same* source (no sourceId of its own -
 // Android's DetailsScreen resolves it against whichever source is currently active, see
 // RelatedAnimeTitle in Models.kt). Used for both relatedAnime/franchiseAnime (prequels, sequels,
@@ -280,6 +297,14 @@ export interface DownloadedSubtitle {
   language: string | null;
 }
 
+export interface MissingDownloadSubtitle {
+  index: number;
+  label: string;
+  language: string | null;
+  playerName: string | null;
+  translation: string | null;
+}
+
 /**
  * The other files of a downloaded episode whose stream was more than one file: the separate audio
  * track, and the fMP4 init segment each stream's fragments need in front of them.
@@ -317,6 +342,8 @@ export interface DownloadedEpisode {
   downloadedAt: number;
   animeTitle: string;
   animePosterUrl: string | null;
+  missing?: true;
+  missingSubtitles?: string[];
 }
 
 /** Which download - see shared/downloadKey.ts for why the episode id alone is not enough. */
@@ -339,6 +366,7 @@ export interface ActiveDownload extends DownloadKey {
   percent: number;
   /** Only while queued: what holds it besides its turn. */
   waiting?: DownloadWaiting;
+  playlistChanged?: true;
 }
 
 export interface DownloadProgress extends DownloadKey {
@@ -348,6 +376,9 @@ export interface DownloadProgress extends DownloadKey {
   waiting?: DownloadWaiting;
   filePath?: string;
   message?: string;
+  request?: DownloadRequest;
+  missingSubtitles?: string[];
+  playlistChanged?: true;
 }
 
 export type SourceCapability =
@@ -791,16 +822,24 @@ export interface WatchProgress {
   // episode) - see VideoPlayer's onCaptureThumbnail. Null until the first capture happens for this
   // episode, and always null for EMBED playback (no <video> element of our own to draw from).
   thumbnailDataUrl?: string | null;
+  thumbnailPositionMs?: number | null;
+  resumeState?: string | null;
+  /** Saved positions that were available when this visit began. */
+  resumeBasis?: string | null;
   // How much of this save actually played, measured by the player rather than inferred from how
   // far the position moved. Absent for callers that only move the position (marking an episode
   // watched from a list), which fall back to that distance - see progressUpsert.
   watchedDeltaMs?: number;
+  /** Recorded time per local day in this save. Older callers can supply just watchedDeltaMs. */
+  watchedByDay?: Array<{ date: string; watchedMs: number }>;
+  completedAt?: number;
 }
 
 /** One episode's progress as the profile's statistics read it: no thumbnail, nothing to resume from. */
 export interface StatsEpisode {
   sourceId: string;
   titleId: string;
+  groupId?: string | null;
   episodeNumber: number;
   durationMs: number;
   watched: boolean;
@@ -1083,6 +1122,7 @@ export interface TrackerPushStatus {
   error: string | null;
   sending: boolean;
   lastSentAt: number | null;
+  heldAccounts?: Array<{ userId: number; count: number }>;
 }
 
 export interface TrackerImportReport {

@@ -5,16 +5,13 @@ import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { Check, Play, Trash2 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { animeTitle, SourceBadge, type AnimeCardSource } from "@/components/AnimeCard";
 import { PosterImage } from "@/components/PosterImage";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
-import type { ContinueWatchingSlot } from "@/lib/continueWatching";
+import { useRemoveWatchProgress, type ContinueWatchingSlot } from "@/lib/continueWatching";
 import { isMobile } from "@/lib/mobile";
-import { hibiki } from "@/lib/hibiki";
-import type { WatchProgress } from "@shared/types";
 
 // The 16:9 card built around a captured frame from the player, shared by the home page's
 // "continue watching" shelf and the full history page - the two used to carry their own
@@ -37,7 +34,7 @@ export interface WatchFrameCardProps {
   // silently losing rows from it would be worse than a card with only the id for a name.
   showUnresolved?: boolean;
   // Defaults to clearing the whole title's progress (what the home row wants).
-  removeEpisode?: () => Promise<void>;
+  episodeOnly?: boolean;
 }
 
 export function WatchFrameCard(props: WatchFrameCardProps) {
@@ -55,11 +52,10 @@ export function WatchFrameCard(props: WatchFrameCardProps) {
   return <ResolvedFrameCard {...props} anime={slot.anime} />;
 }
 
-function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, showWatchedBadge, removeEpisode }: WatchFrameCardProps & {
+function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, showWatchedBadge, episodeOnly }: WatchFrameCardProps & {
   anime: Exclude<ContinueWatchingSlot["anime"], undefined>;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const knownSources = useKnownSourcesStore((s) => s.byId);
   // The poster stand-in downloads once the card nears the screen; a captured frame is local anyway.
   const [frameRef, nearScreen] = useNearViewport<HTMLDivElement>();
@@ -69,6 +65,7 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
   const { progress } = slot;
   // Null only when `showUnresolved` let it through - every field read off it below is optional.
   const { sourceId, titleId, episodeId, groupId } = progress;
+  const removal = useRemoveWatchProgress(sourceId, titleId, episodeOnly ? episodeId : undefined);
   const title = anime ? animeTitle(anime) : titleId;
   const isMovie = anime?.type?.toLowerCase() === "movie";
   const remainingMs = Number.isFinite(progress.durationMs) && progress.durationMs > 0
@@ -85,20 +82,6 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
   const installedSource = sourceById?.get(sourceId);
   const remembered = knownSources[sourceId];
   const cardSource: AnimeCardSource | undefined = installedSource ?? (remembered ? { ...remembered, missing: true } : undefined);
-  // Both call sites end up invalidating the same two queries; only *what* gets removed differs
-  // (a title's whole progress on the home row, one episode's entry in the history feed).
-  const onRemoveProgress = async () => {
-    // Whole-title removal only: the history feed removes a single episode's row, and dropping every
-    // row of the title from its cache would take the other episodes with it until the refetch.
-    if (!removeEpisode) {
-      // Gone from the row the instant it is chosen, not after the round trip and refetch - the list
-      // used to sit there for a beat and then redraw.
-      queryClient.setQueriesData<WatchProgress[]>({ queryKey: ["recent-progress"] }, (current) => current?.filter((row) => !(row.sourceId === sourceId && row.titleId === titleId)));
-    }
-    await (removeEpisode ? removeEpisode() : hibiki.progress.removeForAnime(sourceId, titleId));
-    queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
-    queryClient.invalidateQueries({ queryKey: ["progress-all", sourceId, titleId] });
-  };
 
   // A captured frame carries enough of its own identity (episode number, progress bar) that
   // jumping straight into the player - skipping the detail page entirely - reads as "pick up
@@ -170,12 +153,15 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
             {anime?.year ? <span>{anime.year}</span> : null}
             {rating != null && Number.isFinite(rating) && <span>{anime?.type || anime?.year ? "· " : ""}★ {Number.isInteger(rating) ? rating : rating.toFixed(2)}</span>}
           </div>}
+          {removal.isError && <button type="button" role="alert" className="mt-2 text-left text-xs text-rose-500" onClick={() => removal.mutate()}>
+            {t("history.removeFailed", { message: removal.error.message })} {t("common.retry")}
+          </button>}
         </div>
       </ContextMenu.Trigger>
       <AnimatePresence>
         {menuOpen && (
           <ContextMenu.Portal key="menu" forceMount>
-            <RemovalMenu episodeOnly={!!removeEpisode} onRemove={onRemoveProgress} />
+            <RemovalMenu episodeOnly={!!episodeOnly} onRemove={() => removal.mutate()} />
           </ContextMenu.Portal>
         )}
       </AnimatePresence>
@@ -183,7 +169,7 @@ function ResolvedFrameCard({ slot, anime, framePending, sourceById, dateLabel, s
   );
 }
 
-function RemovalMenu({ episodeOnly, onRemove }: { episodeOnly: boolean; onRemove: () => Promise<void> }) {
+function RemovalMenu({ episodeOnly, onRemove }: { episodeOnly: boolean; onRemove: () => void }) {
   const { t } = useTranslation();
   const theme = usePopoverTheme();
   return (

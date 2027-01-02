@@ -54,7 +54,7 @@ describe("when it takes a frame", () => {
     expect(player.captureFrame).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(player.captureFrame).toHaveBeenCalledWith({ x: 10, y: 20, width: 640, height: 360 });
-    expect(onCaptureThumbnail).toHaveBeenCalledWith("data:image/jpeg;base64,AAA");
+    expect(onCaptureThumbnail).toHaveBeenCalledWith("data:image/jpeg;base64,AAA", 0);
   });
 
   it("on playing, seeked and pause", async () => {
@@ -91,7 +91,7 @@ describe("when it takes a frame", () => {
     expect(player.captureFrame).toHaveBeenCalledTimes(1);
     finish("data:late");
     await flush();
-    expect(onCaptureThumbnail).toHaveBeenCalledWith("data:late");
+    expect(onCaptureThumbnail).toHaveBeenCalledWith("data:late", 0);
     vi.setSystemTime(Date.now() + 5_000);
     video!.dispatchEvent(new Event("pause"));
     expect(player.captureFrame).toHaveBeenCalledTimes(2);

@@ -153,7 +153,7 @@ export function createVideoCache(store: VideoCacheStore, now: () => number = Dat
       return class CachingLoader extends (Base as new (config: HlsConfig) => LoaderInstance) {
         private lookupCancelled = false;
 
-        load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
+        override load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
           const key = segmentKey(context);
           if (!key) {
             super.load(context, config, callbacks);
@@ -187,12 +187,12 @@ export function createVideoCache(store: VideoCacheStore, now: () => number = Dat
           );
         }
 
-        abort(): void {
+        override abort(): void {
           this.lookupCancelled = true;
           super.abort();
         }
 
-        destroy(): void {
+        override destroy(): void {
           this.lookupCancelled = true;
           super.destroy();
         }

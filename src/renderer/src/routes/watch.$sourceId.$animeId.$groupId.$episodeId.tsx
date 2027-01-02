@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { warmPlaybackOrigins } from "@/lib/preconnect";
 import { isMobile } from "@/lib/mobile";
 import { createFileRoute } from "@tanstack/react-router";
@@ -19,6 +19,8 @@ import { useProgressAndPresence } from "@/features/watch/useProgressAndPresence"
 import { useStreakToast } from "@/features/watch/useStreakToast";
 import { useWatchEpisodeData } from "@/features/watch/useWatchEpisodeData";
 import { useWatchLink } from "@/features/watch/useWatchLink";
+import { resumePositionOptions } from "@shared/resumePositions";
+import { clock } from "@/features/watch/clock";
 
 const MISSING_DOWNLOAD_TOAST_MS = 6000;
 
@@ -86,9 +88,18 @@ function WatchPage() {
     queryClient.invalidateQueries({ queryKey: ["progress", sourceId, animeId, episodeId] });
   }, [queryClient, sourceId, animeId, episodeId]);
 
-  const { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes } = useWatchEpisodeData({
+  const { downloadedQuery, downloadMissing, progressQuery, animeQuery, groupsQuery, playerGroups, group, groupLoading, episode, prevEpisode, nextEpisode, episodeNumber, fetchEpisodeSkipTimes } = useWatchEpisodeData({
     sourceId, animeId, groupId, episodeId, groupsRequested,
   });
+  const launch = useRef<{ positionMs: number; basis: string | null } | null>(null);
+  const [pickedPosition, setPickedPosition] = useState<number | null>(null);
+  const saved = progressQuery.data;
+  const options = launch.current ? [] : resumePositionOptions(saved?.resumeState);
+  const choosingPosition = options.length > 1 && pickedPosition === null;
+  if (!launch.current && !progressQuery.isPending && !choosingPosition) {
+    const fallback = saved && (saved.durationMs <= 0 || saved.positionMs < saved.durationMs) ? saved.positionMs : 0;
+    launch.current = { positionMs: pickedPosition ?? fallback, basis: saved?.resumeState ?? null };
+  }
   const [missingToast, setMissingToast] = useState(false);
   useEffect(() => {
     if (!downloadMissing) return;
@@ -96,11 +107,11 @@ function WatchPage() {
     const timer = setTimeout(() => setMissingToast(false), MISSING_DOWNLOAD_TOAST_MS);
     return () => clearTimeout(timer);
   }, [downloadMissing]);
-  const { selection, linksQuery, linkCheckText, link, failure, selectLinkManually, rememberAudioTrack, handlePlaybackFailure, playerSwitchToast } = useWatchLink({
+  const { selection, linksQuery, linkCheckText, link, failure, playingLocal, onLinkReady, selectLinkManually, rememberAudioTrack, handlePlaybackFailure, playerSwitchToast } = useWatchLink({
     sourceId, animeId, groupId, episodeId, downloadedQuery, progressQuery,
   });
-  const { goToEpisode, selectDub, goBack, onPrevEpisode, onNextEpisode } = useEpisodeNavigation({
-    sourceId, animeId, groupId, playerGroups, episodeNumber, prevEpisode, nextEpisode, downloadedQuery,
+  const { goToEpisode, selectDub, dubNotice, goBack, onPrevEpisode, onNextEpisode, checkingNextDownload } = useEpisodeNavigation({
+    sourceId, animeId, groupId, playerGroups, episodeNumber, prevEpisode, nextEpisode, downloadedQuery, playingLocal,
   });
   const anime = animeQuery.data;
   const title = anime ? animeTitle(anime) : "";
@@ -114,12 +125,12 @@ function WatchPage() {
   const dubName = link?.translation || (group && !isGenericDubTitle(group.title) ? group.title : null);
 
   const { onProgress, onPlayStateChange, onCaptureThumbnail } = useProgressAndPresence({
-    sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl: anime?.posterUrl,
+    sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl: anime?.posterUrl, resumeBasis: launch.current?.basis,
   });
 
-  const warmNextEpisode = useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, offline: !!downloadedQuery.data });
-  const onPlaybackProgress = useCallback((positionMs: number, durationMs: number) => {
-    onProgress(positionMs, durationMs);
+  const warmNextEpisode = useNextEpisodeWarmup({ sourceId, animeId, groupId, nextEpisode, offline: playingLocal });
+  const onPlaybackProgress = useCallback((positionMs: number, durationMs: number, playing: boolean) => {
+    onProgress(positionMs, durationMs, playing);
     warmNextEpisode(positionMs, durationMs);
   }, [onProgress, warmNextEpisode]);
 
@@ -130,7 +141,7 @@ function WatchPage() {
   // Mounted from the start, while the links are still being asked for too: its settings (the dub, the
   // speed, ...) are reachable the whole time, and the player rows fill in the moment the links arrive.
   // The same moment the route showed its own bare spinner for.
-  const videoPlayerMounted = !!(link || linksQuery.isPending || (linksQuery.data && linksQuery.data.length > 0));
+  const videoPlayerMounted = !choosingPosition && !!(link || linksQuery.isPending || (linksQuery.data && linksQuery.data.length > 0));
 
   return (
     <div className="relative h-full w-full bg-black">
@@ -154,7 +165,16 @@ function WatchPage() {
       {/* Gated on `!link` too, not just the query's own state - once a downloaded copy makes `link`
           available, whatever linksQuery is doing (still loading, or failed because there's no
           network to resolve a live link with) no longer matters, since it isn't what's playing. */}
-      {!link && linksQuery.isError && (
+      {choosingPosition && <section aria-labelledby="resume-position-title" className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center text-white">
+        <h1 id="resume-position-title" className="text-lg font-semibold">{t("watch.resumePositionTitle")}</h1>
+        <p className="max-w-md text-sm text-zinc-300">{t("watch.resumePositionHint")}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {options.map((positionMs) => <button type="button" key={positionMs} onClick={() => setPickedPosition(positionMs)} className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold tabular-nums hover:bg-white/20">
+            {t("watch.resumeAt", { time: clock(positionMs) })}
+          </button>)}
+        </div>
+      </section>}
+      {!choosingPosition && !link && linksQuery.isError && (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
           <TriangleAlert className="h-8 w-8 text-rose-400" strokeWidth={2} />
           <p className="text-sm text-rose-300">
@@ -169,7 +189,7 @@ function WatchPage() {
       {/* The request itself succeeded, it just came back empty - nothing above (isError) or below
           (VideoPlayer's own `!link` spinner) ever catches this, so without it this episode spun
           forever with no way out but the back button in the corner. */}
-      {!link && linksQuery.isSuccess && linksQuery.data.length === 0 && downloadedQuery.isSuccess && !downloadedQuery.data && (
+      {!choosingPosition && !link && linksQuery.isSuccess && linksQuery.data.length === 0 && downloadedQuery.isSuccess && !downloadedQuery.data && (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
           <TriangleAlert className="h-8 w-8 text-rose-400" strokeWidth={2} />
           <p className="text-sm text-rose-300">{t("watch.noLinks")}</p>
@@ -187,11 +207,11 @@ function WatchPage() {
         <VideoPlayer
           link={link}
           availableLinks={selection.links}
-          offlinePlayback={!!downloadedQuery.data}
+          offlinePlayback={playingLocal}
           pickedByHand={selection.linkOwner === "hand"}
           dubOptions={playerGroups}
           selectedDubId={groupId}
-          onSelectDub={selectDub}
+          onSelectDub={(id) => void selectDub(id)}
           sourceSwitching={selection.switching}
           unplayable={!!failure && !selection.switching}
           unplayableReason={failure?.reason}
@@ -202,9 +222,10 @@ function WatchPage() {
           fetchSkipTimes={fetchEpisodeSkipTimes}
           onPlaybackFailure={handlePlaybackFailure}
           onRefreshStream={selection.refreshStream}
-          startPositionMs={progressQuery.data?.positionMs}
+          startPositionMs={launch.current?.positionMs}
           onProgress={onPlaybackProgress}
           onPlayStateChange={onPlayStateChange}
+          onLinkReady={onLinkReady}
           onCaptureThumbnail={onCaptureThumbnail}
           title={title}
           episodeLabel={episodeLabel}
@@ -212,7 +233,8 @@ function WatchPage() {
           onPrevEpisode={onPrevEpisode}
           onNextEpisode={onNextEpisode}
           onOpenEpisodes={requestGroups}
-          episodesLoading={groupsRequested && groupsQuery.isFetching && !groupsQuery.data}
+          episodesLoading={groupsRequested && (groupsQuery.isFetching && !groupsQuery.data || groupLoading)}
+          nextEpisodeResolved={groupsRequested && !groupsQuery.isFetching && !groupLoading && !checkingNextDownload}
           episodes={group?.episodes}
           currentEpisodeId={episodeId}
           onSelectEpisode={goToEpisode}
@@ -223,6 +245,9 @@ function WatchPage() {
       )}
       {/* Out here, not in the player: with no network there may be no player to show it. */}
       <MissingDownloadToast visible={missingToast} />
+      {dubNotice && <div role="status" className="pointer-events-none absolute inset-x-4 top-[16%] z-50 mx-auto w-fit rounded-xl bg-black/80 px-4 py-2 text-center text-sm text-white">
+        {t(dubNotice.reason === "missing" ? "watch.dubEpisodeMissing" : "watch.dubLoadFailed", { dub: dubNotice.title, episode: episodeNumber })}
+      </div>}
     </div>
   );
 }

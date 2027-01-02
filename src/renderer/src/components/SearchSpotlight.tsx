@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { pickedCount, useLiveFilters } from "@/lib/liveFilters";
 import { SmoothImage } from "@/components/SmoothImage";
 import { posterSrcSet } from "@/components/PosterImage";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
-import { activeFilterCount, toSearchRequestFilters } from "@/lib/searchFilters";
+import { activeFilterCount, EMPTY_SEARCH_FILTERS, supportedSearchFilters, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
 import { useUiStore } from "@/stores/uiStore";
 import { useSpotlightStore } from "@/stores/spotlightStore";
 import { useSearchHistoryStore } from "@/stores/searchHistoryStore";
@@ -32,28 +32,21 @@ const TYPE_DEBOUNCE_MS = 250;
  * move, Enter to open, Esc to leave. It is the only place to search, so it is also what comes back when
  * the user returns (Back) to the page they searched from after opening a result.
  *
- * Always mounted (it only draws while open) so that the two things that must outlive the panel live here:
- * the filters reset when the source changes, and the reopening on the way back.
+ * Always mounted so returning from a result can reopen the panel.
  */
 export function SearchSpotlight() {
   const open = useSpotlightStore((s) => s.open);
   const router = useRouter();
-  const activeSourceId = useUiStore((s) => s.activeSourceId);
-  const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
-  const sourceId = (sources.data?.find((s) => s.id === activeSourceId) ?? sources.data?.[0])?.id;
-
-  // A different source has its own filter ids and options - stale ones would mean nothing to it.
-  const resetFilters = useSearchFiltersStore((s) => s.resetFilters);
-  useEffect(() => resetFilters(), [sourceId, resetFilters]);
-
   // Back to the page a result was opened from: the search comes back as it was left.
   useEffect(
     () =>
       router.history.subscribe(({ location, action }) => {
         const state = useSpotlightStore.getState();
         if (!state.returnTo || action.type !== "BACK" || location.href !== state.returnTo.href) return;
+        const key = location.state?.__TSR_key ?? location.state?.key;
+        if (state.returnTo.historyKey !== key) return;
         state.setInitialValue(state.returnTo.value);
-        state.setRestoring(true);
+        state.setRestoredSearch(state.returnTo);
         state.setReturnTo(null);
         state.setOpen(true);
       }),
@@ -74,11 +67,16 @@ function SpotlightPanel() {
   const addRecent = useSearchHistoryStore((s) => s.add);
   const removeRecent = useSearchHistoryStore((s) => s.remove);
   const clearRecent = useSearchHistoryStore((s) => s.clear);
-  const filters = useSearchFiltersStore((s) => s.filters);
-  const setFilters = useSearchFiltersStore((s) => s.setFilters);
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const source = sources.data?.find((s) => s.id === activeSourceId) ?? sources.data?.[0];
+  const sourceId = source?.id;
+  const [selection, setSelection] = useState(() => useSpotlightStore.getState().restoredSearch);
+  const savedFilters = selection && selection.sourceId === sourceId ? selection.filters : EMPTY_SEARCH_FILTERS;
+  const setFilters = useCallback((next: SearchFilters) => {
+    setSelection({ href: "", value: "", sourceId, filters: next });
+  }, [sourceId]);
   const filterCatalog = useFilterCatalog(source?.id);
+  const filters = useMemo(() => supportedSearchFilters(savedFilters, filterCatalog.data?.filters), [savedFilters, filterCatalog.data]);
 
   const [value, setValue] = useState(() => useSpotlightStore.getState().initialValue);
   const [settled, setSettled] = useState(() => useSpotlightStore.getState().initialValue.trim());
@@ -92,7 +90,7 @@ function SpotlightPanel() {
   // Enter-activated) row is "all results" itself rather than index 0. See effectiveSelected below.
   const [defaultSelection, setDefaultSelection] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const { draft, change } = useLiveFilters(filters, setFilters);
+  const { draft, change } = useLiveFilters(filters, setFilters, false, sourceId);
   const filterDefs = filterCatalog.data?.filters ?? [];
   const count = pickedCount(filterDefs, filters);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,8 +99,7 @@ function SpotlightPanel() {
   // Opened fresh, the panel starts clean; opened on the way back, it keeps the filters it was left with.
   useEffect(() => {
     const state = useSpotlightStore.getState();
-    if (!state.restoring) useSearchFiltersStore.getState().resetFilters();
-    state.setRestoring(false);
+    state.setRestoredSearch(null);
     state.setInitialValue("");
     inputRef.current?.focus();
   }, []);
@@ -132,7 +129,7 @@ function SpotlightPanel() {
   // list, or "all results" (falling back to the first item when there's nothing to view "all" of)
   // while it's still untouched - see `defaultSelection` above.
   const effectiveSelected = !showingRecent && defaultSelection ? (hasAll ? items.length : items.length > 0 ? 0 : -1) : selected;
-  useEffect(() => { viaPointer.current = false; setDefaultSelection(true); setSelected(0); }, [settled, showingRecent, filters]);
+  useEffect(() => { viaPointer.current = false; setDefaultSelection(true); setSelected(0); }, [value, settled, showingRecent, filters, sourceId]);
   // Only a row the keyboard moved to is scrolled into view; one the pointer is over is already under it, and
   // scrolling it would make the list jump away from the pointer.
   useEffect(() => {
@@ -141,12 +138,18 @@ function SpotlightPanel() {
   }, [selected]);
 
   const close = () => setOpen(false);
+  const rememberReturn = () => {
+    const origin = router.history.location;
+    const historyKey = origin.state?.__TSR_key ?? origin.state?.key;
+    useSpotlightStore.getState().setReturnTo({ href: origin.href, ...(historyKey ? { historyKey } : {}), value, sourceId, filters });
+  };
   // Back peels one layer off, as Esc does: the filters first, then the panel.
   useBackHandler(true, () => (filtersOpen ? setFiltersOpen(false) : close()));
   const openTitle = (anime: AnimeTitle) => {
+    if (value.trim() !== settled) return;
     if (longEnough) addRecent(settled);
     // Where to come back to, and what was typed - see SearchSpotlight.
-    useSpotlightStore.getState().setReturnTo({ href: router.history.location.href, value });
+    rememberReturn();
     close();
     void navigate({ to: "/anime/$sourceId/$animeId", params: { sourceId: anime.sourceId, animeId: anime.id } });
   };
@@ -159,15 +162,18 @@ function SpotlightPanel() {
   const openAll = () => {
     const query = value.trim();
     const queryLongEnough = query.length >= MIN_QUERY_LENGTH;
+    if (!queryLongEnough && !hasFilters) return;
     if (queryLongEnough) addRecent(query);
-    useSpotlightStore.getState().setReturnTo({ href: router.history.location.href, value });
+    rememberReturn();
+    useSearchFiltersStore.getState().setFilters(filters, sourceId ?? null);
     close();
     void navigate({ to: "/search", search: { q: queryLongEnough ? query : "" } });
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
     // Esc peels one layer off: the filters first, then the panel.
-    if (event.key === "Escape") { event.preventDefault(); if (filtersOpen) setFiltersOpen(false); else close(); return; }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (filtersOpen) setFiltersOpen(false); else close(); return; }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       viaPointer.current = false;
@@ -190,7 +196,7 @@ function SpotlightPanel() {
       if (showingRecent) return setValue(recent[row] ?? "");
       // Nothing picked and the results on screen are still for an older version of the text: they are not
       // what was asked for, so "see everything" for what is actually typed.
-      if (defaultSelection && value.trim() !== settled) return openAll();
+      if (value.trim() !== settled) return openAll();
       if (event.ctrlKey || event.metaKey) return hasAll ? openAll() : undefined;
       if (row === items.length) return openAll();
       const anime = items[row];

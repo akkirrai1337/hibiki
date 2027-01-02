@@ -4,6 +4,9 @@
 import type { NativePlayer } from "./nativePlayer";
 import type { TitleSupplement } from "./mergeTitle";
 import type {
+  BackupRestoreLabels,
+  BackupRestoreResult,
+  DownloadKey,
   LegacySource,
   MigrationFind,
   MigrationPair,
@@ -252,7 +255,7 @@ export interface HibikiApi {
     listForStats(): Promise<StatsEpisode[]>;
     removeForAnime(sourceId: string, titleId: string): Promise<void>;
     removeEpisode(sourceId: string, titleId: string, episodeId: string): Promise<void>;
-    saveThumbnail(sourceId: string, titleId: string, episodeId: string, dataUrl: string): Promise<void>;
+    saveThumbnail(sourceId: string, titleId: string, episodeId: string, dataUrl: string, positionMs?: number): Promise<void>;
   };
   player: {
     registerHeaders(url: string, headers: Record<string, string> | null | undefined): Promise<string>;
@@ -396,8 +399,9 @@ export interface HibikiApi {
     append(level: LogEntry["level"], scope: string, message: string): void;
   };
   backup: {
-    create(localStorageEntries: Record<string, string>): Promise<string | null>;
-    restore(): Promise<{ localStorage: Record<string, string> } | null>;
+    chooseDestination?(): Promise<string | null>;
+    create(localStorageEntries: Record<string, string>, destination?: string): Promise<string | null>;
+    restore(labels?: BackupRestoreLabels): Promise<BackupRestoreResult | null>;
   };
   /**
    * List sites the library is mirrored to (AniList). Once signed in it runs by itself: a finished
@@ -442,6 +446,7 @@ export interface HibikiApi {
     pushStatus(tracker: TrackerId): Promise<TrackerPushStatus>;
     /** Tries the ones that have not got through again now. */
     retryPushes(tracker: TrackerId): Promise<void>;
+    resolveHeldPushes(tracker: TrackerId, accountId: number, action: "discard" | "recalculate"): Promise<void>;
     /** Finds a list entry's title on `sourceId` to watch it; a title found for sure is linked to the entry. */
     watchTarget(tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget>;
     onImportProgress(callback: (progress: TrackerImportProgress) => void): () => void;
@@ -449,6 +454,7 @@ export interface HibikiApi {
     onChanged(callback: (tracker: TrackerId) => void): () => void;
   };
   xp: {
+    count(): Promise<number>;
     list(): Promise<XpEvent[]>;
     record(kind: string, xp: number, createdAt: number): Promise<void>;
     clear(): Promise<void>;
@@ -460,6 +466,7 @@ export interface HibikiApi {
     resume(sourceId: string, animeId: string, episodeId: string): Promise<void>;
     cancel(sourceId: string, animeId: string, episodeId: string): Promise<void>;
     list(): Promise<DownloadedEpisode[]>;
+    retrySubtitles(key: DownloadKey): Promise<boolean>;
     /** What is queued, running or paused right now, in the order it was asked for. */
     active(): Promise<ActiveDownload[]>;
     remove(sourceId: string, animeId: string, episodeId: string): Promise<void>;

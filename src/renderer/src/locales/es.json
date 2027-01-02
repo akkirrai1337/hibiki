@@ -58,6 +58,7 @@
     "step": "Paso {{current}} de {{total}}"
   },
   "common": {
+    "playbackBufferTimeout": "La reproducción se detuvo en {{time}}. Comprueba tu conexión o elige otra transmisión.",
     "secondsShort": "{{count}} s",
     "loadFailed": "Error al cargar: {{message}}",
     "playbackTimeout": "El video no empezó a reproducirse en 15 segundos. Revisa tu conexión o elige otro reproductor.",
@@ -121,8 +122,8 @@
     "remainingMinutes": "Quedan {{minutes}} min",
     "remainingUnderMinute": "Queda menos de un minuto",
     "playbackFinished": "Visto por completo",
-    "continueRemaining": "Continuar · quedan {{minutes}} min",
-    "continueLessThanMinute": "Continuar · queda menos de un minuto",
+    "continueRemaining": "quedan {{minutes}} min",
+    "continueLessThanMinute": "queda menos de un minuto",
     "continueNext": "Continuar · Ep. {{number}}",
     "rewatch": "Volver a ver",
     "noEpisodes": "Sin episodios",
@@ -217,6 +218,7 @@
     "rating": {
       "rate": "Puntuar",
       "clear": "Quitar puntuación",
+      "clearLocal": "Quitar puntuación en hibiki",
       "votes": "{{count}} votos",
       "pick": "Elige una puntuación",
       "yours": "Tu puntuación: {{rating}}",
@@ -272,10 +274,18 @@
     }
   },
   "watch": {
+    "chooseSubtitlesAgain": "Esta transmisión tiene otros subtítulos. Elige otra vez una pista.",
+    "checkingNextEpisode": "Buscando el siguiente episodio…",
+    "resumePositionTitle": "Elige dónde continuar",
+    "resumePositionHint": "Los dispositivos sincronizados guardaron distintas posiciones para este episodio.",
+    "resumeAt": "Continuar en {{time}}",
+    "chooseAlternative": "Elegir otra transmisión",
     "loadingLink": "Cargando enlace…",
     "linkError": "No se pudo obtener el enlace: {{message}}",
     "unsupportedPlayer": "Este reproductor no es compatible. Elige otro en los ajustes del reproductor.",
     "playerUnavailable": "El sitio de este reproductor no responde ahora. Inténtalo de nuevo o elige otro doblaje o reproductor en los ajustes.",
+    "dubEpisodeMissing": "El episodio {{episode}} aún no está disponible en «{{dub}}».",
+    "dubLoadFailed": "No se pudieron cargar los episodios de «{{dub}}».",
     "noLinks": "Esta fuente no tiene ningún enlace reproducible para este episodio",
     "lowerQuality": {
       "stalls": "La conexión no da para esta calidad.",
@@ -313,7 +323,10 @@
       "autoPlayNextEpisode": "Reproducir el siguiente episodio",
       "translation": "Voz",
       "dub": "Doblaje",
+      "watchOnline": "Ver en línea",
+      "downloadedCopy": "Copia descargada",
       "player": "Reproductor",
+      "qualityForEpisode": "Calidad para este episodio",
       "quality": "Calidad",
       "audioTrack": "Pista de audio",
       "subtitles": "Subtítulos",
@@ -378,6 +391,7 @@
     }
   },
   "search": {
+    "filtersChanged": "Algunos filtros seleccionados ya no están disponibles en esta fuente.",
     "prompt": "Empieza a escribir el título de un anime",
     "minChars": "Escribe al menos {{count}} caracteres para buscar",
     "empty": "No hay resultados para «{{query}}»",
@@ -474,6 +488,11 @@
     }
   },
   "downloads": {
+    "redownload": "Volver a descargar",
+    "missingSubtitles": "Subtítulos no disponibles sin conexión: {{tracks}}",
+    "retrySubtitles": "Descargar subtítulos faltantes",
+    "retrySubtitlesFailed": "Los subtítulos siguen sin estar disponibles. Inténtalo de nuevo cuando la conexión y la cola de descargas lo permitan.",
+    "fileUnavailable": "Archivo no disponible",
     "title": "Episodios descargados",
     "empty": "Todavía no hay episodios descargados",
     "remove": "Eliminar",
@@ -542,6 +561,8 @@
   "history": {
     "title": "Historial",
     "empty": "El historial está vacío",
+    "loadFailed": "No se pudo cargar el historial.",
+    "removeFailed": "No se pudo eliminar el progreso ({{message}}).",
     "deleteEntry": "Quitar del historial"
   },
   "sources": {
@@ -632,11 +653,11 @@
     "statLibrarySize": "En tu biblioteca",
     "streakBest": "Mejor racha: {{count}} días",
     "streakAtRisk": "Mira algo hoy para no perder tu racha",
-    "xpHistoryTitle": "Historial de XP",
+    "xpHistoryTitle": "Recompensas por logros",
     "xpHistoryEmpty": "Todavía no hay nada aquí",
     "xpHistoryClear": "Borrar historial",
     "xpHistoryClearConfirmTitle": "¿Borrar el historial de XP?",
-    "xpHistoryClearConfirmMessage": "Solo se borra el registro de abajo; tu nivel y tu XP se quedan como están.",
+    "xpHistoryClearConfirmMessage": "Se borrarán todas las entradas del historial de recompensas. Tu nivel y tu XP no cambiarán.",
     "xpHistoryCount_one": "{{count}} entrada",
     "xpHistoryCount_other": "{{count}} entradas",
     "xpHistoryCount_many": "{{count}} entradas",
@@ -714,15 +735,15 @@
       },
       "episodes_50": {
         "title": "Espectador",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "episodes_100": {
         "title": "Centenario",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "episodes_300": {
         "title": "Cinéfilo",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "genre_explorer": {
         "title": "Explorador de géneros",
@@ -774,19 +795,19 @@
       },
       "episodes_10": {
         "title": "Novato",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "episodes_25": {
         "title": "Fan",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "episodes_200": {
         "title": "Devorador de series",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       },
       "episodes_500": {
         "title": "Quinientos",
-        "description": "{{target}} episodios vistos"
+        "description": "{{target}} × 20 minutos de reproducción"
       }
     },
     "achievementLevels": "Niveles",
@@ -839,6 +860,7 @@
     "freshHint": "Mira tu primer episodio: el tiempo, los episodios y tu estilo se cuentan desde ahí."
   },
   "settings": {
+    "uiSaveFailed": "No se pudo guardar la configuración. Los cambios son temporales.",
     "desktop": {
       "title": "Escritorio",
       "scrollbars": "Mostrar barras de desplazamiento",
@@ -852,6 +874,7 @@
       "shortcutsHint": "Ctrl+1-6 cambian de sección, Ctrl+, abre Ajustes, Ctrl+B oculta la barra lateral, Alt+←/→ va atrás y adelante.",
       "rememberWindow": "Recordar tamaño y posición de la ventana",
       "rememberWindowHint": "La app se abre tal como la dejaste.",
+      "rememberWindowFailed": "No se pudo guardar este ajuste. Inténtalo de nuevo.",
       "centeredLayout": "Centrar páginas en pantallas anchas",
       "centeredLayoutHint": "Mantiene las listas a un ancho legible en monitores grandes.",
       "trackerSearchSort": "Buscar y ordenar en las listas de seguimiento",
@@ -952,9 +975,13 @@
       "sortAuto": "Automático"
     },
     "data": {
+      "currentProfile": "Perfil actual",
+      "backupLibraryTitles": "Títulos en la biblioteca",
+      "backupUnavailableDownloads": "Descargas no disponibles",
+      "backupPairedDevices": "Dispositivos vinculados",
       "title": "Datos",
       "backup": "Copia de seguridad",
-      "backupHint": "Biblioteca, historial y ajustes. Las fuentes no se incluyen: tras restaurar, la app ofrecerá instalar las necesarias",
+      "backupHint": "Incluye la biblioteca, el historial, los ajustes, el banner del perfil y los archivos de las extensiones instaladas. Los vídeos descargados se guardan aparte.",
       "backupAction": "Crear copia",
       "backupCreated": "Copia guardada: {{path}}",
       "restore": "Restaurar",
@@ -1167,6 +1194,12 @@
     "notConfigured": "Esta compilación no tiene clave de {{name}}, así que no se puede iniciar sesión.",
     "signedOutHint": "Inicia sesión para ver y cambiar tu lista de {{name}} en la pantalla Trackers e importarla a la biblioteca.",
     "push": {
+      "heldAfterRestore": "Cambios retenidos tras restaurar en la cuenta #{{account}} ({{count}})",
+      "heldSignIn": "Inicia sesión en esta cuenta para recalcular sus cambios.",
+      "recalculateHeld": "Recalcular desde el perfil restaurado",
+      "discardHeld": "Descartar cambios retenidos",
+      "discardHeldConfirm": "¿Descartar los cambios retenidos de esta cuenta?",
+      "heldFailed": "No se pudo guardar la elección. Inténtalo de nuevo.",
       "sending": "Enviando…",
       "lastSent": "Último envío: {{when}}",
       "nothing": "Aún no hay nada que enviar",
@@ -1223,6 +1256,7 @@
       "notPairing": "El otro dispositivo no está mostrando un código. Ábrelo primero.",
       "tooMany": "Demasiados códigos incorrectos. Empieza la conexión de nuevo en el ordenador.",
       "version": "Las dos apps tienen versiones distintas. Actualiza ambas.",
+      "replacementConflict": "Los datos cambiaron después de confirmar el reemplazo. Vuelve a emparejar los dispositivos y elige cómo sincronizar.",
       "generic": "Algo salió mal. Inténtalo de nuevo."
     },
     "title": "Dispositivos",
@@ -1256,6 +1290,7 @@
     }
   },
   "newEpisodes": {
+    "several": "Episodios {{numbers}}",
     "one": "Ya salió el episodio {{number}}",
     "range": "Ya salieron los episodios {{from}}–{{to}}",
     "channel": "Episodios nuevos",
@@ -1274,6 +1309,7 @@
     }
   },
   "downloadsPanel": {
+    "playlistChanged": "La transmisión cambió. Cancela esta descarga para reiniciarla.",
     "waitingWifi": "Esperando Wi-Fi",
     "waitingPlayer": "Cede el paso al reproductor",
     "title": "Descargas",

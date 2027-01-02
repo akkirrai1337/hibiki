@@ -9,7 +9,7 @@ import { usePlayerPrefsStore, type DataSaverMode } from "@/stores/playerPrefsSto
 import { useAutoQualityCap } from "@/lib/connectionQuality";
 import { hibiki } from "@/lib/hibiki";
 import { forgetAllPersisted, persistedSize } from "@/lib/persistedQuery";
-import { BUFFER_SECONDS, useNetworkPrefsStore, type BufferMode, type HomeRefreshMode, type QualityLimit } from "@/stores/networkPrefsStore";
+import { BUFFER_SECONDS, QUALITY_LIMITS, useNetworkPrefsStore, type BufferMode, type HomeRefreshMode, type QualityLimit } from "@/stores/networkPrefsStore";
 import { videoCache } from "@/lib/videoCache";
 import { resetTrafficStats, useTrafficHistory } from "@/lib/trafficStats";
 import { TrafficChart, formatBytes } from "@/components/TrafficChart";
@@ -21,7 +21,6 @@ const DATA_SAVER_MODES: DataSaverMode[] = ["auto", "on", "off"];
 
 const HOME_REFRESH_MODES: HomeRefreshMode[] = ["launch", "day", "3days", "manual"];
 const BUFFER_MODES: BufferMode[] = ["low", "normal", "high"];
-const QUALITY_LIMITS: QualityLimit[] = [0, 1080, 720, 480, 360];
 
 /** What is kept to avoid downloading it again: home rows and filter lists saved by the app, plus
  * (desktop) the web view's own HTTP cache, where posters live. */

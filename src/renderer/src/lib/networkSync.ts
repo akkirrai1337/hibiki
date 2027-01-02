@@ -7,8 +7,30 @@ import { playerNeedsNetwork, subscribePlayerPriority } from "@/lib/playerPriorit
 import { useNetworkPrefsStore } from "@/stores/networkPrefsStore";
 import { startTrafficStats } from "@/lib/trafficStats";
 import type { NetworkConfig } from "@shared/types";
+import { log } from "@/lib/log";
 
-let pushed = "";
+let applied = "";
+let pending: { key: string; config: NetworkConfig } | null = null;
+let sending = false;
+
+async function applyPending(): Promise<void> {
+  sending = true;
+  try {
+    while (pending) {
+      const { key, config } = pending;
+      pending = null;
+      if (key === applied) continue;
+      try {
+        await hibiki.network.configure(config);
+        applied = key;
+      } catch (error) {
+        log.warn("network", "could not apply preferences:", error);
+      }
+    }
+  } finally {
+    sending = false;
+  }
+}
 
 function push(): void {
   const s = useNetworkPrefsStore.getState();
@@ -21,15 +43,19 @@ function push(): void {
     downloadsYield: playerNeedsNetwork(),
   };
   const key = JSON.stringify(config);
-  if (key === pushed) return;
-  pushed = key;
-  void hibiki.network?.configure(config).catch(() => undefined);
+  if (!hibiki.network) return;
+  pending = { key, config };
+  if (!sending) void applyPending();
 }
 
+let started = false;
 export function startNetworkSync(): void {
+  if (started) return;
+  started = true;
   push();
   useNetworkPrefsStore.subscribe(push);
   subscribeConnection(push);
   subscribePlayerPriority(push);
+  window.addEventListener("online", push);
   startTrafficStats();
 }

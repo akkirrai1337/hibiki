@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowDown01, ArrowDown10, ArrowUpDown, ChevronDown, Download, LayoutGrid, List, Mic, SlidersHorizontal } from "lucide-react";
 import { BottomSheet, SheetOption } from "@/components/BottomSheet";
@@ -13,7 +14,7 @@ import { useHoverPreview } from "@/lib/useHoverPreview";
 import { isMobile } from "@/lib/mobile";
 import type { usePlaybackGroups } from "@/lib/playbackGroups";
 import type { DownloadProgress, Episode, PlaybackGroup, WatchProgress } from "@shared/types";
-import type { ContinueTarget } from "../continue";
+import { resumeTarget, type ContinueTarget } from "../continue";
 import { ErrorBanner } from "../ErrorBanner";
 import { EpisodeChip } from "./EpisodeChip";
 import { FOLDED_COUNT, foldEpisodes } from "./episodeOrder";
@@ -76,11 +77,21 @@ export function EpisodesSection({
   const episodes = foldEpisodes(orderedEpisodes, episodesExpanded);
   const range = useEpisodeWindow(episodes.length, episodesView);
   const { selecting, setSelecting, selectedIds, stopSelecting, canPick, toggleEpisode, startDrag, extendDrag } = picking;
+  const alternate = activeGroup?.episodes.flatMap((episode) => {
+    const progress = progressByEpisode.get(episode.id);
+    return episode.id !== continueTarget?.episode.id && progress && !progress.watched && progress.positionMs > 0
+      ? [{ episode, progress }] : [];
+  }).sort((a, b) => b.progress.updatedAt - a.progress.updatedAt)[0];
   return (
     // `relative`: the header above is its own layer (`relative isolate`), and its art and the dark
     // wash under its text run lower than a short header does. Unpositioned, this section was painted
     // under that layer and its heading came out dimmed; positioned, it is painted after it, on top.
     <div className="relative px-(--page-pad-x) pt-6 mobile:px-4 mobile:pt-5">
+      {activeGroup && alternate && !selecting && <Link
+        to="/watch/$sourceId/$animeId/$groupId/$episodeId"
+        params={{ sourceId, animeId, groupId: activeGroup.id, episodeId: alternate.episode.id }}
+        className="mb-3 inline-flex rounded-lg bg-text/6 px-3 py-2 text-xs font-semibold text-text hover:bg-text/10"
+      >{resumeTarget(alternate.episode, alternate.progress, t).label}</Link>}
       {isMobile ? (
         // Phone: the heading, the dub as a chip beside it, and two icons: the view and order (one sheet,
         // named in words) and the picking of episodes to download.

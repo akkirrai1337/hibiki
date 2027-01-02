@@ -71,7 +71,8 @@ export async function listLibrary(context: SourceContext): Promise<SourceLibrary
   const { id } = await profileOf(context);
   const out: SourceLibraryEntry[] = [];
   for (let offset = 0; offset < MAX_LISTED; offset += PAGE) {
-    const items = (await callApi<ListItem[] | null>(context, "GET", `/users/${encodeURIComponent(id)}/lists?limit=${PAGE}&offset=${offset}`)) ?? [];
+    const items = await callApi<ListItem[]>(context, "GET", `/users/${encodeURIComponent(id)}/lists?limit=${PAGE}&offset=${offset}`);
+    if (!Array.isArray(items)) throw new Error("YummyAnime returned an unexpected library response");
     for (const item of items) {
       const state = item.user?.list;
       const href = state?.list?.href;
@@ -97,8 +98,7 @@ export async function syncLibraryEntry(context: SourceContext, request: { animeI
   const list = LISTS.find(({ category }) => category === request.category);
   if (request.category === "favorite") await callApi(context, "PUT", `${path}/list/fav`, {});
   else if (list) await callApi(context, "PUT", `${path}/list`, { list: list.id });
-  // Out of the library here is out of it there; a title that was in no list answers with an error.
-  else await callApi(context, "DELETE", `${path}/list`).catch(() => undefined);
+  else await callApi(context, "DELETE", `${path}/list`);
   if (request.rating !== null && request.rating !== undefined) await callApi(context, "PUT", `${path}/rate`, { rate: Number(request.rating) });
   return true;
 }

@@ -117,6 +117,19 @@ describe("seasons listed lazily", () => {
     expect(again.find((group) => group.id === "season-2")?.episodes).toEqual([]);
   });
 
+  it("keeps both seasons offline if their episode requests finish together", async () => {
+    const getPlaybackGroups = vi.fn(async () => listed);
+    const api = await setup({
+      getPlaybackGroups,
+      getGroupEpisodes: async (_source: string, _title: string, group: string) => [episode(group === "season-1" ? 1 : 2)],
+    });
+    await api.playbackGroups("src", "1");
+    await Promise.all(listed.map(group => api.groupEpisodes("src", "1", group.id)));
+    getPlaybackGroups.mockRejectedValueOnce(new Error("offline"));
+    const offline = await api.playbackGroups("src", "1");
+    expect(offline.map(group => group.episodes)).toEqual([[episode(1)], [episode(2)]]);
+  });
+
   it("caches a loaded season as complete", async () => {
     const getPlaybackGroups = vi.fn(async () => listed);
     const api = await setup({ getPlaybackGroups, getGroupEpisodes: async () => [episode(1)] });

@@ -17,8 +17,9 @@ import { CatalogGenres } from "@/components/CatalogGenres";
 import { CatalogFilters } from "@/components/CatalogFilters";
 import { useCatalogIntentStore } from "@/stores/catalogIntentStore";
 import { genreFilterDef } from "@/lib/catalogGenres";
-import { activeFilterCount, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
+import { activeFilterCount, supportedSearchFilters, toSearchRequestFilters, type SearchFilters } from "@/lib/searchFilters";
 import { useFilterCatalog } from "@/lib/persistedQuery";
+import { nextTitleOffset, uniqueTitles } from "@/lib/titlePages";
 
 // What "browse" can be sorted by is the source's business: it declares its own orders in
 // getSettings().sortOptions and gets the chosen id back as `sort` - the menu is exactly that list.
@@ -67,8 +68,20 @@ export function CatalogBrowsePage() {
   // Kept with the source they were picked for: a different one has its own filter ids and options,
   // and must not be asked with these even once.
   const [picked, setPicked] = useState<{ sourceId: string | undefined; filters: SearchFilters }>({ sourceId: undefined, filters: NO_FILTERS });
-  const filters = picked.sourceId === source?.id ? picked.filters : NO_FILTERS;
-  const setFilters = (next: SearchFilters) => setPicked({ sourceId: source?.id, filters: next });
+  const previousFilters = picked.sourceId === source?.id ? picked.filters : NO_FILTERS;
+  const filters = useMemo(() => supportedSearchFilters(previousFilters, settings.data?.filters), [previousFilters, settings.data]);
+  const [invalidFiltersFrom, setInvalidFiltersFrom] = useState<string | undefined>();
+  useEffect(() => {
+    if (filters === previousFilters) return;
+    setInvalidFiltersFrom(source?.id);
+    setPicked({ sourceId: source?.id, filters });
+  }, [filters, previousFilters, source?.id]);
+  const setFilters = (next: SearchFilters) => {
+    if (useUiStore.getState().activeSourceId === activeSourceId) {
+      setInvalidFiltersFrom(undefined);
+      setPicked({ sourceId: source?.id, filters: next });
+    }
+  };
   // Leaving a source drops its filters: coming back to it starts clean.
   useEffect(() => setPicked((current) => (current.sourceId === source?.id ? current : { sourceId: source?.id, filters: NO_FILTERS })), [source?.id]);
   // "More of this genre" from a title page: taken once the catalog is showing that source.
@@ -105,11 +118,9 @@ export function CatalogBrowsePage() {
     gcTime: 15 * 60 * 1000,
     queryFn: ({ pageParam }) =>
       hibiki.sources.search(source!.id, { offset: pageParam, limit: PAGE_SIZE, sort, ...toSearchRequestFilters(filters) }),
-    getNextPageParam: (lastPage, allPages) => (
-      lastPage.length < PAGE_SIZE ? undefined : allPages.reduce((offset, page) => offset + page.length, 0)
-    ),
+    getNextPageParam: (lastPage, allPages) => nextTitleOffset(PAGE_SIZE, lastPage, allPages),
   });
-  const items = useMemo(() => browse.data?.pages.flat() ?? [], [browse.data]);
+  const items = useMemo(() => uniqueTitles(browse.data?.pages ?? []), [browse.data]);
   const isLoading = settings.isLoading || browse.isLoading;
   const isError = browse.isError;
   const error = browse.error;
@@ -123,19 +134,20 @@ export function CatalogBrowsePage() {
   // screen) so the next page is usually already there by the time scrolling reaches the bottom.
   // Not after a page that failed: it would fail and be asked for again without end. Retrying is a click.
   useEffect(() => {
-    if (!catalogAutoLoad || isFetchNextPageError) return;
+    if (!catalogAutoLoad || isFetchNextPageError || browse.isFetching) return;
     const el = loadMoreRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) fetchNextPage(); },
+      ([entry]) => { if (entry?.isIntersecting && hasNextPage) void fetchNextPage({ cancelRefetch: false }); },
       { rootMargin: "300px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [catalogAutoLoad, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  }, [catalogAutoLoad, hasNextPage, browse.isFetching, isFetchNextPageError, fetchNextPage]);
 
   const genres = source && hasGenres && <CatalogGenres sourceId={source.id} defs={filterDefs} filters={filters} titles={items} settled={!isLoading} onChange={pickGenre} />;
   const toolbar = source && <CatalogFilters
+    key={source.id}
     defs={filterDefs}
     filters={filters}
     onChange={setFilters}
@@ -157,10 +169,11 @@ export function CatalogBrowsePage() {
             <h1 className="sr-only">{t("nav.catalog")}</h1>
             <RevealOnScrollUp className="mb-7 mobile:mb-5" barClassName="-inset-x-[100vw] mobile:-inset-x-4">{toolbar}</RevealOnScrollUp>
 
+            {invalidFiltersFrom === source.id && <p role="status" className="mb-4 text-sm text-muted">{t("search.filtersChanged")}</p>}
             {isLoading ? (
               <PosterGridSkeleton detailed count={15} />
             ) : items.length === 0 ? (
-              <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
+              browse.isSuccess && <EmptyState text={t(filterCount > 0 ? "catalogPage.emptyFiltered" : "catalogPage.empty")} />
             ) : (
               <>
                 <VirtualPosterGrid items={items} layout="catalog">
@@ -185,7 +198,7 @@ export function CatalogBrowsePage() {
                 )}
               </>
             )}
-            {isError && !isFetchNextPageError && <ErrorBanner message={(error as Error).message} error={error} className="mt-6" />}
+            {isError && !isFetchNextPageError && <ErrorBanner message={(error as Error).message} error={error} onRetry={() => void refetchFromFirstPage(queryClient, browseKey)} className="mt-6" />}
           </>
         )}
       </PageWidth>

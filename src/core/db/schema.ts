@@ -45,6 +45,8 @@ export const watchProgress = sqliteTable(
     // onCaptureThumbnail) - powers the history page's per-episode thumbnails. Null until the first
     // capture, and for episodes saved before this column existed.
     thumbnailDataUrl: text("thumbnail_data_url"),
+    thumbnailPositionMs: integer("thumbnail_position_ms"),
+    resumeState: text("resume_state"),
     // Taken from a source account's history on its site (core/watchHistory.ts): shown like any other, but
     // not this app's viewing, so statistics leave it out until the episode is watched here.
     imported: integer("imported", { mode: "boolean" }).notNull().default(false),
@@ -66,6 +68,7 @@ export const dailyActivity = sqliteTable(
     deviceId: text("device_id").notNull().default(""),
     watchedMs: integer("watched_ms").notNull().default(0),
     completedCount: integer("completed_count").notNull().default(0),
+    completedEpisodeKeys: text("completed_episode_keys"),
     changeSeq: integer("change_seq").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.date, t.deviceId] }), index("daily_activity_change_seq").on(t.changeSeq)],
@@ -251,6 +254,8 @@ export const episodeWatch = sqliteTable(
     groupId: text("group_id"),
     knownCount: integer("known_count"),
     knownMax: real("known_max"),
+    /** Episode identities learned from the list, plus the last full check and retry cursor. */
+    knownEpisodes: text("known_episodes"),
     // JSON array of ms timestamps: when new episodes came out, newest last.
     arrivals: text("arrivals").notNull().default("[]"),
     waitingSince: integer("waiting_since"),

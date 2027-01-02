@@ -7,12 +7,14 @@ import { cardDetails } from "../tracking/mediaCache";
 import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import type { TrackerEntryChange, TrackerId, TrackerLink, TrackerListEntry, TrackerMediaDetails } from "@shared/types";
+import { and, eq } from "drizzle-orm";
+import { library, watchProgress } from "../db/schema";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import * as anilist from "../tracking/tracker";
 import * as oauth from "../tracking/oauth";
 import { applyImport, describeImport, type ImportRuntime, type PreparedImport, prepareFileImport, prepareTrackerImport, watchTarget } from "../tracking/import";
-import { pendingStatus, retryPendingNow } from "../tracking/pendingSync";
+import { heldPendingAccounts, pendingStatus, resolveHeldPushes, retryPendingNow } from "../tracking/pendingSync";
 import { dropListCache, isFresh, listGeneration, readListCache, recordEntryWrite, writeListCache } from "../tracking/listCache";
 import { withEntryLock } from "../tracking/entryLock";
 import { clampScore, type TrackerLibraryItem, type TrackerProvider, type TrackerService } from "../tracking/provider";
@@ -310,9 +312,25 @@ export function createTrackingApi(runtime: ImportRuntime): TrackingApi {
     pushStatus: async (tracker) => {
       const userId = await signedInUser(tracker);
       const waiting = userId === null ? { pending: 0, nextAt: null, error: null } : await pendingStatus(tracker, userId);
-      return { ...waiting, sending: live.pushesRunning(tracker), lastSentAt: (await loadSession(tracker)).lastSentAt ?? null };
+      const heldAccounts = await heldPendingAccounts(tracker);
+      return { ...waiting, heldAccounts, sending: live.pushesRunning(tracker), lastSentAt: (await loadSession(tracker)).lastSentAt ?? null };
     },
     retryPushes: (tracker) => retryPendingNow(tracker),
+    async resolveHeldPushes(tracker, accountId, action) {
+      if (action === "discard") return resolveHeldPushes(tracker, accountId);
+      if (action !== "recalculate" || await signedInUser(tracker) !== accountId) return;
+      return resolveHeldPushes(tracker, accountId, async (item) => {
+        const db = getPlatform().db.get();
+        const title = await db.select({ category: library.category }).from(library).where(and(
+          eq(library.sourceId, item.sourceId), eq(library.animeId, item.animeId),
+        )).get();
+        if (title) return item.category === null ? null : title.category as typeof item.category;
+        const watched = await db.select({ episodeId: watchProgress.episodeId }).from(watchProgress).where(and(
+          eq(watchProgress.sourceId, item.sourceId), eq(watchProgress.titleId, item.animeId), eq(watchProgress.watched, true),
+        )).get();
+        return watched ? null : undefined;
+      });
+    },
     importLibrary: (tracker, sourceId) =>
       oneImport(async () => applyImport(await prepareTrackerImport(serviceOf(tracker), runtime, sourceId, progress))),
     prepareImport: (from, sourceId) => oneImport(async () => {

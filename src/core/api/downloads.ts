@@ -2,16 +2,19 @@ import type { HibikiApi } from "@shared/hibikiApi";
 import { IPC } from "@shared/ipc";
 import { downloadKeyId, downloadKeyOf } from "@shared/downloadKey";
 import { subtitleTextToVtt } from "@shared/subtitles";
-import type { ActiveDownload, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadProgress, DownloadRequest, DownloadWaiting, PlayerLink } from "@shared/types";
+import type { ActiveDownload, DownloadedEpisodeFile, DownloadedParts, DownloadedSubtitle, DownloadKey, DownloadProgress, DownloadRequest, DownloadWaiting, MissingDownloadSubtitle, PlayerLink, SubtitleTrack } from "@shared/types";
 import type { ExtensionRuntime } from "../extensions/runtime";
 import {
   cacheAnime,
   cachePlaybackGroups,
   deleteDownloadedEpisodeRow,
+  downloadedVideoBytes,
+  getDownloadSubtitleRetry,
   getDownloadedEpisode,
   isDownloadFileInUse,
   listDownloadedEpisodes,
   recordDownloadedEpisode,
+  updateDownloadSubtitles,
 } from "../offlineCache";
 import { logger } from "../logger";
 import { getNetworkConfig, onNetworkConfigChange } from "../networkConfig";
@@ -62,6 +65,14 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
 
+function isTemporaryTransferError(error: unknown): boolean {
+  const message = errorText(error);
+  return /network|fetch failed|connection (?:reset|lost|closed)|ECONNRESET|ETIMEDOUT|timed out|HTTP (?:429|50[234])/i.test(message);
+}
+
+class HlsPlaylistChangedError extends Error {}
+const DOWNLOAD_RETRY_DELAYS_MS = [2_000, 8_000, 20_000];
+
 // One entry per episode with a download that's running *or paused* - a paused download keeps its
 // entry (and its partial file) around so resume can pick up where it left off; only an explicit
 // cancel removes it. `controller` is per attempt, not per download: pausing aborts the current one
@@ -81,6 +92,9 @@ interface DownloadState {
   // HLS resume point - the streams (the video, plus its audio when that comes separately) only need
   // resolving once, then each just tracks how far through its segments its file already goes.
   hlsTracks?: HlsTrack[];
+  transferFailures?: number;
+  transferRetry?: ReturnType<typeof setTimeout> | undefined;
+  playlistChanged?: boolean;
   // The files saved beside `outFile` (separate audio, fMP4 init segments).
   parts: DownloadedParts;
   // Subtitle files written so far, so a cancel or a failure removes them too.
@@ -91,6 +105,7 @@ interface DownloadState {
   durationMs?: number;
   // DIRECT_MP4 resume point.
   bytesReceived: number;
+  videoComplete?: boolean;
   // The file's server continues it from where it stopped; without that a stop starts it over.
   resumable: boolean;
   // Stopped by the app itself (no Wi-Fi, the player needs the line), not by the person: back in the
@@ -111,6 +126,8 @@ interface HlsTrack {
   /** The fMP4 init segment, saved first into a file of its own. */
   init?: { uri: string; filePath: string; done: boolean };
   segmentUris: string[];
+  /** What a resume compares before adding to the file. Hosts and queries are left out: many CDNs sign them anew per request. */
+  playlistIdentity: string;
   nextIndex: number;
 }
 
@@ -130,6 +147,12 @@ async function prepareHlsTrack(kind: HlsTrack["kind"], url: string, headers: Req
     playlistUrl: resolved.url,
     init: media.initUri ? { uri: media.initUri, filePath: `${base}${suffix}.init.mp4`, done: false } : undefined,
     segmentUris: media.segmentUris,
+    playlistIdentity: JSON.stringify([
+      resolved.text.split(/\r?\n/).filter((line) => /^#EXT-X-(?:MEDIA-SEQUENCE|DISCONTINUITY|ENDLIST)/.test(line)),
+      media.initUri ? new URL(media.initUri, resolved.url).pathname : null,
+      media.segmentUris.map((uri) => new URL(uri, resolved.url).pathname),
+      media.segmentSeconds,
+    ]),
     nextIndex: 0,
   };
   return { track, durationSeconds: media.durationSeconds, audioUrl: resolved.audioUrl };
@@ -148,12 +171,23 @@ async function prepareHlsTrack(kind: HlsTrack["kind"], url: string, headers: Req
  * one leaves the file ending exactly at the previous segment and resume appends it whole. */
 async function downloadHls(state: DownloadState, onProgress: (percent: number) => void): Promise<void> {
   const { link, controller } = state;
-  if (!state.hlsTracks) {
+  if (!state.hlsTracks || state.hlsTracks.some((track) => track.nextIndex > 0 || track.init?.done)) {
     const base = state.outFile.replace(/\.[^./\\]+$/, "");
     const video = await prepareHlsTrack("video", link.url, link.headers, base, controller.signal);
     const tracks = [video.track];
     const audioUrl = link.audioUrl ?? video.audioUrl;
     if (audioUrl) tracks.push((await prepareHlsTrack("audio", audioUrl, link.audioHeaders ?? link.headers, base, controller.signal)).track);
+    if (state.hlsTracks) {
+      const previous = state.hlsTracks;
+      if (tracks.length !== previous.length || tracks.some((track, index) => track.playlistIdentity !== previous[index]?.playlistIdentity)) {
+        throw new HlsPlaylistChangedError("HLS playlist changed. Cancel this partial download before starting it again.");
+      }
+      for (const [index, track] of tracks.entries()) {
+        const old = previous[index];
+        track.nextIndex = old?.nextIndex ?? 0;
+        if (track.init && old?.init?.done) track.init.done = true;
+      }
+    }
     const audio = tracks.find((track) => track.kind === "audio");
     state.outFile = video.track.filePath;
     state.parts = {
@@ -249,38 +283,48 @@ function subtitleTag(track: { label?: string | null; language?: string | null })
  * player's <track> reads, so nothing needs converting at playback. Best-effort: a track that fails
  * leaves the episode downloaded without it, and is named in the log.
  */
-async function downloadSubtitles(state: DownloadState): Promise<DownloadedSubtitle[]> {
-  const tracks = (state.link.subtitles ?? []).filter((track, index, all) => track.url && all.findIndex((other) => other.url === track.url) === index);
+const subtitleTracks = (link: PlayerLink) =>
+  (link.subtitles ?? []).filter((track, index, all) => track.url && all.findIndex((other) => other.url === track.url) === index);
+const subtitleName = (track: SubtitleTrack, index: number) => track.label ?? track.language ?? `#${index + 1}`;
+
+async function downloadSubtitle(outFile: string, link: PlayerLink, track: SubtitleTrack, index: number, signal: AbortSignal, markFile?: (file: string) => void): Promise<DownloadedSubtitle> {
+  const text = await fetchText(track.url, track.headers ?? link.headers, signal);
+  const vtt = subtitleTextToVtt(text);
+  if (!vtt) throw new Error("not a subtitle file");
+  const base = outFile.replace(/\.[^./\\]+$/, "");
+  const filePath = `${base}.${index + 1}.${subtitleTag(track)}.vtt`;
+  markFile?.(filePath);
+  await getPlatform().files.writeText(filePath, vtt);
+  return { filePath, label: subtitleName(track, index), language: track.language ?? null };
+}
+
+async function downloadSubtitles(state: DownloadState): Promise<Array<DownloadedSubtitle | MissingDownloadSubtitle>> {
+  const tracks = subtitleTracks(state.link);
   if (tracks.length === 0) return [];
-  const { files } = getPlatform();
-  const base = state.outFile.replace(/\.[^./\\]+$/, "");
   const label = jobLabel(state.request);
-  const saved: DownloadedSubtitle[] = [];
+  const result: Array<DownloadedSubtitle | MissingDownloadSubtitle> = [];
   for (const [index, track] of tracks.entries()) {
-    const name = track.label ?? track.language ?? `#${index + 1}`;
     try {
-      const text = await fetchText(track.url, track.headers ?? state.link.headers, state.controller.signal);
-      // Read by what it holds, the way the player reads it.
-      const vtt = subtitleTextToVtt(text);
-      if (!vtt) throw new Error("not a subtitle file");
-      const filePath = `${base}.${index + 1}.${subtitleTag(track)}.vtt`;
-      if (!state.subtitleFiles.includes(filePath)) state.subtitleFiles.push(filePath);
-      await files.writeText(filePath, vtt);
-      saved.push({ filePath, label: name, language: track.language ?? null });
+      result.push(await downloadSubtitle(state.outFile, state.link, track, index, state.controller.signal, (file) => {
+        if (!state.subtitleFiles.includes(file)) state.subtitleFiles.push(file);
+      }));
     } catch (error) {
       if (isAbortError(error)) throw error;
+      const name = subtitleName(track, index);
+      result.push({ index, label: name, language: track.language ?? null, playerName: state.link.playerName ?? null, translation: state.link.translation ?? null });
       logger.warn("download", `${label}: subtitle "${name}" not saved: ${errorText(error)}`);
     }
   }
-  if (saved.length > 0) logger.info("download", `${label}: ${saved.length}/${tracks.length} subtitle track(s) saved`);
-  return saved;
+  const saved = result.filter((track) => "filePath" in track).length;
+  logger.info("download", `${label}: ${saved}/${tracks.length} subtitle track(s) saved`);
+  return result;
 }
 
 /** Everything a downloaded episode's title page needs to still work offline: the episode row
  * itself, plus (best-effort - a hiccup here shouldn't fail a download that otherwise completed
  * fine) a snapshot of the anime's own detail and its playback groups, for whenever the source
  * itself isn't reachable later (see sources.ts's own fallback-to-cache). */
-async function cacheForOffline(state: DownloadState, subtitles: DownloadedSubtitle[]): Promise<void> {
+async function cacheForOffline(state: DownloadState, subtitles: Array<DownloadedSubtitle | MissingDownloadSubtitle>): Promise<void> {
   const { sourceId, animeId, groupId, episodeId, episodeNumber, episodeLabel } = state.request;
   // The episode's own row is what makes it a download at all: without it the file is nowhere in the
   // app. Tried a few times (the file is not fetched again), then the download fails.
@@ -314,8 +358,7 @@ const removeDownloadFiles = (state: { outFile: string; parts: DownloadedParts; s
 
 /** The bytes on disk across every file of a download; null when one of them is missing. */
 async function downloadedSize(state: { outFile: string; parts: DownloadedParts }): Promise<number | null> {
-  const stats = await Promise.all(downloadFiles(state).map((filePath) => getPlatform().files.stat(filePath)));
-  return stats.every(Boolean) ? stats.reduce((sum, stat) => sum + stat!.size, 0) : null;
+  return downloadedVideoBytes(state.outFile, state.parts);
 }
 
 // At most this many transfers actually run at once - queuing the rest instead of firing off
@@ -353,12 +396,18 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["downloads"], "onProgress"> {
   // By downloadKeyId.
   const downloads = new Map<string, DownloadState>();
+  const subtitleRetries = new Map<string, Promise<boolean>>();
   // Dequeued and waiting for the source's links - no state of its own yet, but already this
   // download's: a cancel or pause in this window is kept here and acted on once the links arrive.
   const resolving = new Map<string, { request: DownloadRequest; cancelled: boolean; paused: boolean }>();
   let activeCount = 0;
   const jobQueue: QueuedJob[] = [];
   const send = (progress: DownloadProgress) => getPlatform().events.emit(IPC.downloadsProgress, progress);
+  const clearTransferRetry = (state: DownloadState) => {
+    if (state.transferRetry === undefined) return;
+    clearTimeout(state.transferRetry);
+    state.transferRetry = undefined;
+  };
 
   async function runDownload(state: DownloadState): Promise<void> {
     const key = downloadKeyId(state.request);
@@ -369,22 +418,46 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     const resuming = state.hlsTracks?.some((track) => track.nextIndex > 0 || track.init?.done) || state.bytesReceived > 0;
     logger.info("download", `${label}: ${resuming ? `resumed at ${state.lastPercent}%` : "started"} (${state.link.type}, ${state.link.quality ?? "?"}, ${state.link.playerName ?? "?"})`);
     try {
+      state.playlistChanged = false;
       send({ ...at, status: "downloading", percent: state.lastPercent });
       const onProgress = (percent: number) => {
         state.lastPercent = percent;
         send({ ...at, status: "downloading", percent });
       };
-      if (state.link.type === "DIRECT_HLS") await downloadHls(state, onProgress);
-      else await downloadDirect(state, onProgress);
+      if (!state.videoComplete) {
+        if (state.link.type === "DIRECT_HLS") await downloadHls(state, onProgress);
+        else await downloadDirect(state, onProgress);
+        state.videoComplete = true;
+      }
 
       const subtitles = await downloadSubtitles(state);
       downloads.delete(key);
       await cacheForOffline(state, subtitles);
       const size = (await downloadedSize(state)) ?? 0;
       logger.info("download", `${label}: done in ${Math.round((Date.now() - startedAt) / 1000)}s, ${(size / 1024 / 1024).toFixed(1)} MB`);
-      send({ ...at, status: "done", filePath: state.outFile });
+      const missingSubtitles = subtitles.filter((track) => "index" in track).map((track) => track.label);
+      send({ ...at, status: "done", filePath: state.outFile, ...(missingSubtitles.length > 0 ? { missingSubtitles } : {}) });
     } catch (err) {
-      if (!isAbortError(err)) {
+      if (!state.cancelled && !state.controller.signal.aborted && !isAbortError(err)) {
+        const hasSegments = state.hlsTracks?.some((track) => track.nextIndex > 0 || track.init?.done);
+        if (hasSegments && (isTemporaryTransferError(err) || err instanceof HlsPlaylistChangedError)) {
+          logger.warn("download", `${label}: transfer interrupted at ${state.lastPercent}%: ${errorText(err)}`);
+          state.playlistChanged = err instanceof HlsPlaylistChangedError;
+          send({ ...at, status: "paused", percent: state.lastPercent, message: errorText(err), ...(state.playlistChanged ? { playlistChanged: true } : {}) });
+          const failures = state.transferFailures ?? 0;
+          const delay = err instanceof HlsPlaylistChangedError ? undefined : DOWNLOAD_RETRY_DELAYS_MS[failures];
+          if (delay !== undefined) {
+            state.transferFailures = failures + 1;
+            state.transferRetry = setTimeout(() => {
+              state.transferRetry = undefined;
+              if (downloads.get(key) !== state || state.cancelled) return;
+              requeue(key);
+              pumpQueue();
+            }, delay);
+            (state.transferRetry as { unref?: () => void }).unref?.();
+          }
+          return;
+        }
         logger.warn("download", `${label}: failed at ${state.lastPercent}%: ${errorText(err)}`);
         downloads.delete(key);
         // Nothing can resume it now (its entry is gone): what it wrote is only litter.
@@ -425,7 +498,7 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
 
   function sendQueued(request: DownloadRequest, percent?: number): void {
     const waiting = heldFor(request);
-    send({ ...downloadKeyOf(request), status: "queued", ...(percent !== undefined ? { percent } : {}), ...(waiting ? { waiting } : {}) });
+    send({ ...downloadKeyOf(request), status: "queued", request, ...(percent !== undefined ? { percent } : {}), ...(waiting ? { waiting } : {}) });
   }
 
   const requestOf = (job: QueuedJob) => (job.kind === "start" ? job.request : downloads.get(job.key)?.request);
@@ -440,9 +513,7 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     const pending = { request, cancelled: false, paused: false };
     resolving.set(key, pending);
     try {
-      const links = await runtime.getPlayerLinks(request.sourceId, request.animeId, request.groupId, request.episodeId).finally(() => {
-        if (resolving.get(key) === pending) resolving.delete(key);
-      });
+      const links = await runtime.getPlayerLinks(request.sourceId, request.animeId, request.groupId, request.episodeId);
       // Already reported as cancelled, by cancel() itself.
       if (pending.cancelled) {
         logger.info("download", `${jobLabel(request)}: cancelled before it began`);
@@ -459,11 +530,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const { files, paths } = getPlatform();
       const animeDir = files.join(paths.downloads, sanitizeFilename(request.animeTitle));
       await files.mkdir(animeDir);
+      if (pending.cancelled) return;
       const ext = link.type === "DIRECT_MP4" ? "mp4" : "ts";
       const outFile = files.join(animeDir, `${sanitizeFilename(request.episodeLabel).slice(0, 100)} [${episodeFileTag(request)}].${ext}`);
 
       const state: DownloadState = { request, runtime, link, outFile, controller: new AbortController(), cancelled: false, running: false, parts: {}, subtitleFiles: [], bytesReceived: 0, resumable: link.type === "DIRECT_HLS", heldBack: false, lastPercent: 0 };
       downloads.set(key, state);
+      resolving.delete(key);
       // Paused while its links were on their way: kept, not begun, for a resume to start.
       if (pending.paused) {
         send({ ...downloadKeyOf(request), status: "paused", percent: 0 });
@@ -479,11 +552,13 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       if (pending.cancelled) return;
       logger.warn("download", `${jobLabel(request)}: could not start: ${errorText(err)}`);
       send({ ...downloadKeyOf(request), status: "error", message: errorText(err) });
+    } finally {
+      if (resolving.get(key) === pending) resolving.delete(key);
     }
   }
 
   function pumpQueue(): void {
-    while (activeCount < getNetworkConfig().maxDownloads) {
+    while (activeCount + subtitleRetries.size < getNetworkConfig().maxDownloads) {
       const next = jobQueue.findIndex((job) => {
         const request = requestOf(job);
         return !request || heldFor(request) === null;
@@ -540,7 +615,7 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     async start(request: DownloadRequest): Promise<void> {
       const key = downloadKeyId(request);
       // One cancelled while its links were on their way may be asked for again at once.
-      if (downloads.has(key) || (resolving.has(key) && !resolving.get(key)!.cancelled) || jobQueue.some((j) => jobKey(j) === key)) return;
+      if (subtitleRetries.has(key) || downloads.has(key) || (resolving.has(key) && !resolving.get(key)!.cancelled) || jobQueue.some((j) => jobKey(j) === key)) return;
       jobQueue.push({ kind: "start", request: { ...request } });
       sendQueued(request);
       pumpQueue();
@@ -560,12 +635,23 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       const state = downloads.get(key);
       if (!state) return;
       // Paused by hand after all, even if the app was just stopping it itself.
+      clearTransferRetry(state);
       state.heldBack = false;
+      const queued = jobQueue.findIndex((job) => job.kind === "resume" && job.key === key);
+      if (queued !== -1) {
+        jobQueue.splice(queued, 1);
+        send({ sourceId, animeId, episodeId, status: "paused", percent: state.lastPercent });
+      }
       state.controller.abort();
     },
 
     async resume(sourceId: string, animeId: string, episodeId: string): Promise<void> {
       const key = downloadKeyId({ sourceId, animeId, episodeId });
+      const pending = resolving.get(key);
+      if (pending && !pending.cancelled) {
+        pending.paused = false;
+        return;
+      }
       const state = downloads.get(key);
       // Waiting for Wi-Fi: "download now" takes this one off that rule.
       const queued = jobQueue.find((job) => jobKey(job) === key);
@@ -578,6 +664,8 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
         return;
       }
       if (!state || state.running) return;
+      clearTransferRetry(state);
+      state.transferFailures = 0;
       jobQueue.push({ kind: "resume", key });
       sendQueued(state.request, state.lastPercent);
       pumpQueue();
@@ -605,6 +693,7 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       }
       const state = downloads.get(key);
       if (!state) return;
+      clearTransferRetry(state);
       state.cancelled = true;
       if (state.running) {
         // The abort below is what triggers the actual cleanup, via runDownload's catch block.
@@ -621,6 +710,47 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
 
     list: () => listDownloadedEpisodes(),
 
+    retrySubtitles(key: DownloadKey): Promise<boolean> {
+      const id = downloadKeyId(key);
+      const existing = subtitleRetries.get(id);
+      if (existing) return existing;
+      const config = getNetworkConfig();
+      if (config.downloadsWaitForWifi || config.downloadsYield || activeCount + subtitleRetries.size >= config.maxDownloads
+        || downloads.has(id) || resolving.has(id) || jobQueue.some((job) => jobKey(job) === id)) return Promise.resolve(false);
+      const retry = (async () => {
+        const row = await getDownloadSubtitleRetry(key);
+        if (!row) return false;
+        if (row.subtitles.every((track) => "filePath" in track)) return true;
+        const links = await runtime.getPlayerLinks(key.sourceId, key.animeId, row.groupId, key.episodeId);
+        const signal = new AbortController().signal;
+        for (const [index, entry] of row.subtitles.entries()) {
+          if (!("index" in entry)) continue;
+          const link = links.find((option) => (option.playerName ?? null) === entry.playerName
+            && (option.translation ?? null) === entry.translation && (option.quality ?? null) === row.quality);
+          if (!link) continue;
+          const tracks = subtitleTracks(link);
+          const matches = (track: SubtitleTrack, position: number) =>
+            (track.language ?? null) === entry.language && subtitleName(track, position) === entry.label;
+          const original = tracks[entry.index];
+          const candidates = tracks.filter(matches);
+          const track = original && matches(original, entry.index) ? original : candidates.length === 1 ? candidates[0] : undefined;
+          if (!track) continue;
+          try {
+            row.subtitles[index] = await downloadSubtitle(row.filePath, link, track, entry.index, signal);
+          } catch (error) {
+            logger.warn("download", `subtitle "${entry.label}" not saved: ${errorText(error)}`);
+          }
+        }
+        await updateDownloadSubtitles(key, row.filePath, row.subtitles);
+        return row.subtitles.every((track) => "filePath" in track);
+      })().finally(() => {
+        subtitleRetries.delete(id);
+        pumpQueue();
+      });
+      subtitleRetries.set(id, retry);
+      return retry;
+    },
+
     async active(): Promise<ActiveDownload[]> {
       const entry = (request: DownloadRequest, status: ActiveDownload["status"], percent: number): ActiveDownload => ({
         ...downloadKeyOf(request),
@@ -636,8 +766,10 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
       });
       const waiting = new Set(jobQueue.map(jobKey));
       // Started (running or paused) first, in the order they were asked for, then those not begun.
-      const started = [...downloads].map(([key, state]) =>
-        entry(state.request, state.running ? "downloading" : waiting.has(key) ? "queued" : "paused", state.lastPercent));
+      const started = [...downloads].map(([key, state]): ActiveDownload => ({
+        ...entry(state.request, state.running ? "downloading" : waiting.has(key) ? "queued" : "paused", state.lastPercent),
+        ...(state.playlistChanged ? { playlistChanged: true } : {}),
+      }));
       const gettingLinks = [...resolving.values()].filter((pending) => !pending.cancelled).map((pending) => entry(pending.request, pending.paused ? "paused" : "downloading", 0));
       const notBegun = jobQueue.flatMap((job) => (job.kind === "start" ? [entry(job.request, "queued", 0)] : []));
       return [...started, ...gettingLinks, ...notBegun];
@@ -647,12 +779,12 @@ export function createDownloadsApi(runtime: ExtensionRuntime): Omit<HibikiApi["d
     async getForEpisode(sourceId: string, animeId: string, episodeId: string): Promise<DownloadedEpisodeFile | null> {
       const row = await getDownloadedEpisode(sourceId, animeId, episodeId);
       if (!row) return null;
-      // Only a file known to be gone counts: one that could not be looked at is left to the player.
-      const missing = await downloadedSize({ outFile: row.filePath, parts: row.parts }).then((size) => size === null, () => false);
+      const missing = await downloadedVideoBytes(row.filePath, row.parts).then((size) => size === null, () => true);
       return missing ? { ...row, missing } : row;
     },
 
     async remove(sourceId: string, animeId: string, episodeId: string): Promise<void> {
+      await subtitleRetries.get(downloadKeyId({ sourceId, animeId, episodeId }))?.catch(() => undefined);
       const row = await getDownloadedEpisode(sourceId, animeId, episodeId);
       await deleteDownloadedEpisodeRow(sourceId, animeId, episodeId);
       // A download from before file names were unique can share its file with another episode's:

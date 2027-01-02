@@ -62,10 +62,10 @@ interface VideoPlayerProps {
   // there instead used to lock the user out completely: pick a player that resolves slowly or not
   // at all, and the settings menu needed to pick a different one was never mounted, so there was
   // no way back short of clearing the saved preference from outside the app.
-  link?: PlayerLink;
+  link?: PlayerLink | undefined;
   // The other links this episode could also play through - lets the in-player settings menu
   // offer a manual "Player"/"Quality" pick instead of always silently taking `link` as given.
-  availableLinks?: PlayerLink[];
+  availableLinks?: PlayerLink[] | undefined;
   // Playing a downloaded copy rather than a live stream - there's nothing to actually switch to
   // (the file on disk is the file on disk), so the settings menu's quality row shows what it is
   // but doesn't let you tap into a picker for it (see PlayerSettingsMenu's `qualityLocked`).
@@ -76,7 +76,7 @@ interface VideoPlayerProps {
   // leaving the player - the per-link "translation" row below only ever covers the alternatives
   // *inside* the current group, and most sources put each dub in a group of its own, which left
   // the menu with no dub row at all.
-  dubOptions?: { id: string; title: string }[];
+  dubOptions?: { id: string; title: string }[] | undefined;
   selectedDubId?: string;
   // Switches to the same episode under another dub - navigation, so the watch route owns it.
   onSelectDub?: (groupId: string) => void;
@@ -85,7 +85,7 @@ interface VideoPlayerProps {
   // said out loud over the still-reachable chrome instead of a spinner that never ends.
   unplayable?: boolean;
   /** Why: "failed" - the player page could not be turned into a stream (its site is down, blocked or changed), which a retry may fix; "unsupported" - none of the links is something this player can play. */
-  unplayableReason?: "failed" | "unsupported";
+  unplayableReason?: "failed" | "unsupported" | undefined;
   /** Asks again for the stream of the pick that failed. */
   onRetryUnplayable?: () => void;
   onSelectLink?: (link: PlayerLink) => void;
@@ -94,28 +94,30 @@ interface VideoPlayerProps {
   /** An audio track picked inside an HLS stream, to remember for the next episodes. */
   onAudioTrackPicked?: (label: string) => void;
   /** Openings/endings from elsewhere (AniSkip) for a link that marks none, once its length is known. */
-  fetchSkipTimes?: (durationMs: number) => Promise<VideoSegment[]>;
+  fetchSkipTimes?: ((durationMs: number) => Promise<VideoSegment[]>) | undefined;
   onPlaybackFailure?: (link: PlayerLink, reason: string) => boolean;
   /** A freshly issued link to the same stream as `link` (same player, dub, quality), for renewing an
    * expired CDN token mid-play - or null when there is none worth trying. */
   onRefreshStream?: (link: PlayerLink) => Promise<PlayerLink | null>;
-  startPositionMs?: number;
-  onProgress?: (positionMs: number, durationMs: number) => void;
+  startPositionMs?: number | undefined;
+  onProgress?: (positionMs: number, durationMs: number, playing: boolean) => void;
   onPlayStateChange?: (playing: boolean) => void;
+  onLinkReady?: (link: PlayerLink) => void;
   // Fired with a JPEG data URL of the current frame whenever playback pauses, and once more right
   // as this episode is being left (episode switch or navigating away) - see the history page,
   // which shows it instead of a generic poster so each entry reads as "the moment you stopped".
-  onCaptureThumbnail?: (dataUrl: string) => void;
+  onCaptureThumbnail?: (dataUrl: string, positionMs: number) => void;
   title: string;
   episodeLabel: string;
   onBack: () => void;
-  onPrevEpisode?: () => void;
-  onNextEpisode?: () => void;
+  onPrevEpisode?: (() => void) | undefined;
+  onNextEpisode?: (() => void) | undefined;
   onOpenEpisodes?: () => void;
   episodesLoading?: boolean;
+  nextEpisodeResolved?: boolean;
   // The current group's full episode list, so the in-player episode picker can jump straight to
   // any of them - not just the immediate neighbors onPrevEpisode/onNextEpisode cover.
-  episodes?: Episode[];
+  episodes?: Episode[] | undefined;
   currentEpisodeId?: string;
   onSelectEpisode?: (episodeId: string) => void;
   /** Saved progress by episode id, for the episode list: watched, how far, which is playing. */
@@ -131,7 +133,7 @@ interface VideoPlayerProps {
 
 const NO_PROGRESS: ReadonlyMap<string, WatchProgress> = new Map();
 
-export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHand, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, episodes, currentEpisodeId, onSelectEpisode, episodeProgress, streakToast, playerSwitchToast }: VideoPlayerProps) {
+export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHand, dubOptions, selectedDubId, onSelectDub, sourceSwitching, unplayable, unplayableReason, onRetryUnplayable, onSelectLink, preferredAudioTrack, onAudioTrackPicked, fetchSkipTimes, onPlaybackFailure, onRefreshStream, startPositionMs, onProgress, onPlayStateChange, onLinkReady, onCaptureThumbnail, title, episodeLabel, onBack, onPrevEpisode, onNextEpisode, onOpenEpisodes, episodesLoading, nextEpisodeResolved, episodes, currentEpisodeId, onSelectEpisode, episodeProgress, streakToast, playerSwitchToast }: VideoPlayerProps) {
   const { t } = useTranslation();
   // Held in a ref, deliberately not read as a prop from inside the effects below. Both the source
   // setup and the media-element wiring would otherwise have to list it as a dependency, and the
@@ -174,6 +176,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   // --- subtitles (hooks/useSubtitles.ts) ---
   const {
     subtitleOptions,
+    subtitleNeedsSelection,
     selectedSubtitleId,
     setSelectedSubtitleId,
     subtitleFileInputRef,
@@ -251,7 +254,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
 
   const hlsInstanceRef = useRef<Hls | null>(null);
   const {
-    translationValues, playerValues, qualityValues, audioTrackValues, setHlsAudio, hlsAudioInMenu, beginSourceSwitch,
+    translationValues, playerValues, qualityValues, audioTrackValues, setHlsAudio, hlsAudioInMenu,
     selectTranslation, selectPlayerName, selectQuality, selectAudioTrack, shownTranslation, shownPlayerName, shownQuality, shownAudioTrack,
   } = useLinkSelection({
     link, availableLinks, onSelectLink, sourceSwitching, switchingSource, videoRef, currentTime, duration, playing,
@@ -271,6 +274,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
 
   // --- openings / endings and the skip button (hooks/useSkipSegments.ts) ---
   const { segmentsRef, activeSegment, skipCountdown, dismissedSegmentKey, checkActiveSegment, skipSegmentNow, dismissSegmentPrompt } = useSkipSegments({
+    episodeId: currentEpisodeId,
     link, videoRef, fetchSkipTimes, playing, buffering, autoSkipSegments, skipCountdownSeconds,
   });
 
@@ -278,9 +282,9 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   useThumbnailCapture({ videoRef, link, onCaptureThumbnail });
 
   // --- <video> element events (hooks/useVideoEvents.ts) ---
-  useVideoEvents({
+  const checkingNextEpisode = useVideoEvents({
     videoRef, link, startPositionMs, playbackSpeed, autoPlayNextEpisode,
-    onProgress, onPlayStateChange, onNextEpisode, reportPlaybackFailure, armPlaybackTimeout, checkActiveSegment, setStoredVolume,
+    onProgress, onPlayStateChange, onLinkReady, onNextEpisode, onNeedNextEpisode: onOpenEpisodes, nextEpisodeResolved, reportPlaybackFailure, armPlaybackTimeout, checkActiveSegment, setStoredVolume,
     setDuration, setCurrentTime: updateTime, setBuffered: updateBuffered, setPlaying, setBuffering, setPlaybackError, setSwitchingSource, setVolume, setMuted,
     playbackStartedAtRef, firstFrameLoggedRef, playbackTraceRef, playbackTimeoutRef, pendingSourceSwitchRef, retryPositionMsRef,
     frozenDisplayRef, loadActivityRef, elementOwnsSourceRef,
@@ -310,7 +314,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   // --- hold-to-2x, the phone's pinch and taps (hooks/usePointerHold.ts, usePinchZoom.ts, useMobileTaps.ts) ---
   const { endPointerHold, onVideoPointerDown, onVideoPointerUp, pointerHoldWasActiveRef } = usePointerHold({ videoRef, containerRef, playbackSpeed, setFastForwardActive });
   const { videoFill, zoomNotice, onPinchStart, onPinchMove, onPinchEnd, toggleFill } = usePinchZoom({ videoRef, containerRef, linkUrl: link?.url, endPointerHold });
-  const { onMobileTap } = useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVisible });
+  const { onMobileTap, cancelMobileSeek } = useMobileTaps({ videoRef, containerRef, flashSeek, setControlsVisible });
 
 
   const togglePlay = useCallback(() => {
@@ -362,7 +366,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
   });
 
   const seekReturn = useSeekReturn({ videoRef, setCurrentTime: updateTime });
-  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime: updateTime, onSeekEnd: seekReturn.onSeekEnd });
+  const { seekBarRef, seeking, hoverRatio, onSeekPointerDown, onSeekAreaMouseMove, onSeekAreaMouseLeave } = useSeekBar({ videoRef, duration, setCurrentTime: updateTime, onSeekStart: cancelMobileSeek, onSeekEnd: seekReturn.onSeekEnd });
 
   const toggleFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -448,7 +452,6 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
     onSelectDub={(id) => {
       setSettingsOpen(false);
       if (id === selectedDubId) return;
-      beginSourceSwitch();
       onSelectDub?.(id);
     }}
     translationOptions={translationValues}
@@ -487,7 +490,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
     setEpisodeListOpen(false);
     setSettingsOpen(true);
   };
-  const mobileTopActions = <MobileTopActions showPip={!!pip} enterPip={enterPip} link={link} unplayable={unplayable} openSettings={() => openSettings("main")} />;
+  const mobileTopActions = <MobileTopActions showPip={!!pip} enterPip={() => void enterPip()} link={link} unplayable={unplayable} openSettings={() => openSettings("main")} />;
   const pickedDub = (dubOptions ?? []).find((dub) => dub.id === selectedDubId);
   const mobileQuickActions = <MobileQuickActions
     openEpisodes={episodesLoading || !episodes || episodes.length > 1 ? () => { onOpenEpisodes?.(); setSettingsOpen(false); setEpisodeListOpen(true); } : null}
@@ -585,7 +588,14 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
         playbackError={playbackError} link={link} videoRef={videoRef} retryPositionMsRef={retryPositionMsRef} setPlaybackError={setPlaybackError}
         setBuffering={setBuffering} setPlaybackRetryKey={setPlaybackRetryKey} unplayable={unplayable} unplayableReason={unplayableReason}
         onRetryUnplayable={onRetryUnplayable} sourceSwitching={sourceSwitching} switchingSource={switchingSource} buffering={buffering}
+        onChooseAlternative={playerValues.length > 1 || qualityValues.length > 1 || translationValues.length > 1 ? () => openSettings("main") : undefined}
       />
+      {checkingNextEpisode && <div className="pointer-events-none absolute inset-x-4 top-[16%] z-40 mx-auto w-fit rounded-xl bg-black/80 px-4 py-2 text-sm text-white" role="status">
+        {t("watch.checkingNextEpisode")}
+      </div>}
+      {subtitleNeedsSelection && !checkingNextEpisode && <div className="pointer-events-none absolute inset-x-4 top-[16%] z-40 mx-auto w-fit rounded-xl bg-black/80 px-4 py-2 text-center text-sm text-white" role="status">
+        {t("watch.chooseSubtitlesAgain")}
+      </div>}
 
       <SkipPrompt
         link={link} sourceSwitching={sourceSwitching} switchingSource={switchingSource} buffering={buffering} activeSegment={activeSegment}

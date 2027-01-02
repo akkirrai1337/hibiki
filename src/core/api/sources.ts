@@ -21,6 +21,18 @@ function withKnownEpisodes(groups: PlaybackGroup[], known: PlaybackGroup[]): Pla
 }
 
 export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
+  const playbackCacheWrites = new Map<string, Promise<unknown>>();
+  async function updatePlaybackCache<T>(sourceId: string, titleId: string, update: () => Promise<T>): Promise<T> {
+    const key = JSON.stringify([sourceId, titleId]);
+    const write = (playbackCacheWrites.get(key) ?? Promise.resolve()).catch(() => undefined).then(update);
+    playbackCacheWrites.set(key, write);
+    try {
+      return await write;
+    } finally {
+      if (playbackCacheWrites.get(key) === write) playbackCacheWrites.delete(key);
+    }
+  }
+
   return {
     list: async () => runtime.list(),
     search: (sourceId, request, requestId) => runtime.search(sourceId, request, requestId),
@@ -83,10 +95,12 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
     async playbackGroups(sourceId: string, titleId: string): Promise<PlaybackGroup[]> {
       try {
         const listed = await runtime.getPlaybackGroups(sourceId, titleId, { lazy: true });
-        const known = listed.some((group) => group.pending) ? await getCachedPlaybackGroups(sourceId, titleId) : null;
-        const groups = known ? withKnownEpisodes(listed, known) : listed;
-        await cachePlaybackGroups(sourceId, titleId, groups);
-        return groups;
+        return await updatePlaybackCache(sourceId, titleId, async () => {
+          const known = listed.some((group) => group.pending) ? await getCachedPlaybackGroups(sourceId, titleId) : null;
+          const groups = known ? withKnownEpisodes(listed, known) : listed;
+          await cachePlaybackGroups(sourceId, titleId, groups);
+          return groups;
+        });
       } catch (err) {
         const cached = await getCachedPlaybackGroups(sourceId, titleId);
         if (cached) return cached;
@@ -95,10 +109,12 @@ export function createSourcesApi(runtime: ExtensionRuntime): SourcesApi {
     },
     async groupEpisodes(sourceId: string, titleId: string, groupId: string): Promise<Episode[]> {
       const episodes = await runtime.getGroupEpisodes(sourceId, titleId, groupId);
-      const cached = await getCachedPlaybackGroups(sourceId, titleId);
-      if (cached?.some((group) => group.id === groupId)) {
-        await cachePlaybackGroups(sourceId, titleId, cached.map((group) => group.id === groupId ? { ...group, episodes, pending: false } : group));
-      }
+      await updatePlaybackCache(sourceId, titleId, async () => {
+        const cached = await getCachedPlaybackGroups(sourceId, titleId);
+        if (cached?.some((group) => group.id === groupId)) {
+          await cachePlaybackGroups(sourceId, titleId, cached.map((group) => group.id === groupId ? { ...group, episodes, pending: false } : group));
+        }
+      });
       return episodes;
     },
     playerLinks: (sourceId, titleId, groupId, episodeId, preference) => runtime.getPlayerLinks(sourceId, titleId, groupId, episodeId, preference),

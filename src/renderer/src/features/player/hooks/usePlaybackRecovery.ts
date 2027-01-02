@@ -7,6 +7,7 @@ import type { LoadActivity } from "@/lib/loadActivity";
 import { log } from "@/lib/log";
 import { stallVerdict, streamKey } from "../streamPolicy";
 import type { PendingSourceSwitch, PlaybackTrace } from "../types";
+import { formatTime } from "../playerUtils";
 
 const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 // A stream that trickles is waited for this many windows in a row without one more second to play - a
@@ -80,7 +81,9 @@ export function usePlaybackRecovery({ videoRef, link, t, playbackFailureRef, pla
       // same way an error does, and only say it failed when there is nothing left to try.
       const stalled = timeoutLinkRef.current;
       if ((stage === "startup" || starved) && stalled && timeoutFallbackRef.current?.(stalled, starved ? "playback starved" : "playback startup timeout")) return;
-      setPlaybackError(t("common.playbackTimeout"));
+      setPlaybackError(stage === "buffering"
+        ? t("common.playbackBufferTimeout", { time: formatTime(video?.currentTime ?? 0) })
+        : t("common.playbackTimeout"));
       setBuffering(false);
       // A switch that never finishes shouldn't leave the clock frozen at wherever it started
       // forever - once it's given up, the element's own (however broken) state is more honest.

@@ -7,8 +7,9 @@ import { hasOwnSkipSegments } from "@/lib/skipTimes";
 import { log } from "@/lib/log";
 import { segmentKey } from "../playerUtils";
 
-export function useSkipSegments({ link, videoRef, fetchSkipTimes, playing, buffering, autoSkipSegments, skipCountdownSeconds }: {
+export function useSkipSegments({ link, episodeId, videoRef, fetchSkipTimes, playing, buffering, autoSkipSegments, skipCountdownSeconds }: {
   link: PlayerLink | undefined;
+  episodeId?: string | undefined;
   videoRef: RefObject<HTMLVideoElement | null>;
   /** Openings/endings from elsewhere (AniSkip) for a link that marks none, once its length is known. */
   fetchSkipTimes?: (durationMs: number) => Promise<VideoSegment[]>;
@@ -46,16 +47,14 @@ export function useSkipSegments({ link, videoRef, fetchSkipTimes, playing, buffe
     }
   };
 
-  // A new episode's segments start from a clean slate - a dismissed key from the previous episode
-  // has no business suppressing this one's button, even in the unlikely case the keys collide.
-  // Keyed on the URL, not the `link` object itself - selectPlayerLink() (WatchPage) rebuilds that
-  // object on every render even for the same episode, which would otherwise reset this on every
-  // unrelated re-render (a progress-query refetch, ...), not just on an actual episode change.
+  // The player remounts for a different episode. A stream switch re-evaluates its intervals,
+  // while the dismissed interval stays dismissed if the new rendition uses the same timing.
   useEffect(() => {
     activeSegmentKeyRef.current = null;
     setActiveSegment(null);
-    setDismissedSegmentKey(null);
   }, [link?.url]);
+  const episodeKey = episodeId ?? link?.url;
+  useEffect(() => setDismissedSegmentKey(null), [episodeKey]);
 
   // A link without its own opening/ending asks for AniSkip's once the episode's length is known
   // (the length tells AniSkip which cut of the episode the times must fit). See lib/skipTimes.ts

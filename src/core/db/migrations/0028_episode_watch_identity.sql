@@ -1,0 +1,1 @@
+ALTER TABLE `episode_watch` ADD `known_episodes` text;

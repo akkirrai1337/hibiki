@@ -2,17 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimeCard, SkeletonCard, type AnimeCardSource } from "@/components/AnimeCard";
 import { HorizontalScrollRow } from "@/components/HorizontalScrollRow";
-import type { ContinueWatchingSlot } from "@/lib/continueWatching";
+import { useRemoveWatchProgress, type ContinueWatchingSlot } from "@/lib/continueWatching";
 import { WatchFrameCard } from "@/components/WatchFrameCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useKnownSourcesStore } from "@/stores/knownSourcesStore";
-import { hibiki } from "@/lib/hibiki";
 import { isMobile } from "@/lib/mobile";
-import type { WatchProgress } from "@shared/types";
 
 // Same breakpoint the catalog/"you might like" Grid uses for its own 5→6 column jump (see
 // index.tsx/catalog.tsx) - kept in sync so both read as the same underlying layout rule rather
@@ -62,29 +59,21 @@ export function ContinueWatchingRow({ slots, limit, sourceById }: { slots: Conti
 // card (progress bar, delete-progress context menu, missing-source badge) without duplicating it.
 export function ContinueWatchingCard({ slot, sourceById, compact }: { slot: ContinueWatchingSlot; sourceById?: Map<string, AnimeCardSource>; compact?: boolean }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const popoverTheme = usePopoverTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const knownSources = useKnownSourcesStore((s) => s.byId);
+  const { sourceId, titleId } = slot.progress;
+  const removal = useRemoveWatchProgress(sourceId, titleId);
 
   if (slot.anime === undefined) return <SkeletonCard />;
   if (slot.anime === null) return null;
 
-  const { sourceId, titleId } = slot.progress;
   // The installed source list wins when it's there; once it's uninstalled, fall back to whatever
   // name/icon was last remembered for it (see knownSourcesStore) so the badge still reads as that
   // source, just flagged as gone - rather than the card losing its source badge entirely.
   const installedSource = sourceById?.get(sourceId);
   const remembered = knownSources[sourceId];
   const cardSource: AnimeCardSource | undefined = installedSource ?? (remembered ? { ...remembered, missing: true } : undefined);
-  const onRemoveProgress = async () => {
-    // Gone from the row the instant it is chosen, not after the round trip and refetch - the list
-    // used to sit there for a beat and then redraw.
-    queryClient.setQueriesData<WatchProgress[]>({ queryKey: ["recent-progress"] }, (current) => current?.filter((row) => !(row.sourceId === sourceId && row.titleId === titleId)));
-    await hibiki.progress.removeForAnime(sourceId, titleId);
-    queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
-    queryClient.invalidateQueries({ queryKey: ["progress-all", sourceId, titleId] });
-  };
 
   return (
     <ContextMenu.Root onOpenChange={setMenuOpen}>
@@ -96,6 +85,9 @@ export function ContinueWatchingCard({ slot, sourceById, compact }: { slot: Cont
             source={cardSource}
             compact={compact}
           />
+          {removal.isError && <button type="button" role="alert" className="mt-2 text-left text-xs text-rose-500" onClick={() => removal.mutate()}>
+            {t("history.removeFailed", { message: removal.error.message })} {t("common.retry")}
+          </button>}
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal forceMount>
@@ -111,7 +103,7 @@ export function ContinueWatchingCard({ slot, sourceById, compact }: { slot: Cont
                 className="z-50 w-56 overflow-hidden rounded-xl border border-border bg-app-popover shadow-2xl"
               >
                 <ContextMenu.Item
-                  onSelect={onRemoveProgress}
+                  onSelect={() => removal.mutate()}
                   className="flex cursor-default items-center gap-2.5 px-3.5 py-2.5 text-sm text-rose-300 outline-hidden transition-colors data-highlighted:bg-text/6"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" strokeWidth={2} />

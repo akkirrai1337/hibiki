@@ -143,6 +143,22 @@ describe("picking another audio track of the same video", () => {
     expect(video.paused).toBe(paused);
   });
 
+  it("keeps the original position and play state when switching back before the new audio loads", async () => {
+    const { result, video, starts } = await open();
+    video.currentTime = 300;
+    act(() => result.current.menu.selectAudioTrack("English"));
+    await vi.waitFor(() => expect(starts()).toBe(2));
+    // The old media was detached. The new stream has no metadata or canplay event yet.
+    video.currentTime = 0;
+    act(() => result.current.menu.selectAudioTrack("Native"));
+    await vi.waitFor(() => expect(starts()).toBe(3));
+    await act(async () => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+      video.dispatchEvent(new Event("canplay"));
+    });
+    expect({ time: video.currentTime, paused: video.paused }).toEqual({ time: 300, paused: false });
+  });
+
   it("does the same on mpv", async () => {
     const { result, video, starts } = await open({ native: true });
     video.currentTime = 300;

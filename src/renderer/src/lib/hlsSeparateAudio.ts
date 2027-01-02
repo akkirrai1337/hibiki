@@ -28,7 +28,7 @@ export function syntheticManifestLoader(Base: LoaderClass, manifestUrl: string, 
   }) {
     private synthetic = false;
 
-    load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
+    override load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
       if (context.type !== "manifest" || context.url !== manifestUrl) {
         super.load(context, config, callbacks);
         return;
@@ -48,12 +48,12 @@ export function syntheticManifestLoader(Base: LoaderClass, manifestUrl: string, 
       });
     }
 
-    abort(): void {
+    override abort(): void {
       this.synthetic = false;
       super.abort();
     }
 
-    destroy(): void {
+    override destroy(): void {
       this.synthetic = false;
       super.destroy();
     }

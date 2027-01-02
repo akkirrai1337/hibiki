@@ -11,6 +11,7 @@ import { useUpdateStatus } from "@/lib/appUpdate";
 import { cn } from "@/lib/cn";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
+import { UiSettingsSaveWarning } from "./UiSettingsSaveWarning";
 import { useSettingsIntentStore } from "@/stores/settingsIntentStore";
 import { categoryTone, IconTile } from "./tone";
 import { SETTINGS_GROUPS, SETTINGS_SEARCH_INDEX, SettingsCategoryContent, useSettingsCategories, type SettingsCategory, type SettingsCategoryId } from "./categories";
@@ -148,6 +149,7 @@ function SettingsWindow({ onClose }: { onClose: () => void }) {
           <X className="h-4 w-4" strokeWidth={2.25} />
         </button>
       </header>
+      <UiSettingsSaveWarning />
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[260px] shrink-0 flex-col border-r border-border">
           <div className="px-3 pt-4">

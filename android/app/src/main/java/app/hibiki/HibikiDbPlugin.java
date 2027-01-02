@@ -15,6 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * One SQLite connection for drizzle's sqlite-proxy driver (src/platform/android/db.ts). Values are
@@ -65,6 +66,29 @@ public class HibikiDbPlugin extends Plugin {
         String sql = call.getString("sql");
         onDbThread(call, () -> {
             db.execSQL(sql);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void writeBatch(PluginCall call) {
+        JSONArray statements = call.getArray("statements");
+        onDbThread(call, () -> {
+            if (statements == null) throw new IllegalArgumentException("Missing statements");
+            db.beginTransactionNonExclusive();
+            try {
+                for (int i = 0; i < statements.length(); i++) {
+                    JSONObject entry = statements.optJSONObject(i);
+                    if (entry == null) throw new IllegalArgumentException("Invalid statement");
+                    try (SQLiteStatement statement = db.compileStatement(entry.optString("sql"))) {
+                        bind(statement, entry.optJSONArray("params"));
+                        statement.execute();
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
             call.resolve();
         });
     }

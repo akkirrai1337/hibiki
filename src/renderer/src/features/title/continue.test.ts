@@ -26,7 +26,7 @@ describe("resolveContinue", () => {
     ]);
     const result = resolveContinue(group([episode("1", 1), episode("2", 2)]), map, t);
     expect(result?.episode.id).toBe("2");
-    expect(result?.label).toBe('detail.continueRemaining {"minutes":5}');
+    expect(result?.label).toBe('detail.continueNext {"number":2} · detail.continueRemaining {"minutes":5}');
   });
 
   it("goes to the next unwatched episode after a watched one, and offers a rewatch at the end", () => {

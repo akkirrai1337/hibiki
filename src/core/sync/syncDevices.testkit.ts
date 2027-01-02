@@ -10,7 +10,7 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import * as schema from "../db/schema";
 import { applyMigrations, type MigrationJournal } from "../db/migrate";
 import { installPlatform } from "../platform";
-import type { Platform } from "../../platform/types";
+import type { DbStatement, Platform } from "../../platform/types";
 import { applyChanges, collectChanges } from "./changes";
 import { DISCOVERY_PROBE } from "./protocol";
 import { answerProbe, handleSyncRequest } from "./server";
@@ -40,13 +40,25 @@ export async function openDevice(onQuery?: QueryHook) {
     exec: async (sql) => void sqlite.exec(sql),
     values: async (sql) => values(sql, []),
   }, async (text) => createHash("sha256").update(text).digest("hex"));
-  return db;
+  return Object.assign(db, {
+    async writeBatch(statements: DbStatement[]) {
+      for (const statement of statements) await onQuery?.(statement.sql);
+      sqlite.exec("BEGIN");
+      try {
+        for (const { sql, params } of statements) sqlite.prepare(sql).run(...(params as SQLInputValue[]));
+        sqlite.exec("COMMIT");
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  });
 }
 export type Db = Awaited<ReturnType<typeof openDevice>>;
 
 /** Makes `db` the database core code sees, as if it were running on that device. */
 export function on(db: Db): Db {
-  installPlatform({ db: { get: () => db } } as unknown as Platform);
+  installPlatform({ db: { get: () => db, writeBatch: (statements: DbStatement[]) => db.writeBatch(statements) } } as unknown as Platform);
   return db;
 }
 
@@ -83,6 +95,7 @@ export function connect(computer: Db, phoneDb: Db) {
     failType: null as string | null,
     /** Requests of this type are carried out, but their answer is lost. */
     loseAnswerOf: null as string | null,
+    loseAnswerAt: null as number | null,
     /** Hosts nothing answers at. */
     deadHosts: new Set<string>(),
     /** Where discovery says the computer is. */
@@ -122,7 +135,7 @@ export function connect(computer: Db, phoneDb: Db) {
           asPhone();
         }
         state.answers.push(answer);
-        if (state.loseAnswerOf === type) throw new Error("connection reset before the answer");
+        if (state.loseAnswerOf === type || state.loseAnswerAt === state.requests.length) throw new Error("connection reset before the answer");
         return answer;
       },
     },

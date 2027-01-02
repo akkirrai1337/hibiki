@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Film, Clock, LayoutGrid, Radar, Radio, Settings, Sparkles } from "lucide-react";
 import { useAchievementsStore } from "@/stores/achievementsStore";
@@ -58,6 +58,8 @@ export function MobileProfileLayout({
 }) {
   const { t, i18n } = useTranslation();
   const [sheet, setSheet] = useState<"achievements" | "xp" | "recent" | "style" | null>(null);
+  const active = useRouterState({ select: (state) => state.location.pathname === "/profile" });
+  useEffect(() => { if (!active) setSheet(null); }, [active]);
   // Nothing watched yet: one card that says where the numbers will come from, not a page of zeros.
   const fresh = watchedMs === 0 && episodes === 0;
   const unlocked = achievements.filter((a) => a.unlocked).length;
@@ -164,21 +166,21 @@ export function MobileProfileLayout({
         </div>
       </div>
 
-      <BottomSheet open={sheet === "achievements"} onClose={() => setSheet(null)} title={t("profile.achievementsTitle")}>
+      <BottomSheet open={active && sheet === "achievements"} onClose={() => setSheet(null)} title={t("profile.achievementsTitle")}>
         <div className="px-2"><AchievementGrid achievements={achievements} /></div>
       </BottomSheet>
       <BottomSheet
-        open={sheet === "xp"}
+        open={active && sheet === "xp"}
         onClose={() => setSheet(null)}
         title={t("profile.xpHistoryTitle")}
         footer={xpEvents.length > 0 ? <button onClick={onClearXpHistory} className="w-full rounded-full py-2.5 text-sm font-semibold text-rose-400 active:bg-text/6">{t("profile.xpHistoryClear")}</button> : undefined}
       >
         {xpEvents.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted">{t("profile.xpHistoryEmpty")}</p> : xpEvents.map((event) => <XpHistoryRow key={event.id} event={event} locale={i18n.language} />)}
       </BottomSheet>
-      <BottomSheet open={sheet === "style"} onClose={() => setSheet(null)} title={t("profile.style.title")}>
+      <BottomSheet open={active && sheet === "style"} onClose={() => setSheet(null)} title={t("profile.style.title")}>
         {watchStyle}
       </BottomSheet>
-      <BottomSheet open={sheet === "recent"} onClose={() => setSheet(null)} title={t("profile.recentTitle")}>
+      <BottomSheet open={active && sheet === "recent"} onClose={() => setSheet(null)} title={t("profile.recentTitle")}>
         {recent.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted">{t("profile.recentEmpty")}</p> : recent.map((entry) => <RecentRow key={`${entry.sourceId}:${entry.animeId}`} entry={entry} locale={i18n.language} />)}
       </BottomSheet>
     </div>

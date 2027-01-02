@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlayerLink } from "@shared/types";
+import { activityDate } from "@shared/activityDate";
 import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
@@ -19,11 +20,11 @@ interface PendingSave {
   groupId: string;
   translation: string | null;
   playerName: string | null;
-  videoId: string | null;
-  thumbnail: { dataUrl: string | null };
+  thumbnail: { dataUrl: string | null; positionMs: number | null };
   positionMs: number;
   durationMs: number;
   watched: boolean;
+  playedAt: number;
 }
 // Matches Android's own DiscordRpcManager.MIN_PUBLISH_INTERVAL_MS - no need to hit the local
 // Discord IPC socket every progress tick, timestamps already convey a moving playhead on their own.
@@ -31,8 +32,20 @@ const DISCORD_UPDATE_INTERVAL_MS = 16_000;
 /** A save that failed after the episode was left tries again this many times, this far apart. */
 const SAVE_RETRIES = 2;
 const SAVE_RETRY_MS = 2000;
+const PROGRESS_CHECKPOINT_MS = 30_000;
 
-export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl }: {
+function addWatchedTime(days: Map<string, number>, from: number, to: number, watchedMs: number) {
+  const endDate = activityDate(to);
+  const startDate = activityDate(from);
+  const midnight = new Date(to);
+  midnight.setHours(0, 0, 0, 0);
+  const beforeMidnight = startDate !== endDate && to > from
+    ? Math.floor(watchedMs * Math.max(0, midnight.getTime() - from) / (to - from)) : 0;
+  if (beforeMidnight) days.set(startDate, (days.get(startDate) ?? 0) + beforeMidnight);
+  if (watchedMs > beforeMidnight) days.set(endDate, (days.get(endDate) ?? 0) + watchedMs - beforeMidnight);
+}
+
+export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, episodeNumber, link, title, dubName, posterUrl, resumeBasis }: {
   sourceId: string;
   animeId: string;
   groupId: string;
@@ -42,6 +55,7 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   title: string;
   dubName: string | null;
   posterUrl: string | null | undefined;
+  resumeBasis?: string | null | undefined;
 }) {
   const queryClient = useQueryClient();
   const discordIgnoreNsfwSources = useUiStore((s) => s.discordIgnoreNsfwSources);
@@ -65,13 +79,21 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   const playingRef = useRef(false);
   // Tries left for a save that failed after the episode was left, when no later save would come.
   const saveRetriesRef = useRef(0);
+  const pendingWrite = useRef(Promise.resolve());
+  const writeSequence = useRef(0);
+  const unwrittenDays = useRef(new Map<string, number>());
+  const currentDays = useRef(new Map<string, number>());
+  const lastTickAt = useRef<number | null>(null);
+  const completedAt = useRef<number | null>(null);
   // What this visit actually watched: time played, the distinct seconds, watched or not (watchTally.ts).
   const tallyRef = useRef(new WatchTally());
+  const reportTallies = useRef(new Map<string, { tally: WatchTally; positionMs: number; durationMs: number }>());
+  const previousVideoId = useRef<string | null>(null);
   // A stable identity across renders (not an inline arrow prop) - VideoPlayer's own capture effect
   // has this in its dependency list, and a new identity every render would re-trigger that whole
   // effect (rebinding every <video> listener) on every unrelated render, the exact class of bug
   // this file's other memoized callbacks above were already written to avoid.
-  const thumbnailCache = useMemo(() => ({ dataUrl: null as string | null }), [sourceId, animeId, episodeId]);
+  const thumbnailCache = useMemo(() => ({ dataUrl: null as string | null, positionMs: null as number | null }), [sourceId, animeId, episodeId]);
   const thumbnailSavedRef = useRef(false);
   const leftRef = useRef(false);
   useEffect(() => {
@@ -84,15 +106,16 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
     };
   }, [queryClient]);
   const onCaptureThumbnail = useCallback(
-    (dataUrl: string) => {
+    (dataUrl: string, positionMs = lastPlaybackRef.current.positionMs) => {
       thumbnailCache.dataUrl = dataUrl;
+      thumbnailCache.positionMs = positionMs;
       // The history page's own query (["recent-progress", limit]) has a 60s staleTime (see
       // main.tsx's QueryClient) and, being one of PERSISTED_PAGES, never actually remounts on a
       // later visit to re-trigger a fetch on its own - so it is told, but once, when the episode is
       // left: nothing showing the history is on screen before that, and telling it after every frame
       // read the whole history with its pictures again every five seconds of playback.
       thumbnailSavedRef.current = true;
-      hibiki.progress.saveThumbnail(sourceId, animeId, episodeId, dataUrl).then(() => {
+      hibiki.progress.saveThumbnail(sourceId, animeId, episodeId, dataUrl, positionMs).then(() => {
         // Still on its way when the episode was left: the refetch done then may have missed it.
         if (leftRef.current) void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
       }).catch((error) => log.warn("player", "thumbnail save failed:", error));
@@ -140,8 +163,22 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   // watched. Absent for sources that do not report activity, and for links that never had one.
   const linkVideoId = link?.videoId ?? null;
   const onProgress = useCallback(
-    (positionMs: number, durationMs: number) => {
-      tallyRef.current.tick(positionMs, durationMs, watchedThreshold);
+    (positionMs: number, durationMs: number, playing = true) => {
+      if (previousVideoId.current !== linkVideoId) {
+        tallyRef.current.breakInterval();
+        previousVideoId.current = linkVideoId;
+        if (linkVideoId) reportTallies.current.get(linkVideoId)?.tally.breakInterval();
+      }
+      const now = Date.now();
+      const watchedMs = tallyRef.current.tick(positionMs, durationMs, watchedThreshold, playing);
+      if (watchedMs > 0) addWatchedTime(currentDays.current, lastTickAt.current ?? now, now, watchedMs);
+      lastTickAt.current = playing ? now : null;
+      if (tallyRef.current.isWatched && completedAt.current === null) completedAt.current = now;
+      if (linkVideoId) {
+        const tally = reportTallies.current.get(linkVideoId)?.tally ?? new WatchTally();
+        tally.tick(positionMs, durationMs, watchedThreshold, playing);
+        reportTallies.current.set(linkVideoId, { tally, positionMs, durationMs });
+      }
       lastPlaybackRef.current = { positionMs, durationMs };
       // Only remembered here. The progress is written once, when the episode is left (see
       // saveProgress below): a row rewritten every few seconds meant every screen and every account
@@ -154,13 +191,12 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
         groupId,
         translation: linkTranslation,
         playerName: linkPlayerName,
-        videoId: linkVideoId,
         thumbnail: thumbnailCache,
         positionMs,
         durationMs,
         watched: tallyRef.current.isWatched,
+        playedAt: now,
       };
-      const now = Date.now();
       const meta = discordMetaRef.current;
       if (canShareDiscordPresenceRef.current && meta.title && now - lastDiscordUpdateRef.current >= DISCORD_UPDATE_INTERVAL_MS) {
         lastDiscordUpdateRef.current = now;
@@ -183,22 +219,37 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
     [sourceId, animeId, episodeId, episodeNumber, groupId, linkTranslation, linkPlayerName, linkVideoId, watchedThreshold, thumbnailCache],
   );
 
-  // The one write of this visit's progress: when the episode is left (another episode is a new
-  // page - WatchPage is keyed by it - so that is an unmount too), and whenever the app might not get
-  // another chance - sent to the background, where Android may end it, or its window closing.
-  // Reads only refs, so it can run from an unmount and from window events alike.
+  // Checkpoint periodically and at lifecycle boundaries. The write queue keeps the latest
+  // position and lets a later attempt include any activity that did not reach disk.
   const saveProgress = useCallback((reason: string) => {
     const pending = pendingSaveRef.current;
+    // Account reports stay grouped by the exact source video. Periodic local writes do not
+    // empty these buffers, so the reports can go together when we leave or hide the player.
+    if (reason !== "checkpoint" && reason !== "paused") {
+      for (const [videoId, report] of reportTallies.current) {
+        const seconds = report.tally.takeSeconds();
+        if (seconds.length === 0) continue;
+        void hibiki.sources.reportPlayback(sourceId, {
+          videoId,
+          positionSeconds: Math.floor(report.positionMs / 1000),
+          durationSeconds: Math.round(report.durationMs / 1000),
+          watchedSeconds: seconds,
+        }).catch(() => report.tally.giveBack(seconds));
+      }
+    }
     if (!pending) return;
     pendingSaveRef.current = null;
     const watchedDeltaMs = tallyRef.current.takePlayedMs();
+    const days = currentDays.current;
+    currentDays.current = new Map();
     const percent = pending.durationMs > 0 ? Math.round((pending.positionMs / pending.durationMs) * 100) : 0;
     log.info(
       "player",
       `saving progress (${reason}): episode ${pending.episodeNumber} at ${clock(pending.positionMs)}/${clock(pending.durationMs)} (${percent}%)${pending.watched ? ", watched" : ""}, played ${clock(watchedDeltaMs)} this time`,
     );
-    const upserted = hibiki.progress.upsert({
-      ...(pending.thumbnail.dataUrl ? { thumbnailDataUrl: pending.thumbnail.dataUrl } : {}),
+    const sequence = ++writeSequence.current;
+    const snapshot = {
+      ...(pending.thumbnail.dataUrl ? { thumbnailDataUrl: pending.thumbnail.dataUrl, thumbnailPositionMs: pending.thumbnail.positionMs } : {}),
       sourceId: pending.sourceId,
       titleId: pending.titleId,
       episodeId: pending.episodeId,
@@ -209,25 +260,24 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
       positionMs: pending.positionMs,
       durationMs: pending.durationMs,
       watched: pending.watched,
-      updatedAt: Date.now(),
-      watchedDeltaMs,
+      updatedAt: pending.playedAt,
+      ...(resumeBasis !== undefined ? { resumeBasis } : {}),
+      ...(completedAt.current !== null ? { completedAt: completedAt.current } : {}),
+    };
+    const upserted = pendingWrite.current.then(async () => {
+      const elapsed = unwrittenDays.current;
+      for (const [date, ms] of days) elapsed.set(date, (elapsed.get(date) ?? 0) + ms);
+      unwrittenDays.current = new Map();
+      const watchedByDay = [...elapsed].map(([date, watchedMs]) => ({ date, watchedMs }));
+      try {
+        await hibiki.progress.upsert({ ...snapshot, watchedByDay, watchedDeltaMs: watchedByDay.reduce((sum, day) => sum + day.watchedMs, 0) });
+      } catch (error) {
+        unwrittenDays.current = elapsed;
+        throw error;
+      }
     });
+    pendingWrite.current = upserted.catch(() => undefined);
 
-    // The same seconds, told to the source's account: an episode counted and the minutes really
-    // spent in it, which is what fills the day squares on a YummyAnime profile. Fire and forget - a
-    // website being unreachable must not matter here, and seconds that were not accepted go back
-    // to be sent with the next save.
-    const seconds = pending.videoId ? tallyRef.current.takeSeconds() : [];
-    if (pending.videoId && seconds.length > 0) {
-      void hibiki.sources
-        .reportPlayback(pending.sourceId, {
-          videoId: pending.videoId,
-          positionSeconds: Math.floor(pending.positionMs / 1000),
-          durationSeconds: Math.round(pending.durationMs / 1000),
-          watchedSeconds: seconds,
-        })
-        .catch(() => tallyRef.current.giveBack(seconds));
-    }
     // Whatever shows progress is behind until these refetch - the title page and the continue-watching
     // row are usually the very next screen.
     void upserted.then(
@@ -238,13 +288,14 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
         void queryClient.invalidateQueries({ queryKey: ["progress-all", pending.sourceId, pending.titleId] });
         void queryClient.invalidateQueries({ queryKey: ["progress", pending.sourceId, pending.titleId, pending.episodeId] });
         void queryClient.invalidateQueries({ queryKey: ["recent-progress"] });
+        if (pending.watched) void queryClient.invalidateQueries({ queryKey: ["statsEpisodes"] });
       },
       (error: unknown) => {
         log.error("player", `progress not saved for episode ${pending.episodeNumber}:`, error);
         // Kept for the next save, unless playback has moved on and a newer position is waiting; the
         // time played goes back too, so it is counted once whichever save gets through.
+        if (sequence !== writeSequence.current) return;
         if (!pendingSaveRef.current) pendingSaveRef.current = pending;
-        tallyRef.current.giveBackPlayedMs(watchedDeltaMs);
         // Left already: no later save would come, so this one tries again by itself, a couple of times.
         if (leftRef.current && saveRetriesRef.current < SAVE_RETRIES) {
           saveRetriesRef.current++;
@@ -252,7 +303,7 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
         }
       },
     );
-  }, [queryClient]);
+  }, [queryClient, sourceId, resumeBasis]);
   const saveProgressRef = useRef(saveProgress);
   saveProgressRef.current = saveProgress;
 
@@ -261,11 +312,13 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
       if (document.visibilityState === "hidden") saveProgress("app hidden");
     };
     const onPageHide = () => saveProgress("window closing");
+    const checkpoint = window.setInterval(() => saveProgress("checkpoint"), PROGRESS_CHECKPOINT_MS);
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("pagehide", onPageHide);
+      window.clearInterval(checkpoint);
       saveProgress("episode left");
     };
   }, [saveProgress]);
@@ -276,6 +329,12 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
   // play/pause edge directly instead of waiting for (or missing) the next throttled progress tick.
   const onPlayStateChange = useCallback(
     (playing: boolean) => {
+      if (!playing && playingRef.current) {
+        tallyRef.current.breakInterval();
+        const activeVideo = previousVideoId.current;
+        if (activeVideo) reportTallies.current.get(activeVideo)?.tally.breakInterval();
+        saveProgress("paused");
+      }
       playingRef.current = playing;
       const meta = discordMetaRef.current;
       if (!canShareDiscordPresenceRef.current || !meta.title) return;
@@ -294,7 +353,7 @@ export function useProgressAndPresence({ sourceId, animeId, groupId, episodeId, 
         episodeId: meta.episodeId,
       });
     },
-    [episodeNumber, sourceId, animeId],
+    [episodeNumber, sourceId, animeId, saveProgress],
   );
 
   // A fresh episode should show up on the Discord card right away, not whenever the throttled

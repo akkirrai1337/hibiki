@@ -53,7 +53,7 @@ export function SettingsGroup({ children }: { children: React.ReactNode }) {
 // One line inside a SettingsGroup - `indent` drops the icon and lines the text up with the row
 // above's, for a toggle that only makes sense as a sub-setting of it (Discord's NSFW toggle under
 // Discord itself), so it reads as nested without an icon of its own.
-export function SettingsToggleRow({ icon, title, hint, checked, onChange, indent }: { icon?: React.ReactNode; title: string; hint: string; checked: boolean; onChange: (value: boolean) => void; indent?: boolean }) {
+export function SettingsToggleRow({ icon, title, hint, checked, onChange, indent, disabled }: { icon?: React.ReactNode; title: string; hint: string; checked: boolean; onChange: (value: boolean) => void; indent?: boolean; disabled?: boolean }) {
   return (
     <div className={cn("flex items-center gap-3.5 px-5 py-3.5 mobile:px-4 mobile:py-3", indent && "pl-[66px] mobile:pl-[62px]")}>
       {!indent && icon && <IconTile>{icon}</IconTile>}
@@ -61,7 +61,7 @@ export function SettingsToggleRow({ icon, title, hint, checked, onChange, indent
         <p className="text-sm font-semibold text-text">{title}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
       </div>
-      <span className="ml-2.5 flex shrink-0"><Switch checked={checked} onChange={onChange} /></span>
+      <span className="ml-2.5 flex shrink-0"><Switch checked={checked} onChange={onChange} disabled={disabled ?? false} /></span>
     </div>
   );
 }

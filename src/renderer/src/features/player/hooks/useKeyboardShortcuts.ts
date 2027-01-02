@@ -1,7 +1,7 @@
 // Keyboard of the player: space (tap = play/pause, hold = 2x), F fullscreen, Escape leaves, left/right
 // seek, up/down volume, M mute, Z/X subtitle timing. One pair of window listeners, re-attached only
 // when an action it calls changes.
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { SUBTITLE_DELAY_STEP_MS } from "@/lib/subtitleDelay";
 import { FAST_FORWARD_SPEED, HOLD_TO_FAST_FORWARD_MS, SEEK_STEP_SECONDS, VOLUME_STEP } from "../constants";
 
@@ -28,6 +28,28 @@ export function useKeyboardShortcuts({
   // Outlives the effect: a menu opened while Space is held re-attaches the listeners, and the release
   // still has to end the hold it began. `down` - the player took this press, so its release is the player's.
   const spaceHoldRef = useRef({ timer: null as ReturnType<typeof setTimeout> | null, active: false, down: false });
+  const speedRef = useRef(playbackSpeed);
+  speedRef.current = playbackSpeed;
+  const cancelHold = useCallback(() => {
+    const hold = spaceHoldRef.current;
+    if (hold.timer) clearTimeout(hold.timer);
+    hold.timer = null;
+    hold.down = false;
+    if (!hold.active) return;
+    hold.active = false;
+    if (videoRef.current) videoRef.current.playbackRate = speedRef.current;
+    setFastForwardActive(false);
+  }, [videoRef, setFastForwardActive]);
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) cancelHold(); };
+    window.addEventListener("blur", cancelHold);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", cancelHold);
+      document.removeEventListener("visibilitychange", onVisibility);
+      cancelHold();
+    };
+  }, [cancelHold]);
   // Whether the focus was moved with the keyboard. Not `:focus-visible`: Chromium turns that on for a
   // mouse-focused control too, as soon as any key is pressed.
   const keyboardFocusRef = useRef(false);
@@ -60,6 +82,7 @@ export function useKeyboardShortcuts({
       return e.code === "Space" && (target.tagName === "BUTTON" || target.tagName === "A") && keyboardFocusRef.current;
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const video = videoRef.current;
       // Escape is the one key that still works while a menu is open - it closes the menu first,
       // then leaves fullscreen (the browser's own handling), and only then leaves the player.
@@ -90,6 +113,7 @@ export function useKeyboardShortcuts({
           break;
         case "KeyF":
           e.preventDefault();
+          if (e.repeat) break;
           toggleFullscreenNow();
           wake();
           break;
@@ -122,6 +146,7 @@ export function useKeyboardShortcuts({
           break;
         case "KeyM":
           e.preventDefault();
+          if (e.repeat) break;
           toggleMute();
           wake();
           break;
@@ -135,31 +160,17 @@ export function useKeyboardShortcuts({
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      if (!spaceHold.down && (menusOpen || belongsToFocusedControl(e))) return;
-      spaceHold.down = false;
+      if (e.code !== "Space" || !spaceHold.down) return;
       e.preventDefault();
-      if (spaceHold.timer) {
-        clearTimeout(spaceHold.timer);
-        spaceHold.timer = null;
-      }
-      if (spaceHold.active) {
-        // Was a hold, not a tap - playback was never paused, just sped up, so release just
-        // restores the normal speed rather than also toggling play.
-        spaceHold.active = false;
-        setFastForwardActive(false);
-        const video = videoRef.current;
-        if (video) video.playbackRate = playbackSpeed;
-      } else {
-        togglePlay();
-      }
+      const wasHeld = spaceHold.active;
+      cancelHold();
+      if (!wasHeld) togglePlay();
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
-      if (spaceHold.timer) clearTimeout(spaceHold.timer);
     };
-  }, [togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, playbackSpeed, flashSeek, changeSubtitleDelay, menusOpen, closeMenus]);
+  }, [togglePlay, toggleMute, toggleFullscreenNow, onBack, wake, flashSeek, changeSubtitleDelay, menusOpen, closeMenus, cancelHold, selectedSubtitleIdRef, setFastForwardActive, videoRef]);
 }

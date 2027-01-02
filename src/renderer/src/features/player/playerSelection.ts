@@ -148,7 +148,7 @@ export interface PickDeps {
 export const AUTO_MAX_ATTEMPTS = 5;
 
 /** An embed's streams, with the pick that led there kept through the expansion. */
-async function resolveEmbed(machine: SelectionMachine, deps: PickDeps, embed: PlayerLink, requested: PlayerLink): Promise<PlayerLink> {
+async function resolveEmbed(machine: SelectionMachine, deps: PickDeps, embed: PlayerLink, requested: PlayerLink, automatic = false): Promise<PlayerLink> {
   let resolved: PlayerLink[];
   try {
     resolved = await deps.resolve(embed);
@@ -161,7 +161,7 @@ async function resolveEmbed(machine: SelectionMachine, deps: PickDeps, embed: Pl
   machine.expand(embed, playable);
   const pick = pickResolvedLink(playable, requested)!;
   // A quality asked for by name stays; a player picked without one starts light when saving.
-  return requested.quality ? pick : deps.withDataSaver(playable, pick);
+  return requested.quality && !automatic ? pick : deps.withDataSaver(playable, pick);
 }
 
 /**
@@ -196,7 +196,7 @@ export async function renewStream(machine: SelectionMachine, deps: PickDeps, sta
 /** A given link into something playable. */
 async function obtain(machine: SelectionMachine, deps: PickDeps, owner: PickOwner, pick: PlayerLink): Promise<PlayerLink> {
   if (owner === "refresh" || (pick.type !== "EMBED" && deps.isExpired(pick))) return refreshed(machine, deps, pick);
-  return pick.type === "EMBED" ? resolveEmbed(machine, deps, pick, pick) : pick;
+  return pick.type === "EMBED" ? resolveEmbed(machine, deps, pick, pick, owner === "fallback") : pick;
 }
 
 /** The episode's starting pick: the saved one, else the default; an embed that fails moves on to the next route. */
@@ -211,7 +211,7 @@ async function obtainAuto(machine: SelectionMachine, deps: PickDeps, request: nu
     if (!machine.isCurrent(request)) throw new PickFailedError("failed", "superseded");
     if (candidate.type !== "EMBED") return deps.withDataSaver(list, candidate);
     try {
-      return await resolveEmbed(machine, deps, candidate, candidate);
+      return await resolveEmbed(machine, deps, candidate, candidate, true);
     } catch (error) {
       lastError = error;
       deps.log(`auto pick: ${error instanceof Error ? error.message : String(error)}; trying another player`);

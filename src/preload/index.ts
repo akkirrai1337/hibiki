@@ -4,6 +4,9 @@ import { IPC } from "@shared/ipc";
 import { mpvPlayer } from "./mpv";
 import type { HibikiApi, LogEntry } from "@shared/hibikiApi";
 import type {
+  BackupRestoreLabels,
+  BackupRestoreResult,
+  DownloadKey,
   EpisodeBell,
   NewEpisodeNotice,
   StoredEpisodeNotice,
@@ -233,6 +236,8 @@ const api: HibikiApi = {
     applyImport: (planId: number): Promise<TrackerImportReport> => ipcRenderer.invoke(IPC.trackingApplyImport, planId),
     pushStatus: (tracker: TrackerId): Promise<TrackerPushStatus> => ipcRenderer.invoke(IPC.trackingPushStatus, tracker),
     retryPushes: (tracker: TrackerId): Promise<void> => ipcRenderer.invoke(IPC.trackingRetryPushes, tracker),
+    resolveHeldPushes: (tracker: TrackerId, accountId: number, action: "discard" | "recalculate"): Promise<void> =>
+      ipcRenderer.invoke(IPC.trackingResolveHeldPushes, tracker, accountId, action),
     setSync: (tracker: TrackerId, on: boolean): Promise<void> => ipcRenderer.invoke(IPC.trackingSetSync, tracker, on),
     watchTarget: (tracker: TrackerId, mediaId: number, sourceId: string): Promise<TrackerWatchTarget> =>
       ipcRenderer.invoke(IPC.trackingWatchTarget, tracker, mediaId, sourceId),
@@ -285,8 +290,8 @@ const api: HibikiApi = {
       ipcRenderer.invoke(IPC.progressRemoveForAnime, sourceId, titleId),
     removeEpisode: (sourceId: string, titleId: string, episodeId: string): Promise<void> =>
       ipcRenderer.invoke(IPC.progressRemoveEpisode, sourceId, titleId, episodeId),
-    saveThumbnail: (sourceId: string, titleId: string, episodeId: string, dataUrl: string): Promise<void> =>
-      ipcRenderer.invoke(IPC.progressSaveThumbnail, sourceId, titleId, episodeId, dataUrl),
+    saveThumbnail: (sourceId: string, titleId: string, episodeId: string, dataUrl: string, positionMs?: number): Promise<void> =>
+      ipcRenderer.invoke(IPC.progressSaveThumbnail, sourceId, titleId, episodeId, dataUrl, positionMs),
   },
   player: {
     // Referer (and other forbidden-by-spec headers) can't be set from renderer JS via
@@ -397,17 +402,16 @@ const api: HibikiApi = {
     },
   },
   backup: {
+    chooseDestination: (): Promise<string | null> => ipcRenderer.invoke(IPC.backupChooseDestination),
     // Only the renderer can read its own localStorage (the persisted zustand stores - theme,
     // accent color, profile name, sidebar width, ...) - the main process has no access to it, so
     // it travels along as a plain argument here rather than main reaching in for it itself.
-    create: (localStorageEntries: Record<string, string>): Promise<string | null> =>
-      ipcRenderer.invoke(IPC.backupCreate, localStorageEntries),
-    // Resolves null if the user cancelled the file picker, otherwise the localStorage entries to
-    // write back - the caller is responsible for actually applying them (see backup.ts's
-    // RestoreResult) since only the renderer can write its own localStorage.
-    restore: (): Promise<{ localStorage: Record<string, string> } | null> => ipcRenderer.invoke(IPC.backupRestore),
+    create: (localStorageEntries: Record<string, string>, destination?: string): Promise<string | null> =>
+      ipcRenderer.invoke(IPC.backupCreate, localStorageEntries, destination),
+    restore: (labels?: BackupRestoreLabels): Promise<BackupRestoreResult | null> => ipcRenderer.invoke(IPC.backupRestore, labels),
   },
   xp: {
+    count: (): Promise<number> => ipcRenderer.invoke(IPC.xpEventsCount),
     list: (): Promise<XpEvent[]> => ipcRenderer.invoke(IPC.xpEventsList),
     record: (kind: string, xp: number, createdAt: number): Promise<void> =>
       ipcRenderer.invoke(IPC.xpEventsRecord, kind, xp, createdAt),
@@ -419,6 +423,7 @@ const api: HibikiApi = {
     resume: (sourceId: string, animeId: string, episodeId: string): Promise<void> => ipcRenderer.invoke(IPC.downloadsResume, sourceId, animeId, episodeId),
     cancel: (sourceId: string, animeId: string, episodeId: string): Promise<void> => ipcRenderer.invoke(IPC.downloadsCancel, sourceId, animeId, episodeId),
     list: (): Promise<DownloadedEpisode[]> => ipcRenderer.invoke(IPC.downloadsList),
+    retrySubtitles: (key: DownloadKey): Promise<boolean> => ipcRenderer.invoke(IPC.downloadsRetrySubtitles, key),
     active: (): Promise<ActiveDownload[]> => ipcRenderer.invoke(IPC.downloadsActive),
     remove: (sourceId: string, animeId: string, episodeId: string): Promise<void> =>
       ipcRenderer.invoke(IPC.downloadsRemove, sourceId, animeId, episodeId),

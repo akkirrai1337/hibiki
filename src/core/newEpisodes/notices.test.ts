@@ -55,6 +55,36 @@ it("looks again for an episode that came out with no playable link yet, with no 
   expect((await checkDue(runtime, NOW + 7 * DAY)).map((notice) => notice.numbers)).toEqual([[2]]);
 });
 
+it("announces a playable release even when another new episode has no working link", async () => {
+  const db = on(await openDevice());
+  await db.insert(episodeWatch).values({ sourceId: "s", animeId: "a", bell: "on", knownCount: 1, knownMax: 1 }).run();
+  let secondReady = false;
+  const runtime = {
+    list: () => [{ id: "s" }],
+    getById: async () => ({ id: "a", sourceId: "s", availableEpisodeCount: 3, episodeCount: 10 }),
+    getPlaybackGroups: async () => [{ id: "g", title: "Dub", episodes: episodes(1, 2, 3) }],
+    hasPlayableLink: vi.fn(async (_s: string, _a: string, _g: string, id: string) => id === "e3" || secondReady),
+  } as unknown as ExtensionRuntime;
+  expect((await checkDue(runtime, NOW)).map((notice) => notice.numbers)).toEqual([[3]]);
+  secondReady = true;
+  expect((await checkDue(runtime, NOW + 7 * DAY)).map((notice) => notice.numbers)).toEqual([[2]]);
+});
+
+it("finds an episode added below the last known number when the source count stays unchanged", async () => {
+  const db = on(await openDevice());
+  await db.insert(episodeWatch).values({ sourceId: "s", animeId: "a", bell: "on", knownCount: 2, knownMax: 3 }).run();
+  let available = episodes(1, 3);
+  const runtime = {
+    list: () => [{ id: "s" }],
+    getById: async () => ({ id: "a", sourceId: "s", availableEpisodeCount: 2, episodeCount: 10 }),
+    getPlaybackGroups: async () => [{ id: "g", title: "Dub", episodes: available }],
+    hasPlayableLink: async () => true,
+  } as unknown as ExtensionRuntime;
+  expect(await checkDue(runtime, NOW)).toEqual([]);
+  available = episodes(1, 2, 3);
+  expect((await checkDue(runtime, NOW + 7 * DAY)).map((notice) => notice.numbers)).toEqual([[2]]);
+});
+
 it("keeps waiting for the final episode in the followed dub after the title has finished", async () => {
   const db = on(await openDevice());
   await db.insert(library).values({ sourceId: "s", animeId: "a", category: "watching", addedAt: 1, animeJson: JSON.stringify({ id: "a", status: "ongoing" }) }).run();

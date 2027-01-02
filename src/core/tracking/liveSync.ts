@@ -25,7 +25,7 @@ import { allNamesOf, anilistFormatToType, pickConfident, searchQueriesFor, type 
 import { TrackerSignedOutError, emitTrackingChanged, withToken } from "./oauth";
 import { withEntryLock } from "./entryLock";
 import { dropListCache, recordEntryWrite } from "./listCache";
-import { leavingFavourites, pushDone, pushFailed } from "./pendingSync";
+import { isCurrentPending, leavingFavourites, pendingPushesAllowed, pushDone, pushFailed, type PendingPush } from "./pendingSync";
 import { TrackerNotFoundError, type TrackerEntry, type TrackerService } from "./provider";
 import { favouriteChange, progressChange, syncChange } from "./rules";
 import { loadSession, sessionEpoch, updateSession } from "./session";
@@ -285,18 +285,19 @@ function serialize(
   animeId: string,
   category: LibraryCategory | null,
   work: (token: string, viewerId: number, sameSignIn: () => boolean) => Promise<void>,
-  { owner, leftFavourites = false }: { owner?: number; leftFavourites?: boolean } = {},
-): void {
+  { owner, leftFavourites = false, retry }: { owner?: number | undefined; leftFavourites?: boolean; retry?: PendingPush | undefined } = {},
+): Promise<void> {
   const key = `${sourceId}/${animeId}`;
   const queueKey = `${provider.id}:${key}`;
   const epoch = sessionEpoch(provider.id);
   const signedIn = loadSession(provider.id).then((session) => (session.accessToken && session.user ? session.user.id : null));
   const push = async () => {
     const userId = await signedIn;
-    if (userId === null || (owner !== undefined && owner !== userId)) return;
+    if (!pendingPushesAllowed() || userId === null || (owner !== undefined && owner !== userId)) return;
+    if (retry && !isCurrentPending(retry)) return;
     let sameAccount = true;
     let failure: string | undefined;
-    const sameSignIn = () => sameAccount && epoch === sessionEpoch(provider.id);
+    const sameSignIn = () => pendingPushesAllowed() && sameAccount && epoch === sessionEpoch(provider.id);
     try {
       if (sameSignIn() && (await syncing(provider.id))) {
         await withToken(provider.id, provider, async (token, viewerId) => {
@@ -305,26 +306,27 @@ function serialize(
         });
       }
       if (sameSignIn()) {
-        await pushDone(provider.id, userId, sourceId, animeId, category);
+        await pushDone(provider.id, userId, sourceId, animeId, category, retry ?? "latest");
         return;
       }
       logger.info("tracking", `${key}: ${provider.name} account changed, the push waits for its own`);
     } catch (error) {
       // Signed out or refused: not a push to make again - the account asks to sign in instead.
       if (error instanceof TrackerSignedOutError && sameSignIn()) {
-        await pushDone(provider.id, userId, sourceId, animeId, category);
+        await pushDone(provider.id, userId, sourceId, animeId, category, retry ?? "latest");
         return;
       }
       failure = error instanceof Error ? error.message : String(error);
       logger.warn("tracking", `${key} not synced to ${provider.name}, will try again: ${failure}`);
     }
-    await pushFailed(provider.id, userId, sourceId, animeId, category, leftFavourites, failure);
+    await pushFailed(provider.id, userId, sourceId, animeId, category, leftFavourites, failure, retry);
   };
   const next = (queues.get(queueKey) ?? Promise.resolve()).then(push).catch(() => undefined);
   queues.set(queueKey, next);
   void next.finally(() => {
     if (queues.get(queueKey) === next) queues.delete(queueKey);
   });
+  return next;
 }
 
 /** Whether anything is on its way to the service right now. */
@@ -333,25 +335,25 @@ export function pushesRunning(tracker: TrackerId): boolean {
 }
 
 /** The library changed: a changed category goes as a status, with progress made before the link. */
-export function onLibraryChanged(provider: TrackerService, change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }, owner?: number): void {
+export async function onLibraryChanged(provider: TrackerService, change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }, owner?: number, retry?: PendingPush): Promise<void> {
   if (change.category === null || change.category === change.previous) return;
   const category = change.category;
-  serialize(provider, change.sourceId, change.animeId, category, async (token, viewerId, sameSignIn) => {
+  return serialize(provider, change.sourceId, change.animeId, category, async (token, viewerId, sameSignIn) => {
     const row = await ensureLink(provider, token, change.sourceId, change.animeId, change.anime);
     if (!row) return;
     // Leaving favourites may still be owed from a push that did not get through.
     const previous = (await leavingFavourites(provider.id, viewerId, change.sourceId, change.animeId)) ? "favorite" : change.previous;
     if (await pushState(provider, token, viewerId, row, sameSignIn, category, previous)) emitTrackingChanged(provider.id);
-  }, { owner, leftFavourites: change.previous === "favorite" });
+  }, { owner, leftFavourites: change.previous === "favorite", retry });
 }
 
 /** An episode was just watched to the end. */
-export function onEpisodeWatched(provider: TrackerService, sourceId: string, animeId: string, owner?: number): void {
-  serialize(provider, sourceId, animeId, null, async (token, viewerId, sameSignIn) => {
+export function onEpisodeWatched(provider: TrackerService, sourceId: string, animeId: string, owner?: number, retry?: PendingPush): Promise<void> {
+  return serialize(provider, sourceId, animeId, null, async (token, viewerId, sameSignIn) => {
     const row = await getLinkRow(provider.id, sourceId, animeId);
     if (!row || !(await tracksProgress(row))) return;
     if (await pushState(provider, token, viewerId, row, sameSignIn, null)) emitTrackingChanged(provider.id);
-  }, { owner });
+  }, { owner, retry });
 }
 
 export function linkView(provider: TrackerService, row: LinkRow, media: TrackerMediaDetails, entry: TrackerEntry | null, favourite = false): TrackerLink {
@@ -388,7 +390,7 @@ export function getLink(provider: TrackerService, sourceId: string, animeId: str
     // Behind only by what a push would actually send: 27 episodes watched of a title the service
     // counts 26 is not behind, and asking again on every read would never end.
     if ((await tracksProgress(row)) && progressChange(await watchedEpisodes(sourceId, animeId), entry, media.episodes) !== null) {
-      onEpisodeWatched(provider, sourceId, animeId);
+      void onEpisodeWatched(provider, sourceId, animeId);
     }
     return linkView(provider, row, media, entry, favourite);
   }, null);

@@ -39,7 +39,7 @@ export function createLoadActivity(): LoadActivity {
     },
     hlsLoader(Base) {
       return class ActivityLoader extends (Base as new (config: HlsConfig) => LoaderInstance) {
-        load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
+        override load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
           running.add(this);
           super.load(context, config, {
             ...callbacks,
@@ -56,7 +56,7 @@ export function createLoadActivity(): LoadActivity {
           });
         }
 
-        destroy(): void {
+        override destroy(): void {
           settle(this);
           super.destroy();
         }

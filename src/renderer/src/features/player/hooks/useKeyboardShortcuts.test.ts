@@ -103,10 +103,10 @@ describe("space", () => {
     expect(actions.wake).toHaveBeenCalledTimes(1);
   });
 
-  it("a keyup with no keydown is a tap", () => {
+  it("a keyup with no keydown does not toggle playback", () => {
     const { actions } = setup();
     release("Space");
-    expect(actions.togglePlay).toHaveBeenCalledTimes(1);
+    expect(actions.togglePlay).not.toHaveBeenCalled();
   });
 });
 

@@ -13,13 +13,15 @@ import { episodeNotice, episodeWatch, library, watchProgress } from "../db/schem
 import { cacheAnime, getCachedAnime } from "../offlineCache";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { findNew, isFinished, nextCheckAt, nothingNewByDetails, withArrival, type WatchState } from "./logic";
+import { isFinished, nextCheckAt, nothingNewByDetails, withArrival, type NewEpisodes, type WatchState } from "./logic";
 
 const getDb = () => getPlatform().db.get();
 /** A title that has finished is not looked at again (its bell can still be turned on by hand). */
 const NEVER = Number.MAX_SAFE_INTEGER;
 /** At most this many titles per run: a run has to fit in the few minutes it is given. */
 const PER_RUN = 12;
+const MAX_LINK_CHECKS = 12;
+const LIST_REFRESH_MS = 3 * 24 * 60 * 60_000;
 
 type Row = typeof episodeWatch.$inferSelect;
 type Runtime = Pick<ExtensionRuntime, "getById" | "getPlaybackGroups" | "list" | "hasPlayableLink">;
@@ -106,11 +108,25 @@ async function watchedNumbers(sourceId: string, animeId: string): Promise<Set<nu
   return new Set(rows.map((row) => row.number));
 }
 
-/**
- * findNew, but only in a dub where the new episode can be played: the followed dub, or - with none
- * followed - the furthest dubs in turn. An episode that is out only on players the app cannot play
- * (YummyAnime's CVH-only dubs) is not news yet; `max` still records how far the source has got.
- */
+interface EpisodeMemory {
+  checkedAt: number;
+  groups: string[];
+  episodes: string[];
+  cursor: number;
+}
+
+function readEpisodeMemory(raw: string | null): EpisodeMemory {
+  if (raw) {
+    try {
+      const saved = JSON.parse(raw) as EpisodeMemory | null;
+      if (saved && Array.isArray(saved.groups) && Array.isArray(saved.episodes)) return saved;
+    } catch {
+      // Fall back to the earlier database's episode-number watermark.
+    }
+  }
+  return { checkedAt: 0, groups: [], episodes: [], cursor: 0 };
+}
+
 async function findPlayableNew(
   runtime: Runtime,
   sourceId: string,
@@ -119,21 +135,67 @@ async function findPlayableNew(
   groupId: string | null,
   knownMax: number | null,
   watched: ReadonlySet<number>,
-): Promise<ReturnType<typeof findNew>> {
-  const overall = findNew(groups, groupId, knownMax, watched);
-  if (!overall.found) return overall;
+  memory: EpisodeMemory,
+): Promise<{ max: number | null; found: NewEpisodes | null; waiting: boolean; sawRelease: boolean }> {
   const followed = groupId ? groups.find((group) => group.id === groupId) : undefined;
-  const furthest = (group: PlaybackGroup) => Math.max(-1, ...group.episodes.map((episode) => episode.number));
+  const furthest = (group: PlaybackGroup) => group.episodes.reduce((max, episode) => Math.max(max, episode.number), -Infinity);
   const candidates = followed ? [followed] : [...groups].sort((a, b) => furthest(b) - furthest(a));
+  const max = candidates.reduce((top, group) => Math.max(top, furthest(group)), knownMax ?? -Infinity);
+  const knownGroups = new Set(memory.groups);
+  const seen = new Set(memory.episodes);
+  const keyOf = (group: PlaybackGroup, id: string) => JSON.stringify([group.id, id]);
+  const fresh: Array<{ group: PlaybackGroup; id: string; number: number; key: string }> = [];
+  let sawRelease = false;
   for (const group of candidates) {
-    const { found } = findNew([group], group.id, knownMax, watched);
-    if (!found) continue;
-    const playable = await runtime.hasPlayableLink(sourceId, animeId, group.id, found.firstEpisodeId).catch(() => false);
-    if (playable) return { max: overall.max, found };
-    logger.info("episodes", `${sourceId}/${animeId}: episode ${found.numbers[0]} in ${group.id} has no playable link yet`);
+    for (const episode of group.episodes) {
+      const key = keyOf(group, episode.id);
+      if (seen.has(key)) continue;
+      const baseline = !knownGroups.has(group.id) && (knownMax === null || episode.number <= knownMax);
+      const alreadyWatched = watched.has(episode.number);
+      if (baseline || alreadyWatched) {
+        seen.add(key);
+        if (!baseline) sawRelease = true;
+      } else {
+        sawRelease = true;
+        fresh.push({ group, id: episode.id, number: episode.number, key });
+      }
+    }
+    knownGroups.add(group.id);
   }
-  // Out, but nowhere playable: known that far only up to what was known before, so it is looked for again.
-  return { max: knownMax, found: null };
+  const announced = new Set<number>();
+  let chosen: PlaybackGroup | undefined;
+  let firstEpisodeId = "";
+  fresh.sort((a, b) => candidates.indexOf(a.group) - candidates.indexOf(b.group) || a.number - b.number);
+  const start = fresh.length ? (memory.cursor || 0) % fresh.length : 0;
+  let attempts = 0;
+  for (let step = 0; step < Math.min(fresh.length, MAX_LINK_CHECKS); step++) {
+    const entry = fresh[(start + step) % fresh.length];
+    if (!entry) break;
+    if (chosen && entry.group.id !== chosen.id) break;
+    attempts++;
+    if (!await runtime.hasPlayableLink(sourceId, animeId, entry.group.id, entry.id).catch(() => false)) continue;
+    if (!chosen) {
+      chosen = entry.group;
+      firstEpisodeId = entry.id;
+    }
+    if (entry.number < (chosen.episodes.find((episode) => episode.id === firstEpisodeId)?.number ?? Infinity)) firstEpisodeId = entry.id;
+    announced.add(entry.number);
+    seen.add(entry.key);
+  }
+  if (!followed) {
+    for (const entry of fresh) if (entry.group.id !== chosen?.id && announced.has(entry.number)) seen.add(entry.key);
+  }
+  memory.groups = [...knownGroups];
+  memory.episodes = [...seen];
+  memory.cursor = start + attempts;
+  const numbers = [...announced].sort((a, b) => a - b);
+  return {
+    max: Number.isFinite(max) ? max : null,
+    found: chosen ? { group: chosen, numbers, firstEpisodeId } : null,
+    waiting: fresh.some((entry) => !seen.has(entry.key))
+      || (!!followed && groups.some((group) => furthest(group) > furthest(followed))),
+    sawRelease,
+  };
 }
 
 /** Epoch ms, whatever the source sent (some send seconds). */
@@ -142,6 +204,7 @@ const asMs = (at: number | null | undefined) => (at == null || at <= 0 ? null : 
 async function checkOne(runtime: Runtime, row: Row, now: number): Promise<NewEpisodeNotice | null> {
   const { sourceId, animeId } = row;
   const state = toState(row);
+  const memory = readEpisodeMemory(row.knownEpisodes);
   state.groupId = await followedGroup(sourceId, animeId);
   let notice: NewEpisodeNotice | null = null;
   let outcome: "new" | "nothing" | "waiting" | "failed" = "nothing";
@@ -154,22 +217,17 @@ async function checkOne(runtime: Runtime, row: Row, now: number): Promise<NewEpi
     state.nextEpisodeAt = asMs(details.nextEpisodeAt);
     const countRose = count !== null && state.knownCount !== null && count > state.knownCount;
     if (countRose) state.arrivals = withArrival(state.arrivals, now);
-    if (state.knownMax === null || !nothingNewByDetails(state, count)) {
+    if (state.groupId !== row.groupId || state.knownMax === null || !nothingNewByDetails(state, count)
+      || !memory.checkedAt || now - memory.checkedAt >= LIST_REFRESH_MS) {
       const groups: PlaybackGroup[] = await runtime.getPlaybackGroups(sourceId, animeId);
-      const { max, found } = await findPlayableNew(runtime, sourceId, animeId, groups, state.groupId, state.knownMax, await watchedNumbers(sourceId, animeId));
+      const { max, found, waiting, sawRelease } = await findPlayableNew(runtime, sourceId, animeId, groups, state.groupId, state.knownMax, await watchedNumbers(sourceId, animeId), memory);
       const knownBefore = state.knownMax;
-      if (state.knownMax === null || !found) {
-        if (max !== null && (state.knownMax === null || max > state.knownMax)) state.knownMax = max;
-        // Out overall (the count rose) but not in the dub followed, or - with none followed - nowhere
-        // playable yet: wait for it on its own ladder. Without the wait the count, stored below, would
-        // say nothing is new and the episode list would not be asked again until the next episode.
-        if (!found && countRose && knownBefore !== null) {
-          state.waitingSince ??= now;
-          outcome = "waiting";
-        }
-      } else {
-        state.knownMax = Math.max(...found.numbers);
-        state.waitingSince = null;
+      state.knownMax = max;
+      memory.checkedAt = now;
+      const waitingForDub = knownBefore !== null && !!state.groupId && !sawRelease && countRose;
+      state.waitingSince = waiting || waitingForDub ? state.waitingSince ?? now : null;
+      if (state.waitingSince !== null) outcome = "waiting";
+      if (found) {
         if (!countRose && count === null) state.arrivals = withArrival(state.arrivals, now);
         outcome = "new";
         notice = {
@@ -199,6 +257,7 @@ async function checkOne(runtime: Runtime, row: Row, now: number): Promise<NewEpi
       groupId: state.groupId,
       knownCount: state.knownCount,
       knownMax: state.knownMax,
+      knownEpisodes: JSON.stringify(memory),
       arrivals: JSON.stringify(state.arrivals),
       waitingSince: state.waitingSince,
       nextEpisodeAt: state.nextEpisodeAt,

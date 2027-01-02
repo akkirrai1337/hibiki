@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DownloadProgress, Episode } from "@shared/types";
 
 export function useEpisodePicking({ sourceId, animeId, requestedGroupId, orderedEpisodes, downloads, downloadedEpisodeIds, watchedEpisodeIds }: {
@@ -15,21 +15,48 @@ export function useEpisodePicking({ sourceId, animeId, requestedGroupId, ordered
   // a picked one). Shift + drag does the same from anywhere, the picker opening with it. Episodes
   // already downloaded or on their way can't be picked. A bar at the bottom says how many and starts them.
   const [selecting, setSelecting] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [pickedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const lastToggled = useRef<string | null>(null);
-  const stopSelecting = () => { setSelecting(false); setSelectedIds(new Set()); lastToggled.current = null; };
-  useEffect(stopSelecting, [sourceId, animeId, requestedGroupId]);
+  const drag = useRef<{ anchor: number; adding: boolean; base: ReadonlySet<string> } | null>(null);
+  const endDrag = useCallback(() => { drag.current = null; }, []);
+  const stopSelecting = useCallback(() => {
+    endDrag();
+    setSelecting(false);
+    setSelectedIds(new Set());
+    lastToggled.current = null;
+  }, [endDrag]);
+  useEffect(stopSelecting, [sourceId, animeId, requestedGroupId, stopSelecting]);
   const canPick = (ep: Episode) => {
     const status = downloads[ep.id]?.status;
     return !downloadedEpisodeIds.has(ep.id) && status !== "done" && status !== "downloading" && status !== "paused" && status !== "queued";
   };
+  const selectedIds = new Set(orderedEpisodes.filter((ep) => pickedIds.has(ep.id) && canPick(ep)).map((ep) => ep.id));
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const eligible = orderedEpisodes.filter((ep) => current.has(ep.id) && canPick(ep));
+      return eligible.length === current.size ? current : new Set(eligible.map((ep) => ep.id));
+    });
+  }, [orderedEpisodes, downloads, downloadedEpisodeIds]);
+  useEffect(() => {
+    window.addEventListener("mouseup", endDrag);
+    window.addEventListener("blur", endDrag);
+    return () => {
+      window.removeEventListener("mouseup", endDrag);
+      window.removeEventListener("blur", endDrag);
+    };
+  }, [endDrag]);
   // Esc leaves the picker, as the bar's own cancel does.
   useEffect(() => {
     if (!selecting) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") stopSelecting(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        stopSelecting();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selecting]);
+  }, [selecting, stopSelecting]);
   const toggleEpisode = (ep: Episode, range: boolean) => {
     if (!canPick(ep)) return;
     const from = range && lastToggled.current ? orderedEpisodes.findIndex((e) => e.id === lastToggled.current) : -1;
@@ -47,7 +74,6 @@ export function useEpisodePicking({ sourceId, animeId, requestedGroupId, ordered
   // A drag: the episode it started on, whether it picks or unpicks, and what was picked before it, so
   // that going back over episodes puts them back as they were. Episodes between are taken in order,
   // so a quick move that skips some still covers them.
-  const drag = useRef<{ anchor: number; adding: boolean; base: ReadonlySet<string> } | null>(null);
   const applyDrag = (to: number) => {
     const current = drag.current;
     if (!current || to < 0) return;
@@ -66,8 +92,6 @@ export function useEpisodePicking({ sourceId, animeId, requestedGroupId, ordered
     drag.current = { anchor: orderedEpisodes.findIndex((e) => e.id === ep.id), adding: !base.has(ep.id), base };
     lastToggled.current = ep.id;
     applyDrag(drag.current.anchor);
-    const end = () => { drag.current = null; window.removeEventListener("mouseup", end); };
-    window.addEventListener("mouseup", end);
   };
   const extendDrag = (ep: Episode) => { if (drag.current) applyDrag(orderedEpisodes.findIndex((e) => e.id === ep.id)); };
   const pickAll = (onlyUnwatched: boolean) => setSelectedIds(new Set(orderedEpisodes.filter((e) => canPick(e) && !(onlyUnwatched && watchedEpisodeIds.has(e.id))).map((e) => e.id)));

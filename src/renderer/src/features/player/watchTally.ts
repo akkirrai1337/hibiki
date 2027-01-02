@@ -12,21 +12,29 @@ export const PLAYED_TICK_MAX_MS = 2500;
 export class WatchTally {
   private lastPositionMs: number | null = null;
   private playedMs = 0;
+  private playedAtLeastOnce = false;
   private seconds = new Set<number>();
   private watched = false;
 
   /** One progress tick. `threshold` is the share of the episode (0..1) that counts as watched. */
-  tick(positionMs: number, durationMs: number, threshold: number): void {
+  tick(positionMs: number, durationMs: number, threshold: number, playing = true): number {
+    const before = this.playedMs;
     const previous = this.lastPositionMs;
-    this.lastPositionMs = positionMs;
-    if (previous !== null) {
+    this.lastPositionMs = playing ? positionMs : null;
+    if (playing && previous !== null) {
       const tickMs = positionMs - previous;
       if (tickMs > 0 && tickMs <= PLAYED_TICK_MAX_MS) {
         this.playedMs += tickMs;
+        this.playedAtLeastOnce = true;
         for (let second = Math.floor(previous / 1000); second <= Math.floor(positionMs / 1000); second++) this.seconds.add(second);
       }
     }
-    if (durationMs > 0 && positionMs / durationMs >= threshold) this.watched = true;
+    if (this.playedAtLeastOnce && durationMs > 0 && positionMs / durationMs >= threshold) this.watched = true;
+    return this.playedMs - before;
+  }
+
+  breakInterval(): void {
+    this.lastPositionMs = null;
   }
 
   get isWatched(): boolean {

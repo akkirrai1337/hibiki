@@ -41,6 +41,10 @@ export function createAndroidDb(databasePath: string): DbPort & { migrate(): Pro
 
   return {
     get: () => db,
+    async writeBatch(statements) {
+      await ensureOpen();
+      await HibikiDb.writeBatch({ statements });
+    },
     async checkpoint() {
       await ensureOpen();
       await HibikiDb.query({ sql: "PRAGMA wal_checkpoint(TRUNCATE)", params: [], method: "all" });

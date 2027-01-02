@@ -98,6 +98,7 @@ export const IPC = {
   progressSaveThumbnail: "progress:saveThumbnail",
 
   xpEventsList: "xpEvents:list",
+  xpEventsCount: "xpEvents:count",
   xpEventsRecord: "xpEvents:record",
   xpEventsClear: "xpEvents:clear",
 
@@ -106,6 +107,7 @@ export const IPC = {
   downloadsResume: "downloads:resume",
   downloadsCancel: "downloads:cancel",
   downloadsList: "downloads:list",
+  downloadsRetrySubtitles: "downloads:retrySubtitles",
   downloadsActive: "downloads:active",
   downloadsRemove: "downloads:remove",
   downloadsGetForEpisode: "downloads:getForEpisode",
@@ -147,6 +149,7 @@ export const IPC = {
   windowFullScreenChanged: "window:fullScreenChanged",
 
   backupCreate: "backup:create",
+  backupChooseDestination: "backup:chooseDestination",
   backupRestore: "backup:restore",
   appRelaunch: "app:relaunch",
   appGetHardwareAcceleration: "app:getHardwareAcceleration",
@@ -184,6 +187,7 @@ export const IPC = {
   trackingApplyImport: "tracking:applyImport",
   trackingPushStatus: "tracking:pushStatus",
   trackingRetryPushes: "tracking:retryPushes",
+  trackingResolveHeldPushes: "tracking:resolveHeldPushes",
   trackingWatchTarget: "tracking:watchTarget",
   trackingSetSync: "tracking:setSync",
   trackingEditLinked: "tracking:editLinked",

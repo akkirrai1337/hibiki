@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { Bookmark, LayoutGrid, Trash2, TriangleAlert } from "lucide-react";
 import { hibiki } from "@/lib/hibiki";
-import { AnimeCard, type AnimeCardSource } from "@/components/AnimeCard";
+import { AnimeCard, PosterGridSkeleton, type AnimeCardSource } from "@/components/AnimeCard";
 import { usePopoverTheme } from "@/lib/usePopoverTheme";
 import { EmptyState } from "@/components/EmptyState";
 import { PageWidth } from "@/components/PageWidth";
@@ -20,7 +20,7 @@ import type { LibraryCategory, LibraryEntry } from "@shared/types";
 // Rendered persistently from __root.tsx instead - see index.tsx for why.
 export function LibraryPage() {
   const { t } = useTranslation();
-  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: () => hibiki.library.list() });
+  const libraryQuery = useQuery({ queryKey: ["library"], queryFn: () => hibiki.library.list(), networkMode: "always" });
   const sourcesQuery = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
   const [filter, setFilter] = useState<LibraryCategory | "all">("all");
 
@@ -39,7 +39,7 @@ export function LibraryPage() {
         {/* Phone: the tab's name, and the switch to the history and downloads it also holds (the
             sidebar's own entries on desktop). */}
         {isMobile && <LibrarySegments active="/library" />}
-        {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} />}
+        {libraryQuery.isError && <ErrorBanner message={(libraryQuery.error as Error).message} onRetry={() => void libraryQuery.refetch()} />}
         {/* No chips over an empty library: a row of zeros says nothing the empty state doesn't. */}
         {entries.length > 0 && <div className="mb-6 flex flex-wrap gap-2 mobile:scrollbar-none mobile:-mx-4 mobile:mb-4 mobile:flex-nowrap mobile:overflow-x-auto mobile:px-4">
           <CategoryChip active={filter === "all"} onClick={() => setFilter("all")} label={t("library.filterAll")} count={entries.length} />
@@ -54,7 +54,7 @@ export function LibraryPage() {
             />
           ))}
         </div>}
-        {visible.length === 0 ? (
+        {libraryQuery.isPending ? <PosterGridSkeleton count={12} /> : !libraryQuery.data ? null : visible.length === 0 ? (
           // Nothing in this category, or nothing at all yet - then how to fill it, and where to start.
           entries.length === 0 ? (
             <EmptyState
@@ -162,7 +162,7 @@ function CategoryChip({
   );
 }
 
-function ErrorBanner({ message }: { message: string }) {
+function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useTranslation();
-  return <div className="flex items-start gap-3 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/5 dark:text-rose-200"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} /><span>{t("common.loadFailed", { message })}</span></div>;
+  return <div className="flex items-start gap-3 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/5 dark:text-rose-200"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} /><div><p>{t("common.loadFailed", { message })}</p><button type="button" onClick={onRetry} className="mt-1 font-semibold underline">{t("common.retry")}</button></div></div>;
 }

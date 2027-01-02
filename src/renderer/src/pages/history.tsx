@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { isMobile } from "@/lib/mobile";
 import { LibrarySegments } from "@/components/MobilePageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -21,7 +21,10 @@ import { formatDate } from "@/lib/dateFormat";
 const HISTORY_FETCH_LIMIT = 200;
 
 function relativeDate(epochMs: number, t: TFunction, locale: string): string {
-  const days = Math.floor((Date.now() - epochMs) / 86_400_000);
+  const today = new Date(Date.now());
+  const viewed = new Date(epochMs);
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const days = (day(today) - day(viewed)) / 86_400_000;
   if (days <= 0) return t("profile.today");
   if (days === 1) return t("profile.yesterday");
   if (days < 7) return t("profile.daysAgo", { count: days });
@@ -30,7 +33,8 @@ function relativeDate(epochMs: number, t: TFunction, locale: string): string {
 
 export function HistoryPage() {
   const { t, i18n } = useTranslation();
-  const { rows, loading, readTitle } = useWatchHistory(HISTORY_FETCH_LIMIT);
+  const [limit, setLimit] = useState(HISTORY_FETCH_LIMIT);
+  const { rows, loading, error, retry, readTitle, canLoadMore } = useWatchHistory(limit);
   // Same ["sources"] query the home page uses for its own source badges - a cache hit here, and
   // the map shape WatchFrameCard expects.
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => hibiki.sources.list() });
@@ -41,7 +45,8 @@ export function HistoryPage() {
       <PageWidth>
         {isMobile ? <LibrarySegments active="/history" /> : <h1 className="mb-6 text-xl font-bold tracking-[-.02em] text-text">{t("history.title")}</h1>}
         {loading ? null : rows.length === 0 ? (
-          <EmptyState icon={HistoryIcon} text={t("history.empty")} noChips />
+          <EmptyState icon={HistoryIcon} text={t(error ? "history.loadFailed" : "history.empty")} noChips
+            action={error && <button type="button" className="rounded-md bg-text/6 px-3 py-2 text-sm text-text" onClick={() => void retry()}>{t("common.retry")}</button>} />
         ) : (
           <VirtualPosterGrid layout="history" items={rows}>
             {({ progress, batch }) => {
@@ -52,6 +57,11 @@ export function HistoryPage() {
             }}
           </VirtualPosterGrid>
         )}
+        {canLoadMore && <div className="mt-6 flex justify-center">
+          <button type="button" className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold" onClick={() => setLimit((count) => count + HISTORY_FETCH_LIMIT)}>
+            {t("catalogPage.loadMore")}
+          </button>
+        </div>}
       </PageWidth>
     </div>
   );
@@ -95,12 +105,12 @@ function HistoryEntry({ progress, cached, thumbnailDataUrl, ...props }: CardProp
   thumbnailDataUrl?: string | null;
   framePending: boolean;
 }) {
-  const { data: anime } = useQuery(cardTitleQuery(progress, cached));
+  const { data: anime, isError } = useQuery(cardTitleQuery(progress, cached));
   return <WatchFrameCard
     {...props}
-    slot={{ progress: { ...progress, thumbnailDataUrl }, anime }}
+    slot={{ progress: { ...progress, ...(thumbnailDataUrl !== undefined ? { thumbnailDataUrl } : {}) }, anime: anime ?? (isError ? null : undefined) }}
     showWatchedBadge
     showUnresolved
-    removeEpisode={() => hibiki.progress.removeEpisode(progress.sourceId, progress.titleId, progress.episodeId)}
+    episodeOnly
   />;
 }

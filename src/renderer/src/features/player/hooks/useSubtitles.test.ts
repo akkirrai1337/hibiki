@@ -98,6 +98,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const trackId = (url: string, index = 1) => "source:" + JSON.stringify([url, "Track " + index, index === 1 ? "en" : "ru"]);
+
 describe("useSubtitles: the list", () => {
   it("starts empty with nothing selected", () => {
     const { result } = render(undefined);
@@ -106,13 +108,13 @@ describe("useSubtitles: the list", () => {
     expect(result.current.activeSubtitleLines).toEqual([]);
   });
 
-  it("lists a source's tracks, in order, as WebVTT blobs keyed by their own url", async () => {
+  it("lists a source's tracks, in order, as WebVTT blobs keyed by track identity", async () => {
     mockFetch({ "https://s/a.vtt": { text: VTT }, "https://s/b.srt": { text: SRT } });
     const { result } = render(linkWith("https://s/a.vtt", "https://s/b.srt"));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(2));
     expect(result.current.subtitleOptions.map((o) => [o.id, o.label, o.language])).toEqual([
-      ["https://s/a.vtt", "Track 1", "en"],
-      ["https://s/b.srt", "Track 2", "ru"],
+      [trackId("https://s/a.vtt"), "Track 1", "en"],
+      [trackId("https://s/b.srt", 2), "Track 2", "ru"],
     ]);
     expect(result.current.subtitleOptions.every((o) => o.url.startsWith("blob:test-"))).toBe(true);
     expect(log.info).toHaveBeenCalledWith("player:sub", expect.stringContaining("subtitles ready: 2/2"));
@@ -122,7 +124,7 @@ describe("useSubtitles: the list", () => {
     mockFetch({ "https://s/ok.vtt": { text: VTT }, "https://s/page.html": { text: "<html>not a subtitle</html>" } });
     const { result } = render(linkWith("https://s/ok.vtt", "https://s/page.html"));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(1));
-    expect(result.current.subtitleOptions[0].id).toBe("https://s/ok.vtt");
+    expect(result.current.subtitleOptions[0]?.id).toBe(trackId("https://s/ok.vtt"));
     expect(log.error).toHaveBeenCalledWith("player:sub", expect.stringContaining('"Track 2" failed to load/convert'), expect.stringContaining("not a subtitle file"));
     expect(log.info).toHaveBeenCalledWith("player:sub", expect.stringContaining("subtitles ready: 1/2"));
   });
@@ -188,8 +190,8 @@ describe("useSubtitles: selection", () => {
     mockFetch({ "https://s/a.vtt": { text: VTT } });
     const { result, rerender } = render(linkWith("https://s/a.vtt"));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(1));
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
-    expect(result.current.selectedSubtitleId).toBe("https://s/a.vtt");
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
+    expect(result.current.selectedSubtitleId).toBe(trackId("https://s/a.vtt"));
     rerender({ link: linkWith() });
     await waitFor(() => expect(result.current.selectedSubtitleId).toBeNull());
   });
@@ -200,9 +202,9 @@ describe("useSubtitles: selection", () => {
     const { result } = render(linkWith("https://s/a.vtt", "https://s/b.vtt"), fakeVideo(tracks));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(2));
     expect(tracks.map((t) => t.mode)).toEqual(["disabled", "disabled"]);
-    act(() => result.current.setSelectedSubtitleId("https://s/b.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/b.vtt", 2)));
     expect(tracks.map((t) => t.mode)).toEqual(["disabled", "hidden"]);
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     expect(tracks.map((t) => t.mode)).toEqual(["hidden", "disabled"]);
     act(() => result.current.setSelectedSubtitleId(null));
     expect(tracks.map((t) => t.mode)).toEqual(["disabled", "disabled"]);
@@ -212,7 +214,7 @@ describe("useSubtitles: selection", () => {
     mockFetch({ "https://s/a.vtt": { text: VTT } });
     const { result } = render(linkWith("https://s/a.vtt"), fakeVideo([fakeTrack()]));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(1));
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     expect(log.info).toHaveBeenCalledWith("player:sub", 'subtitles on: "Track 1"');
     act(() => result.current.setSelectedSubtitleId(null));
     expect(log.info).toHaveBeenCalledWith("player:sub", "subtitles off");
@@ -232,7 +234,7 @@ describe("useSubtitles: timing", () => {
     const track = fakeTrack([{ startTime: 1, endTime: 3, text: "Hello" }]);
     const rendered = render(linkWith("https://s/a.vtt"), fakeVideo([track]));
     await waitFor(() => expect(rendered.result.current.subtitleOptions).toHaveLength(1));
-    act(() => rendered.result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => rendered.result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     return { ...rendered, track };
   }
 
@@ -254,11 +256,11 @@ describe("useSubtitles: timing", () => {
     mockFetch({ "https://s/a.vtt": { text: VTT }, "https://s/b.vtt": { text: VTT } });
     const { result } = render(linkWith("https://s/a.vtt", "https://s/b.vtt"), fakeVideo([fakeTrack(), fakeTrack()]));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(2));
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     act(() => result.current.changeSubtitleDelay(500));
-    act(() => result.current.setSelectedSubtitleId("https://s/b.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/b.vtt", 2)));
     expect(result.current.selectedSubtitleDelay).toBe(0);
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     expect(result.current.selectedSubtitleDelay).toBe(500);
   });
 
@@ -287,7 +289,7 @@ describe("useSubtitles: lines on screen", () => {
     const { result } = render(linkWith("https://s/a.vtt"), video);
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(1));
     video.currentTime = 2.5;
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     expect(result.current.activeSubtitleLines).toEqual(["Hello", "World"]);
     video.currentTime = 3.5;
     act(() => track.fire("cuechange"));
@@ -305,7 +307,7 @@ describe("useSubtitles: lines on screen", () => {
     const track = fakeTrack([{ startTime: 0, endTime: 10, text: "Always" }]);
     const { result } = render(linkWith("https://s/a.vtt"), fakeVideo([track]));
     await waitFor(() => expect(result.current.subtitleOptions).toHaveLength(1));
-    act(() => result.current.setSelectedSubtitleId("https://s/a.vtt"));
+    act(() => result.current.setSelectedSubtitleId(trackId("https://s/a.vtt")));
     expect(result.current.activeSubtitleLines).toEqual(["Always"]);
     act(() => result.current.setSelectedSubtitleId(null));
     expect(result.current.activeSubtitleLines).toEqual([]);

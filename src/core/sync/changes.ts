@@ -14,16 +14,21 @@
 // - a deletion beats a change made before it, and loses to one made after.
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { cachedAnime, dailyActivity, library, syncState, syncTombstones, titleRatings, watchProgress, xpEvents } from "../db/schema";
+import { encodeCompletedEpisodeKeys, parseCompletedEpisodeKeys } from "../db/completedEpisodeKeys";
 import { getPlatform } from "../platform";
+import { syncedResumePosition, thumbnailMatchesPosition } from "@shared/resumePositions";
 
 const getDb = () => getPlatform().db.get();
 const SEP = "\u001f";
 
 export type LibraryRow = Omit<typeof library.$inferSelect, "changeSeq">;
-export type ProgressRow = Omit<typeof watchProgress.$inferSelect, "changeSeq">;
+export type ProgressRow = Omit<typeof watchProgress.$inferSelect, "changeSeq" | "resumeState" | "thumbnailPositionMs"> & {
+  resumeState?: string | null;
+  thumbnailPositionMs?: number | null;
+};
 export type RatingRow = Omit<typeof titleRatings.$inferSelect, "changeSeq">;
 export type XpRow = Omit<typeof xpEvents.$inferSelect, "changeSeq" | "id">;
-export type ActivityRow = Omit<typeof dailyActivity.$inferSelect, "changeSeq">;
+export type ActivityRow = Omit<typeof dailyActivity.$inferSelect, "changeSeq" | "completedEpisodeKeys"> & { completedEpisodeKeys?: string | null };
 export interface Tombstone {
   tbl: SyncedTable;
   key: string;
@@ -146,10 +151,10 @@ function hashText(text: string | null): string {
 
 const versionOf = {
   library: (r: LibraryRow) => `L${SEP}${libraryKey(r)}${SEP}${r.updatedAt}${SEP}${r.category}`,
-  progress: (r: ProgressRow) => `P${SEP}${progressKey(r)}${SEP}${r.updatedAt}${SEP}${r.watched ? 1 : 0}${SEP}${hashText(r.thumbnailDataUrl)}${SEP}${progressRank(r).join(SEP)}`,
+  progress: (r: ProgressRow) => `P${SEP}${progressKey(r)}${SEP}${r.updatedAt}${SEP}${r.watched ? 1 : 0}${SEP}${hashText(r.thumbnailDataUrl)}${SEP}${r.thumbnailPositionMs ?? ""}${SEP}${hashText(r.resumeState ?? null)}${SEP}${progressRank(r).join(SEP)}`,
   ratings: (r: RatingRow) => `R${SEP}${libraryKey({ sourceId: r.sourceId, animeId: r.animeId })}${SEP}${r.ratedAt}${SEP}${r.rating}`,
-  xp: (r: XpRow) => `X${SEP}${r.uid}`,
-  activity: (r: ActivityRow) => `A${SEP}${r.date}${SEP}${r.deviceId}${SEP}${r.watchedMs}${SEP}${r.completedCount}`,
+  xp: (r: XpRow) => `X${SEP}${r.uid}${SEP}${r.createdAt}${SEP}${r.xp}`,
+  activity: (r: ActivityRow) => `A${SEP}${r.date}${SEP}${r.deviceId}${SEP}${r.watchedMs}${SEP}${r.completedCount}${SEP}${hashText(encodeCompletedEpisodeKeys(parseCompletedEpisodeKeys(r.completedEpisodeKeys)))}`,
   tombstones: (r: Tombstone) => `T${SEP}${r.tbl}${SEP}${r.key}${SEP}${r.deletedAt}`,
 };
 
@@ -219,23 +224,35 @@ function laterProgress(local: ProgressRow, incoming: ProgressRow): ProgressRow {
   return at >= 0 && theirs[at] > mine[at] ? incoming : local;
 }
 
-/** Progress from two devices: the later save's position and choices, "watched" if either says so,
- * and a frame from whichever has one (the later one's if both). */
+/** Use the later position and keep a frame only from a save at that position. */
 export function mergeProgress(local: ProgressRow | undefined, incoming: ProgressRow): ProgressRow | null {
   if (!local) return incoming;
-  const later = laterProgress(local, incoming);
+  const positions = syncedResumePosition(local, incoming);
+  const later = local.resumeState && incoming.resumeState && positions.localMatches !== positions.incomingMatches
+    ? positions.localMatches ? local : incoming
+    : laterProgress(local, incoming);
   const other = later === incoming ? local : incoming;
   // Two frames of the same moment: the same one on both devices, as above.
-  const frames = [later.thumbnailDataUrl, other.thumbnailDataUrl].filter((frame): frame is string => frame != null);
-  const frame = (local.updatedAt === incoming.updatedAt ? frames.sort().at(-1) : frames[0]) ?? null;
+  const samePosition = later.positionMs === other.positionMs && later.groupId === other.groupId
+    && later.translation === other.translation && later.playerName === other.playerName;
+  const frames = (samePosition ? [later, other] : [later]).filter((row) => row.thumbnailDataUrl
+    && thumbnailMatchesPosition(row.thumbnailPositionMs ?? row.positionMs, later.positionMs));
+  const frame = local.updatedAt === incoming.updatedAt ? frames.sort((a, b) => {
+    if (a.thumbnailDataUrl !== b.thumbnailDataUrl) return (a.thumbnailDataUrl ?? "") < (b.thumbnailDataUrl ?? "") ? 1 : -1;
+    return (b.thumbnailPositionMs ?? b.positionMs) - (a.thumbnailPositionMs ?? a.positionMs);
+  })[0] : frames[0];
   const merged: ProgressRow = {
     ...later,
     watched: local.watched || incoming.watched,
     // Absent from devices that predate it: they only have what was watched in the app.
     imported: later.imported ?? false,
-    thumbnailDataUrl: frame,
+    thumbnailDataUrl: frame?.thumbnailDataUrl ?? null,
+    thumbnailPositionMs: frame?.thumbnailPositionMs ?? null,
+    resumeState: later.resumeState ? positions.encoded : null,
   };
-  const same = later === local && merged.watched === local.watched && merged.thumbnailDataUrl === local.thumbnailDataUrl;
+  const same = later === local && merged.watched === local.watched && merged.thumbnailDataUrl === local.thumbnailDataUrl
+    && merged.thumbnailPositionMs === (local.thumbnailPositionMs ?? null)
+    && merged.resumeState === (local.resumeState ?? null);
   return same ? null : merged;
 }
 
@@ -277,14 +294,18 @@ let replacing: Promise<unknown> = Promise.resolve();
  * Clears the synced tables and folds in `batches` as one transaction: if a write fails, the data
  * that was here stays as it was and the replacement is simply made again on the next sync.
  */
-export function replaceSyncedData(batches: ChangeSet[]): Promise<ApplyResult> {
+export class ReplacementConflict extends Error {}
+
+export function replaceSyncedData(batches: ChangeSet[], options: { expectedSeq?: number; finish?: () => Promise<void> } = {}): Promise<ApplyResult> {
   const run = replacing.catch(() => undefined).then(async () => {
     const db = getDb();
     await db.run(sql`BEGIN IMMEDIATE`);
     try {
+      if (options.expectedSeq !== undefined && options.expectedSeq !== await currentSeq()) throw new ReplacementConflict();
       await wipeSyncedData();
       let changed = 0;
       for (const batch of batches) changed += (await applyChanges(batch)).changed;
+      await options.finish?.();
       await db.run(sql`COMMIT`);
       return { changed };
     } catch (error) {
@@ -377,20 +398,27 @@ export async function applyChanges(changes: ChangeSet): Promise<ApplyResult> {
 
   for (const row of changes.xp) {
     if (!row.uid || (await tombstoneAt("xp_events", row.uid)) !== undefined) continue;
-    const exists = await db.select({ id: xpEvents.id }).from(xpEvents).where(eq(xpEvents.uid, row.uid)).get();
-    if (exists) continue;
-    await db.insert(xpEvents).values(row).run();
+    const local = await db.select({ id: xpEvents.id, createdAt: xpEvents.createdAt, xp: xpEvents.xp }).from(xpEvents).where(eq(xpEvents.uid, row.uid)).get();
+    if (local) {
+      if (local.createdAt < row.createdAt || (local.createdAt === row.createdAt && local.xp >= row.xp)) continue;
+      await db.update(xpEvents).set({ createdAt: row.createdAt, xp: row.xp }).where(eq(xpEvents.id, local.id)).run();
+    } else {
+      await db.insert(xpEvents).values(row).run();
+    }
     changed++;
   }
 
   for (const row of changes.activity) {
     const local = await db.select().from(dailyActivity).where(and(eq(dailyActivity.date, row.date), eq(dailyActivity.deviceId, row.deviceId))).get();
     const watchedMs = Math.max(local?.watchedMs ?? 0, row.watchedMs);
-    const completedCount = Math.max(local?.completedCount ?? 0, row.completedCount);
-    if (local && local.watchedMs === watchedMs && local.completedCount === completedCount) continue;
-    await db.insert(dailyActivity).values({ date: row.date, deviceId: row.deviceId, watchedMs, completedCount }).onConflictDoUpdate({
+    const localKeys = parseCompletedEpisodeKeys(local?.completedEpisodeKeys);
+    const mergedKeys = new Set([...localKeys, ...parseCompletedEpisodeKeys(row.completedEpisodeKeys)]);
+    const completedCount = Math.max(local?.completedCount ?? 0, row.completedCount, mergedKeys.size);
+    if (local && local.watchedMs === watchedMs && local.completedCount === completedCount && mergedKeys.size === localKeys.size) continue;
+    const completedEpisodeKeys = encodeCompletedEpisodeKeys(mergedKeys);
+    await db.insert(dailyActivity).values({ date: row.date, deviceId: row.deviceId, watchedMs, completedCount, completedEpisodeKeys }).onConflictDoUpdate({
       target: [dailyActivity.date, dailyActivity.deviceId],
-      set: { watchedMs, completedCount },
+      set: { watchedMs, completedCount, completedEpisodeKeys },
     }).run();
     changed++;
   }

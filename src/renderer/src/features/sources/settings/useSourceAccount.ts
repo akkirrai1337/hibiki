@@ -12,7 +12,8 @@ export function useSourceAccount(sourceId: string) {
   const queryKey = ["sourceAccount", sourceId];
   const [error, setError] = useState<string | null>(null);
   const onError = (failure: unknown) => setError(messageOf(failure));
-  const settled = (account: unknown) => {
+  const settled = async (account: unknown) => {
+    await queryClient.cancelQueries({ queryKey, exact: true });
     setError(null);
     queryClient.setQueryData(queryKey, account);
     // A source may offer more to a signed-in account (a filter over its lists), and its threads know

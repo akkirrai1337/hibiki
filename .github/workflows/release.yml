@@ -226,8 +226,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Typecheck and lint
+        run: npm run check
 
       - name: Test
         run: npm test
@@ -332,8 +332,7 @@ jobs:
           SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
           SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
         run: |
-          npx vite build -c vite.android.config.ts
-          npx cap sync android
+          npm run android:build
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -415,8 +414,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Typecheck and lint
+        run: npm run check
 
       # The first run of the tests anywhere but Windows: what only works by luck of the platform shows here.
       - name: Test

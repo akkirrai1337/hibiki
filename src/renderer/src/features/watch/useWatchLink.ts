@@ -1,6 +1,6 @@
 // Which link plays: a downloaded copy, else the player selection's pick (features/player/playerSelection.ts),
 // plus remembering hand picks, the fallback on a failure and the passing notices about it.
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { DownloadedEpisodeFile, PlayerLink, WatchProgress } from "@shared/types";
 import { qualityVariant } from "@/lib/playerLinks";
@@ -58,8 +58,17 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
   // Only the *explicit* picks (the in-player settings menu) get remembered - the starting pick and
   // the fallbacks would just turn a one-off into a sticky preference.
   const rememberSelection = usePlayerSelectionStore((s) => s.remember);
+  const [onlineRequested, setOnlineRequested] = useState(false);
+  const rememberAfterReady = useRef(false);
   const selectLinkManually = useCallback((selected: PlayerLink) => {
     log.info("player", `picked by hand: ${selected.translation ?? "?"}/${selected.playerName ?? "?"} ${selected.quality ?? "?"}`);
+    setOnlineRequested(true);
+    rememberAfterReady.current = true;
+    selection.pickByHand(selected);
+  }, [selection.pickByHand]);
+  const onLinkReady = useCallback((selected: PlayerLink) => {
+    if (!rememberAfterReady.current || selection.switching || selection.link !== selected || selection.linkOwner !== "hand" || selection.failure) return;
+    rememberAfterReady.current = false;
     // What a pick says about the sound goes with it: a source that lists sub and dub as qualities
     // of one server ("HD-1 - Dub - 1080p") would otherwise start the next episode on its first one.
     const previous = usePlayerSelectionStore.getState().get(sourceId, animeId, groupId);
@@ -70,8 +79,7 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
       // A stream with its own audio tracks keeps the one picked inside it (rememberAudioTrack).
       audioTrack: selected.audioTrack ?? previous?.audioTrack ?? null,
     });
-    selection.pickByHand(selected);
-  }, [rememberSelection, selection.pickByHand, sourceId, animeId, groupId]);
+  }, [rememberSelection, selection.switching, selection.link, selection.linkOwner, selection.failure, sourceId, animeId, groupId]);
 
   // An audio track picked inside an HLS stream (several dubs in one playlist): kept for the title's
   // next episodes, which start on it when their stream has it.
@@ -81,11 +89,12 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
   }, [rememberSelection, sourceId, animeId, groupId]);
 
   const { onPlaybackFailure: selectionPlaybackFailure, switchToast: playerSwitchToast, clearSwitchToast } = selection;
+  const playingLocal = !!downloadedQuery.data && !(onlineRequested && selection.link && selection.linkOwner !== "auto");
   const handlePlaybackFailure = useCallback((failed: PlayerLink, reason: string): boolean => {
     // A downloaded copy has nowhere else to go.
-    if (downloadedQuery.data) return false;
+    if (playingLocal) return false;
     return selectionPlaybackFailure(failed, reason);
-  }, [downloadedQuery.data, selectionPlaybackFailure]);
+  }, [playingLocal, selectionPlaybackFailure]);
   useEffect(() => {
     if (!playerSwitchToast) return;
     const timer = setTimeout(clearSwitchToast, PLAYER_SWITCH_TOAST_HOLD_MS);
@@ -96,6 +105,7 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
   // was read too: the same path may hold another download by the next visit.
   const localLinkQuery = useQuery({
     queryKey: ["localEpisodeLink", downloadedQuery.data?.filePath, downloadedQuery.dataUpdatedAt],
+    networkMode: "always",
     queryFn: () => openLocalFile(downloadedQuery.data!),
     enabled: !!downloadedQuery.data,
     staleTime: Infinity,
@@ -108,14 +118,14 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
   // identity on *every* WatchPage render regardless of whether the underlying data actually
   // changed, which - through VideoPlayer's effects keying off them - reset/reloaded the player on
   // basically any unrelated re-render, not just background refetches (see the queries above).
-  const link = downloadedQuery.data ? localLinkQuery.data : selection.link;
+  const link = progressQuery.isPending ? undefined : playingLocal ? localLinkQuery.data : selection.link;
   // Why this link: the engine's own trace (VideoPlayer) says what it is, not where it came from.
   useEffect(() => {
     if (!link) return;
-    const origin = downloadedQuery.data ? "downloaded copy" : `${selection.linkOwner ?? "?"} pick`;
+    const origin = playingLocal ? "downloaded copy" : `${selection.linkOwner ?? "?"} pick`;
     log.info("player", `playing the ${origin}: ${link.type} ${link.translation ?? "?"}/${link.playerName ?? "?"} ${link.quality ?? "?"}, subtitles=${link.subtitles?.length ?? 0}`);
     // Where this source's playback goes, for warming next time (lib/preconnect.ts).
-    if (!downloadedQuery.data) rememberPlaybackOrigins(sourceId, [link.url, link.headers?.Referer ?? link.headers?.referer]);
+    if (!playingLocal) rememberPlaybackOrigins(sourceId, [link.url, link.headers?.Referer ?? link.headers?.referer]);
     // Only on a new link; where it came from is read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link]);
@@ -126,5 +136,5 @@ export function useWatchLink({ sourceId, animeId, groupId, episodeId, downloaded
     const timer = setTimeout(dismissFailure, 4000);
     return () => clearTimeout(timer);
   }, [failure, link, dismissFailure]);
-  return { selection, linksQuery, linkCheckText, link, failure, selectLinkManually, rememberAudioTrack, handlePlaybackFailure, playerSwitchToast };
+  return { selection, linksQuery, linkCheckText, link, failure, playingLocal, onLinkReady, selectLinkManually, rememberAudioTrack, handlePlaybackFailure, playerSwitchToast };
 }

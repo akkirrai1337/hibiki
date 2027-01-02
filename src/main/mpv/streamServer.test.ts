@@ -16,7 +16,7 @@ let server: StreamServer;
 let stream: string;
 
 const origin = (at: string) => `http://127.0.0.1:${(upstream.address() as AddressInfo).port}${at}`;
-const list = (response: ServerResponse) => response.end("#EXTM3U\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n");
+const list = (response: ServerResponse) => void response.end("#EXTM3U\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n");
 const whole = (response: ServerResponse) => { response.writeHead(200, { "Content-Length": segment.length }); response.end(segment); };
 const refuse = (response: ServerResponse, status: number) => { response.writeHead(status); response.end("no"); };
 const isList = (request: IncomingMessage) => request.url!.endsWith(".m3u8");
@@ -124,7 +124,7 @@ it("reads a downloaded file in ranges, and nothing without the secret", async ()
 it("loads the segments of a seek at once, and mpv's requests join them", async () => {
   const held: ServerResponse[] = [];
   answer = (request, response) => {
-    if (isList(request)) return response.end(`#EXTM3U\n${Array.from({ length: 20 }, (_, i) => `#EXTINF:6.0,\n${i}.ts\n`).join("")}#EXT-X-ENDLIST\n`);
+    if (isList(request)) return void response.end(`#EXTM3U\n${Array.from({ length: 20 }, (_, i) => `#EXTINF:6.0,\n${i}.ts\n`).join("")}#EXT-X-ENDLIST\n`);
     held.push(response);
     // The place's own and the one before it are only answered once both were asked for.
     if (held.length === 2) held.forEach(whole);

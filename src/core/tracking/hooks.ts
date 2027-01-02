@@ -15,11 +15,11 @@ import { shikimoriProvider } from "./providers/shikimori";
 const SERVICES: TrackerService[] = [aniListService, myAnimeListProvider, shikimoriProvider];
 
 export function onLibraryChanged(change: { sourceId: string; animeId: string; anime: AnimeTitle | null; previous: LibraryCategory | null; category: LibraryCategory | null }): void {
-  for (const provider of SERVICES) if (provider.configured()) live.onLibraryChanged(provider, change);
+  for (const provider of SERVICES) if (provider.configured()) void live.onLibraryChanged(provider, change);
 }
 
 export function onEpisodeWatched(sourceId: string, animeId: string): void {
-  for (const provider of SERVICES) if (provider.configured()) live.onEpisodeWatched(provider, sourceId, animeId);
+  for (const provider of SERVICES) if (provider.configured()) void live.onEpisodeWatched(provider, sourceId, animeId);
 }
 
 /** A push that did not get through, made again: the category only while the library still has it
@@ -28,17 +28,17 @@ async function retry(item: PendingPush): Promise<void> {
   const local = await getPlatform().db.get().select().from(library).where(and(eq(library.sourceId, item.sourceId), eq(library.animeId, item.animeId))).get();
   let category = item.category;
   if (category !== null && local?.category !== category) {
-    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, category);
+    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, category, item);
     category = null;
   }
   const change = { sourceId: item.sourceId, animeId: item.animeId, anime: null, previous: null, category };
   const provider = SERVICES.find((candidate) => candidate.id === item.tracker);
   if (!provider?.configured()) {
-    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, item.category);
+    await pushDone(item.tracker, item.userId, item.sourceId, item.animeId, item.category, item);
     return;
   }
-  if (category) live.onLibraryChanged(provider, change, item.userId);
-  else live.onEpisodeWatched(provider, item.sourceId, item.animeId, item.userId);
+  if (category) await live.onLibraryChanged(provider, change, item.userId, item);
+  else await live.onEpisodeWatched(provider, item.sourceId, item.animeId, item.userId, item.category === null ? item : undefined);
 }
 
 /** Once per app run, from the host's tracking API. */

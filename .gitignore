@@ -44,7 +44,9 @@ apk-host/.gradle/
 
 # Local scripts. The ones already in the repository stay tracked (the build, the release workflow and
 # the README's install.sh need them); anything new here stays out of git.
-scripts/
+scripts/*
+!scripts/check-strict.mjs
+!scripts/strict-baseline.json
 
 # Root Markdown is private by default. Keep public GitHub documents visible.
 /*.md

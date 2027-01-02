@@ -107,7 +107,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     const userRate = { id: "9", status: "watching", episodes: 25, score: 8 };
     request.mockResolvedValueOnce({ status: 200, data: { data: { animes: [{ id: "1", episodes: 26, userRate }] } } });
     const save = vi.fn(async () => undefined);
-    onEpisodeWatched({ ...shikimoriProvider, save }, "src", "651");
+    void onEpisodeWatched({ ...shikimoriProvider, save }, "src", "651");
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith("token", 7, 1, { progress: 26, status: "completed" }));
     expect(request).toHaveBeenCalledTimes(1);
     const [input] = request.mock.calls[0];
@@ -121,7 +121,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await addToLibrary(db);
     await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
     const { provider, save, search } = fakeProvider();
-    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    void onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
     await settle();
     expect(search).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledWith("token", 7, 1, { status: "watching" });
@@ -132,12 +132,12 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
     await watched(db, 3);
     const { provider, save } = fakeProvider({ status: "watching", progress: 5, score: null, updatedAt: null });
-    onEpisodeWatched(provider, "src", "651");
+    void onEpisodeWatched(provider, "src", "651");
     await settle();
     expect(save).not.toHaveBeenCalled();
 
     const behind = fakeProvider({ status: "watching", progress: 1, score: null, updatedAt: null });
-    onEpisodeWatched(behind.provider, "src", "651");
+    void onEpisodeWatched(behind.provider, "src", "651");
     await settle();
     expect(behind.save).toHaveBeenCalledWith("token", 7, 1, { progress: 3 });
   });
@@ -146,7 +146,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
     await watched(db, 3);
     const { provider, save } = fakeProvider();
-    onEpisodeWatched(provider, "src", "651");
+    void onEpisodeWatched(provider, "src", "651");
     await settle();
     expect(save).not.toHaveBeenCalled();
   });
@@ -156,7 +156,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await confirmLink("mal", "src", "651");
     await watched(db, 3);
     const { provider, save } = fakeProvider();
-    onEpisodeWatched(provider, "src", "651");
+    void onEpisodeWatched(provider, "src", "651");
     await settle();
     expect(save).toHaveBeenCalledWith("token", 7, 1, expect.objectContaining({ progress: 3 }));
   });
@@ -173,7 +173,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await db.insert(trackerLinks).values({ tracker: "mal", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
     await watched(db, 5);
     const { provider, save } = fakeProvider({ status: "watching", progress: 1, score: null, updatedAt: null });
-    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: "watching", category: "dropped" });
+    void onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: "watching", category: "dropped" });
     await settle();
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith("token", 7, 1, { status: "dropped", progress: 5 });
@@ -184,7 +184,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await db.insert(trackerLinks).values({ tracker: "anilist", sourceId: "src", animeId: "651", remoteId: 1, remoteTitle: "Cowboy Bebop", linkedBy: "auto", checkedAt: 1 }).run();
     const { provider, search, save } = fakeProvider();
     provider.media = vi.fn(async () => { throw new Error("timeout"); });
-    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    void onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
     await settle();
     expect(search).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
@@ -233,7 +233,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
       session.syncOff = true;
       return { media: bebop, entry: null };
     });
-    onEpisodeWatched(provider, "src", "651");
+    void onEpisodeWatched(provider, "src", "651");
     await settle();
     expect(save).not.toHaveBeenCalled();
   });
@@ -243,7 +243,7 @@ describe("MyAnimeList/Shikimori live sync", () => {
     await addToLibrary(db);
     await watched(db, 3);
     const { provider, save } = fakeProvider();
-    onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
+    void onLibraryChanged(provider, { sourceId: "src", animeId: "651", anime, previous: null, category: "watching" });
     await settle();
     expect(save).not.toHaveBeenCalled();
   });

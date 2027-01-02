@@ -1,7 +1,11 @@
-import { eq, and, or, gte, desc, getTableColumns, sql } from "drizzle-orm";
+import { eq, and, or, gte, gt, desc, getTableColumns, notExists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { HibikiApi } from "@shared/hibikiApi";
+import { activityDate } from "@shared/activityDate";
+import { MAX_HISTORY_THUMBNAIL_DRIFT_MS, resumePositionOptions, saveResumePosition, thumbnailMatchesPosition } from "@shared/resumePositions";
 import type { DailyActivity, LibraryEntry, RatingSyncResult, SourceAccount, SourceInfo, SourceLibraryEntry, StatsEpisode, TitleRatingEntry, WatchProgress } from "@shared/types";
 import { library, watchProgress, dailyActivity, titleRatings } from "../db/schema";
+import { parseCompletedEpisodeKeys } from "../db/completedEpisodeKeys";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
 import { deviceId } from "../sync/changes";
@@ -9,7 +13,7 @@ import { requestSync } from "../sync/client";
 import { onEpisodeWatched, onLibraryChanged } from "../tracking/hooks";
 
 const getDb = () => getPlatform().db.get();
-const { thumbnailDataUrl, ...progressColumns } = getTableColumns(watchProgress);
+const { thumbnailDataUrl, thumbnailPositionMs, resumeState: _resumeState, ...progressColumns } = getTableColumns(watchProgress);
 
 /** What the library needs from the extension runtime: mirroring changes to a source's account. */
 export interface LibrarySyncRuntime {
@@ -20,20 +24,23 @@ export interface LibrarySyncRuntime {
   syncLibraryEntry(sourceId: string, request: { animeId: string; category: string | null; rating?: number | null }): Promise<void>;
 }
 
-// A day's "date" key is the local calendar day (not UTC), so activity attributes to the day the
-// user actually watched it in their own timezone.
-function localDateKey(epochMs: number): string {
-  const d = new Date(epochMs);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 // Caps a single progress-save's contribution to "time watched today" - saves land every few
 // seconds during real playback, so a legitimate delta is small; without a cap, seeking far
 // forward would inflate watch-time stats by the size of the seek instead of time actually spent.
 const MAX_WATCHED_DELTA_MS = 30_000;
+
+const accountWrites = new Map<string, Promise<unknown>>();
+
+function queueAccountWrite<T>(sourceId: string, animeId: string, write: () => Promise<T>): Promise<T> {
+  const key = JSON.stringify([sourceId, animeId]);
+  const operation = (accountWrites.get(key) ?? Promise.resolve()).catch(() => undefined).then(write);
+  accountWrites.set(key, operation);
+  const release = () => {
+    if (accountWrites.get(key) === operation) accountWrites.delete(key);
+  };
+  void operation.then(release, release);
+  return operation;
+}
 
 /**
  * Mirrors one library change to the source's account, when that source syncs.
@@ -50,10 +57,8 @@ function pushToAccount(
   animeId: string,
   category: string | null,
 ): void {
-  void runtime
-    .isLibrarySyncEnabled(sourceId)
-    .then(async (enabled) => {
-      if (!enabled) return;
+  void queueAccountWrite(sourceId, animeId, async () => {
+      if (!await runtime.isLibrarySyncEnabled(sourceId)) return;
       await runtime.syncLibraryEntry(sourceId, { animeId, category });
       logger.info("account", `${sourceId}/${animeId} -> ${category ?? "removed"}`);
     })
@@ -85,14 +90,14 @@ async function pushRating(
 ): Promise<RatingSyncResult> {
   const source = runtime.list().find((candidate) => candidate.id === sourceId);
   if (!source?.capabilities.includes("LIBRARY_SYNC")) return { synced: false, reason: "unsupported" };
-  const account = await runtime.getAccount(sourceId).catch(() => null);
+  const account = await runtime.getAccount(sourceId);
   if (!account) return { synced: false, reason: "signed-out" };
 
-  const local = await getDb()
+  const local = await runtime.isLibrarySyncEnabled(sourceId) ? await getDb()
     .select()
     .from(library)
     .where(and(eq(library.sourceId, sourceId), eq(library.animeId, animeId)))
-    .get();
+    .get() : null;
   let category = local?.category ?? null;
   if (!category) {
     category = (await runtime.listLibrary(sourceId)).find((entry) => entry.animeId === animeId)?.category ?? null;
@@ -151,7 +156,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
         // unreachable, signed out, or simply slow must not cost the user their answer. Awaited, unlike
         // the library push, so the screen can say whether the account got it.
         if (rating == null) return { synced: false, reason: "unsupported" };
-        return pushRating(runtime, sourceId, animeId, rating).catch((error: unknown) => {
+        return queueAccountWrite(sourceId, animeId, () => pushRating(runtime, sourceId, animeId, rating)).catch((error: unknown) => {
           logger.warn("account", `${sourceId}/${animeId} rating not synced: ${error instanceof Error ? error.message : String(error)}`);
           return { synced: false, reason: "failed" } as const;
         });
@@ -235,10 +240,10 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
       upsert: (incoming: WatchProgress): Promise<void> => oneSaveAtATime(incoming, async () => {
         // Split off before the row is written: it describes this save, not the episode, and there is
         // no column for it.
-        const { watchedDeltaMs: measuredWatchedMs, ...progress } = incoming;
+        const { watchedDeltaMs: measuredWatchedMs, watchedByDay, completedAt, resumeState: _incomingResumeState, resumeBasis, thumbnailDataUrl: frame, thumbnailPositionMs: frameMs, ...progress } = incoming;
         const db = getDb();
         const previous = await db
-          .select({ positionMs: watchProgress.positionMs, watched: watchProgress.watched })
+          .select({ positionMs: watchProgress.positionMs, watched: watchProgress.watched, resumeState: watchProgress.resumeState })
           .from(watchProgress)
           .where(
             and(
@@ -248,10 +253,19 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
             ),
           )
           .get();
+        const device = await deviceId();
+        const observedConflict = resumeBasis !== undefined && resumePositionOptions(previous?.resumeState).length > 1;
+        const resumeState = !previous || previous.positionMs !== progress.positionMs || observedConflict
+          ? saveResumePosition(previous?.resumeState, device, progress.positionMs, progress.durationMs, resumeBasis)
+          : previous.resumeState;
+        const selectedFramePosition = frameMs ?? progress.positionMs;
+        const hasFrame = !!frame && thumbnailMatchesPosition(selectedFramePosition, progress.positionMs);
+        const previousFramePosition = sql`coalesce(${thumbnailPositionMs}, ${watchProgress.positionMs})`;
+        const canKeepFrame = sql`abs(${previousFramePosition} - ${progress.positionMs}) <= ${Math.min(MAX_HISTORY_THUMBNAIL_DRIFT_MS, progress.positionMs)}`;
 
-        await db
+        const writeProgress = db
           .insert(watchProgress)
-          .values(progress)
+          .values({ ...progress, resumeState, thumbnailDataUrl: hasFrame ? frame : null, thumbnailPositionMs: hasFrame ? selectedFramePosition : null })
           .onConflictDoUpdate({
             target: [watchProgress.sourceId, watchProgress.titleId, watchProgress.episodeId],
             set: {
@@ -269,11 +283,13 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
               // value interpolated straight into a raw sql`` template bypasses that conversion).
               watched: sql`${watchProgress.watched} OR ${progress.watched ? 1 : 0}`,
               updatedAt: progress.updatedAt,
+              resumeState,
+              thumbnailDataUrl: hasFrame ? frame : sql`case when ${canKeepFrame} then ${thumbnailDataUrl} end`,
+              thumbnailPositionMs: hasFrame ? selectedFramePosition : sql`case when ${thumbnailDataUrl} is not null and ${canKeepFrame} then ${previousFramePosition} end`,
               // Watched through here, it is this app's own (see the column).
               ...(progress.watched ? { imported: false } : {}),
             },
-          })
-          .run();
+          });
 
         // Attribute this save to the local day it happened on, for the profile's activity stats.
         //
@@ -286,22 +302,42 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
             ? Math.max(0, measuredWatchedMs)
             : Math.max(0, Math.min(progress.positionMs - (previous?.positionMs ?? 0), MAX_WATCHED_DELTA_MS));
         const newlyCompleted = progress.watched && !(previous?.watched ?? false);
-        if (newlyCompleted) onEpisodeWatched(progress.sourceId, progress.titleId);
-        if (watchedDeltaMs > 0 || newlyCompleted) {
-          const date = localDateKey(progress.updatedAt);
-          // This device's own row for the day: synced devices each add to theirs (see core/sync).
-          await db
-            .insert(dailyActivity)
-            .values({ date, deviceId: await deviceId(), watchedMs: watchedDeltaMs, completedCount: newlyCompleted ? 1 : 0 })
+        const activity = new Map<string, number>();
+        for (const { date, watchedMs } of watchedByDay ?? []) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(watchedMs) && watchedMs > 0) {
+            activity.set(date, (activity.get(date) ?? 0) + watchedMs);
+          }
+        }
+        if (!activity.size && watchedDeltaMs > 0) activity.set(activityDate(progress.updatedAt), watchedDeltaMs);
+        const completionDay = newlyCompleted ? activityDate(Number.isFinite(completedAt) ? completedAt! : progress.updatedAt) : null;
+        if (completionDay && !activity.has(completionDay)) activity.set(completionDay, 0);
+        if (activity.size) {
+          const episodeKey = JSON.stringify([progress.sourceId, progress.titleId, progress.episodeId]);
+          // The list is JSON, but read and added to as text: the SQLite of older Android versions may have no
+          // JSON functions. Quotes inside a key are escaped, so a quoted key only matches a whole entry.
+          const storedKeys = dailyActivity.completedEpisodeKeys;
+          const listedKey = JSON.stringify(episodeKey);
+          const writeActivity = [...activity].map(([date, watchedMs]) => {
+            const completedCount = completionDay === date ? 1 : 0;
+            const addCompletion = completedCount === 1 && sql`instr(coalesce(${storedKeys}, ''), ${listedKey}) = 0`;
+            return db.insert(dailyActivity)
+            .values({ date, deviceId: device, watchedMs, completedCount, completedEpisodeKeys: completedCount ? JSON.stringify([episodeKey]) : null })
             .onConflictDoUpdate({
               target: [dailyActivity.date, dailyActivity.deviceId],
               set: {
-                watchedMs: sql`${dailyActivity.watchedMs} + ${watchedDeltaMs}`,
-                completedCount: sql`${dailyActivity.completedCount} + ${newlyCompleted ? 1 : 0}`,
+                watchedMs: sql`${dailyActivity.watchedMs} + ${watchedMs}`,
+                ...(addCompletion ? {
+                  completedCount: sql`${dailyActivity.completedCount} + case when ${addCompletion} then 1 else 0 end`,
+                  completedEpisodeKeys: sql`case when not (${addCompletion}) then ${storedKeys} when length(${storedKeys}) > 2 then substr(${storedKeys}, 1, length(${storedKeys}) - 1) || ',' || ${listedKey} || ']' else '[' || ${listedKey} || ']' end`,
+                } : {}),
               },
-            })
-            .run();
+            }).toSQL();
+          });
+          await getPlatform().db.writeBatch([writeProgress.toSQL(), ...writeActivity]);
+        } else {
+          await writeProgress.run();
         }
+        if (newlyCompleted) onEpisodeWatched(progress.sourceId, progress.titleId);
         requestSync();
       }),
 
@@ -309,7 +345,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
         return getDb()
           .select({ ...progressColumns, hasThumbnail: sql<boolean>`${thumbnailDataUrl} is not null`.mapWith(Boolean) })
           .from(watchProgress)
-          .orderBy(desc(watchProgress.updatedAt))
+          .orderBy(desc(watchProgress.updatedAt), watchProgress.sourceId, watchProgress.titleId, watchProgress.episodeId)
           .limit(limit)
           .all();
       },
@@ -329,7 +365,18 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
       },
 
       async listRecent(limit: number) {
-        return await getDb().select().from(watchProgress).orderBy(desc(watchProgress.updatedAt)).limit(limit).all();
+        const db = getDb();
+        const other = alias(watchProgress, "other_episode");
+        const newerEpisode = db.select({ id: other.episodeId }).from(other).where(and(
+          eq(other.sourceId, watchProgress.sourceId),
+          eq(other.titleId, watchProgress.titleId),
+          or(
+            gt(other.updatedAt, watchProgress.updatedAt),
+            and(eq(other.updatedAt, watchProgress.updatedAt), gt(other.episodeId, watchProgress.episodeId)),
+          ),
+        ));
+        return await db.select().from(watchProgress).where(notExists(newerEpisode))
+          .orderBy(desc(watchProgress.updatedAt), watchProgress.sourceId, watchProgress.titleId).limit(limit).all();
       },
 
       async listForAnime(sourceId: string, titleId: string): Promise<WatchProgress[]> {
@@ -363,11 +410,13 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
       // - a progress row for this episode should already exist by the time a real frame is worth
       // capturing; if one doesn't yet (playback just started), this is a harmless no-op update of 0
       // rows rather than inventing a progress row from just a thumbnail.
-      async saveThumbnail(sourceId: string, titleId: string, episodeId: string, dataUrl: string): Promise<void> {
+      async saveThumbnail(sourceId: string, titleId: string, episodeId: string, dataUrl: string, positionMs?: number): Promise<void> {
         await getDb()
           .update(watchProgress)
-          .set({ thumbnailDataUrl: dataUrl })
-          .where(and(eq(watchProgress.sourceId, sourceId), eq(watchProgress.titleId, titleId), eq(watchProgress.episodeId, episodeId)))
+          .set({ thumbnailDataUrl: dataUrl, thumbnailPositionMs: positionMs ?? sql`${watchProgress.positionMs}` })
+          .where(and(eq(watchProgress.sourceId, sourceId), eq(watchProgress.titleId, titleId), eq(watchProgress.episodeId, episodeId),
+            positionMs === undefined ? undefined : sql`abs(${watchProgress.positionMs} - ${positionMs}) <= min(${MAX_HISTORY_THUMBNAIL_DRIFT_MS}, ${watchProgress.positionMs})`,
+          ))
           .run();
       },
 
@@ -382,6 +431,7 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
           .select({
             sourceId: watchProgress.sourceId,
             titleId: watchProgress.titleId,
+            groupId: watchProgress.groupId,
             episodeNumber: watchProgress.episodeNumber,
             durationMs: watchProgress.durationMs,
             watched: watchProgress.watched,
@@ -397,19 +447,25 @@ export function createLibraryApi(runtime: LibrarySyncRuntime): Pick<HibikiApi, "
       },
 
       async listDailyActivity(days: number): Promise<DailyActivity[]> {
-        const since = localDateKey(Date.now() - (days - 1) * 86_400_000);
-        // A day is the sum of every device's row for it.
-        return await getDb()
-          .select({
-            date: dailyActivity.date,
-            watchedMs: sql<number>`sum(${dailyActivity.watchedMs})`.mapWith(Number),
-            completedCount: sql<number>`sum(${dailyActivity.completedCount})`.mapWith(Number),
-          })
+        const today = new Date();
+        today.setDate(today.getDate() - (days - 1));
+        const since = activityDate(today.getTime());
+        const rows = await getDb()
+          .select()
           .from(dailyActivity)
           .where(gte(dailyActivity.date, since))
-          .groupBy(dailyActivity.date)
           .orderBy(dailyActivity.date)
           .all();
+        const totals = new Map<string, { watchedMs: number; legacyCount: number; episodes: Set<string> }>();
+        for (const row of rows) {
+          const day = totals.get(row.date) ?? { watchedMs: 0, legacyCount: 0, episodes: new Set<string>() };
+          const episodes = parseCompletedEpisodeKeys(row.completedEpisodeKeys);
+          day.watchedMs += row.watchedMs;
+          day.legacyCount += Math.max(0, row.completedCount - episodes.size);
+          for (const key of episodes) day.episodes.add(key);
+          totals.set(row.date, day);
+        }
+        return [...totals].map(([date, day]) => ({ date, watchedMs: day.watchedMs, completedCount: day.legacyCount + day.episodes.size }));
       },
     },
   };

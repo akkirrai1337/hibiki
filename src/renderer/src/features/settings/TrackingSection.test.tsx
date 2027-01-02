@@ -7,7 +7,7 @@ import { TrackingSection } from "./TrackingSection";
 const api = vi.hoisted(() => ({
   sources: { list: vi.fn(async () => [{ id: "s", name: "Source" }]) },
   tracking: {
-    account: vi.fn(), pushStatus: vi.fn(), retryPushes: vi.fn(async () => undefined), prepareImport: vi.fn(), applyImport: vi.fn(),
+    account: vi.fn(), pushStatus: vi.fn(), retryPushes: vi.fn(async () => undefined), resolveHeldPushes: vi.fn(async () => undefined), prepareImport: vi.fn(), applyImport: vi.fn(),
     onImportProgress: () => () => undefined, onChanged: () => () => undefined,
   },
 }));
@@ -25,7 +25,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it("says what has not reached the service and why, and tries again when told to", async () => {
-  api.tracking.pushStatus.mockResolvedValue({ ...status, pending: 3, nextAt: Date.now() + 60_000, error: "TypeError: fetch failed" });
+  api.tracking.pushStatus.mockImplementation(async (tracker: string) => tracker === "mal"
+    ? { ...status, pending: 3, nextAt: Date.now() + 60_000, error: "TypeError: fetch failed" } : status);
   show();
   await screen.findByText("tracking.push.waiting:3");
   expect(screen.getByText("tracking.push.offline")).toBeTruthy();
@@ -33,8 +34,20 @@ it("says what has not reached the service and why, and tries again when told to"
   fireEvent.click(screen.getByText("tracking.push.retry"));
   await waitFor(() => expect(api.tracking.retryPushes).toHaveBeenCalledWith("mal"));
   await screen.findByText("tracking.push.lastSent");
-  // Only for the account signed in.
-  expect(new Set(api.tracking.pushStatus.mock.calls.map(([tracker]) => tracker))).toEqual(new Set(["mal"]));
+  expect(screen.queryByText("tracking.push.nothing")).toBeNull();
+});
+
+it("shows held jobs for the current account and for accounts that are signed out", async () => {
+  api.tracking.pushStatus.mockImplementation(async (tracker: string) => ({
+    ...status,
+    heldAccounts: tracker === "mal" ? [{ userId: 1, count: 2 }, { userId: 42, count: 3 }] : [],
+  }));
+  show();
+  await screen.findByText("tracking.push.heldAfterRestore:2");
+  expect(screen.getByText("tracking.push.heldAfterRestore:3")).toBeTruthy();
+  expect(screen.getByText("tracking.push.heldSignIn")).toBeTruthy();
+  fireEvent.click(screen.getByText("tracking.push.recalculateHeld"));
+  await waitFor(() => expect(api.tracking.resolveHeldPushes).toHaveBeenCalledWith("mal", 1, "recalculate"));
 });
 
 it("imports only after what it would do was seen and agreed to", async () => {

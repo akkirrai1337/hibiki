@@ -1,0 +1,1 @@
+ALTER TABLE `daily_activity` ADD `completed_episode_keys` text;

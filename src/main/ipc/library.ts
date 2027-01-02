@@ -25,8 +25,8 @@ export function registerLibraryHandlers(runtime: ExtensionRuntime): void {
   ipcMain.handle(IPC.progressRemoveEpisode, (_e, sourceId: string, titleId: string, episodeId: string) =>
     progress.removeEpisode(sourceId, titleId, episodeId),
   );
-  ipcMain.handle(IPC.progressSaveThumbnail, (_e, sourceId: string, titleId: string, episodeId: string, dataUrl: string) =>
-    progress.saveThumbnail(sourceId, titleId, episodeId, dataUrl),
+  ipcMain.handle(IPC.progressSaveThumbnail, (_e, sourceId: string, titleId: string, episodeId: string, dataUrl: string, positionMs?: number) =>
+    progress.saveThumbnail(sourceId, titleId, episodeId, dataUrl, positionMs),
   );
   ipcMain.handle(IPC.progressListDailyActivity, (_e, days: number) => progress.listDailyActivity(days));
   ipcMain.handle(IPC.progressListForStats, () => progress.listForStats());

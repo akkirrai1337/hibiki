@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { hibiki } from "@/lib/hibiki";
-import { ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
+import { LIFETIME_ACTIVITY_DAYS, buildActivitySeries, computeStreaks } from "@/components/StreakBadge";
 
 // How long to hold the toast visible before clearing it back to null - matches StreakToast's own
 // enter (480ms) + the 2s hold the user asked for. Clearing the state doesn't cut its exit
@@ -14,8 +14,8 @@ export function useStreakToast() {
   // Same query key as the profile page's own activity query - watching here and then checking the
   // profile page reads from (and refetches into) the same cache entry instead of two independent
   // copies drifting apart.
-  const activityQuery = useQuery({ queryKey: ["dailyActivity", ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(ACTIVITY_DAYS) });
-  const streak = useMemo(() => computeStreaks(buildActivitySeries(activityQuery.data ?? [], ACTIVITY_DAYS)), [activityQuery.data]);
+  const activityQuery = useQuery({ queryKey: ["dailyActivity", LIFETIME_ACTIVITY_DAYS], queryFn: () => hibiki.progress.listDailyActivity(LIFETIME_ACTIVITY_DAYS) });
+  const streak = useMemo(() => computeStreaks(buildActivitySeries(activityQuery.data ?? [], LIFETIME_ACTIVITY_DAYS)), [activityQuery.data]);
 
   // Announces the moment the streak count itself goes up while an episode is playing - not just
   // "you watched something", the actual day-over-day increment (today flipping from inactive to

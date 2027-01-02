@@ -56,7 +56,10 @@ export async function callApi<T>(context: SourceContext, method: "GET" | "POST" 
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) throw apiError(response.status, response.body);
-  return (JSON.parse(response.body) as { response: T } | null)?.response as T;
+  if (!response.body.trim()) return undefined as T;
+  const envelope = JSON.parse(response.body) as { response: T; error?: unknown } | null;
+  if (envelope?.error) throw apiError(response.status, response.body);
+  return envelope?.response as T;
 }
 
 export function saveToken(context: SourceContext, token: string): void {

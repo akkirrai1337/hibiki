@@ -3,6 +3,10 @@
   "plugins": ["react", "typescript", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
   "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/await-thenable": "error",
     "react/rules-of-hooks": "error",
     // A missing dependency may be left out on purpose (the player's effects run per stream): looked at one by one.
     "react/exhaustive-deps": "warn",

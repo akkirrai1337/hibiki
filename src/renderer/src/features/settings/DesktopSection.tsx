@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMutation } from "@tanstack/react-query";
 import { AppWindow, Columns3, Keyboard, LayoutGrid, Mic, MoveHorizontal, MoveVertical, Search } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { hibiki } from "@/lib/hibiki";
@@ -28,6 +29,10 @@ export function DesktopSection() {
   const setPosterSize = useUiStore((s) => s.setPosterSize);
   // Main-process value (it must be known before the window exists): read once, then written back.
   const [rememberWindow, setRememberWindow] = useState<boolean | null>(null);
+  const rememberWindowSave = useMutation({
+    mutationFn: (value: boolean) => hibiki.app.setRememberWindow(value),
+    onSuccess: (_, value) => setRememberWindow(value),
+  });
   useEffect(() => {
     let live = true;
     void hibiki.app.getRememberWindow().then((value) => { if (live) setRememberWindow(value); });
@@ -59,12 +64,10 @@ export function DesktopSection() {
         <SettingsToggleRow
           icon={<AppWindow className={icon} strokeWidth={2} />}
           title={t("settings.desktop.rememberWindow")}
-          hint={t("settings.desktop.rememberWindowHint")}
+          hint={t(rememberWindowSave.isError ? "settings.desktop.rememberWindowFailed" : "settings.desktop.rememberWindowHint")}
           checked={rememberWindow ?? true}
-          onChange={(value) => {
-            setRememberWindow(value);
-            void hibiki.app.setRememberWindow(value);
-          }}
+          disabled={rememberWindow === null || rememberWindowSave.isPending}
+          onChange={(value) => rememberWindowSave.mutate(value)}
         />
         <SettingsToggleRow
           icon={<Columns3 className={icon} strokeWidth={2} />}

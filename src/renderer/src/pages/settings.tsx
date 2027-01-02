@@ -1,6 +1,6 @@
 // Settings on the phone: a list of sections, each opening as a screen of its own (Back returns to
 // the list). On desktop Settings is a window over the app instead (features/settings/SettingsModal).
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
 import { motion } from "motion/react";
@@ -11,6 +11,7 @@ import { builtInSectionId } from "@/features/settings/BuiltInSourceSection";
 import { useMobileTabs } from "@/lib/mobileTabs";
 import { SettingsCategoryContent, useSettingsCategories, type SettingsCategoryId } from "@/features/settings/categories";
 import { MobileSettingsList } from "@/features/settings/mobile";
+import { UiSettingsSaveWarning } from "@/features/settings/UiSettingsSaveWarning";
 
 // The phone's list keeps its own order; the desktop rail groups them instead.
 const MOBILE_ORDER: SettingsCategoryId[] = ["appearance", "navbar", "general", "language", "player", "network", "tracking", "home", "data", "diagnostics", "about"];
@@ -24,15 +25,21 @@ export function SettingsPage() {
   const router = useRouter();
   // Sent here to sign in: Back leads to where that was asked, not to the list of sections.
   const [sentHere, setSentHere] = useState(false);
+  const scrollByCategory = useRef(new Map<SettingsCategoryId | null, number>());
+  useLayoutEffect(() => {
+    const element = document.querySelector<HTMLElement>('[data-page-scroll="/settings"]');
+    if (element) element.scrollTop = scrollByCategory.current.get(mobileCategory) ?? 0;
+  }, [mobileCategory]);
   const openMobileCategory = (id: SettingsCategoryId | null) => {
+    const element = document.querySelector<HTMLElement>('[data-page-scroll="/settings"]');
+    if (element) scrollByCategory.current.set(mobileCategory, element.scrollTop);
+    scrollByCategory.current.delete(id);
     setMobileCategory(id);
-    // A section opens at its top, and the list comes back at its own.
-    document.querySelector<HTMLElement>('[data-page-scroll="/settings"]')?.scrollTo({ top: 0 });
   };
   const leaveMobileCategory = () => {
     if (sentHere) router.history.back();
     setSentHere(false);
-    openMobileCategory(mobileOpen?.parent ?? null);
+    setMobileCategory(mobileOpen?.parent ?? null);
   };
   useBackHandler(mobileOpen !== null, leaveMobileCategory);
   const accountOf = useSettingsIntentStore((s) => s.accountOf);
@@ -53,6 +60,7 @@ export function SettingsPage() {
     <div className="px-4 pt-2">
       <MobilePageHeader title={mobileOpen?.label ?? t("nav.settings")} parent={hasOwnTab ? undefined : "/profile"} onBack={mobileOpen ? leaveMobileCategory : undefined} />
     </div>
+    <UiSettingsSaveWarning />
     {!mobileOpen && <MobileSettingsList categories={categories.filter((category) => !category.parent)} onOpen={openMobileCategory} />}
     {mobileOpen && <motion.div
       // A section slides in over where the list was, as a screen of its own.

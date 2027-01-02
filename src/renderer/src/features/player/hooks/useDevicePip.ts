@@ -7,6 +7,25 @@ import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { logPlayRequestFailure, pipLabels } from "../playerUtils";
 import { setPictureUnseen } from "../renditionCap";
+import { nativeVideoOf } from "../source/nativeVideo";
+
+type PipPort = NonNullable<NonNullable<typeof hibiki.device>["pip"]>;
+const pipSessions = new WeakMap<PipPort, { active: boolean; listeners: Set<(active: boolean) => void> }>();
+
+function pipSession(pip: PipPort) {
+  let session = pipSessions.get(pip);
+  if (!session) {
+    const current = { active: false, listeners: new Set<(active: boolean) => void>() };
+    pipSessions.set(pip, current);
+    // The Android window outlives individual episodes, including the gap between players.
+    pip.onModeChange((active) => {
+      current.active = active;
+      current.listeners.forEach((listener) => listener(active));
+    });
+    session = current;
+  }
+  return session;
+}
 
 export function useDevicePip({
   videoRef, hlsInstanceRef, link, unplayable, playing, buffering, onPrevEpisode, onNextEpisode, t, setSettingsOpen, setEpisodeListOpen, setControlsVisible,
@@ -29,8 +48,8 @@ export function useDevicePip({
   // plus "audio only" (the window goes, the sound goes on). Leaving the app otherwise pauses, as
   // the Kotlin player does, and coming back resumes what was playing.
   const pip = hibiki.device?.pip;
-  const [pipActive, setPipActive] = useState(false);
-  const pipActiveRef = useRef(false);
+  const [pipActive, setPipActive] = useState(() => pip ? pipSessions.get(pip)?.active ?? false : false);
+  const pipActiveRef = useRef(pipActive);
   const audioOnlyRef = useRef(false);
   const pipHandlers = useRef({ togglePlay: () => {}, previous: () => {}, next: () => {} });
   pipHandlers.current = {
@@ -45,11 +64,6 @@ export function useDevicePip({
   };
   useEffect(() => {
     if (!pip) return;
-    const offMode = pip.onModeChange((active) => {
-      pipActiveRef.current = active;
-      setPipActive(active);
-      if (active) { setSettingsOpen(false); setEpisodeListOpen(false); }
-    });
     const offAction = pip.onAction((action) => {
       if (action === "toggle") pipHandlers.current.togglePlay();
       else if (action === "previous") pipHandlers.current.previous();
@@ -61,6 +75,7 @@ export function useDevicePip({
       }
     });
     let resumeOnReturn = false;
+    let backgroundPaused = false;
     // Audio only: nobody sees the picture, so the stream drops to its lightest rendition until
     // the app is back (streams with several renditions; see the desktop twin further down).
     let unseen = false;
@@ -78,20 +93,33 @@ export function useDevicePip({
       }
       const video = videoRef.current;
       if (!video) return;
-      if (document.hidden) {
-        // The small window closed, or the app left without one: pause - unless it's audio only.
-        if (pipActiveRef.current || audioOnlyRef.current) return;
+      const shouldPause = document.hidden && !pipActiveRef.current && !audioOnlyRef.current;
+      if (shouldPause && !backgroundPaused) {
+        backgroundPaused = true;
         resumeOnReturn = !video.paused;
-        video.pause();
-      } else {
-        audioOnlyRef.current = false;
+        const native = nativeVideoOf(video);
+        if (native) native.setBackgroundPaused(true);
+        else video.pause();
+      } else if (!shouldPause && backgroundPaused) {
+        backgroundPaused = false;
+        nativeVideoOf(video)?.setBackgroundPaused(false);
         if (resumeOnReturn) void video.play().catch(() => undefined);
         resumeOnReturn = false;
       }
+      if (!document.hidden) audioOnlyRef.current = false;
     };
+    const session = pipSession(pip);
+    const onMode = (active: boolean) => {
+      pipActiveRef.current = active;
+      setPipActive(active);
+      if (active) { setSettingsOpen(false); setEpisodeListOpen(false); }
+      onVisibility();
+    };
+    session.listeners.add(onMode);
+    onMode(session.active);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      offMode();
+      session.listeners.delete(onMode);
       offAction();
       document.removeEventListener("visibilitychange", onVisibility);
       // Off the player: no window to go to on leaving the app.
@@ -112,10 +140,9 @@ export function useDevicePip({
       labels: pipLabels(t),
     });
   }, [pip, link, unplayable, playing, onPrevEpisode, onNextEpisode, t, buffering]);
-  const enterPip = () => {
+  const enterPip = async () => {
     if (!pip) return;
-    setControlsVisible(false);
-    void pip.enter();
+    if (await pip.enter().catch(() => false)) setControlsVisible(false);
   };
   return { pip, pipActive, enterPip };
 }

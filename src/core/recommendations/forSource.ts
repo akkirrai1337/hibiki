@@ -39,8 +39,12 @@ export function recommendationsForSource(runtime: ExtensionRuntime, sourceId: st
     const hit = cache.get(sourceId);
     if (hit && hit.key === key && Date.now() - hit.at < CACHE_MS) return hit.result;
     const result = compute(runtime, sourceId, sort, watched, listed);
-    cache.set(sourceId, { key, at: Date.now(), result });
-    result.catch(() => cache.delete(sourceId));
+    const entry = { key, at: Date.now(), result };
+    cache.set(sourceId, entry);
+    const evict = () => { if (cache.get(sourceId) === entry) cache.delete(sourceId); };
+    void result.then((data) => {
+      if (data.seedCount === 0 && watched.some((title) => title.episodes >= MIN_WATCHED_EPISODES)) evict();
+    }, evict);
     return result;
   })();
 }

@@ -1,8 +1,25 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { normalizeZoom } from "@/lib/zoom";
 import { clearSectionTitle } from "@/lib/sectionTitleMemory";
 import type { TrackerId } from "@shared/types";
+
+export const useUiStorageStatus = create<{ pending: boolean }>(() => ({ pending: false }));
+let pendingWrite: { key: string; value: string } | undefined;
+
+function writeUiSettings(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+    pendingWrite = undefined;
+  } catch {
+    pendingWrite = { key, value };
+  }
+  useUiStorageStatus.setState({ pending: pendingWrite !== undefined });
+}
+
+export function retryUiSettingsSave(): void {
+  if (pendingWrite) writeUiSettings(pendingWrite.key, pendingWrite.value);
+}
 
 // Poster grids (Home, Catalog, Library, Trackers): the row holds 4-8 cards on desktop. The
 // setting counts the other way - it is a "poster size" level, so dragging it right must make the
@@ -243,6 +260,11 @@ export const useUiStore = create<UiState>()(
       name: "hibiki-ui",
       version: 3,
       migrate: migrateUiState,
+      storage: createJSONStorage(() => ({
+        getItem: (key) => localStorage.getItem(key),
+        setItem: writeUiSettings,
+        removeItem: (key) => localStorage.removeItem(key),
+      })),
       // Version 2 removed the aggregator browsing preference, and the aggregator metadata settings went
       // with the feature itself. Persisted profiles may retain those keys safely; nothing reads them.
     },

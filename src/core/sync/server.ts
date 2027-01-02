@@ -2,13 +2,15 @@
 // itself (TCP, UDP discovery) is the host's - see main/sync.ts; this only turns one request into its
 // answer.
 import { IPC } from "@shared/ipc";
+import { eq } from "drizzle-orm";
 import type { SyncPairingInfo } from "@shared/types";
 import { logger } from "../logger";
 import { getPlatform } from "../platform";
-import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, replaceSyncedData } from "./changes";
+import { syncState } from "../db/schema";
+import { applyChanges, changeCount, collectChanges, currentSeq, describeChanges, deviceId, KnownVersions, noChanges, ReplacementConflict, replaceSyncedData, type ChangeSet } from "./changes";
 import { checkProof, deriveSharedKey, keyProof, newPairingCode, newPairingKeys, open, seal, type Bytes } from "./crypto";
-import { getPeer, peerKey, removePeer, savePeer, updatePeer } from "./peers";
-import { DISCOVERY_PROBE, LOCATE_PROBE_PREFIX, PROTOCOL_VERSION, type DiscoveryAnswer, type SyncAnswer, type SyncPayload, type SyncRequest, type SyncResponse, type UnpairPayload } from "./protocol";
+import { getPeer, peerKey, removePeer, savePeer, updatePeer, type PeerRow } from "./peers";
+import { DISCOVERY_PROBE, LOCATE_PROBE_PREFIX, PROTOCOL_VERSION, type DiscoveryAnswer, type SyncAnswer, type SyncErrorCode, type SyncPayload, type SyncRequest, type SyncResponse, type UnpairPayload } from "./protocol";
 
 // While a pairing window is open the device shows up in other devices' searches and takes a code. The
 // code is replaced every couple of minutes, so one that was read over a shoulder or intercepted does
@@ -32,6 +34,50 @@ interface PairingSession {
 }
 
 let session: PairingSession | null = null;
+const stagedReplacements = new Map<string, { upTo: number; batches: ChangeSet[] }>();
+let incomingSync: Promise<unknown> = Promise.resolve();
+
+async function receiveReplacement(peer: PeerRow, payload: SyncPayload): Promise<SyncErrorCode | number | null> {
+  const key = `replacement:${peer.deviceId}`;
+  const db = getPlatform().db.get();
+  const entry = await db.select().from(syncState).where(eq(syncState.key, key)).get();
+  const pairing = `${peer.pairedAt}:`;
+  const recorded = entry?.value.startsWith(pairing) ? entry.value.slice(pairing.length) : undefined;
+  if (recorded?.startsWith("done:")) return Number(recorded.slice(5));
+  const save = async (value: string) => {
+    await db.insert(syncState).values({ key, value: pairing + value })
+      .onConflictDoUpdate({ target: syncState.key, set: { value: pairing + value } }).run();
+  };
+  const previous = payload.replaceAfter;
+  if (previous === undefined && payload.changes.more) return "version";
+  const id = peer.deviceId;
+  if (previous === undefined || previous === 0) {
+    // One staged snapshot per peer. A retry starts again at zero and can do so after a restart.
+    stagedReplacements.set(id, { upTo: 0, batches: [] });
+  }
+  const stage = stagedReplacements.get(id);
+  if (!stage || stage.upTo !== (previous ?? 0) || stage.batches.length >= 10_000
+    || payload.changes.upTo < stage.upTo || (payload.changes.more && payload.changes.upTo === stage.upTo)) return "bad-message";
+  const expectedSeq = recorded === undefined ? await currentSeq() : Number(recorded);
+  if (await currentSeq() !== expectedSeq) {
+    stagedReplacements.delete(id);
+    return "replacement-conflict";
+  }
+  if (recorded === undefined) await save(String(expectedSeq));
+  stage.batches.push(payload.changes);
+  stage.upTo = payload.changes.upTo;
+  if (payload.changes.more) return null;
+  try {
+    await replaceSyncedData(stage.batches, { expectedSeq, finish: () => save(`done:${stage.upTo}`) });
+  } catch (error) {
+    if (error instanceof ReplacementConflict) return "replacement-conflict";
+    throw error;
+  } finally {
+    stagedReplacements.delete(id);
+  }
+  notifySyncChanged("data");
+  return stage.upTo;
+}
 
 /** A timer that does not keep a process alive just to fire. */
 function timer(callback: () => void, ms: number): ReturnType<typeof setTimeout> {
@@ -150,7 +196,9 @@ export async function handleSyncRequest(text: string, address: string, ownName: 
     return JSON.stringify({ ok: false, error: "bad-message" } satisfies SyncResponse);
   }
   try {
-    const response = await answer(request, address, ownName);
+    const operation = incomingSync.then(() => answer(request, address, ownName));
+    incomingSync = operation.catch(() => undefined);
+    const response = await operation;
     if (!response.ok) logger.info("sync", `${request.type} from ${address}: refused, ${response.error}`);
     return JSON.stringify(response);
   } catch (error) {
@@ -197,6 +245,7 @@ async function answer(request: SyncRequest, address: string, ownName: string): P
       return { ok: false, error: "bad-code" };
     }
     await savePeer(request.from, pending.name, pending.key, pending.address, false);
+    stagedReplacements.delete(request.from);
     closeSession("paired");
     logger.info("sync", `paired with "${pending.name}" (${address}, ${request.from.slice(0, 8)}); it starts the syncs`);
     notifySyncChanged("devices");
@@ -214,6 +263,7 @@ async function answer(request: SyncRequest, address: string, ownName: string): P
     const payload = await open<UnpairPayload>(await peerKey(peer), request.sealed);
     if (!payload.unpair) return { ok: false, error: "bad-message" };
     await removePeer(peer.deviceId);
+    stagedReplacements.delete(peer.deviceId);
     logger.info("sync", `"${peer.name}" forgot this device; forgotten here too`);
     notifySyncChanged("devices");
     return { ok: true, type: "unpair" };
@@ -238,10 +288,15 @@ async function answer(request: SyncRequest, address: string, ownName: string): P
     // device's own counter unless this database went back in time (restored from an older copy):
     // then the mark means nothing, and everything is sent - merging it again is harmless.
     const want = Number.isFinite(payload.want) && payload.want >= 0 && payload.want <= (await currentSeq()) ? payload.want : 0;
-    // The other device chose, when pairing, that its data replaces this one's.
-    if (payload.replace) logger.info("sync", `"${peer.name}" replaces this device's data with its own`);
-    // Cleared and refilled in one transaction: a failed write leaves this device's data as it was.
-    const { changed } = payload.replace ? await replaceSyncedData([payload.changes]) : await applyChanges(payload.changes);
+    if (payload.replace) {
+      const result = await receiveReplacement(peer, payload);
+      if (typeof result === "string") return { ok: false, error: result };
+      await updatePeer(peer.deviceId, { lastAddress: address, lastSyncAt: Date.now() });
+      notifySyncChanged("devices");
+      const accepted: SyncAnswer = { changes: noChanges(0), atomicReplace: true, ...(result === null ? {} : { replacementUpTo: result }) };
+      return { ok: true, type: "sync", sealed: await seal(key, accepted) };
+    }
+    const { changed } = await applyChanges(payload.changes);
     // What the other device has just sent is not sent back to it (see KnownVersions).
     const known = new KnownVersions();
     known.remember(payload.changes);
@@ -254,9 +309,9 @@ async function answer(request: SyncRequest, address: string, ownName: string): P
       "sync",
       `sync from "${peer.name}" (${address}): got ${describeChanges(payload.changes)}, ${changed} changed here; sent ${describeChanges(outgoing)} in ${Date.now() - startedAt}ms`,
     );
-    if (changed > 0 || payload.replace) notifySyncChanged("data");
+    if (changed > 0) notifySyncChanged("data");
     notifySyncChanged("devices");
-    return { ok: true, type: "sync", sealed: await seal(key, { changes: outgoing } satisfies SyncAnswer) };
+    return { ok: true, type: "sync", sealed: await seal(key, { changes: outgoing, atomicReplace: true } satisfies SyncAnswer) };
   }
 
   return { ok: false, error: "bad-message" };

@@ -33,7 +33,7 @@ describe("a push made again", () => {
   it("sends the category while the library still has it", async () => {
     pending.retry!(item("mal", "dropped"));
     await settle();
-    expect(live.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "mal" }), expect.objectContaining({ sourceId: "src", animeId: "1", category: "dropped" }), 7);
+    expect(live.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "mal" }), expect.objectContaining({ sourceId: "src", animeId: "1", category: "dropped" }), 7, item("mal", "dropped"));
     expect(pending.pushDone).not.toHaveBeenCalled();
   });
 
@@ -41,23 +41,23 @@ describe("a push made again", () => {
     category = "watching";
     pending.retry!(item("mal", "dropped"));
     await settle();
-    expect(pending.pushDone).toHaveBeenCalledWith("mal", 7, "src", "1", "dropped");
+    expect(pending.pushDone).toHaveBeenCalledWith("mal", 7, "src", "1", "dropped", item("mal", "dropped"));
     expect(live.onLibraryChanged).not.toHaveBeenCalled();
-    expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "mal" }), "src", "1", 7);
+    expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "mal" }), "src", "1", 7, undefined);
   });
 
   it("goes to AniList the same way", async () => {
     pending.retry!(item("anilist", "dropped"));
     pending.retry!(item("anilist", null));
     await settle();
-    expect(live.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), expect.objectContaining({ category: "dropped" }), 7);
-    expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), "src", "1", 7);
+    expect(live.onLibraryChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), expect.objectContaining({ category: "dropped" }), 7, item("anilist", "dropped"));
+    expect(live.onEpisodeWatched).toHaveBeenCalledWith(expect.objectContaining({ id: "anilist" }), "src", "1", 7, item("anilist", null));
   });
 
   it("forgets a push to a service this build has no key for", async () => {
     pending.retry!(item("shikimori", "dropped"));
     await settle();
-    expect(pending.pushDone).toHaveBeenCalledWith("shikimori", 7, "src", "1", "dropped");
+    expect(pending.pushDone).toHaveBeenCalledWith("shikimori", 7, "src", "1", "dropped", item("shikimori", "dropped"));
     expect(live.onLibraryChanged).not.toHaveBeenCalled();
   });
 });

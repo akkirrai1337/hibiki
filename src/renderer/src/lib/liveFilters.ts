@@ -13,20 +13,21 @@ const APPLY_DELAY_MS = 400;
  * change; on the phone (`deferred`) only once the sheet is done with - apply() on "Done" or on closing
  * it - so the results behind it do not reload at every tap.
  */
-export function useLiveFilters(filters: SearchFilters, onChange: (filters: SearchFilters) => void, deferred = false) {
-  const [draft, setDraft] = useState(filters);
-  // Whatever changed the filters from outside (a clear, a source switch) is the new draft.
-  useEffect(() => setDraft(filters), [filters]);
+export function useLiveFilters(filters: SearchFilters, onChange: (filters: SearchFilters) => void, deferred = false, sourceId?: string) {
+  const [edit, setEdit] = useState({ base: filters, sourceId, value: filters });
+  const draft = edit.base === filters && edit.sourceId === sourceId ? edit.value : filters;
   useEffect(() => {
     if (deferred || draft === filters) return;
     const timer = setTimeout(() => onChange(draft), APPLY_DELAY_MS);
     return () => clearTimeout(timer);
   }, [deferred, draft, filters, onChange]);
-  const change = (def: SearchFilterDef, value: FilterValue) => setDraft((current) => withFilterValue(current, def.id, value));
+  const change = (def: SearchFilterDef, value: FilterValue) => setEdit((current) => ({
+    base: filters, sourceId, value: withFilterValue(current.base === filters && current.sourceId === sourceId ? current.value : filters, def.id, value),
+  }));
   const apply = () => {
     if (draft !== filters) onChange(draft);
   };
-  const reset = () => setDraft({});
+  const reset = () => setEdit({ base: filters, sourceId, value: {} });
   return { draft, change, apply, reset };
 }
 

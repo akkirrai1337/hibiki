@@ -43,7 +43,7 @@ export function createStreamRebase(): StreamRebase {
     rewrite,
     hlsLoader(Base) {
       return class RebasedLoader extends (Base as new (config: HlsConfig) => LoaderInstance) {
-        load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
+        override load(context: LoaderContext, config: LoaderConfiguration, callbacks: LoaderCallbacks<LoaderContext>): void {
           context.url = rewrite(context.url);
           super.load(context, config, callbacks);
         }
